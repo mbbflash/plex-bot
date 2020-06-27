@@ -1,0 +1,10 @@
+# package directories
+node_modules
+jspm_packages
+
+# Serverless directories
+.serverless
+
+# Access Keys
+product-dealer-bot-84bd072ff700.json
+credentials.json
