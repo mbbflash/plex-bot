@@ -1,0 +1,12 @@
+{
+  "type": "service_account",
+  "project_id": "product-dealer-bot",
+  "private_key_id": "84bd072ff7005f36a4cfb25b9a80c4b7acc4180b",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCdUCiI3q2UoVI5\neDRe48jM3TkVk3JsRPeMmihc9lmrHczVwvu7jUUbAiInbQr2XpSsapekMqRxZYsH\nMsZ0HS6dHXR5xuSMl/2gWKceT7xtrnLUKWmKyPpfpmiS5htu1PsS0bR5flpm4LKx\nHBNCpBbUDqzZJ93JWK863vm/SFUrSD7r6bcMK7wYTZAHNG74NdMlvh0qtFkEbrzx\nrBnyZSD7X3/Br3wCEwdCNJZoOd4TYXz/1kUO/yxZXP5/W1WPoy0AA5BgGVJ+ATby\nuoG3LlduTNLPumhVARhytSs/i4zkBrbkvFoE6JR/F14+XBgLsoBXsm1PIhULlWwp\nApIFaiKdAgMBAAECggEAD45jb8N7bUj1oVa8cQy76NxQfox14nSAeVAuQSEgVV5N\nSO8u5wlNheH0YCs1jA7my1UAGV3jqo4EzUmtW8Kd/y3wPHGZXLjT/RT/M61lYABB\n/S56MB33OlmxmiM0n8VibaY8n04KIQXDzeVNl0e0NTSdTZ0WXsiNDXiKwGpl97FV\nqQtEWWUaWhPAV9Thy8VKP5B5O+6d/Nz2cxrRG5EKseMwVhDyTIc34cgQoLZUXVqL\nxMTBUuJtQB+a9jIFY3v1X4iv0/cpC9Gt0KJswoVKLokj7VabqbBVzdDq0U/C2NuR\nBKB9VDXfFA/Jfxh+NitggQX0+X6nT4LV37KAaZteAQKBgQDaSMHEv9LsPUAWewum\nMjCSB395qEg75cUs0TO1szEj2+BzBowI/Mran914Gk7YufBol0Hp7dsotUJItMSm\n+T+zjIkEakxClgyp+NIGpCzeTGOLgyE6IDbxVnO+mSeGeM+R9hYSf+tngDNZkuLn\nQWFya7fQ0qytwLqZll1ziApUnQKBgQC4foBdervLDxoPKBK3s+pfbnazDpwISJDN\nig6yWJ3QJzu67El8G2Rr6mxGasufu/FG/2VLyZXaPcp/rpo2zHPafLCo1G6401su\nMIoL5i3qEw5IeaiOczPHxGzFquugt51rN7opCT4GpvIZJ/GAFVYnMmbnretfceBo\nHV6iT+qmAQKBgDS+t/Ou1my3MDE+ckYqgooGvcrL2wh+MPLvaitRrWIY01d4EYZq\nbyn8zysiUEMWSv0673ZzPy3K/sVKyOn/+GCOaN1kQiEk2NKJiVaJfT4J/1PKz9CX\n0C7o0PcRUvevYZjHefXmax+LXt0aHTH8Hmvjk3smLQufMnfCWbp8+OIRAoGAea7t\nyTn/DHH8dQywM7uVlLXN0lGLdicuYnJxOQ4boEOQMLxRx2pltIucOGGNxd/2xiYC\n0Ja3oIbqvYYSrpvwuaVN+zyJfpvgYrmfAzQhCmbhH8ol8zZma5bRSxptaMZSLHpH\n7XLsFwUbXp4quZjZBudGWf4q5Pu9z823MgTVtgECgYEAlUhzfkMGWqBIzNdIWu+T\nd7dauW5qBNqpGKSwNsiDHIPRDNjrgldA8272/bl460XNSqV162uT49U8Pp9g6RBb\nuE4C2zn3dVewKCZORRRlzUFPMHyFslKYGSkQWeJHKWn4vvdUH9qwFMFE6wch8iQr\nMORQpWK7KA3zBYXcBgyQ1r4=\n-----END PRIVATE KEY-----\n",
+  "client_email": "plex-bot@product-dealer-bot.iam.gserviceaccount.com",
+  "client_id": "114525895977351652534",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/plex-bot%40product-dealer-bot.iam.gserviceaccount.com"
+}

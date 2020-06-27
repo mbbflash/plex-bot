@@ -1,5 +1,5 @@
 module.exports.start = 
-`Preparando la richista per Plex\\.
+`Preparando la richiesta per Plex\\.
 
 Esempio richiesta di *film*:
 \`\`\`
