@@ -15,7 +15,7 @@ module.exports.searchFail =
 `Spiacente, non riesco a trovare risultati con questo titolo\.`
 
 module.exports.success = 
-'La tua richiesta è stata inoltrata, verrai avvisato quando sarà disponibile su Plex.'
+'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.'
 
 module.exports.denied = (id) =>
 `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
@@ -28,9 +28,9 @@ Per maggiori informazioni contatta [Matteo](t\\.me/CptCarisma)\\.
 ❌`
 
 module.exports.complete = (id) =>
-`La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\.
+`La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
 
-▶`
+▶ _Buona Visione_`
 
 module.exports.missingName = 
 `Un momento, *non hai ancora impostato il tuo username* su telegram\\!

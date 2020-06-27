@@ -11,17 +11,17 @@ const token = {
   prod: '613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco',
   dev: '1179458679:AAF5zNk41r8jxrK_BL7Tyv8zJHjJXA-ZfFA'
 }
-const logChannel = '-1001155355812';
-// const bot = new TelegramBot(token.prod, { polling: false });
-const bot = new TelegramBot(token.dev, { polling: true });
+const bot = new TelegramBot(token.prod, { polling: false });
+// const bot = new TelegramBot(token.dev, { polling: true });
+const logChannel = bot.options.polling ? '-1001491569536' : '-1001155355812';
 // name to imdb converter
 const nameToImdb = require('name-to-imdb');
-const sheetModule = require('./sheetModule');
+const { Sheet } = require('./sheetModule');
 const template = require('./templates');
 // moment js date converter
 const moment = require('moment');
 moment.locale('it_IT');
-const timeFormat = 'DD MMMM YYYY @ HH:mm'
+const timeFormat = 'DD MMMM YYYY @ HH:mm';
 
 /*--------------------
 |  H A N D L E R S   |
@@ -34,6 +34,8 @@ const response = {
   body: JSON.stringify({ ok: true }),
 };
 
+const sheet = new Sheet();
+
 if (bot.options.polling) {
   bot.on('message', message => { handleMessage(message) })
   bot.on('callback_query', query => { handleCallbackQuery(query) })
@@ -43,7 +45,6 @@ if (bot.options.polling) {
 exports.handler = (event, context, callback) => {
   /** Responding "OK" to telegram servers to avoid webhook spam */
   callback(null, response);
-
   /** Message handling */
   const { body } = event;
   const { message, callback_query } = JSON.parse(body);
@@ -63,13 +64,34 @@ const handleCallbackQuery = async query => {
       return;
     };
     bot.editMessageReplyMarkup({}, { chat_id: query.message.chat.id, message_id: query.message.message_id })
-    const existing = await sheetModule.checkExisting(r);
+    const existing = await sheet.getRow(r);
     if (existing) {
-      bot.sendMessage(query.message.chat.id, `Qualcuno ha già richiesto questo contenuto ${moment(existing.timestamp, timeFormat).fromNow()}`)
+      userlist = existing.users.split('&');
+      user_id = query.from.id
+      if (userlist.includes(user_id.toString())) {
+        bot.sendMessage(query.message.chat.id, `Questo contenuto è già stato richiesto ${moment(existing.timestamp, timeFormat).fromNow()}.\nFai già parte della lista di utenti che verranno avvisati quando verrà aggiunto su Plex.`);
+      } else {
+        await sheet.addUser(r, user_id);
+        if (existing.status === 'attesa') {
+          bot.sendMessage(query.message.chat.id, `Qualcuno ha già richiesto questo contenuto ${moment(existing.timestamp, timeFormat).fromNow()}.\nPurtroppo per adesso non è possibile trovare questo contenuto in rete.\n\nTi notificherò quando sarà disponibile ma potrebbe passare un po' di tempo.`);
+        } else {
+          bot.sendMessage(query.message.chat.id, `Qualcuno ha già richiesto questo contenuto ${moment(existing.timestamp, timeFormat).fromNow()}.\nAvviserò anche te quando sarà disponibile su Plex. 👍🏻`);
+        }
+        if (existing.msg_id) {
+          total = existing.users.split('&').length;
+          bot.editMessageText(`Creatore: @${existing.madeby}\nRichiede: ${existing.id}\nUtenti in attesa: ${total += 1}\nStato: ${existing.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova'}`, {
+            chat_id: existing.chat_id,
+            message_id: existing.msg_id,
+            reply_markup: template.keyBoard.log.reply_markup,
+          });
+        }
+      }
     } else {
-      sheetModule.saveRequest(r);
-      bot.sendMessage(query.message.chat.id, template.success)
-      log(`User: @${query.from.username}\nUserID: ${query.from.id}\nRequest: imdb\.com/title/${query.data}`)
+      sheet.saveRequest(r);
+      bot.sendMessage(query.message.chat.id, template.success);
+      const logMsg = await log(`Creatore: @${query.from.username}\nRichiede: imdb\.com/title/${query.data}\nUtenti in attesa: 1\nStato: 📨 Nuova`);
+      const update = { chat_id: logMsg.chat.id, msg_id: logMsg.message_id }
+      sheet.updateRequest(r, update);
     }
   } else {
     bot.sendMessage(query.from.id, template.missingName, { parse_mode: 'MarkdownV2' })
@@ -104,49 +126,70 @@ const handleMessage = async message => {
         bot.sendMessage(msg.chat.id, `Vuoi richiedere questa serie?\nimdb\\.com/title/${res}`,
           { parse_mode: 'MarkdownV2', reply_markup: { inline_keyboard: [[{ text: 'Conferma', callback_data: res }]] } })
       } else {
-        bot.sendMessage(msg.chat.id, template.searchFail)
+        bot.sendMessage(msg.chat.id, template.searchFail);
       }
     });
+  } else if (/\/resend (.+)/i) {
+    const imdb_id = msg.text.match(/\/resend (.+)/i)[1];
+    const found = await sheet.getRow({ id: `imdb.com/title/${imdb_id}` });
+    const logMsg = await log(`Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${found.users.split('&').length}\nStato: ${found.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova'}`);
+    sheet.updateRequest({ id: `imdb.com/title/${imdb_id}` }, { chat_id: logMsg.chat.id, msg_id: logMsg.message_id });
   }
 }
 
-const log = (message) => {
-  bot.sendMessage(logChannel, message, template.keyBoard.log)
+const log = async (message) => {
+  let msg = new Object();
+  await bot.sendMessage(logChannel, message, template.keyBoard.log).then(d => {
+    msg = d;
+  })
+  return msg;
 }
 
 const rowBuilder = (d) => {
   return {
     id: `imdb.com/title/${d.data}`,
-    name: ``,
-    season: ``,
-    users: `${d.from.username}`,
-    timestamp: moment.unix(d.message.date).format(timeFormat)
+    madeby: `${d.from.username}`,
+    users: `${d.from.id}`,
+    timestamp: moment.unix(d.message.date).format(timeFormat),
+    chat_id: logChannel.toString()
   }
 }
 
 const closeRequest = async (query, request) => {
-  const id = query.message.text.match(/imdb\.com\/title\/.+/i)[0];
-  const chatid = query.message.text.match(/UserID: (.+)/i)[1]
+  const { text, chat, message_id } = query.message;
+  const id = text.match(/imdb\.com\/title\/.+/i)[0];
+  const row = await sheet.getRow({ id });
+  const chatids = row.users.split('&').map(d => +d)
   if (query.data === 'NO') {
     // Update the message in the HUB
-    const updated = `${query.message.text}\n\n⏸ IN ATTESA`
-    console.log(template.denied(id))
+    const updated = text.replace(/📨 nuova/gi, '⏸ In attesa')
+    if (/⏸ in attesa|✅ completata/gi.test(text)) return;
+    sheet.updateRequest({ id }, { status: 'attesa' })
     bot.editMessageText(updated, {
-      chat_id: query.message.chat.id,
-      message_id: query.message.message_id,
+      chat_id: chat.id,
+      message_id: message_id,
       reply_markup: template.keyBoard.log.reply_markup,
     });
-    // Send a message to the requesting user
-    bot.sendMessage(chatid, template.denied(id), { parse_mode: 'MarkdownV2' });
   } else if (query.data === 'OK') {
-    sheetModule.deleteRequest({ id });
+    sheet.deleteRequest({ id });
     // Update the message in the HUB
-    const updated = `${query.message.text}\n\n✅ COMPLETATA`
+    let updated = '';
+    if (/⏸ in attesa|📨 Nuova/gi.test(text)) {
+      updated = text.replace(/⏸ in attesa|📨 nuova/gi, '✅ Completata')
+    } else {
+      updated = `${text}\n\n✅ Completata`
+    }
     bot.editMessageText(updated, {
-      chat_id: query.message.chat.id,
-      message_id: query.message.message_id
+      chat_id: chat.id,
+      message_id: message_id
     });
-    // Send a message to the requesting user
-    bot.sendMessage(chatid, template.complete(id), { parse_mode: 'MarkdownV2' });
   }
+  // Send a message to the requesting users
+  chatids.forEach(user_id => {
+    bot.sendMessage(
+      user_id,
+      query.data === 'OK' ? template.complete(id) : template.denied(id),
+      { parse_mode: 'MarkdownV2' }
+    )
+  });
 }
