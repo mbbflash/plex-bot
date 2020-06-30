@@ -9,11 +9,11 @@
 const TelegramBot = require('node-telegram-bot-api');
 const token = {
   prod: '613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco',
-  dev: '1179458679:AAF5zNk41r8jxrK_BL7Tyv8zJHjJXA-ZfFA'
+  dev: '1121972042:AAEdmu4egEG1wao_QCPgIGKTqxYNzW65FNQ'
 }
 const bot = new TelegramBot(token.prod, { polling: false });
 // const bot = new TelegramBot(token.dev, { polling: true });
-const logChannel = bot.options.polling ? '-1001491569536' : '-1001155355812';
+const logChannel = bot.options.polling ? '-1001324355588' : '-1001155355812';
 // name to imdb converter
 const nameToImdb = require('name-to-imdb');
 const { Sheet } = require('./sheetModule');
