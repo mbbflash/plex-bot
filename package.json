@@ -4,7 +4,8 @@
   "description": "Make a serverless telegram bot",
   "main": "index.js",
   "scripts": {
-    "test": "nodemon index.js dev",
+    "test": "jest --watch",
+    "start": "nodemon index.js dev",
     "deploy": "sls deploy"
   },
   "author": "duckyb",
@@ -14,5 +15,10 @@
     "moment": "^2.26.0",
     "name-to-imdb": "^3.0.0",
     "node-telegram-bot-api": "^0.50.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^26.0.3",
+    "@types/node-telegram-bot-api": "^0.50.0",
+    "jest": "^26.1.0"
   }
 }
