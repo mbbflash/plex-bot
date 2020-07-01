@@ -1,38 +1,21 @@
-/*--------------------
-|  I M P O R T S     |
---------------------*/
-/**
- * Serverless bot on AWS Lambda
- * Set Webhook: https://api.telegram.org/botREMOVED_TELEGRAM_TOKEN/setWebhook?url=https://REMOVED.execute-api.eu-central-1.amazonaws.com/dev/
- * Del Webhook: https://api.telegram.org/botREMOVED_TELEGRAM_TOKEN/deleteWebhook?url=https://REMOVED.execute-api.eu-central-1.amazonaws.com/dev/
- */
+process.env.NTBA_FIX_319 = true; // enable promise cancellation
 const TelegramBot = require('node-telegram-bot-api');
-const token = {
-  prod: 'REMOVED_TELEGRAM_TOKEN',
-  dev: 'REMOVED_TELEGRAM_TOKEN'
-}
-const bot = new TelegramBot(token.prod, { polling: false });
-// const bot = new TelegramBot(token.dev, { polling: true });
-const logChannel = bot.options.polling ? '-1000000000001' : '-1000000000001';
-// name to imdb converter
+
+const config = require('./config');
+const timeFormat = config.time_format;
+
+const isDev = process.argv.slice(2)[0] === 'dev';
+const { token, log_channel, polling } = isDev ? config.dev : config.prod;
+const bot = new TelegramBot(token, { polling });
+
 const nameToImdb = require('name-to-imdb');
+
 const { Sheet } = require('./sheetModule');
+
 const template = require('./templates');
-// moment js date converter
+
 const moment = require('moment');
 moment.locale('it_IT');
-const timeFormat = 'DD MMMM YYYY @ HH:mm';
-
-/*--------------------
-|  H A N D L E R S   |
---------------------*/
-
-/** "200 - OK" Response JSON */
-const response = {
-  statusCode: 200,
-  headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Credentials': true },
-  body: JSON.stringify({ ok: true }),
-};
 
 const sheet = new Sheet();
 
@@ -44,7 +27,7 @@ if (bot.options.polling) {
 /** Webhook handler. Main entry point of the service */
 exports.handler = (event, context, callback) => {
   /** Responding "OK" to telegram servers to avoid webhook spam */
-  callback(null, response);
+  callback(null, config.ok);
   /** Message handling */
   const { body } = event;
   const { message, callback_query } = JSON.parse(body);
@@ -59,7 +42,7 @@ const handleCallbackQuery = async query => {
   bot.answerCallbackQuery(query.id)
   if (query.from.username) {
     const r = rowBuilder(query);
-    if (query.message.chat.id === +logChannel) {
+    if (query.message.chat.id === +log_channel) {
       closeRequest(query, r);
       return;
     };
@@ -111,7 +94,7 @@ const handleMessage = async message => {
   // FILM
   if (/\/(film|movie)(.+)/i.test(msg.text)) {
     const name = msg.text.match(/\/(film|movie) (.+)/i)[2]
-    nameToImdb({ name, type: 'movie' }, (err, res, inf) => {
+    nameToImdb({ name, type: 'movie', providers: ['imdbFind', 'metadata'] }, (err, res, inf) => {
       if (res) {
         bot.sendMessage(msg.chat.id, `Vuoi richiedere questo film?\nimdb\\.com/title/${res}`,
           { parse_mode: 'MarkdownV2', reply_markup: { inline_keyboard: [[{ text: 'Conferma', callback_data: res }]] } })
@@ -121,7 +104,7 @@ const handleMessage = async message => {
     });
   } else if (/\/(serie|series)(.+)/i.test(msg.text)) {
     const name = msg.text.match(/\/series{0,1} (.+)/i)[1]
-    nameToImdb({ name, type: 'series' }, (err, res, inf) => {
+    nameToImdb({ name, type: 'series', providers: ['imdbFind', 'metadata'] }, (err, res, inf) => {
       if (res) {
         bot.sendMessage(msg.chat.id, `Vuoi richiedere questa serie?\nimdb\\.com/title/${res}`,
           { parse_mode: 'MarkdownV2', reply_markup: { inline_keyboard: [[{ text: 'Conferma', callback_data: res }]] } })
@@ -129,17 +112,19 @@ const handleMessage = async message => {
         bot.sendMessage(msg.chat.id, template.searchFail);
       }
     });
-  } else if (/\/resend (.+)/i) {
+  } else if (/\/resend (.+)/i.test(msg.text)) {
     const imdb_id = msg.text.match(/\/resend (.+)/i)[1];
     const found = await sheet.getRow({ id: `imdb.com/title/${imdb_id}` });
     const logMsg = await log(`Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${found.users.split('&').length}\nStato: ${found.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova'}`);
     sheet.updateRequest({ id: `imdb.com/title/${imdb_id}` }, { chat_id: logMsg.chat.id, msg_id: logMsg.message_id });
+  } else {
+    bot.sendMessage(msg.chat.id, 'Non riconosco questo comando.')
   }
 }
 
 const log = async (message) => {
   let msg = new Object();
-  await bot.sendMessage(logChannel, message, template.keyBoard.log).then(d => {
+  await bot.sendMessage(log_channel, message, template.keyBoard.log).then(d => {
     msg = d;
   })
   return msg;
@@ -151,7 +136,7 @@ const rowBuilder = (d) => {
     madeby: `${d.from.username}`,
     users: `${d.from.id}`,
     timestamp: moment.unix(d.message.date).format(timeFormat),
-    chat_id: logChannel.toString()
+    chat_id: log_channel.toString()
   }
 }
 
