@@ -1,3 +1,9 @@
+/**
+ * Serverless bot on AWS Lambda
+ * Set Webhook: https://api.telegram.org/botREMOVED_TELEGRAM_TOKEN/setWebhook?url=https://REMOVED.execute-api.eu-central-1.amazonaws.com/dev/
+ * Del Webhook: https://api.telegram.org/botREMOVED_TELEGRAM_TOKEN/deleteWebhook?url=https://REMOVED.execute-api.eu-central-1.amazonaws.com/dev/
+ */
+
 process.env.NTBA_FIX_319 = true; // enable promise cancellation
 const TelegramBot = require('node-telegram-bot-api');
 
