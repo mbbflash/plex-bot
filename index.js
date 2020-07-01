@@ -10,13 +10,14 @@ const bot = new TelegramBot(token, { polling });
 
 const nameToImdb = require('name-to-imdb');
 
-const { Sheet } = require('./sheetModule');
+const { rowBuilder, getMedia } = require('./modules/helpers');
 
 const template = require('./templates');
 
 const moment = require('moment');
 moment.locale('it_IT');
 
+const { Sheet } = require('./modules/sheetsapi');
 const sheet = new Sheet();
 
 if (bot.options.polling) {
@@ -130,16 +131,6 @@ const log = async (message) => {
   return msg;
 }
 
-const rowBuilder = (d) => {
-  return {
-    id: `imdb.com/title/${d.data}`,
-    madeby: `${d.from.username}`,
-    users: `${d.from.id}`,
-    timestamp: moment.unix(d.message.date).format(timeFormat),
-    chat_id: log_channel.toString()
-  }
-}
-
 const closeRequest = async (query, request) => {
   const { text, chat, message_id } = query.message;
   const id = text.match(/imdb\.com\/title\/.+/i)[0];
@@ -177,4 +168,12 @@ const closeRequest = async (query, request) => {
       { parse_mode: 'MarkdownV2' }
     )
   });
+}
+
+module.exports = {
+  handleCallbackQuery,
+  handleMessage,
+  log,
+  rowBuilder,
+  closeRequest
 }

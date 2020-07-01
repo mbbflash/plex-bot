@@ -9,7 +9,7 @@ moment.locale('it_IT');
 module.exports.Sheet = class Sheet {
   constructor() {
     this.doc = new GoogleSpreadsheet('REMOVED_SPREADSHEET_ID');
-    this.doc.useServiceAccountAuth(require('./product-dealer-bot-84bd072ff700.json'));
+    this.doc.useServiceAccountAuth(require('../product-dealer-bot-84bd072ff700.json'));
     this.doc.loadInfo().then(() => {
       return this.sheet = this.doc.sheetsById['0'];
     })
