@@ -16,7 +16,7 @@ const bot = new TelegramBot(token, { polling });
 
 const nameToImdb = require('name-to-imdb');
 
-const { rowBuilder, getMedia } = require('./modules/helpers');
+const { rowBuilder } = require('./modules/helpers');
 
 const template = require('./templates');
 
@@ -26,7 +26,7 @@ moment.locale('it_IT');
 const { Sheet } = require('./modules/sheetsapi');
 const sheet = new Sheet();
 
-if (bot.options.polling) {
+if (bot.options.polling === true) {
   bot.on('message', message => { handleMessage(message) })
   bot.on('callback_query', query => { handleCallbackQuery(query) })
 }

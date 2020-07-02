@@ -1,5 +1,4 @@
 const moment = require('moment');
-const nameToImdb = require('name-to-imdb');
 const { time_format } = require('../config');
 const { log_channel } = require('../config').dev;
 
