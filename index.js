@@ -1,7 +1,7 @@
 /**
  * Serverless bot on AWS Lambda
- * Set Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/setWebhook?url=https://wvvkna9fte.execute-api.eu-central-1.amazonaws.com/dev/
- * Del Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/deleteWebhook?url=https://wvvkna9fte.execute-api.eu-central-1.amazonaws.com/dev/
+ * Set Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/setWebhook?url=https://t47ngeiu0j.execute-api.eu-central-1.amazonaws.com/dev/
+ * Del Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/deleteWebhook?url=https://t47ngeiu0j.execute-api.eu-central-1.amazonaws.com/dev/
  */
 
 process.env.NTBA_FIX_319 = true; // enable promise cancellation
@@ -34,8 +34,12 @@ if (bot.options.polling === true) {
 /** Webhook handler. Main entry point of the service */
 exports.handler = (event, context, callback) => {
   /** Responding "OK" to telegram servers to avoid webhook spam */
-  callback(null, config.ok);
   /** Message handling */
+  callback(null, {
+    statusCode: 200,
+    headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Credentials': true },
+    body: JSON.stringify({ ok: true }),
+  });
   const { body } = event;
   const { message, callback_query } = JSON.parse(body);
   if (message) {
@@ -174,12 +178,4 @@ const closeRequest = async (query, request) => {
       { parse_mode: 'MarkdownV2' }
     )
   });
-}
-
-module.exports = {
-  handleCallbackQuery,
-  handleMessage,
-  log,
-  rowBuilder,
-  closeRequest
 }
