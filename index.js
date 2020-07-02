@@ -1,7 +1,7 @@
 /**
  * Serverless bot on AWS Lambda
- * Set Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/setWebhook?url=https://ko920ephr9.execute-api.eu-central-1.amazonaws.com/dev/
- * Del Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/deleteWebhook?url=https://ko920ephr9.execute-api.eu-central-1.amazonaws.com/dev/
+ * Set Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/setWebhook?url=https://wvvkna9fte.execute-api.eu-central-1.amazonaws.com/dev/
+ * Del Webhook: https://api.telegram.org/bot613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco/deleteWebhook?url=https://wvvkna9fte.execute-api.eu-central-1.amazonaws.com/dev/
  */
 
 process.env.NTBA_FIX_319 = true; // enable promise cancellation
@@ -16,7 +16,7 @@ const bot = new TelegramBot(token, { polling });
 
 const nameToImdb = require('name-to-imdb');
 
-const { rowBuilder, getMedia } = require('./modules/helpers');
+const { rowBuilder } = require('./modules/helpers');
 
 const template = require('./templates');
 
@@ -26,7 +26,7 @@ moment.locale('it_IT');
 const { Sheet } = require('./modules/sheetsapi');
 const sheet = new Sheet();
 
-if (bot.options.polling) {
+if (bot.options.polling === true) {
   bot.on('message', message => { handleMessage(message) })
   bot.on('callback_query', query => { handleCallbackQuery(query) })
 }
