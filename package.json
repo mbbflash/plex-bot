@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "jest --watch",
-    "polling": "nodemon index.js dev",
+    "start": "nodemon index.js dev",
     "deploy": "sls deploy"
   },
   "author": "duckyb",
