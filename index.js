@@ -33,8 +33,7 @@ if (bot.options.polling === true) {
 
 /** Webhook handler. Main entry point of the service */
 exports.handler = (event, context, callback) => {
-  /** Responding "OK" to telegram servers to avoid webhook spam */
-  /** Message handling */
+  // Responding "OK" to telegram servers to avoid webhook spam
   callback(null, {
     statusCode: 200,
     headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Credentials': true },
