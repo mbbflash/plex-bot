@@ -127,6 +127,8 @@ const handleMessage = async message => {
     const found = await sheet.getRow({ id: `imdb.com/title/${imdb_id}` });
     const logMsg = await log(`Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${found.users.split('&').length}\nStato: ${found.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova'}`);
     sheet.updateRequest({ id: `imdb.com/title/${imdb_id}` }, { chat_id: logMsg.chat.id, msg_id: logMsg.message_id });
+  } else if (/\/dona/) {
+    bot.sendMessage(msg.chat.id, template.donate, { disable_web_page_preview: true, parse_mode: 'MarkdownV2', reply_markup: { inline_keyboard: [[{ text: 'PayPal', url: 'paypal.me/matteobusattibei' }]] } })
   } else {
     bot.sendMessage(msg.chat.id, 'Non riconosco questo comando.')
   }
