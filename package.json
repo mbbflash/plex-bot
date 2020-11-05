@@ -6,6 +6,7 @@
   "scripts": {
     "test": "jest --watch",
     "start": "nodemon index.js dev",
+    "debug": "nodemon index.js dev --inspect",
     "deploy": "sls deploy"
   },
   "author": "duckyb",
@@ -13,7 +14,7 @@
   "dependencies": {
     "google-spreadsheet": "^3.0.11",
     "moment": "^2.26.0",
-    "name-to-imdb": "^3.0.0",
+    "name-to-imdb": "^3.0.1",
     "node-telegram-bot-api": "^0.50.0"
   },
   "devDependencies": {

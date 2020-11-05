@@ -27,8 +27,17 @@ Per maggiori informazioni contatta [Matteo](example\\.invalid/contatto)\\.
 
 ❌`
 
+module.exports.donate =
+`Il server Plex di [Matteo](example\\.invalid/contatto) è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
+
+Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto con una *donazione di libero importo* tramite PayPal, in totale sicurezza, cliccando il pulsante sottostate 👇🏻
+
+*Grazie\\\!*`
+
 module.exports.complete = (id) =>
 `La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
+
+Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
 
 ▶ _Buona Visione_`
 
