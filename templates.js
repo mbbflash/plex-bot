@@ -14,10 +14,10 @@ Puoi procedere con la tua richiesta\\.`
 module.exports.searchFail = 
 `Spiacente, non riesco a trovare risultati con questo titolo\.`
 
-module.exports.success = 
+module.exports.creation = 
 'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.'
 
-module.exports.denied = (id) =>
+module.exports.stall = (id) =>
 `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
 [La tua richiesta](${id.replace('.', '\\.')}) è ancora in coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
 
@@ -25,7 +25,7 @@ Per garantire la miglior qualità possibile dei contenuti, *i film e le serie so
 
 Per maggiori informazioni contatta [Matteo](t\\.me/CptCarisma)\\.
 
-❌`
+⏸`
 
 module.exports.donate =
 `Il server Plex di [Matteo](t\\.me/cptcarisma) è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
@@ -34,12 +34,23 @@ Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto c
 
 *Grazie\\\!*`
 
-module.exports.complete = (id) =>
+module.exports.success = (id) =>
 `La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
 
 Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
 
 ▶ _Buona Visione_`
+
+module.exports.deny = (id) =>
+`Siamo spiacenti, la tua [richiesta](${id.replace('.', '\\.')}) è stata rifiutata\\.
+
+Solitamente la causa rientra tra una di queste possibilità\\:
+• L'elemento richiesto è di scarsissima reperibilità, per cui risulta impossibile aggiungerlo all'archivio\\.
+• È stata richiesta una produzione seriale molto lunga, che richiede uno spazio di archiviazione eccessivo\\.
+
+Per maggiori informazioni contatta [Matteo](t\\.me/CptCarisma)\\.
+
+❌`
 
 module.exports.missingName = 
 `Un momento, *non hai ancora impostato il tuo username* su telegram\\!
@@ -53,8 +64,9 @@ module.exports.keyBoard = {
   log: {
     reply_markup: {
       inline_keyboard: [[
-        { text: 'AGGIUNTO', callback_data: 'OK' },
-        { text: 'NON SI TROVA', callback_data: 'NO' }
+        { text: 'AGGIUNTO', callback_data: 'success' },
+        { text: 'IN ATTESA', callback_data: 'stall' },
+        { text: 'DECLINA', callback_data: 'deny' },
       ]]
     }
   }
