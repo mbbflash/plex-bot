@@ -81,7 +81,7 @@ const handleCallbackQuery = async query => {
       }
     } else {
       sheet.saveRequest(r);
-      bot.sendMessage(query.message.chat.id, template.success);
+      bot.sendMessage(query.message.chat.id, template.creation);
       const logMsg = await log(`Creatore: @${query.from.username}\nRichiede: imdb\.com/title/${query.data}\nUtenti in attesa: 1\nStato: 📨 Nuova`);
       const update = { chat_id: logMsg.chat.id, msg_id: logMsg.message_id }
       sheet.updateRequest(r, update);
@@ -147,7 +147,7 @@ const closeRequest = async (query, request) => {
   const id = text.match(/imdb\.com\/title\/.+/i)[0];
   const row = await sheet.getRow({ id });
   const chatids = row.users.split('&').map(d => +d)
-  if (query.data === 'NO') {
+  if (query.data === 'stall') {
     // Update the message in the HUB
     const updated = text.replace(/📨 nuova/gi, '⏸ In attesa')
     if (/⏸ in attesa|✅ completata/gi.test(text)) return;
@@ -157,7 +157,7 @@ const closeRequest = async (query, request) => {
       message_id: message_id,
       reply_markup: template.keyBoard.log.reply_markup,
     });
-  } else if (query.data === 'OK') {
+  } else if (query.data === 'success') {
     sheet.deleteRequest({ id });
     // Update the message in the HUB
     let updated = '';
@@ -170,12 +170,28 @@ const closeRequest = async (query, request) => {
       chat_id: chat.id,
       message_id: message_id
     });
+  } else if (query.data === 'deny') {
+    sheet.deleteRequest({ id });
+    // Delete the message in the HUB
+    bot.deleteMessage(chat.id, message_id);
   }
   // Send a message to the requesting users
+  let requestStatusUpdate = '';
+  switch (query.data) {
+    case 'stall':
+      requestStatusUpdate = template.stall(id);
+      break;
+    case 'deny':
+      requestStatusUpdate = template.deny(id);
+      break;
+    default:
+      requestStatusUpdate = template.success(id);
+      break;
+  }
   chatids.forEach(user_id => {
     bot.sendMessage(
       user_id,
-      query.data === 'OK' ? template.complete(id) : template.denied(id),
+      requestStatusUpdate,
       { parse_mode: 'MarkdownV2' }
     )
   });
