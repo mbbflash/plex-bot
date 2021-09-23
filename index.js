@@ -29,6 +29,9 @@ const sheet = new Sheet();
 if (bot.options.polling === true) {
   bot.on('message', message => { handleMessage(message) })
   bot.on('callback_query', query => { handleCallbackQuery(query) })
+  bot.setMyCommands([
+    { command: 'start', description: 'Crea una nuova richiesta per Plex.'}
+  ])
 }
 
 /** Webhook handler. Main entry point of the service */
@@ -53,10 +56,27 @@ const handleCallbackQuery = async query => {
   if (query.from.username) {
     const r = rowBuilder(query);
     if (query.message.chat.id === +log_channel) {
+      // if the callback is from the log channel
       closeRequest(query, r);
       return;
     };
-    bot.editMessageReplyMarkup({}, { chat_id: query.message.chat.id, message_id: query.message.message_id })
+    bot.deleteMessage(query.message.chat.id, query.message.message_id)
+    if (query.data === 'retry series') {
+      bot.sendMessage(query.message.chat.id, 'Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome della serie o specificarne l\'anno? (scrivimi ora il nome corretto)', {
+        reply_markup: {
+          force_reply: true,
+        }
+      });
+      return;
+    } else if (query.data === 'retry movie') {
+      bot.sendMessage(query.message.chat.id, 'Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome del film o specificarne l\'anno? (scrivimi ora il nome corretto)', {
+        reply_markup: {
+          force_reply: true,
+        }
+      });
+      return;
+    }
+    // bot.editMessageReplyMarkup({}, { chat_id: query.message.chat.id, message_id: query.message.message_id });
     const existing = await sheet.getRow(r);
     if (existing) {
       userlist = existing.users.split('&');
@@ -97,40 +117,97 @@ const handleMessage = async message => {
   // START
   if (/\/start|\/help/.test(msg.text)) {
     bot.sendMessage(msg.chat.id, template.start, {
-      parse_mode: 'MarkdownV2'
+      parse_mode: 'MarkdownV2',
+      reply_markup: {
+        one_time_keyboard: true,
+        resize_keyboard: true,
+        keyboard: [
+          [{ text: 'Film', callback_data: 'movie' }, { text: 'Serie TV', callback_data: 'series' }],
+        ]
+      }
     })
     return;
   }
-  // FILM
-  if (/\/(film|movie)(.+)/i.test(msg.text)) {
-    const name = msg.text.match(/\/(film|movie) (.+)/i)[2]
-    nameToImdb({ name, type: 'movie', providers: ['imdbFind', 'metadata'] }, (err, res, inf) => {
-      if (res) {
-        bot.sendMessage(msg.chat.id, `Vuoi richiedere questo film?\nimdb\\.com/title/${res}`,
-          { parse_mode: 'MarkdownV2', reply_markup: { inline_keyboard: [[{ text: 'Conferma', callback_data: res }]] } })
-      } else {
-        bot.sendMessage(msg.chat.id, template.searchFail)
+  if (msg.text === 'Film') {
+    bot.sendMessage(msg.chat.id, 'Ok, qual è il titolo del film?', {
+      reply_markup: {
+        force_reply: true,
+      }
+    })
+    return;
+  } else if (msg.text === 'Serie TV') {
+    bot.sendMessage(msg.chat.id, 'Ok, qual è il titolo della serie TV?', {
+      reply_markup: {
+        force_reply: true,
+      }
+    })
+    return;
+  } else if (msg.text === 'Non è questo film') {
+    bot.sendMessage(msg.chat.id, 'Forse ho sbagliato 🤔. Puoi provare a correggere il nome del film o specificarne l\'anno? (scrivimi ora il nome corretto)', {
+      reply_markup: {
+        force_reply: true,
       }
     });
-  } else if (/\/(serie|series)(.+)/i.test(msg.text)) {
-    const name = msg.text.match(/\/series{0,1} (.+)/i)[1]
-    nameToImdb({ name, type: 'series', providers: ['imdbFind', 'metadata'] }, (err, res, inf) => {
-      if (res) {
-        bot.sendMessage(msg.chat.id, `Vuoi richiedere questa serie?\nimdb\\.com/title/${res}`,
-          { parse_mode: 'MarkdownV2', reply_markup: { inline_keyboard: [[{ text: 'Conferma', callback_data: res }]] } })
-      } else {
-        bot.sendMessage(msg.chat.id, template.searchFail);
+  } else if (msg.text === 'Non è questa serie') {
+    bot.sendMessage(msg.chat.id, 'Forse ho sbagliato 🤔. Puoi provare a correggere il nome della serie o specificarne l\'anno? (scrivimi ora il nome corretto)', {
+      reply_markup: {
+        force_reply: true,
       }
     });
+  } else if ((msg.reply_to_message || {}).text) {
+    if (msg.reply_to_message.from.is_bot === false) return;
+    if (/serie/.test(msg.reply_to_message.text)) {
+      const name = msg.text;
+      nameToImdb({ name, type: 'series', providers: ['imdbFind', 'metadata'] }, (err, res, inf) => {
+        if (res) {
+          bot.sendMessage(msg.chat.id, `Vuoi richiedere questa serie?\nimdb\\.com/title/${res}`,
+            {
+              parse_mode: 'MarkdownV2',
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: '✅ Richiedi', callback_data: res }],
+                  [{ text: '❌ Non cerco questo', callback_data: 'retry series' }]]
+              }
+            });
+        } else {
+          bot.sendMessage(msg.chat.id, 'Non mi viene in mente nessuna serie con questo titolo 🤔. Puoi provare a correggere il nome o specificarne l\'anno? (scrivimi ora il nome corretto)', {
+            reply_markup: {
+              force_reply: true,
+            }
+          });
+        }
+      });
+    } else if (/film/.test(msg.reply_to_message.text)) {
+      const name = msg.text;
+      nameToImdb({ name, type: 'movie', providers: ['imdbFind', 'metadata'] }, (err, res, inf) => {
+        if (res) {
+          bot.sendMessage(msg.chat.id, `Vuoi richiedere questo film?\nimdb\\.com/title/${res}`,
+            { parse_mode: 'MarkdownV2', 
+            reply_markup: { 
+              inline_keyboard: [ 
+                [{ text: '✅ Richiedi', callback_data: res }],
+                [{ text: '❌ Non cerco questo', callback_data: 'retry movie' }]]
+            } 
+          });
+        } else {
+          bot.sendMessage(msg.chat.id, 'Non mi viene in mente nessun film con questo titolo 🤔. Puoi provare a correggere il nome o specificarne l\'anno? (scrivimi ora il nome corretto)', {
+            reply_markup: {
+              force_reply: true,
+            }
+          });
+        }
+      });
+    }
+    return;
   } else if (/\/resend (.+)/i.test(msg.text)) {
     const imdb_id = msg.text.match(/\/resend (.+)/i)[1];
     const found = await sheet.getRow({ id: `imdb.com/title/${imdb_id}` });
     const logMsg = await log(`Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${found.users.split('&').length}\nStato: ${found.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova'}`);
     sheet.updateRequest({ id: `imdb.com/title/${imdb_id}` }, { chat_id: logMsg.chat.id, msg_id: logMsg.message_id });
-  } else if (/\/dona/) {
+  } else if (/\/dona/i.test(msg.text)) {
     bot.sendMessage(msg.chat.id, template.donate, { disable_web_page_preview: true, parse_mode: 'MarkdownV2', reply_markup: { inline_keyboard: [[{ text: 'PayPal', url: 'https://example.invalid/donazione' }]] } })
   } else {
-    bot.sendMessage(msg.chat.id, 'Non riconosco questo comando.')
+    bot.sendMessage(msg.chat.id, 'Non riconosco questo comando. Per avviare una nuova richiesta premi qui:\n\n👉🏻 /start')
   }
 }
 
@@ -159,17 +236,8 @@ const closeRequest = async (query, request) => {
     });
   } else if (query.data === 'success') {
     sheet.deleteRequest({ id });
-    // Update the message in the HUB
-    let updated = '';
-    if (/⏸ in attesa|📨 Nuova/gi.test(text)) {
-      updated = text.replace(/⏸ in attesa|📨 nuova/gi, '✅ Completata')
-    } else {
-      updated = `${text}\n\n✅ Completata`
-    }
-    bot.editMessageText(updated, {
-      chat_id: chat.id,
-      message_id: message_id
-    });
+    // Delete the message in the HUB
+    bot.deleteMessage(chat.id, message_id);
   } else if (query.data === 'deny') {
     sheet.deleteRequest({ id });
     // Delete the message in the HUB
