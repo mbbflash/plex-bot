@@ -1,15 +1,7 @@
 module.exports.start = 
-`Preparando la richiesta per Plex\\.
+`Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
 
-Esempio richiesta di *film*:
-\`\`\`
-/film Pirati dei Caraibi
-\`\`\`
-Esempio richiesta di *serie*:
-\`\`\`
-/serie Game of Thrones
-\`\`\`
-Puoi procedere con la tua richiesta\\.`
+Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`
 
 module.exports.searchFail = 
 `Spiacente, non riesco a trovare risultati con questo titolo\.`
@@ -19,7 +11,7 @@ module.exports.creation =
 
 module.exports.stall = (id) =>
 `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
-[La tua richiesta](${id.replace('.', '\\.')}) è ancora in coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
+[La tua richiesta](${id.replace('.', '\\.')}) è stata messa in pausa. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
 
 Per garantire la miglior qualità possibile dei contenuti, *i film e le serie sono solitamente disponibili quando escono le versioni DVD\\/Blu\\-ray \\(italiane\\)*\\.
 
@@ -38,6 +30,8 @@ module.exports.success = (id) =>
 `La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
 
 Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
+
+Vuoi richiedere altri contenuti?\nUsa il comando /start nel menù in basso a sinistra nella chat\\!
 
 ▶ _Buona Visione_`
 
