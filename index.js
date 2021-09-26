@@ -60,7 +60,11 @@ const handleCallbackQuery = async query => {
       closeRequest(query, r);
       return;
     };
-    bot.deleteMessage(query.message.chat.id, query.message.message_id)
+
+    try { // to delete the message in chat
+      bot.deleteMessage(query.message.chat.id, query.message.message_id)
+    } catch {};
+
     if (query.data === 'retry series') {
       bot.sendMessage(query.message.chat.id, 'Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome della serie o specificarne l\'anno? (scrivimi ora il nome corretto)', {
         reply_markup: {
@@ -223,25 +227,36 @@ const closeRequest = async (query, request) => {
   const { text, chat, message_id } = query.message;
   const id = text.match(/imdb\.com\/title\/.+/i)[0];
   const row = await sheet.getRow({ id });
+  if (!row) return;
   const chatids = row.users.split('&').map(d => +d)
   if (query.data === 'stall') {
     // Update the message in the HUB
     const updated = text.replace(/📨 nuova/gi, '⏸ In attesa')
     if (/⏸ in attesa|✅ completata/gi.test(text)) return;
-    sheet.updateRequest({ id }, { status: 'attesa' })
     bot.editMessageText(updated, {
       chat_id: chat.id,
       message_id: message_id,
       reply_markup: template.keyBoard.log.reply_markup,
     });
+    sheet.updateRequest({ id }, { status: 'attesa' })
   } else if (query.data === 'success') {
-    sheet.deleteRequest({ id });
+    const updated = text.replace(/📨 nuova|⏸ in attesa/gi, '✅ completata')
+    if (/✅ completata/gi.test(text)) return;
     // Delete the message in the HUB
-    bot.deleteMessage(chat.id, message_id);
+    bot.editMessageText(updated, {
+      chat_id: chat.id,
+      message_id: message_id,
+    });
+    sheet.deleteRequest({ id });
   } else if (query.data === 'deny') {
-    sheet.deleteRequest({ id });
+    const updated = text.replace(/📨 nuova|⏸ in attesa/gi, '❌ declinata')
+    if (/❌ declinata/gi.test(text)) return;
     // Delete the message in the HUB
-    bot.deleteMessage(chat.id, message_id);
+    bot.editMessageText(updated, {
+      chat_id: chat.id,
+      message_id: message_id,
+    });
+    sheet.deleteRequest({ id });
   }
   // Send a message to the requesting users
   let requestStatusUpdate = '';
