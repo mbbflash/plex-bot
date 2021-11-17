@@ -11,7 +11,7 @@ module.exports.creation =
 
 module.exports.stall = (id) =>
 `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
-[La tua richiesta](${id.replace('.', '\\.')}) è stata messa in pausa. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
+[La tua richiesta](${id.replace('.', '\\.')}) è stata messa in pausa\\. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
 
 Per garantire la miglior qualità possibile dei contenuti, *i film e le serie sono solitamente disponibili quando escono le versioni DVD\\/Blu\\-ray \\(italiane\\)*\\.
 
