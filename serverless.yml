@@ -22,7 +22,7 @@ org: ducciobreschi
 
 provider:
   name: aws
-  runtime: nodejs12.x
+  runtime: nodejs20.x
 
 # you can overwrite defaults here
   stage: dev
