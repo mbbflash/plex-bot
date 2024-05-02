@@ -1,6 +1,6 @@
 const config = {
   prod: {
-    token: '613290548:AAER2uu65NiJqYcfDKnnwjDFRn1VAc7Ubco',
+    token: '7060640707:AAFfkWS-U-dQEeIQpa6i6WdS5ILobDzp1j0',
     log_channel: '-1001155355812',
     polling: false,
   },
