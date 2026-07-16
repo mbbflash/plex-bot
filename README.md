@@ -9,9 +9,8 @@ polling and deploys to AWS Lambda and API Gateway through Serverless Framework.
 
 Install the following tools before cloning the repository:
 
-- [Git for Windows](https://git-scm.com/download/win). Git is also required to
-  install the `name-to-imdb` dependency from GitHub.
-- [Node.js 20](https://nodejs.org/en/download) and npm. A Windows-compatible
+- [Git for Windows](https://git-scm.com/download/win).
+- [Node.js 24](https://nodejs.org/en/download) and npm. A Windows-compatible
   version manager such as `fnm` or `nvm-windows` is recommended if you work on
   projects that require different Node.js versions.
 - Windows Terminal or PowerShell.
@@ -26,7 +25,8 @@ node --version
 npm --version
 ```
 
-The tests and AWS Lambda deployment configuration use Node.js 20.
+Development and quality checks use Node.js 24. AWS Lambda uses the `nodejs22.x`
+runtime configured in `serverless.yml`.
 
 ### Clone and install
 
@@ -38,9 +38,9 @@ Copy-Item .env.example .env
 npm test
 ```
 
-`nodemon` and Serverless Framework v3 are local development dependencies, so no
-global npm packages are required. npm scripts automatically use their local
-binaries.
+The TypeScript runner and Serverless Framework v4 are local development
+dependencies, so no global npm packages are required. npm scripts automatically
+use their local binaries.
 
 ### Run locally
 
@@ -48,8 +48,8 @@ binaries.
 npm run start
 ```
 
-This starts `index.js` in development mode with Telegram polling enabled.
-Restart-on-change is handled by nodemon.
+This starts `index.ts` in development mode with Telegram polling enabled.
+Restart-on-change is handled by `tsx`.
 
 To start the Node.js inspector as well:
 
@@ -102,6 +102,8 @@ deploy also needs:
   CloudWatch permissions needed by Serverless Framework.
 - Access to the Serverless Dashboard organization declared in `serverless.yml`,
   or an approved replacement for that configuration.
+- A Serverless Framework account. Run `npx serverless login` once, or provide a
+  `SERVERLESS_ACCESS_KEY` in the deployment environment.
 
 Confirm the intended AWS identity before deploying:
 
@@ -122,31 +124,32 @@ modernized and the target AWS account has been confirmed.
 
 ## Common commands
 
-| Command              | Purpose                                              |
-| -------------------- | ---------------------------------------------------- |
-| `npm run start`      | Run the development bot with automatic restarts      |
-| `npm run debug`      | Run the development bot with the Node.js inspector   |
-| `npm test`           | Run the unit tests once                              |
-| `npm run test:watch` | Run Jest in watch mode                               |
-| `npm run deploy`     | Deploy through the local Serverless Framework v3 CLI |
+| Command              | Purpose                                               |
+| -------------------- | ----------------------------------------------------- |
+| `npm run start`      | Run the development bot with automatic restarts       |
+| `npm run debug`      | Run the development bot with the Node.js inspector    |
+| `npm test`           | Run the unit tests once                               |
+| `npm run test:watch` | Run Jest in watch mode                                |
+| `npm run typecheck`  | Type-check the TypeScript code without emitting files |
+| `npm run deploy`     | Deploy through the local Serverless Framework v4 CLI  |
 
 ## Quality gates
 
-The project uses ESLint, Prettier, Jest, Husky, and lint-staged. Run every gate
+The project uses oxlint, Prettier, Jest, Husky, and lint-staged. Run every gate
 locally with:
 
 ```powershell
 npm run check
 ```
 
-The checks enforce a 300-line ceiling for JavaScript files, function length,
+The checks enforce a 300-line ceiling for TypeScript and JavaScript files, function length,
 cyclomatic complexity, nesting depth, parameter count, statement count, and a
 50 KiB limit for text/source files. Other tracked files are limited to 250 KiB;
-generated `package-lock.json` is exempt. `index.js` has a narrow legacy override
+generated `package-lock.json` is exempt. `index.ts` has a narrow legacy override
 for its existing large handlers—new code should use the stricter default limits.
 
 Husky runs the file-size check and lint-staged before every commit. Staged
-JavaScript is linted, formatted, and tested with Jest's related-test mode. Use
+TypeScript and JavaScript are linted, formatted, and tested with Jest's related-test mode. Use
 these individual commands while developing:
 
 The coverage threshold starts at the repository's existing 3% baseline. Treat it
@@ -156,7 +159,8 @@ changes.
 | Command                 | Purpose                                                |
 | ----------------------- | ------------------------------------------------------ |
 | `npm run lint`          | Check correctness and maintainability rules            |
-| `npm run lint:fix`      | Apply safe automatic ESLint fixes                      |
+| `npm run lint:fix`      | Apply safe automatic oxlint fixes                      |
+| `npm run typecheck`     | Type-check TypeScript without emitting build files     |
 | `npm run format`        | Format supported repository files with Prettier        |
 | `npm run format:check`  | Check formatting without changing files                |
 | `npm test`              | Run all Jest tests once                                |

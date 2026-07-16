@@ -1,6 +1,6 @@
 module.exports = {
-  '*.js': [
-    'eslint --fix --max-warnings 0',
+  '*.{js,ts}': [
+    'oxlint --fix --max-warnings 0',
     'prettier --write',
     'jest --bail --findRelatedTests --runInBand --passWithNoTests',
   ],

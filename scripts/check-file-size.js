@@ -5,7 +5,7 @@ const path = require('path');
 const KIBIBYTE = 1024;
 const TEXT_FILE_LIMIT = 50 * KIBIBYTE;
 const OTHER_FILE_LIMIT = 250 * KIBIBYTE;
-const TEXT_EXTENSIONS = new Set(['.css', '.html', '.js', '.json', '.md', '.yml', '.yaml']);
+const TEXT_EXTENSIONS = new Set(['.css', '.html', '.js', '.json', '.md', '.ts', '.yml', '.yaml']);
 const GENERATED_FILES = new Set(['package-lock.json']);
 
 function gitFiles(args) {

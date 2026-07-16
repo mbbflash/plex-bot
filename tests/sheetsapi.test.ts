@@ -1,20 +1,37 @@
-// Mock google-spreadsheet so the Sheet constructor does no network I/O.
+// Mock google-spreadsheet and google-auth-library so the Sheet
+// constructor does no network I/O and needs no real credentials.
 jest.mock('google-spreadsheet', () => ({
   GoogleSpreadsheet: jest.fn().mockImplementation(() => ({
-    useServiceAccountAuth: jest.fn(),
-    loadInfo: jest.fn().mockResolvedValue(),
+    loadInfo: jest.fn().mockResolvedValue(undefined),
     sheetsById: { 0: {} },
   })),
 }));
 
+jest.mock('google-auth-library', () => ({
+  JWT: jest.fn(),
+}));
+
 // The constructor requires the service-account credentials file.
-jest.mock('../product-dealer-bot-84bd072ff700.json', () => ({}), { virtual: true });
+jest.mock(
+  '../product-dealer-bot-84bd072ff700.json',
+  () => ({ client_email: 'bot@example.iam.gserviceaccount.com', private_key: 'fake-key' }),
+  { virtual: true }
+);
 
-const { Sheet } = require('../modules/sheetsapi');
+import { Sheet } from '../modules/sheetsapi';
+import { RequestRecord } from '../modules/helpers';
 
-const buildSheet = (rows) => {
+// v5 rows expose values through get()/toObject() instead of plain properties.
+const makeRow = (data: Record<string, string>) => ({
+  get: (key: string) => data[key],
+  toObject: () => ({ ...data }),
+});
+
+const buildSheet = (rows: Record<string, string>[]) => {
   const sheet = new Sheet();
-  sheet.loadSheet = jest.fn().mockResolvedValue({ getRows: jest.fn().mockResolvedValue(rows) });
+  sheet.loadSheet = jest.fn().mockResolvedValue({
+    getRows: jest.fn().mockResolvedValue(rows.map(makeRow)),
+  }) as unknown as Sheet['loadSheet'];
   return sheet;
 };
 
@@ -45,7 +62,7 @@ describe('getRow', () => {
       { id: 'x', status: 'completata', users: '1' },
       { id: 'x', status: '', users: '2' },
     ]);
-    const row = await sheet.getRow({ id: 'x' });
+    const row = (await sheet.getRow({ id: 'x' })) as RequestRecord;
     expect(row.status).toBe('');
     expect(row.users).toBe('2');
   });
