@@ -19,5 +19,5 @@
 ## 4. Verifica
 
 - [x] 4.1 Aggiornare/aggiungere test Jest per gli helper (mappatura stati, `isClosed`) e per il filtro di `getRowsByUser`
-- [ ] 4.2 Test manuale in polling: creare richiesta, accodarsi con secondo utente, `/richieste` in ogni stato (nuova, attesa, completata, declinata), nuova richiesta per titolo già completato → nuova riga
+- [x] 4.2 Test manuale in polling: creare richiesta, accodarsi con secondo utente, `/richieste` in ogni stato (nuova, attesa, completata, declinata), nuova richiesta per titolo già completato → nuova riga
 - [x] 4.3 Eseguire lint e suite di test del repo
