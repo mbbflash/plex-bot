@@ -6,3 +6,8 @@ jspm_packages
 .serverless
 
 coverage
+
+# Local environment files
+.env
+.env.*
+!.env.example
