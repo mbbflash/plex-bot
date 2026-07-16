@@ -20,6 +20,8 @@
   "devDependencies": {
     "@types/jest": "^26.0.3",
     "@types/node-telegram-bot-api": "^0.50.0",
-    "jest": "^26.1.0"
+    "jest": "^26.1.0",
+    "nodemon": "^3.1.14",
+    "serverless": "^3.40.0"
   }
 }
