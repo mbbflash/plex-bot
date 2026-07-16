@@ -7,11 +7,7 @@
 process.env.NTBA_FIX_319 = true; // enable promise cancellation
 const TelegramBot = require('node-telegram-bot-api');
 
-const config = require('./config');
-const timeFormat = config.time_format;
-
-const isDev = process.argv.slice(2)[0] === 'dev';
-const { token, log_channel, polling } = isDev ? config.dev : config.prod;
+const { log_channel, polling, timeFormat, token } = require('./runtime-config');
 const bot = new TelegramBot(token, { polling });
 
 const nameToImdb = require('name-to-imdb');
@@ -56,7 +52,7 @@ exports.handler = (event, context, callback) => {
 const handleCallbackQuery = async (query) => {
   bot.answerCallbackQuery(query.id);
   if (query.from.username) {
-    const r = rowBuilder(query);
+    const r = rowBuilder(query, log_channel);
     if (query.message.chat.id === +log_channel) {
       // if the callback is from the log channel
       closeRequest(query);

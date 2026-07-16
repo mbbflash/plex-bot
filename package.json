@@ -21,6 +21,7 @@
   "author": "duckyb",
   "license": "MIT",
   "dependencies": {
+    "dotenv": "17.4.2",
     "google-spreadsheet": "^3.0.11",
     "moment": "^2.26.0",
     "name-to-imdb": "https://github.com/Ivshti/name-to-imdb.git#1d5fa598936d0908e00e4293032fadbae660fe7a",

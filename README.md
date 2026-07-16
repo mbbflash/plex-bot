@@ -26,9 +26,7 @@ node --version
 npm --version
 ```
 
-The tests are currently known to run on Node.js 20. The deployment configuration
-still declares the obsolete `nodejs12.x` AWS Lambda runtime; migrate and validate
-that runtime before attempting a new production deployment.
+The tests and AWS Lambda deployment configuration use Node.js 20.
 
 ### Clone and install
 
@@ -36,7 +34,8 @@ that runtime before attempting a new production deployment.
 git clone <repository-url>
 cd plex-bot
 npm install
-npx jest --runInBand --watch=false
+Copy-Item .env.example .env
+npm test
 ```
 
 `nodemon` and Serverless Framework v3 are local development dependencies, so no
@@ -68,15 +67,30 @@ used by the bot:
 - A Google Cloud service account and JSON key.
 - A Google Spreadsheet shared with the service account.
 
+Each developer must edit their untracked `.env` file and provide their own
+Telegram development values:
+
+```dotenv
+TELEGRAM_DEV_BOT_TOKEN=your-botfather-token
+TELEGRAM_DEV_LOG_CHANNEL_ID=your-log-channel-id
+```
+
+`TELEGRAM_DEV_BOT_TOKEN` is the token issued by BotFather.
+`TELEGRAM_DEV_LOG_CHANNEL_ID` is the numeric ID of the channel or chat used for
+development logs; add the development bot to that destination. Startup fails
+with the missing variable's name if either value is blank or absent.
+
+The real `.env` file and environment-specific variants are ignored by Git. Only
+`.env.example`, which contains no credentials, should be committed.
+
 Do not reuse production credentials on a developer machine. Never send secrets
 through chat or commit bot tokens, AWS keys, service-account keys, or local
 environment files. Provision fresh development credentials through a secure
 channel and revoke them when they are no longer needed.
 
-> **Security warning:** this legacy repository contains tracked credential files
-> and live-looking tokens. Rotate those credentials and move them to environment
-> variables, AWS Systems Manager Parameter Store, or AWS Secrets Manager before
-> onboarding another developer.
+> **Security warning:** production credentials and legacy Google credential files
+> remain tracked. Rotate them and move them to AWS Systems Manager Parameter
+> Store, AWS Secrets Manager, or another secure store before wider onboarding.
 
 ## AWS deployment prerequisites
 

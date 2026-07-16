@@ -10,7 +10,7 @@ it('should build a row', () => {
     message: { date: 1593612465 },
     data: 'tt6751668',
   };
-  expect(rowBuilder(d)).toEqual({
+  expect(rowBuilder(d, '-1000000000001')).toEqual({
     chat_id: '-1000000000001',
     id: 'imdb.com/title/tt6751668',
     madeby: 'utente_prova',
@@ -29,6 +29,6 @@ it('should throw an error', () => {
   }).toThrow(TypeError);
 
   expect(() => {
-    rowBuilder(d);
+    rowBuilder(d, '-1000000000001');
   }).toThrow(TypeError);
 });
