@@ -1,4 +1,4 @@
-const { rowBuilder } = require('../modules/helpers');
+const { rowBuilder, statusLabel, isClosed } = require('../modules/helpers');
 
 /**
  * rowBuilder
@@ -31,4 +31,32 @@ it('should throw an error', () => {
   expect(() => {
     rowBuilder(d, '-1001324355588');
   }).toThrow(TypeError);
+});
+
+/**
+ * statusLabel
+ */
+
+it('maps each status to its label', () => {
+  expect(statusLabel('')).toBe('📨 Nuova');
+  expect(statusLabel(undefined)).toBe('📨 Nuova');
+  expect(statusLabel('attesa')).toBe('⏸ In attesa');
+  expect(statusLabel('completata')).toBe('✅ Completata');
+  expect(statusLabel('declinata')).toBe('❌ Declinata');
+});
+
+it('falls back to the new label for unknown statuses', () => {
+  expect(statusLabel('boh')).toBe('📨 Nuova');
+});
+
+/**
+ * isClosed
+ */
+
+it('treats only completata/declinata as closed', () => {
+  expect(isClosed({ status: 'completata' })).toBe(true);
+  expect(isClosed({ status: 'declinata' })).toBe(true);
+  expect(isClosed({ status: 'attesa' })).toBe(false);
+  expect(isClosed({ status: '' })).toBe(false);
+  expect(isClosed({ status: undefined })).toBe(false);
 });

@@ -43,6 +43,11 @@ Per maggiori informazioni contatta [Matteo](t\\.me/CptCarisma)\\.
 
 ❌`;
 
+module.exports.myRequests = {
+  header: 'Le tue richieste:',
+  empty: 'Non hai ancora nessuna richiesta.\n\nPer crearne una premi qui:\n\n👉🏻 /start',
+};
+
 module.exports.missingName = `Un momento, *non hai ancora impostato il tuo username* su telegram\\!
 
 Prima di inoltrare la tua richiesta devi impostare un username\\.

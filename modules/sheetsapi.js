@@ -3,6 +3,7 @@
  * https://theoephraim.github.io/node-google-spreadsheet/#/
  */
 const { GoogleSpreadsheet } = require('google-spreadsheet');
+const { isClosed } = require('./helpers');
 
 module.exports.Sheet = class Sheet {
   constructor() {
@@ -23,12 +24,25 @@ module.exports.Sheet = class Sheet {
    * already inserted
    */
   async getRow(req) {
-    // find the row and return it.
+    // find the open row for the id and return it.
+    // Closed rows (completata/declinata) are historical and ignored,
+    // so a request for an already-closed title creates a new row.
     return this.loadSheet().then(async (sheet) => {
       const rows = await sheet.getRows();
-      const row = rows.find((r) => r.id === req.id);
+      const row = rows.find((r) => r.id === req.id && !isClosed(r));
       if (row) return row;
       return Promise.resolve(false);
+    });
+  }
+
+  /**
+   * Return every row where the given Telegram id appears
+   * in the `users` column (values joined with `&`).
+   */
+  async getRowsByUser(uid) {
+    return this.loadSheet().then(async (sheet) => {
+      const rows = await sheet.getRows();
+      return rows.filter((r) => r.users.split('&').includes(String(uid)));
     });
   }
 
@@ -63,7 +77,7 @@ module.exports.Sheet = class Sheet {
   async updateRequest({ id }, update) {
     this.loadSheet().then(async (sheet) => {
       const rows = await sheet.getRows();
-      const i = rows.findIndex((r) => r.id === id);
+      const i = rows.findIndex((r) => r.id === id && !isClosed(r));
       if (i >= 0) {
         Object.keys(update).forEach((d) => {
           rows[i][d] = update[d];
