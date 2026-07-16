@@ -4,7 +4,16 @@
   "description": "Make a serverless telegram bot",
   "main": "index.js",
   "scripts": {
-    "test": "jest --watch",
+    "check": "npm run check:size && npm run lint && npm run format:check && npm test",
+    "check:size": "node scripts/check-file-size.js --all",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "prepare": "husky",
+    "test": "jest --runInBand",
+    "test:coverage": "jest --coverage --runInBand",
+    "test:watch": "jest --watch",
     "start": "nodemon index.js dev",
     "debug": "nodemon index.js dev --inspect",
     "deploy": "sls deploy"
@@ -18,10 +27,17 @@
     "node-telegram-bot-api": "^0.50.0"
   },
   "devDependencies": {
-    "@types/jest": "^26.0.3",
+    "@eslint/js": "9.39.3",
+    "@types/jest": "30.0.0",
     "@types/node-telegram-bot-api": "^0.50.0",
-    "jest": "^26.1.0",
+    "eslint": "9.39.3",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.7.0",
+    "husky": "9.1.7",
+    "jest": "30.4.2",
+    "lint-staged": "16.4.0",
     "nodemon": "^3.1.14",
+    "prettier": "3.8.3",
     "serverless": "^3.40.0"
   }
 }
