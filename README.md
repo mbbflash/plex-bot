@@ -108,10 +108,44 @@ modernized and the target AWS account has been confirmed.
 
 ## Common commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run start` | Run the development bot with automatic restarts |
-| `npm run debug` | Run the development bot with the Node.js inspector |
-| `npx jest --runInBand --watch=false` | Run the unit tests once |
-| `npm run test` | Run Jest in watch mode |
-| `npm run deploy` | Deploy through the local Serverless Framework v3 CLI |
+| Command              | Purpose                                              |
+| -------------------- | ---------------------------------------------------- |
+| `npm run start`      | Run the development bot with automatic restarts      |
+| `npm run debug`      | Run the development bot with the Node.js inspector   |
+| `npm test`           | Run the unit tests once                              |
+| `npm run test:watch` | Run Jest in watch mode                               |
+| `npm run deploy`     | Deploy through the local Serverless Framework v3 CLI |
+
+## Quality gates
+
+The project uses ESLint, Prettier, Jest, Husky, and lint-staged. Run every gate
+locally with:
+
+```powershell
+npm run check
+```
+
+The checks enforce a 300-line ceiling for JavaScript files, function length,
+cyclomatic complexity, nesting depth, parameter count, statement count, and a
+50 KiB limit for text/source files. Other tracked files are limited to 250 KiB;
+generated `package-lock.json` is exempt. `index.js` has a narrow legacy override
+for its existing large handlers—new code should use the stricter default limits.
+
+Husky runs the file-size check and lint-staged before every commit. Staged
+JavaScript is linted, formatted, and tested with Jest's related-test mode. Use
+these individual commands while developing:
+
+The coverage threshold starts at the repository's existing 3% baseline. Treat it
+as a ratchet: increase it as legacy code gains tests, and do not lower it for new
+changes.
+
+| Command                 | Purpose                                                |
+| ----------------------- | ------------------------------------------------------ |
+| `npm run lint`          | Check correctness and maintainability rules            |
+| `npm run lint:fix`      | Apply safe automatic ESLint fixes                      |
+| `npm run format`        | Format supported repository files with Prettier        |
+| `npm run format:check`  | Check formatting without changing files                |
+| `npm test`              | Run all Jest tests once                                |
+| `npm run test:watch`    | Run Jest interactively in watch mode                   |
+| `npm run test:coverage` | Generate text and LCOV coverage reports                |
+| `npm run check:size`    | Check all tracked files against repository size limits |

@@ -1,42 +1,39 @@
-module.exports.start = 
-`Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
+module.exports.start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
 
-Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`
+Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`;
 
-module.exports.searchFail = 
-`Spiacente, non riesco a trovare risultati con questo titolo\.`
+module.exports.searchFail = `Spiacente, non riesco a trovare risultati con questo titolo.`;
 
-module.exports.creation = 
-'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.'
+module.exports.creation =
+  'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 
 module.exports.stall = (id) =>
-`Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
+  `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
 [La tua richiesta](${id.replace('.', '\\.')}) è stata messa in pausa\\. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
 
 Per garantire la miglior qualità possibile dei contenuti, *i film e le serie sono solitamente disponibili quando escono le versioni DVD\\/Blu\\-ray \\(italiane\\)*\\.
 
 Per maggiori informazioni contatta [Matteo](example\\.invalid/contatto)\\.
 
-⏸`
+⏸`;
 
-module.exports.donate =
-`Il server Plex di [Matteo](example\\.invalid/contatto) è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
+module.exports.donate = `Il server Plex di [Matteo](example\\.invalid/contatto) è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
 
 Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto con una *donazione di libero importo* tramite PayPal, in totale sicurezza, cliccando il pulsante sottostate 👇🏻
 
-*Grazie\\\!*`
+*Grazie\\!*`;
 
 module.exports.success = (id) =>
-`La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
+  `La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
 
 Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
 
 Vuoi richiedere altri contenuti?\nUsa il comando /start nel menù in basso a sinistra nella chat\\!
 
-▶ _Buona Visione_`
+▶ _Buona Visione_`;
 
 module.exports.deny = (id) =>
-`Siamo spiacenti, la tua [richiesta](${id.replace('.', '\\.')}) è stata rifiutata\\.
+  `Siamo spiacenti, la tua [richiesta](${id.replace('.', '\\.')}) è stata rifiutata\\.
 
 Solitamente la causa rientra tra una di queste possibilità\\:
 • L'elemento richiesto è di scarsissima reperibilità, per cui risulta impossibile aggiungerlo all'archivio\\.
@@ -44,24 +41,25 @@ Solitamente la causa rientra tra una di queste possibilità\\:
 
 Per maggiori informazioni contatta [Matteo](example\\.invalid/contatto)\\.
 
-❌`
+❌`;
 
-module.exports.missingName = 
-`Un momento, *non hai ancora impostato il tuo username* su telegram\\!
+module.exports.missingName = `Un momento, *non hai ancora impostato il tuo username* su telegram\\!
 
 Prima di inoltrare la tua richiesta devi impostare un username\\.
 Puoi farlo quando vuoi dalle impostazioni di telegram, poi torna qui e conferma la richiesta\\.
 
-Per maggiori informazioni: [Cosa sono gli username e come ne ottengo uno?](https://telegram.org/faq/it#d-cosa-sono-gli-username-come-ne-ottengo-uno)`
+Per maggiori informazioni: [Cosa sono gli username e come ne ottengo uno?](https://telegram.org/faq/it#d-cosa-sono-gli-username-come-ne-ottengo-uno)`;
 
 module.exports.keyBoard = {
   log: {
     reply_markup: {
-      inline_keyboard: [[
-        { text: 'AGGIUNTO', callback_data: 'success' },
-        { text: 'IN ATTESA', callback_data: 'stall' },
-        { text: 'DECLINA', callback_data: 'deny' },
-      ]]
-    }
-  }
-}
+      inline_keyboard: [
+        [
+          { text: 'AGGIUNTO', callback_data: 'success' },
+          { text: 'IN ATTESA', callback_data: 'stall' },
+          { text: 'DECLINA', callback_data: 'deny' },
+        ],
+      ],
+    },
+  },
+};

@@ -8,11 +8,11 @@ const rowBuilder = (d) => {
     madeby: `${d.from.username}`,
     users: `${d.from.id}`,
     timestamp: moment.unix(d.message.date).format(time_format),
-    chat_id: log_channel
-  }
-}
+    chat_id: log_channel,
+  };
+};
 
 // Export helper modules
 module.exports = {
   rowBuilder,
-}
+};

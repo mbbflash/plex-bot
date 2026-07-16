@@ -15,8 +15,7 @@ module.exports.Sheet = class Sheet {
   }
 
   loadSheet() {
-    return this.doc.loadInfo()
-      .then(() => this.doc.sheetsById['0']);
+    return this.doc.loadInfo().then(() => this.doc.sheetsById['0']);
   }
 
   /**
@@ -25,63 +24,66 @@ module.exports.Sheet = class Sheet {
    */
   async getRow(req) {
     // find the row and return it.
-    return this.loadSheet().then(async sheet => {
+    return this.loadSheet().then(async (sheet) => {
       const rows = await sheet.getRows();
-      const row = rows.find(r => r.id === req.id);
-      if (row) return row
+      const row = rows.find((r) => r.id === req.id);
+      if (row) return row;
       return Promise.resolve(false);
-    })
+    });
   }
 
   /**
    * Insert the requested item in a new row
    */
   async saveRequest(req) {
-    this.loadSheet().then(async sheet => {
-      sheet.addRow(req)
-    })
+    this.loadSheet().then(async (sheet) => {
+      sheet.addRow(req);
+    });
   }
 
   /**
    * Delete the item from the database
    */
   async deleteRequest(req) {
-    this.loadSheet().then(async sheet => {
+    this.loadSheet().then(async (sheet) => {
       const rows = await sheet.getRows();
-      await rows.find(r => r.id === req.id).del().then((res, err) => {
-        if (res) return true;
-        if (err) return false;
-      })
-    })
+      await rows
+        .find((r) => r.id === req.id)
+        .del()
+        .then((res, err) => {
+          if (res) return true;
+          if (err) return false;
+        });
+    });
   }
 
   /**
    * Update a row
    */
   async updateRequest({ id }, update) {
-    this.loadSheet().then(async sheet => {
+    this.loadSheet().then(async (sheet) => {
       const rows = await sheet.getRows();
-      let i = rows.findIndex(r => r.id == id);
+      const i = rows.findIndex((r) => r.id === id);
       if (i >= 0) {
-        Object.keys(update).forEach(d => {
+        Object.keys(update).forEach((d) => {
           rows[i][d] = update[d];
-        })
+        });
         rows[i].save();
       }
-    })
+    });
   }
 
   /**
    * Add a user to the requesting users list
    */
   async addUser({ id }, uid) {
-    this.loadSheet().then(async sheet => {
+    this.loadSheet().then(async (sheet) => {
       const rows = await sheet.getRows();
-      let i = rows.findIndex(r => r.id === id);
+      const i = rows.findIndex((r) => r.id === id);
       if (i) {
         rows[i].users += `&${uid}`;
         rows[i].save();
       }
-    })
+    });
   }
-}
+};

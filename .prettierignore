@@ -1,0 +1,6 @@
+.serverless/
+coverage/
+node_modules/
+package-lock.json
+credentials.json
+product-dealer-bot-84bd072ff700.json

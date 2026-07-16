@@ -1,0 +1,2 @@
+npm run check:size -- --staged
+npx --no-install lint-staged
