@@ -59,7 +59,7 @@ const formatRequestList = (rows: RequestRecord[]): string => {
     return moment(b.timestamp, time_format).valueOf() - moment(a.timestamp, time_format).valueOf();
   });
   return sorted
-    .map((r) => `${statusLabel(r.status)} ${r.id} — ${moment(r.timestamp, time_format).fromNow()}`)
+    .map((r) => `${statusLabel(r.status)} ${r.id} - ${moment(r.timestamp, time_format).fromNow()}`)
     .join('\n');
 };
 
