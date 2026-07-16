@@ -1,13 +1,15 @@
-module.exports.start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
+import type { InlineKeyboardMarkup } from 'grammy/types';
+
+export const start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
 
 Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`;
 
-module.exports.searchFail = `Spiacente, non riesco a trovare risultati con questo titolo.`;
+export const searchFail = `Spiacente, non riesco a trovare risultati con questo titolo.`;
 
-module.exports.creation =
+export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 
-module.exports.stall = (id) =>
+export const stall = (id: string) =>
   `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
 [La tua richiesta](${id.replace('.', '\\.')}) è stata messa in pausa\\. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
 
@@ -17,13 +19,13 @@ Per maggiori informazioni contatta [Matteo](t\\.me/CptCarisma)\\.
 
 ⏸`;
 
-module.exports.donate = `Il server Plex di [Matteo](t\\.me/cptcarisma) è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
+export const donate = `Il server Plex di [Matteo](t\\.me/cptcarisma) è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
 
 Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto con una *donazione di libero importo* tramite PayPal, in totale sicurezza, cliccando il pulsante sottostate 👇🏻
 
 *Grazie\\!*`;
 
-module.exports.success = (id) =>
+export const success = (id: string) =>
   `La tua [richiesta](${id.replace('.', '\\.')}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
 
 Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
@@ -32,7 +34,7 @@ Vuoi richiedere altri contenuti?\nUsa il comando /start nel menù in basso a sin
 
 ▶ _Buona Visione_`;
 
-module.exports.deny = (id) =>
+export const deny = (id: string) =>
   `Siamo spiacenti, la tua [richiesta](${id.replace('.', '\\.')}) è stata rifiutata\\.
 
 Solitamente la causa rientra tra una di queste possibilità\\:
@@ -43,19 +45,19 @@ Per maggiori informazioni contatta [Matteo](t\\.me/CptCarisma)\\.
 
 ❌`;
 
-module.exports.myRequests = {
+export const myRequests = {
   header: 'Le tue richieste:',
   empty: 'Non hai ancora nessuna richiesta.\n\nPer crearne una premi qui:\n\n👉🏻 /start',
 };
 
-module.exports.missingName = `Un momento, *non hai ancora impostato il tuo username* su telegram\\!
+export const missingName = `Un momento, *non hai ancora impostato il tuo username* su telegram\\!
 
 Prima di inoltrare la tua richiesta devi impostare un username\\.
 Puoi farlo quando vuoi dalle impostazioni di telegram, poi torna qui e conferma la richiesta\\.
 
 Per maggiori informazioni: [Cosa sono gli username e come ne ottengo uno?](https://telegram.org/faq/it#d-cosa-sono-gli-username-come-ne-ottengo-uno)`;
 
-module.exports.keyBoard = {
+export const keyBoard: { log: { reply_markup: InlineKeyboardMarkup } } = {
   log: {
     reply_markup: {
       inline_keyboard: [

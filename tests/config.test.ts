@@ -1,4 +1,4 @@
-const config = require('../config');
+import config from '../config';
 
 describe('development config', () => {
   const originalToken = process.env.TELEGRAM_DEV_BOT_TOKEN;

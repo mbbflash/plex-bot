@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [".serverless/**", "coverage/**", "node_modules/**"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "eslint/max-classes-per-file": ["error", 1],
+    "eslint/max-depth": ["error", 3],
+    "eslint/max-lines": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+    "eslint/max-lines-per-function": [
+      "error",
+      { "max": 80, "skipBlankLines": true, "skipComments": true, "IIFEs": true }
+    ],
+    "eslint/max-nested-callbacks": ["error", 3],
+    "eslint/max-params": ["error", 4],
+    "eslint/curly": ["error", "all"],
+    "eslint/eqeqeq": ["error", "always"],
+    "eslint/no-duplicate-imports": "error",
+    "eslint/no-else-return": "error",
+    "eslint/no-lonely-if": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "eslint/no-useless-return": "error",
+    "eslint/prefer-object-spread": "off",
+    "eslint/no-console": "off"
+  },
+  "overrides": [
+    {
+      "files": ["index.ts"],
+      "rules": {
+        "eslint/max-depth": ["error", 4],
+        "eslint/max-lines-per-function": [
+          "error",
+          { "max": 130, "skipBlankLines": true, "skipComments": true, "IIFEs": true }
+        ],
+        "eslint/max-nested-callbacks": ["error", 4]
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-const { rowBuilder, statusLabel, isClosed } = require('../modules/helpers');
+import { rowBuilder, statusLabel, isClosed } from '../modules/helpers';
 
 /**
  * rowBuilder
@@ -25,6 +25,7 @@ it('should throw an error', () => {
     data: 'tt6751668',
   };
   expect(() => {
+    // @ts-expect-error rowBuilder requires a query argument
     rowBuilder();
   }).toThrow(TypeError);
 
