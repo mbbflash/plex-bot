@@ -12,7 +12,7 @@ const bot = new TelegramBot(token, { polling });
 
 const nameToImdb = require('name-to-imdb');
 
-const { rowBuilder } = require('./modules/helpers');
+const { rowBuilder, statusLabel, formatRequestList } = require('./modules/helpers');
 
 const template = require('./templates');
 
@@ -29,7 +29,10 @@ if (bot.options.polling === true) {
   bot.on('callback_query', (query) => {
     handleCallbackQuery(query);
   });
-  bot.setMyCommands([{ command: 'start', description: 'Crea una nuova richiesta per Plex.' }]);
+  bot.setMyCommands([
+    { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
+    { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
+  ]);
 }
 
 /** Webhook handler. Main entry point of the service */
@@ -115,7 +118,7 @@ const handleCallbackQuery = async (query) => {
         if (existing.msg_id) {
           const total = existing.users.split('&').length + 1;
           bot.editMessageText(
-            `Creatore: @${existing.madeby}\nRichiede: ${existing.id}\nUtenti in attesa: ${total}\nStato: ${existing.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova'}`,
+            `Creatore: @${existing.madeby}\nRichiede: ${existing.id}\nUtenti in attesa: ${total}\nStato: ${statusLabel(existing.status)}`,
             {
               chat_id: existing.chat_id,
               message_id: existing.msg_id,
@@ -138,9 +141,8 @@ const handleCallbackQuery = async (query) => {
   }
 };
 
-const handleMessage = async (message) => {
+const handleMessage = async (msg) => {
   /** Message handling */
-  const msg = message;
   // START
   if (/\/start|\/help/.test(msg.text)) {
     bot.sendMessage(msg.chat.id, template.start, {
@@ -247,12 +249,14 @@ const handleMessage = async (message) => {
     const imdb_id = msg.text.match(/\/resend (.+)/i)[1];
     const found = await sheet.getRow({ id: `imdb.com/title/${imdb_id}` });
     const logMsg = await log(
-      `Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${found.users.split('&').length}\nStato: ${found.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova'}`
+      `Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${found.users.split('&').length}\nStato: ${statusLabel(found.status)}`
     );
     sheet.updateRequest(
       { id: `imdb.com/title/${imdb_id}` },
       { chat_id: logMsg.chat.id, msg_id: logMsg.message_id }
     );
+  } else if (/^\/richieste/i.test(msg.text)) {
+    listRequests(msg);
   } else if (/\/dona/i.test(msg.text)) {
     bot.sendMessage(msg.chat.id, template.donate, {
       disable_web_page_preview: true,
@@ -275,6 +279,16 @@ const log = async (message) => {
   return msg;
 };
 
+const listRequests = async (msg) => {
+  const rows = await sheet.getRowsByUser(msg.from.id);
+  if (!rows.length) {
+    bot.sendMessage(msg.chat.id, template.myRequests.empty);
+    return;
+  }
+  const body = `${template.myRequests.header}\n\n${formatRequestList(rows)}`;
+  bot.sendMessage(msg.chat.id, body, { disable_web_page_preview: true });
+};
+
 const closeRequest = async (query) => {
   const { text, chat, message_id } = query.message;
   const id = text.match(/imdb\.com\/title\/.+/i)[0];
@@ -294,35 +308,27 @@ const closeRequest = async (query) => {
   } else if (query.data === 'success') {
     const updated = text.replace(/📨 nuova|⏸ in attesa/gi, '✅ completata');
     if (/✅ completata/gi.test(text)) return;
-    // Delete the message in the HUB
+    // Update the message in the HUB
     bot.editMessageText(updated, {
       chat_id: chat.id,
       message_id,
     });
-    sheet.deleteRequest({ id });
+    // Soft-delete: keep the row as history with a final status.
+    sheet.updateRequest({ id }, { status: 'completata' });
   } else if (query.data === 'deny') {
     const updated = text.replace(/📨 nuova|⏸ in attesa/gi, '❌ declinata');
     if (/❌ declinata/gi.test(text)) return;
-    // Delete the message in the HUB
+    // Update the message in the HUB
     bot.editMessageText(updated, {
       chat_id: chat.id,
       message_id,
     });
-    sheet.deleteRequest({ id });
+    // Soft-delete: keep the row as history with a final status.
+    sheet.updateRequest({ id }, { status: 'declinata' });
   }
   // Send a message to the requesting users
-  let requestStatusUpdate = '';
-  switch (query.data) {
-    case 'stall':
-      requestStatusUpdate = template.stall(id);
-      break;
-    case 'deny':
-      requestStatusUpdate = template.deny(id);
-      break;
-    default:
-      requestStatusUpdate = template.success(id);
-      break;
-  }
+  const messageBuilders = { stall: template.stall, deny: template.deny };
+  const requestStatusUpdate = (messageBuilders[query.data] || template.success)(id);
   chatids.forEach((user_id) => {
     bot.sendMessage(user_id, requestStatusUpdate, { parse_mode: 'MarkdownV2' });
   });
