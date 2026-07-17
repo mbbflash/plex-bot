@@ -121,14 +121,16 @@ npm run deploy
 ```
 
 Deployment creates or updates cloud resources and can incur AWS charges. Do not
-deploy until the target AWS account has been confirmed.
+use this command for routine releases. Local production deployment is reserved
+for explicitly authorized incident recovery after confirming the AWS account.
 
 ## CI/CD
 
-GitHub Actions runs `npm run check` on every push and pull request. A push to
-`main`, or a manual run from `main`, deploys only after that quality job passes.
-The deployment uses GitHub's OIDC identity to obtain short-lived AWS credentials
-and the protected `production` GitHub environment for production secrets.
+GitHub Actions runs `npm run check` on every push and pull request. Feature pull
+requests target `develop` and do not deploy. Production deploys only after a
+release pull request from `develop` to `main` is merged. The deployment uses
+GitHub's OIDC identity to obtain short-lived AWS credentials and the protected
+`production` GitHub environment for production secrets.
 
 Complete the one-time repository and AWS setup in
 [`docs/ci-cd.md`](docs/ci-cd.md). Keep required reviewers enabled on the
