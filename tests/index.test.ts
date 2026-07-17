@@ -14,7 +14,6 @@ jest.mock('../src/config/runtime', () => ({
     logChannel: '-100123',
     polling: false,
   },
-  timeFormat: 'DD MMMM YYYY @ HH:mm',
 }));
 
 import type { APIGatewayProxyEvent } from 'aws-lambda';

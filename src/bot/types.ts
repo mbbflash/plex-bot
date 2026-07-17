@@ -8,6 +8,5 @@ export interface HandlerDependencies {
   api: TelegramApi;
   store: RequestStore;
   logChannel: string;
-  timeFormat: string;
   plex?: PlexAvailability;
 }
