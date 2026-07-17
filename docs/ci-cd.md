@@ -1,9 +1,10 @@
 # CI/CD setup
 
-The workflow in `.github/workflows/ci-cd.yml` validates every push and pull
-request. Feature pull requests merge into `develop` without deploying. Production
-deploys only after a pull request from `develop` to `main` is merged, then the
-workflow synchronizes the bot's Telegram command menu.
+The workflow in `.github/workflows/ci-cd.yml` validates pushes to `main` and
+`develop`, plus every pull request. Feature pull requests merge into `develop`
+without deploying. Production deploys from the push to `main` created when a
+pull request from `develop` is merged, then the workflow synchronizes the bot's
+Telegram command menu.
 
 ## 1. Prepare production credentials
 
@@ -89,8 +90,10 @@ production.
 
 When `develop` is ready to release, open a pull request with `develop` as the head
 and `main` as the base. The `Release policy` check rejects pull requests to `main`
-from any other branch. Production deploys only from the merged release pull
-request event; pushes to `main` and manual workflow runs do not deploy.
+from any other branch. Production deploys from the push to `main` created by
+merging the release pull request; pull request events and manual workflow runs do
+not deploy. This ensures the deployment ref satisfies the `production`
+environment's `main`-only branch policy.
 
 Create branch protection rulesets for `develop` and `main` when the repository
 plan supports enforcement. Require `Quality checks` for `develop`, and require

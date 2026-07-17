@@ -138,11 +138,12 @@ for explicitly authorized incident recovery after confirming the AWS account.
 
 ## CI/CD
 
-GitHub Actions runs `npm run check` on every push and pull request. Feature pull
-requests target `develop` and do not deploy. Production deploys only after a
-release pull request from `develop` to `main` is merged. The deployment uses
-GitHub's OIDC identity to obtain short-lived AWS credentials and the protected
-`production` GitHub environment for production secrets.
+GitHub Actions runs `npm run check` on pushes to `main` and `develop`, plus every
+pull request. Feature pull requests target `develop` and do not deploy.
+Production deploys from the push to `main` created when a release pull request
+from `develop` is merged. The deployment uses GitHub's OIDC identity to obtain
+short-lived AWS credentials and the protected `production` GitHub environment
+for production secrets.
 
 Complete the one-time repository and AWS setup in
 [`docs/ci-cd.md`](docs/ci-cd.md). Keep required reviewers enabled on the
