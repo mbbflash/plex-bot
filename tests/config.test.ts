@@ -45,19 +45,38 @@ describe('development config', () => {
 
 describe('production config', () => {
   const originalToken = process.env.TELEGRAM_BOT_TOKEN;
+  const originalBotInfo = process.env.TELEGRAM_BOT_INFO_JSON;
   const originalChannelId = process.env.TELEGRAM_LOG_CHANNEL_ID;
+  const botInfo = {
+    id: 1,
+    is_bot: true,
+    first_name: 'Plex Bot',
+    username: 'plex_bot',
+    can_join_groups: true,
+    can_read_all_group_messages: false,
+    supports_inline_queries: false,
+    can_connect_to_business: false,
+    has_main_web_app: false,
+    has_topics_enabled: false,
+    allows_users_to_create_topics: false,
+    can_manage_bots: false,
+    supports_join_request_queries: false,
+  };
 
   afterEach(() => {
     restoreEnvironmentVariable('TELEGRAM_BOT_TOKEN', originalToken);
+    restoreEnvironmentVariable('TELEGRAM_BOT_INFO_JSON', originalBotInfo);
     restoreEnvironmentVariable('TELEGRAM_LOG_CHANNEL_ID', originalChannelId);
   });
 
   it('reads Telegram credentials from the environment', () => {
     process.env.TELEGRAM_BOT_TOKEN = 'production-token';
+    process.env.TELEGRAM_BOT_INFO_JSON = JSON.stringify(botInfo);
     process.env.TELEGRAM_LOG_CHANNEL_ID = '-1009876543210';
 
     expect(config.production()).toEqual({
       token: 'production-token',
+      botInfo,
       logChannel: '-1009876543210',
       polling: false,
     });
@@ -65,9 +84,18 @@ describe('production config', () => {
 
   it('fails fast when production credentials are missing', () => {
     delete process.env.TELEGRAM_BOT_TOKEN;
+    process.env.TELEGRAM_BOT_INFO_JSON = JSON.stringify(botInfo);
     process.env.TELEGRAM_LOG_CHANNEL_ID = '-1009876543210';
 
     expect(() => config.production()).toThrow('Missing TELEGRAM_BOT_TOKEN');
+  });
+
+  it.each(['not-json', '{}'])('rejects invalid Telegram bot info: %s', (botInfoJson) => {
+    process.env.TELEGRAM_BOT_TOKEN = 'production-token';
+    process.env.TELEGRAM_BOT_INFO_JSON = botInfoJson;
+    process.env.TELEGRAM_LOG_CHANNEL_ID = '-1009876543210';
+
+    expect(() => config.production()).toThrow('TELEGRAM_BOT_INFO_JSON must be valid');
   });
 });
 
