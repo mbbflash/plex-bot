@@ -15,8 +15,10 @@ interface BotOptions {
   plex?: PlexAvailability;
 }
 
+/** Costruisce il bot e collega gli adapter esterni ai due handler applicativi. */
 export const createPlexBot = (options: BotOptions): Bot => {
   const bot = new Bot(options.token, { botInfo: options.botInfo });
+  // Lo store può essere sostituito dai test senza inizializzare Google Sheets.
   const dependencies = {
     api: bot.api,
     store: options.store ?? new SheetRequestStore(),
@@ -33,6 +35,7 @@ export const createPlexBot = (options: BotOptions): Bot => {
   return bot;
 };
 
+/** Avvia la modalità locale long-polling dopo aver sincronizzato il menu. */
 export const startPolling = async (bot: Bot): Promise<void> => {
   await registerTelegramCommands(bot);
   await bot.start();
