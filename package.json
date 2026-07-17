@@ -15,6 +15,7 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --coverage --runInBand",
     "test:watch": "jest --watch",
+    "telegram:register-commands": "tsx scripts/register-telegram-commands.ts",
     "start": "tsx watch src/index.ts dev",
     "debug": "tsx watch --inspect src/index.ts dev",
     "deploy": "sls deploy"

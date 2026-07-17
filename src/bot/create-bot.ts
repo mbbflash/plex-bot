@@ -1,6 +1,7 @@
 import { Bot } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import { SheetRequestStore, RequestStore } from '../infrastructure/sheet-request-store';
+import { registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
 
@@ -30,9 +31,6 @@ export const createPlexBot = (options: BotOptions): Bot => {
 };
 
 export const startPolling = async (bot: Bot): Promise<void> => {
-  await bot.api.setMyCommands([
-    { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
-    { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
-  ]);
+  await registerTelegramCommands(bot);
   await bot.start();
 };
