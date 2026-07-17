@@ -1,10 +1,11 @@
 import type { Message } from 'grammy/types';
-import { formatRequestList, statusLabel } from '../../domain/request';
+import { formatRequestList, requesterIds, statusLabel } from '../../domain/request';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
+  /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
   findContent?: FindContent;
 }
 
@@ -21,7 +22,12 @@ const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
   },
 };
 
-const searchContent = async (
+/** Riconosce un comando Telegram anche quando contiene il suffisso @nome_bot. */
+const isCommand = (text: string, command: string): boolean =>
+  new RegExp(`^/${command}(?:@\\w+)?(?:\\s|$)`, 'i').test(text);
+
+/** Cerca il contenuto e presenta all'utente un risultato confermabile. */
+const sendSearchResult = async (
   message: Message,
   type: ContentType,
   dependencies: MessageHandlerDependencies
@@ -65,7 +71,7 @@ const resendToLogChannel = async (
   }
   const logMessage = await dependencies.api.sendMessage(
     dependencies.logChannel,
-    `Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${found.users.split('&').length}\nStato: ${statusLabel(found.status)}`,
+    `Creatore: @${found.madeby}\nRichiede: ${found.id}\nUtenti in attesa: ${requesterIds(found.users).length}\nStato: ${statusLabel(found.status)}`,
     template.keyboards.log
   );
   await dependencies.store.updateRequest(
@@ -74,6 +80,7 @@ const resendToLogChannel = async (
   );
 };
 
+/** Invia la cronologia dell'utente senza esporre dettagli dello storage. */
 const listRequests = async (
   message: Message,
   dependencies: MessageHandlerDependencies
@@ -90,31 +97,54 @@ const listRequests = async (
   });
 };
 
+const showRequestMenu = async (
+  message: Message,
+  dependencies: MessageHandlerDependencies
+): Promise<void> => {
+  await dependencies.api.sendMessage(message.chat.id, template.start, {
+    parse_mode: 'MarkdownV2',
+    reply_markup: {
+      one_time_keyboard: true,
+      resize_keyboard: true,
+      keyboard: [[{ text: 'Film' }, { text: 'Serie TV' }]],
+    },
+  });
+};
+
+const askForTitle = async (
+  message: Message,
+  dependencies: MessageHandlerDependencies
+): Promise<void> => {
+  const prompt = message.text === 'Film' ? 'del film' : 'della serie TV';
+  await dependencies.api.sendMessage(message.chat.id, `Ok, qual è il titolo ${prompt}?`, {
+    reply_markup: { force_reply: true },
+  });
+};
+
+/** Deduce il tipo dalla domanda originale del bot, non dal testo libero dell'utente. */
+const contentTypeFromReply = (message: Message): ContentType | undefined => {
+  const prompt = message.reply_to_message?.text;
+  if (!prompt || message.reply_to_message?.from?.is_bot === false) {
+    return undefined;
+  }
+  if (/serie/i.test(prompt)) {
+    return 'series';
+  }
+  return /film/i.test(prompt) ? 'movie' : undefined;
+};
+
+/** Compone l'handler mantenendo iniettate tutte le dipendenze esterne. */
 export const createMessageHandler = (dependencies: MessageHandlerDependencies) => {
   const { api } = dependencies;
 
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
-    if (/\/start|\/help/.test(text)) {
-      await api.sendMessage(message.chat.id, template.start, {
-        parse_mode: 'MarkdownV2',
-        reply_markup: {
-          one_time_keyboard: true,
-          resize_keyboard: true,
-          keyboard: [[{ text: 'Film' }, { text: 'Serie TV' }]],
-        },
-      });
+    if (isCommand(text, 'start') || isCommand(text, 'help')) {
+      await showRequestMenu(message, dependencies);
       return;
     }
     if (text === 'Film' || text === 'Serie TV') {
-      const subject = text === 'Film' ? 'film' : 'serie TV';
-      await api.sendMessage(
-        message.chat.id,
-        `Ok, qual è il titolo ${subject === 'film' ? 'del' : 'della'} ${subject}?`,
-        {
-          reply_markup: { force_reply: true },
-        }
-      );
+      await askForTitle(message, dependencies);
       return;
     }
     if (text === 'Non è questo film' || text === 'Non è questa serie') {
@@ -126,26 +156,20 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
       );
       return;
     }
-    if (message.reply_to_message?.text) {
-      if (message.reply_to_message.from?.is_bot === false) {
-        return;
-      }
-      if (/serie/.test(message.reply_to_message.text)) {
-        await searchContent(message, 'series', dependencies);
-      } else if (/film/.test(message.reply_to_message.text)) {
-        await searchContent(message, 'movie', dependencies);
-      }
+    const replyContentType = contentTypeFromReply(message);
+    if (replyContentType) {
+      await sendSearchResult(message, replyContentType, dependencies);
       return;
     }
     if (/\/resend (.+)/i.test(text)) {
       await resendToLogChannel(text, dependencies);
       return;
     }
-    if (/^\/richieste/i.test(text)) {
+    if (isCommand(text, 'richieste')) {
       await listRequests(message, dependencies);
       return;
     }
-    if (/\/dona/i.test(text)) {
+    if (isCommand(text, 'dona')) {
       await api.sendMessage(message.chat.id, template.donate, {
         link_preview_options: { is_disabled: true },
         parse_mode: 'MarkdownV2',

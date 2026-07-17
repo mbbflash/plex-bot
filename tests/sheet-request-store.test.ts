@@ -65,8 +65,8 @@ describe('getRow', () => {
     expect(row.users).toBe('2');
   });
 
-  it('returns false when only closed rows exist for an id', async () => {
+  it('returns undefined when only closed rows exist for an id', async () => {
     const sheet = buildSheet([{ id: 'x', status: 'declinata', users: '1' }]);
-    expect(await sheet.getRow({ id: 'x' })).toBe(false);
+    expect(await sheet.getRow({ id: 'x' })).toBeUndefined();
   });
 });
