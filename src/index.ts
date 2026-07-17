@@ -1,4 +1,4 @@
-import type { APIGatewayProxyCallback, APIGatewayProxyEvent, Context } from 'aws-lambda';
+import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import type { Update } from 'grammy/types';
 import moment from 'moment';
 import { createPlexBot, startPolling } from './bot/create-bot';
@@ -16,13 +16,20 @@ if (runtimeEnvironment.polling) {
   void startPolling(bot);
 }
 
-/** AWS Lambda webhook adapter. Telegram work continues after the immediate acknowledgement. */
-export const handler = (
-  event: APIGatewayProxyEvent,
-  _context: Context,
-  callback: APIGatewayProxyCallback
-): void => {
-  callback(null, lambdaOkResponse);
+let botInitialization: ReturnType<typeof bot.init> | undefined;
+
+const initializeBot = async (): Promise<void> => {
+  botInitialization ??= bot.init().catch((error: unknown) => {
+    botInitialization = undefined;
+    throw error;
+  });
+  await botInitialization;
+};
+
+/** AWS Lambda webhook adapter. */
+export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
   const update = JSON.parse(event.body ?? '{}') as Update;
-  void bot.handleUpdate(update);
+  await initializeBot();
+  await bot.handleUpdate(update);
+  return lambdaOkResponse;
 };
