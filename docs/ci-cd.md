@@ -1,8 +1,9 @@
 # CI/CD setup
 
 The workflow in `.github/workflows/ci-cd.yml` validates every push and pull
-request. It deploys `main` to the Serverless `prod` stage only after validation
-succeeds, then synchronizes the bot's Telegram command menu.
+request. Feature pull requests merge into `develop` without deploying. Production
+deploys only after a pull request from `develop` to `main` is merged, then the
+workflow synchronizes the bot's Telegram command menu.
 
 ## 1. Prepare production credentials
 
@@ -75,17 +76,30 @@ Add these environment secrets:
 Paste the complete Google JSON document as the secret value. GitHub supports
 multiline secret values; the workflow passes it directly to Serverless.
 
-## 4. Protect `main`
+## 4. Branch and release model
 
-Create a branch protection ruleset for `main` and require the `Quality checks`
-status check before merging. Also require pull requests if direct production
-deployments from local pushes should be prevented.
+Create feature branches from `develop` and merge them back into `develop` through
+pull requests. These merges are integration checkpoints and never deploy
+production.
+
+When `develop` is ready to release, open a pull request with `develop` as the head
+and `main` as the base. The `Release policy` check rejects pull requests to `main`
+from any other branch. Production deploys only from the merged release pull
+request event; pushes to `main` and manual workflow runs do not deploy.
+
+Create branch protection rulesets for `develop` and `main` when the repository
+plan supports enforcement. Require `Quality checks` for `develop`, and require
+both `Release policy` and `Quality checks` for `main`. Until GitHub enforces these
+rules on this private repository, follow the same process manually and never push
+directly to `main`.
 
 ## 5. Verify the first deployment
 
-Push the workflow on a branch and open a pull request. Confirm that **Quality
-checks** passes. After merging to `main`, approve the `production` deployment if
-reviewers are configured, then verify the **Deploy production** job and the
+Open a feature pull request to `develop` and confirm that **Quality checks**
+passes without a production deployment. Then open a release pull request from
+`develop` to `main` and confirm that **Release policy** and **Quality checks**
+pass. After merging the release pull request, approve the `production` deployment
+if reviewers are configured, then verify the **Deploy production** job and the
 Lambda/API Gateway stack in `eu-central-1`.
 
 If deployment fails before `sls deploy`, check the OIDC role ARN and trust-policy
