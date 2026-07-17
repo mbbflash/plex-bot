@@ -77,7 +77,9 @@ export class SheetRequestStore implements RequestStore {
 
   async addUser({ id }: Pick<RequestRecord, 'id'>, userId: number | string): Promise<void> {
     const rows = await this.loadRows();
-    const row = rows.find((candidate) => candidate.get('id') === id);
+    const row = rows.find(
+      (candidate) => candidate.get('id') === id && !isClosed({ status: candidate.get('status') })
+    );
     if (row) {
       row.set('users', `${row.get('users')}&${userId}`);
       await row.save();

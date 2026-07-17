@@ -4,6 +4,7 @@ import { SheetRequestStore, RequestStore } from '../infrastructure/sheet-request
 import { registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
+import type { PlexAvailability } from '../domain/plex-availability';
 
 interface BotOptions {
   token: string;
@@ -11,6 +12,7 @@ interface BotOptions {
   logChannel: string;
   timeFormat: string;
   store?: RequestStore;
+  plex?: PlexAvailability;
 }
 
 export const createPlexBot = (options: BotOptions): Bot => {
@@ -20,6 +22,7 @@ export const createPlexBot = (options: BotOptions): Bot => {
     store: options.store ?? new SheetRequestStore(),
     logChannel: options.logChannel,
     timeFormat: options.timeFormat,
+    plex: options.plex,
   };
 
   const handleMessage = createMessageHandler(dependencies);
