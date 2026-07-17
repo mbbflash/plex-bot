@@ -2,7 +2,7 @@
 
 The workflow in `.github/workflows/ci-cd.yml` validates every push and pull
 request. It deploys `main` to the Serverless `prod` stage only after validation
-succeeds.
+succeeds, then synchronizes the bot's Telegram command menu.
 
 ## 1. Prepare production credentials
 
