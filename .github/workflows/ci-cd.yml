@@ -13,6 +13,8 @@ jobs:
     name: Quality checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      TZ: Europe/Rome
 
     steps:
       - name: Check out repository
