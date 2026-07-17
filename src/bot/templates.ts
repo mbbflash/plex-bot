@@ -13,6 +13,16 @@ export const creation =
 /** Nei link MarkdownV2 ogni punto deve essere preceduto da una barra inversa. */
 const escapedRequestLink = (id: string): string => id.replaceAll('.', '\\.');
 
+export const searchProgress = '🔎 Cerco il titolo e controllo se è già disponibile su Plex…';
+
+export const submitProgress = '⏳ Sto inoltrando la richiesta…';
+
+export const plexUnknown =
+  '⚠️ In questo momento non riesco a verificare se il contenuto è già disponibile su Plex. Puoi comunque inoltrare la richiesta: non verrà bloccata.';
+
+export const plexUnverifiedSuffix =
+  '\n\nNon ho potuto verificare la disponibilità su Plex, ma la richiesta verrà gestita normalmente.';
+
 // Messaggi inviati quando un amministratore cambia lo stato di una richiesta.
 export const stall = (id: string) =>
   `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
