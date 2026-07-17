@@ -2,8 +2,9 @@ name: CI/CD
 
 on:
   push:
+    branches: [main, develop]
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +15,6 @@ jobs:
     name: Release policy
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.action != 'closed' &&
       github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -55,11 +55,8 @@ jobs:
   deploy:
     name: Deploy production
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.action == 'closed' &&
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.ref == 'develop'
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
