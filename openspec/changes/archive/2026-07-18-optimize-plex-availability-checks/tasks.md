@@ -22,18 +22,18 @@
 
 ## 4. Feedback Telegram nella ricerca
 
-- [x] 4.1 Inviare il messaggio di avanzamento prima del lookup IMDb e conservarne il `message_id`
-- [x] 4.2 Modificare il messaggio di avanzamento con dettagli `present`, conferma `absent`, avviso più conferma `unknown` oppure prompt di correzione quando IMDb non risolve il titolo
-- [x] 4.3 Implementare il fallback a `sendMessage` quando `editMessageText` fallisce senza ripetere lookup o controllo Plex
-- [x] 4.4 Aggiungere test del message handler per ordine delle chiamate, tastiere, testi utente, modifica riuscita e fallback Telegram
+- [x] 4.1 Inviare il messaggio di avanzamento prima del lookup IMDb e conservarlo come elemento persistente dello storico
+- [x] 4.2 Inviare come nuovo messaggio i dettagli `present`, la conferma `absent`, l'avviso più conferma `unknown` oppure il prompt di correzione quando IMDb non risolve il titolo
+- [x] 4.3 Evitare cancellazione e sostituzione dei messaggi intermedi, mantenendo separati avanzamento e risultato senza ripetere lookup o controllo Plex
+- [x] 4.4 Aggiungere test del message handler per ordine delle chiamate, tastiere, testi utente e persistenza dei messaggi di avanzamento
 
 ## 5. Conferma e fail-open esplicito
 
 - [x] 5.1 Sostituire il refresh completo forzato del callback con il riuso dell'esito recente o un nuovo controllo normale quando la cache non è disponibile
-- [x] 5.2 Rispondere subito al callback e trasformare la conferma in uno stato di avanzamento prima di controllo Plex e accesso allo Sheet
+- [x] 5.2 Rispondere subito al callback, disattivare la tastiera della conferma conservandone il testo e inviare un nuovo stato di avanzamento prima di controllo Plex e accesso allo Sheet
 - [x] 5.3 Integrare nei messaggi finali di creazione e accodamento l'avviso non tecnico quando l'esito Plex è `unknown`
 - [x] 5.4 Garantire che `present` continui a impedire ogni lettura o scrittura dello Sheet e che `unknown` continui fail-open senza un secondo timeout durante il cooldown
-- [x] 5.5 Aggiungere test callback per esito recente, nuovo container simulato, cooldown, contenuto presente, creazione, accodamento e fallimento della modifica Telegram
+- [x] 5.5 Aggiungere test callback per esito recente, nuovo container simulato, cooldown, contenuto presente, creazione, accodamento e persistenza dei messaggi intermedi
 
 ## 6. Diagnostica, verifica e rilascio
 
