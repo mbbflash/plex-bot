@@ -11,6 +11,7 @@ module.exports = {
       statements: 55,
     },
   },
+  modulePathIgnorePatterns: ['<rootDir>/.serverless/'],
   testEnvironment: 'node',
   testMatch: ['**/tests/**/*.test.ts'],
   transform: {
