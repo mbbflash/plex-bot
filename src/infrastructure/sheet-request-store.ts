@@ -4,12 +4,13 @@ import {
   GoogleSpreadsheetWorksheet,
 } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
+import environmentConfig from '../config/environment';
 import { isClosed, RequestRecord } from '../domain/request';
-import serviceAccount from '../../product-dealer-bot-84bd072ff700.json';
 
 const SPREADSHEET_ID = 'REMOVED_SPREADSHEET_ID';
 
 const createDocument = (): GoogleSpreadsheet => {
+  const serviceAccount = environmentConfig.googleServiceAccount();
   const auth = new JWT({
     email: serviceAccount.client_email,
     key: serviceAccount.private_key,

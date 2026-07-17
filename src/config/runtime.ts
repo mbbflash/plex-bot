@@ -9,7 +9,7 @@ if (isDevelopment) {
 
 export const runtimeEnvironment = isDevelopment
   ? environmentConfig.development()
-  : environmentConfig.prod;
+  : environmentConfig.production();
 
 export const timeFormat = 'DD MMMM YYYY @ HH:mm';
 
