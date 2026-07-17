@@ -8,7 +8,7 @@ import type { PlexAvailability } from '../src/domain/plex-availability';
 const timeFormat = 'DD MMMM YYYY @ HH:mm';
 
 const buildStore = (): jest.Mocked<RequestStore> => ({
-  getRow: jest.fn().mockResolvedValue(false),
+  getRow: jest.fn().mockResolvedValue(undefined),
   getRowsByUser: jest.fn().mockResolvedValue([]),
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),

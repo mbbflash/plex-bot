@@ -1,18 +1,18 @@
-import { rowBuilder, statusLabel, isClosed } from '../src/domain/request';
+import { buildRequestRecord, isClosed, requesterIds, statusLabel } from '../src/domain/request';
 
 const timeFormat = 'DD MMMM YYYY @ HH:mm';
 
 /**
- * rowBuilder
+ * buildRequestRecord
  */
 
-it('should build a row', () => {
+it('builds a persistence record from a validated Telegram callback', () => {
   const d = {
     from: { id: 321583791, username: 'duckyb' },
     message: { date: 1593612465 },
     data: 'tt6751668',
   };
-  expect(rowBuilder(d, '-1001324355588', timeFormat)).toEqual({
+  expect(buildRequestRecord(d, '-1001324355588', timeFormat)).toEqual({
     chat_id: '-1001324355588',
     id: 'imdb.com/title/tt6751668',
     madeby: 'duckyb',
@@ -21,18 +21,19 @@ it('should build a row', () => {
   });
 });
 
-it('should throw an error', () => {
+it('fails when required Telegram callback data is absent', () => {
   const d = {
     from: { id: 321583791, username: 'duckyb' },
     data: 'tt6751668',
   };
   expect(() => {
-    // @ts-expect-error rowBuilder requires a query argument
-    rowBuilder();
+    // @ts-expect-error buildRequestRecord requires a validated callback argument
+    buildRequestRecord();
   }).toThrow(TypeError);
 
   expect(() => {
-    rowBuilder(d, '-1001324355588', timeFormat);
+    // @ts-expect-error the validated source must include the message timestamp
+    buildRequestRecord(d, '-1001324355588', timeFormat);
   }).toThrow(TypeError);
 });
 
@@ -62,4 +63,9 @@ it('treats only completata/declinata as closed', () => {
   expect(isClosed({ status: 'attesa' })).toBe(false);
   expect(isClosed({ status: '' })).toBe(false);
   expect(isClosed({ status: undefined })).toBe(false);
+});
+
+it('parses requester ids from the legacy ampersand-separated column', () => {
+  expect(requesterIds('7&8&9')).toEqual(['7', '8', '9']);
+  expect(requesterIds('')).toEqual([]);
 });

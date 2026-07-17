@@ -7,6 +7,7 @@ import { CachedPlexAvailability } from './infrastructure/plex-availability';
 
 moment.locale('it_IT');
 
+// Il bot viene creato una volta per container Lambda e riutilizzato nelle invocazioni successive.
 const bot = createPlexBot({
   token: runtimeEnvironment.token,
   botInfo: runtimeEnvironment.botInfo,
@@ -16,10 +17,11 @@ const bot = createPlexBot({
 });
 
 if (runtimeEnvironment.polling) {
+  // Non blocchiamo il caricamento del modulo mentre grammY avvia il polling locale.
   void startPolling(bot);
 }
 
-/** AWS Lambda webhook adapter. */
+/** Adatta il body di API Gateway al formato Update atteso da grammY. */
 export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
   const update = JSON.parse(event.body ?? '{}') as Update;
   await bot.handleUpdate(update);
