@@ -25,7 +25,7 @@ node --version
 npm --version
 ```
 
-Development and quality checks use Node.js 24. AWS Lambda uses the `nodejs22.x`
+Development and quality checks use Node.js 24. AWS Lambda uses the `nodejs24.x`
 runtime configured in `serverless.yml`.
 
 ### Clone and install
