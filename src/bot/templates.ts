@@ -9,6 +9,16 @@ export const searchFail = `Spiacente, non riesco a trovare risultati con questo 
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 
+export const searchProgress = '🔎 Cerco il titolo e controllo se è già disponibile su Plex…';
+
+export const submitProgress = '⏳ Sto inoltrando la richiesta…';
+
+export const plexUnknown =
+  '⚠️ In questo momento non riesco a verificare se il contenuto è già disponibile su Plex. Puoi comunque inoltrare la richiesta: non verrà bloccata.';
+
+export const plexUnverifiedSuffix =
+  '\n\nNon ho potuto verificare la disponibilità su Plex, ma la richiesta verrà gestita normalmente.';
+
 export const stall = (id: string) =>
   `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
 [La tua richiesta](${id.replace('.', '\\.')}) è stata messa in pausa\\. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
