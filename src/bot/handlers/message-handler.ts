@@ -23,13 +23,24 @@ const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
   },
 };
 
+const confirmationOptions = (type: ContentType, imdbId: string) => ({
+  reply_markup: {
+    inline_keyboard: [
+      [{ text: '✅ Richiedi', callback_data: `${type}:${imdbId}` }],
+      [{ text: '❌ Non cerco questo', callback_data: `retry ${type}` }],
+    ],
+  },
+});
+
 const searchContent = async (
   message: Message,
   type: ContentType,
   dependencies: MessageHandlerDependencies
 ): Promise<void> => {
+  await dependencies.api.sendMessage(message.chat.id, template.searchProgress);
   const lookup = dependencies.findContent ?? findContent;
-  const result = await lookup(message.text ?? '', type);
+  const title = message.text ?? '';
+  const result = await lookup(title, type);
   const prompt = retryPrompts[type];
   if (!result) {
     await dependencies.api.sendMessage(message.chat.id, prompt.retry, {
@@ -37,23 +48,18 @@ const searchContent = async (
     });
     return;
   }
-  const availability = await (dependencies.plex ?? disabledPlexAvailability).find(result, type);
+  const availability = await (dependencies.plex ?? disabledPlexAvailability).find(result, type, {
+    title,
+  });
   if (availability.status === 'present') {
     await dependencies.api.sendMessage(message.chat.id, formatAvailability(availability));
     return;
   }
+  const warning = availability.status === 'unknown' ? `${template.plexUnknown}\n\n` : '';
   await dependencies.api.sendMessage(
     message.chat.id,
-    `${prompt.confirm}\nimdb\\.com/title/${result}`,
-    {
-      parse_mode: 'MarkdownV2',
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '✅ Richiedi', callback_data: `${type}:${result}` }],
-          [{ text: '❌ Non cerco questo', callback_data: `retry ${type}` }],
-        ],
-      },
-    }
+    `${warning}${prompt.confirm}\nimdb.com/title/${result}`,
+    confirmationOptions(type, result)
   );
 };
 

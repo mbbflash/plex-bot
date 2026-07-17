@@ -11,6 +11,11 @@ const retrySubjects: Record<string, string> = {
   'retry movie': 'del film',
 };
 
+interface SubmissionContext {
+  chatId: number;
+  unverified: boolean;
+}
+
 export class CallbackQueryHandler {
   constructor(private readonly dependencies: HandlerDependencies) {}
 
@@ -30,9 +35,9 @@ export class CallbackQueryHandler {
       return;
     }
 
-    await this.deleteCallbackMessage(message.chat.id, message.message_id);
     const retrySubject = retrySubjects[query.data ?? ''];
     if (retrySubject) {
+      await this.clearCallbackKeyboard(message.chat.id, message.message_id);
       await api.sendMessage(
         message.chat.id,
         `Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome ${retrySubject} o specificarne l'anno? (scrivimi ora il nome corretto)`,
@@ -45,22 +50,30 @@ export class CallbackQueryHandler {
     if (!requestData) {
       return;
     }
+    await this.clearCallbackKeyboard(message.chat.id, message.message_id);
+    await api.sendMessage(message.chat.id, template.submitProgress);
     const availability = await (this.dependencies.plex ?? disabledPlexAvailability).find(
       requestData.imdbId,
-      requestData.type,
-      { forceRefresh: true }
+      requestData.type
     );
     if (availability.status === 'present') {
       await api.sendMessage(message.chat.id, formatAvailability(availability));
       return;
     }
+    const unverified = availability.status === 'unknown';
     const request = rowBuilder({ ...query, data: requestData.imdbId }, logChannel, timeFormat);
     const existing = await store.getRow(request);
     if (existing) {
-      await this.joinExistingRequest(query, existing, message.chat.id);
+      await this.joinExistingRequest(query, existing, {
+        chatId: message.chat.id,
+        unverified,
+      });
       return;
     }
-    await this.createRequest(query, request, message.chat.id);
+    await this.createRequest(query, request, {
+      chatId: message.chat.id,
+      unverified,
+    });
   }
 
   private requestData(query: CallbackQuery): { imdbId: string; type: PlexContentType } | undefined {
@@ -76,22 +89,25 @@ export class CallbackQueryHandler {
     return { imdbId: legacy, type: /serie/i.test(text) ? 'series' : 'movie' };
   }
 
-  private async deleteCallbackMessage(chatId: number, messageId: number): Promise<void> {
+  private async clearCallbackKeyboard(chatId: number, messageId: number): Promise<void> {
     try {
-      await this.dependencies.api.deleteMessage(chatId, messageId);
+      await this.dependencies.api.editMessageReplyMarkup(chatId, messageId, {
+        reply_markup: { inline_keyboard: [] },
+      });
     } catch {
-      // The Telegram message may already have been deleted.
+      // Keep the message as history even if Telegram cannot clear its keyboard.
     }
   }
 
   private async createRequest(
     query: CallbackQuery,
     request: RequestRecord,
-    chatId: number
+    context: SubmissionContext
   ): Promise<void> {
     const { api, logChannel, store } = this.dependencies;
+    const { chatId, unverified } = context;
     await store.saveRequest(request);
-    await api.sendMessage(chatId, template.creation);
+    await api.sendMessage(chatId, this.withPlexWarning(template.creation, unverified));
     const logMessage = await api.sendMessage(
       logChannel,
       `Creatore: @${query.from.username}\nRichiede: ${request.id}\nUtenti in attesa: 1\nStato: 📨 Nuova`,
@@ -106,21 +122,28 @@ export class CallbackQueryHandler {
   private async joinExistingRequest(
     query: CallbackQuery,
     existing: RequestRecord,
-    chatId: number
+    context: SubmissionContext
   ): Promise<void> {
     const { api, store, timeFormat } = this.dependencies;
+    const { chatId, unverified } = context;
     const users = existing.users.split('&');
     const userId = query.from.id;
     const requestedAgo = moment(existing.timestamp, timeFormat).fromNow();
     if (users.includes(String(userId))) {
       await api.sendMessage(
         chatId,
-        `Questo contenuto è già stato richiesto ${requestedAgo}.\nFai già parte della lista di utenti che verranno avvisati quando verrà aggiunto su Plex.`
+        this.withPlexWarning(
+          `Questo contenuto è già stato richiesto ${requestedAgo}.\nFai già parte della lista di utenti che verranno avvisati quando verrà aggiunto su Plex.`,
+          unverified
+        )
       );
       return;
     }
     await store.addUser(existing, userId);
-    await this.notifyJoinedUser(chatId, existing.status, requestedAgo);
+    await api.sendMessage(
+      chatId,
+      this.withPlexWarning(this.joinedUserMessage(existing.status, requestedAgo), unverified)
+    );
     if (existing.msg_id && existing.chat_id) {
       await api.editMessageText(
         existing.chat_id,
@@ -131,16 +154,14 @@ export class CallbackQueryHandler {
     }
   }
 
-  private async notifyJoinedUser(
-    chatId: number,
-    status: RequestStatus | undefined,
-    requestedAgo: string
-  ): Promise<void> {
-    const message =
-      status === 'attesa'
-        ? `Qualcuno ha già richiesto questo contenuto ${requestedAgo}.\nPurtroppo per adesso non è possibile trovare questo contenuto in rete.\n\nTi notificherò quando sarà disponibile ma potrebbe passare un po' di tempo.`
-        : `Qualcuno ha già richiesto questo contenuto ${requestedAgo}.\nAvviserò anche te quando sarà disponibile su Plex. 👍🏻`;
-    await this.dependencies.api.sendMessage(chatId, message);
+  private joinedUserMessage(status: RequestStatus | undefined, requestedAgo: string): string {
+    return status === 'attesa'
+      ? `Qualcuno ha già richiesto questo contenuto ${requestedAgo}.\nPurtroppo per adesso non è possibile trovare questo contenuto in rete.\n\nTi notificherò quando sarà disponibile ma potrebbe passare un po' di tempo.`
+      : `Qualcuno ha già richiesto questo contenuto ${requestedAgo}.\nAvviserò anche te quando sarà disponibile su Plex. 👍🏻`;
+  }
+
+  private withPlexWarning(message: string, unverified: boolean): string {
+    return unverified ? `${message}${template.plexUnverifiedSuffix}` : message;
   }
 
   private async closeRequest(query: CallbackQuery): Promise<void> {

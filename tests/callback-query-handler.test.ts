@@ -18,7 +18,7 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
 const buildApi = () => {
   const methods = {
     answerCallbackQuery: jest.fn().mockResolvedValue(true),
-    deleteMessage: jest.fn().mockResolvedValue(true),
+    editMessageReplyMarkup: jest.fn().mockResolvedValue(true),
     editMessageText: jest.fn().mockResolvedValue(true),
     sendMessage: jest.fn().mockResolvedValue({ chat: { id: -100 }, message_id: 99 }),
   };
@@ -102,7 +102,7 @@ describe('callback query handler', () => {
 });
 
 describe('callback query handler Plex availability', () => {
-  it('force refreshes and does not read or write the store when content became present', async () => {
+  it('checks normally and does not read or write the store when content is present', async () => {
     const store = buildStore();
     const plex = plexResult('present');
     const { api, methods } = buildApi();
@@ -114,10 +114,12 @@ describe('callback query handler Plex availability', () => {
       plex,
     });
     await handler(query({ data: 'movie:tt1234567' }));
-    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', { forceRefresh: true });
+    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie');
     expect(store.getRow).not.toHaveBeenCalled();
     expect(store.saveRequest).not.toHaveBeenCalled();
     expect(store.updateRequest).not.toHaveBeenCalled();
+    expect(methods.editMessageReplyMarkup).toHaveBeenCalledWith(10, 10, expect.any(Object));
+    expect(methods.sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('Sto inoltrando'));
     expect(methods.sendMessage).toHaveBeenCalledWith(
       10,
       expect.stringContaining('già disponibile')
@@ -128,7 +130,7 @@ describe('callback query handler Plex availability', () => {
     'continues to RequestStore when Plex is %s',
     async (status) => {
       const store = buildStore();
-      const { api } = buildApi();
+      const { api, methods } = buildApi();
       const handler = createCallbackQueryHandler({
         api,
         store,
@@ -139,8 +141,37 @@ describe('callback query handler Plex availability', () => {
       await handler(query({ data: 'movie:tt1234567' }));
       expect(store.getRow).toHaveBeenCalled();
       expect(store.saveRequest).toHaveBeenCalled();
+      expect(methods.sendMessage).toHaveBeenCalledWith(
+        10,
+        status === 'unknown'
+          ? expect.stringContaining('Non ho potuto verificare')
+          : expect.not.stringContaining('Non ho potuto verificare')
+      );
     }
   );
+});
+
+describe('callback query handler progress and routing', () => {
+  it('keeps the confirmation and progress messages in history', async () => {
+    const store = buildStore();
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store,
+      logChannel: '-100',
+      timeFormat,
+      plex: plexResult('unknown'),
+    });
+
+    await handler(query({ data: 'movie:tt1234567' }));
+
+    expect(methods.editMessageReplyMarkup).toHaveBeenCalledWith(10, 10, expect.any(Object));
+    expect(methods.sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('Sto inoltrando'));
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      10,
+      expect.stringContaining('Non ho potuto verificare')
+    );
+  });
 
   it.each(['retry movie', 'success'])(
     'does not query Plex for excluded callback %s',

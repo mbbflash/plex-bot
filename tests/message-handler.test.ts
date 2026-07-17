@@ -16,7 +16,10 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
 
 const buildApi = () => {
   const sendMessage = jest.fn().mockResolvedValue({ chat: { id: -100 }, message_id: 99 });
-  return { api: { sendMessage } as unknown as TelegramApi, sendMessage };
+  return {
+    api: { sendMessage } as unknown as TelegramApi,
+    sendMessage,
+  };
 };
 
 const buildPlex = (status: 'present' | 'absent' | 'unknown'): jest.Mocked<PlexAvailability> => ({
@@ -89,10 +92,12 @@ describe('message handler', () => {
     );
 
     expect(findContent).toHaveBeenCalledWith('Arrival', 'movie');
-    expect(sendMessage).toHaveBeenCalledWith(
+    expect(sendMessage).toHaveBeenNthCalledWith(1, 10, expect.stringContaining('Cerco il titolo'));
+    expect(sendMessage).toHaveBeenNthCalledWith(
+      2,
       10,
       expect.stringContaining('tt1234567'),
-      expect.objectContaining({ parse_mode: 'MarkdownV2' })
+      expect.objectContaining({ reply_markup: expect.any(Object) })
     );
   });
 });
@@ -115,8 +120,9 @@ describe('message handler Plex availability', () => {
         reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
       } as Partial<Message>)
     );
-    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie');
-    expect(sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('già disponibile'));
+    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', { title: 'Arrival' });
+    expect(sendMessage).toHaveBeenNthCalledWith(1, 10, expect.stringContaining('Cerco il titolo'));
+    expect(sendMessage).toHaveBeenNthCalledWith(2, 10, expect.stringContaining('già disponibile'));
     expect(sendMessage.mock.calls.flat().join(' ')).not.toContain('callback_data');
   });
 
@@ -135,12 +141,49 @@ describe('message handler Plex availability', () => {
         reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
       } as Partial<Message>)
     );
-    expect(sendMessage).toHaveBeenCalledWith(
+    expect(sendMessage).toHaveBeenNthCalledWith(
+      2,
       10,
       expect.stringContaining('tt1234567'),
       expect.objectContaining({
         reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
       })
+    );
+    if (status === 'unknown') {
+      expect(sendMessage).toHaveBeenNthCalledWith(
+        2,
+        10,
+        expect.stringContaining('non riesco a verificare'),
+        expect.any(Object)
+      );
+    }
+  });
+});
+
+describe('message handler progress history', () => {
+  it('keeps the progress message and sends the result as a new message', async () => {
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      timeFormat,
+      findContent: jest.fn().mockResolvedValue('tt1234567'),
+      plex: buildPlex('absent'),
+    });
+
+    await handler(
+      message('Arrival', {
+        reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
+      } as Partial<Message>)
+    );
+
+    expect(sendMessage).toHaveBeenNthCalledWith(1, 10, expect.stringContaining('Cerco il titolo'));
+    expect(sendMessage).toHaveBeenNthCalledWith(
+      2,
+      10,
+      expect.stringContaining('tt1234567'),
+      expect.any(Object)
     );
   });
 });
