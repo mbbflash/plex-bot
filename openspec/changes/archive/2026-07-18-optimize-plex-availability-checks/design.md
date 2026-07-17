@@ -65,18 +65,18 @@ Il callback non usa più `forceRefresh: true` incondizionato. Richiede invece un
 
 Alternativa scartata: inventario completo forzato a ogni click, perché impone latenza e carico sproporzionati rispetto alla breve finestra tra ricerca e conferma.
 
-### 6. Messaggio Telegram di avanzamento modificabile
+### 6. Messaggi Telegram persistenti come storico del percorso
 
-Prima di `findContent`, il message handler invia `🔎 Cerco il titolo e controllo se è già disponibile su Plex…` e conserva il relativo `message_id`. Al termine prova a modificare quel messaggio:
+Prima di `findContent`, il message handler invia `🔎 Cerco il titolo e controllo se è già disponibile su Plex…`. Il messaggio non viene modificato né cancellato. Al termine, l'handler invia un nuovo messaggio con:
 
 - `present`: dettagli Plex;
 - `absent`: conferma e tastiera inline;
 - `unknown`: avviso non tecnico, conferma e tastiera inline;
 - titolo non risolto: prompt di correzione.
 
-Se `editMessageText` fallisce, l'handler invia il risultato con `sendMessage`; l'errore di editing non altera l'esito applicativo.
+Questa sequenza lascia visibili ricerca, decisione e risultato come storico del percorso logico del bot.
 
-Alla pressione di “Richiedi”, il callback viene risposto immediatamente e il messaggio di conferma viene trasformato in uno stato di avanzamento prima delle operazioni residue. Il messaggio finale distingue creazione, accodamento e disponibilità sopraggiunta. Se il controllo usato è `unknown`, il testo finale ricorda che Plex non è stato verificato.
+Alla pressione di “Richiedi”, il callback viene risposto immediatamente, la tastiera inline del messaggio di conferma viene rimossa per impedirne il riuso e il testo originale resta visibile. Il bot invia quindi `⏳ Sto inoltrando la richiesta…` come nuovo messaggio e, al termine, un ulteriore messaggio che distingue creazione, accodamento e disponibilità sopraggiunta. Se il controllo usato è `unknown`, il testo finale ricorda che Plex non è stato verificato.
 
 ### 7. Messaggi generici all'utente, ragioni nei log
 
@@ -91,7 +91,7 @@ Timeout, rete, HTTP, risposta non valida, mismatch server e libreria non valida 
 - **Inventario grande non completato entro cinque secondi** → restituire `unknown`, informare l'utente e consentire comunque la richiesta.
 - **Cache Lambda non condivisa** → trattare cache e cooldown come best-effort; ogni container mantiene comunque il proprio budget massimo.
 - **Contenuto aggiunto nei due minuti tra ricerca e conferma** → accettare la breve staleness; l'amministratore può deduplicare e una futura query IMDb server-side affidabile potrebbe ripristinare un secondo controllo economico.
-- **Modifica Telegram fallita** → inviare un nuovo messaggio finale e non interrompere il flusso.
+- **Rimozione della tastiera Telegram fallita** → mantenere comunque il messaggio nello storico e proseguire con avanzamento e risultato; la risposta al callback limita il feedback duplicato lato client.
 - **Errore di configurazione ripetuto** → cooldown locale più log sicuro; il fail-open preserva la disponibilità del bot.
 
 ## Migration Plan
@@ -99,7 +99,7 @@ Timeout, rete, HTTP, risposta non valida, mismatch server e libreria non valida 
 1. Completare e sincronizzare `add-plex-library-check`, che fornisce il contratto `PlexAvailability`, il client sicuro e il formatter.
 2. Aggiungere test del client con fixture per ricerca per titolo, candidati omonimi, paginazione e whitelist.
 3. Introdurre budget, cancellazione, cooldown ed esiti recenti con clock e fetcher iniettati nei test.
-4. Integrare progress message e testi `unknown` nei due handler mantenendo fallback Telegram.
+4. Integrare messaggi persistenti di avanzamento e testi `unknown` nei due handler, disattivando le tastiere inline già utilizzate senza cancellare il testo.
 5. Eseguire `npm run check`; non eseguire comandi Serverless locali, che la policy corrente riserva al production release workflow autenticato.
 6. Rilasciare feature branch → `develop`, verificare su staging con Plex sano e irraggiungibile, quindi usare il normale processo release `develop` → `main` soltanto dopo approvazione.
 
