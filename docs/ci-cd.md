@@ -1,9 +1,10 @@
 # CI/CD setup
 
-The workflow in `.github/workflows/ci-cd.yml` validates every push and pull
-request. Feature pull requests merge into `develop` without deploying. Production
-deploys from the push to `main` created when a pull request from `develop` is
-merged, then the workflow synchronizes the bot's Telegram command menu.
+The workflow in `.github/workflows/ci-cd.yml` validates pushes to `main` and
+`develop`, plus every pull request. Feature pull requests merge into `develop`
+without deploying. Production deploys from the push to `main` created when a
+pull request from `develop` is merged, then the workflow synchronizes the bot's
+Telegram command menu.
 
 ## 1. Prepare production credentials
 
