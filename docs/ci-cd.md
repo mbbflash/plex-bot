@@ -9,11 +9,13 @@ succeeds.
 Before the first automated deployment, collect these existing production values:
 
 1. Telegram bot token.
-2. Telegram production log channel ID.
-3. Complete Google service-account JSON document.
+2. Telegram bot metadata returned in the `result` field of the Bot API `getMe` method.
+3. Telegram production log channel ID.
+4. Complete Google service-account JSON document.
 
-Store these only in the protected GitHub `production` environment. Rotate them
-if repository access or the GitHub environment is ever broader than intended.
+Store credentials only in the protected GitHub `production` environment. Rotate
+them if repository access or the GitHub environment is ever broader than intended.
+The bot metadata is public configuration and belongs in an environment variable.
 
 ## 2. Create the AWS OIDC role
 
@@ -56,9 +58,10 @@ required reviewers.
 
 Add this environment variable:
 
-| Variable       | Value                               |
-| -------------- | ----------------------------------- |
-| `AWS_ROLE_ARN` | ARN of the AWS OIDC deployment role |
+| Variable                 | Value                                     |
+| ------------------------ | ----------------------------------------- |
+| `AWS_ROLE_ARN`           | ARN of the AWS OIDC deployment role       |
+| `TELEGRAM_BOT_INFO_JSON` | JSON object from the `getMe` result field |
 
 Add these environment secrets:
 
