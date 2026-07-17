@@ -1,14 +1,14 @@
 module.exports = {
   clearMocks: true,
-  collectCoverageFrom: ['index.ts', 'modules/**/*.ts'],
+  collectCoverageFrom: ['src/**/*.ts'],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov'],
   coverageThreshold: {
     global: {
-      branches: 0,
-      functions: 3,
-      lines: 3,
-      statements: 3,
+      branches: 45,
+      functions: 50,
+      lines: 55,
+      statements: 55,
     },
   },
   testEnvironment: 'node',

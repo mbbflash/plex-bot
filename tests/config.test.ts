@@ -1,4 +1,4 @@
-import config from '../config';
+import config from '../src/config/environment';
 
 describe('development config', () => {
   const originalToken = process.env.TELEGRAM_DEV_BOT_TOKEN;
@@ -24,7 +24,7 @@ describe('development config', () => {
 
     expect(config.development()).toEqual({
       token: 'developer-token',
-      log_channel: '-1001234567890',
+      logChannel: '-1001234567890',
       polling: true,
     });
   });

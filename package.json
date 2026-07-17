@@ -2,9 +2,9 @@
   "name": "serverless-bot",
   "version": "2.0.0",
   "description": "Make a serverless telegram bot",
-  "main": "index.ts",
+  "main": "src/index.ts",
   "scripts": {
-    "check": "npm run check:size && npm run typecheck && npm run lint && npm run format:check && npm test",
+    "check": "npm run check:size && npm run typecheck && npm run lint && npm run format:check && npm run test:coverage",
     "check:size": "node scripts/check-file-size.js --all",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
@@ -15,8 +15,8 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --coverage --runInBand",
     "test:watch": "jest --watch",
-    "start": "tsx watch index.ts dev",
-    "debug": "tsx watch --inspect index.ts dev",
+    "start": "tsx watch src/index.ts dev",
+    "debug": "tsx watch --inspect src/index.ts dev",
     "deploy": "sls deploy"
   },
   "author": "duckyb",

@@ -24,18 +24,5 @@
     "eslint/no-useless-return": "error",
     "eslint/prefer-object-spread": "off",
     "eslint/no-console": "off"
-  },
-  "overrides": [
-    {
-      "files": ["index.ts"],
-      "rules": {
-        "eslint/max-depth": ["error", 4],
-        "eslint/max-lines-per-function": [
-          "error",
-          { "max": 130, "skipBlankLines": true, "skipComments": true, "IIFEs": true }
-        ],
-        "eslint/max-nested-callbacks": ["error", 4]
-      }
-    }
-  ]
+  }
 }

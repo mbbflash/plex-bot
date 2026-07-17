@@ -12,13 +12,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": [
-    "index.ts",
-    "config.ts",
-    "runtime-config.ts",
-    "templates.ts",
-    "modules/**/*.ts",
-    "tests/**/*.ts",
-    "types/**/*.d.ts"
-  ]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "types/**/*.d.ts"]
 }

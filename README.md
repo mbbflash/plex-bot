@@ -48,7 +48,7 @@ use their local binaries.
 npm run start
 ```
 
-This starts `index.ts` in development mode with Telegram polling enabled.
+This starts `src/index.ts` in development mode with Telegram polling enabled.
 Restart-on-change is handled by `tsx`.
 
 To start the Node.js inspector as well:
@@ -145,16 +145,31 @@ npm run check
 The checks enforce a 300-line ceiling for TypeScript and JavaScript files, function length,
 cyclomatic complexity, nesting depth, parameter count, statement count, and a
 50 KiB limit for text/source files. Other tracked files are limited to 250 KiB;
-generated `package-lock.json` is exempt. `index.ts` has a narrow legacy override
-for its existing large handlers—new code should use the stricter default limits.
+generated `package-lock.json` is exempt. All source files and handlers use the
+same strict limits.
+
+## Project structure
+
+```text
+src/
+├── bot/             Telegram composition, handlers, and message templates
+├── config/          Environment selection and runtime configuration
+├── domain/          Request state and domain formatting rules
+├── infrastructure/  Google Sheets and IMDb adapters
+└── index.ts         Thin polling and AWS Lambda entry point
+```
+
+Handlers receive Telegram, persistence, and lookup dependencies explicitly. This
+keeps transport concerns out of the domain and allows workflows to be tested
+without starting a bot or connecting to Google Sheets.
 
 Husky runs the file-size check and lint-staged before every commit. Staged
 TypeScript and JavaScript are linted, formatted, and tested with Jest's related-test mode. Use
 these individual commands while developing:
 
-The coverage threshold starts at the repository's existing 3% baseline. Treat it
-as a ratchet: increase it as legacy code gains tests, and do not lower it for new
-changes.
+Coverage is enforced by `npm run check`, with a 55% line/statement floor, 50%
+function floor, and 45% branch floor. Treat these thresholds as a ratchet and do
+not lower them for new changes.
 
 | Command                 | Purpose                                                |
 | ----------------------- | ------------------------------------------------------ |

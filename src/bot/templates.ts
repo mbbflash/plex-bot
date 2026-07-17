@@ -57,7 +57,7 @@ Puoi farlo quando vuoi dalle impostazioni di telegram, poi torna qui e conferma 
 
 Per maggiori informazioni: [Cosa sono gli username e come ne ottengo uno?](https://telegram.org/faq/it#d-cosa-sono-gli-username-come-ne-ottengo-uno)`;
 
-export const keyBoard: { log: { reply_markup: InlineKeyboardMarkup } } = {
+export const keyboards: { log: { reply_markup: InlineKeyboardMarkup } } = {
   log: {
     reply_markup: {
       inline_keyboard: [

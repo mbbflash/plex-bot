@@ -18,8 +18,8 @@ jest.mock(
   { virtual: true }
 );
 
-import { Sheet } from '../modules/sheetsapi';
-import { RequestRecord } from '../modules/helpers';
+import { SheetRequestStore } from '../src/infrastructure/sheet-request-store';
+import { RequestRecord } from '../src/domain/request';
 
 // v5 rows expose values through get()/toObject() instead of plain properties.
 const makeRow = (data: Record<string, string>) => ({
@@ -28,10 +28,10 @@ const makeRow = (data: Record<string, string>) => ({
 });
 
 const buildSheet = (rows: Record<string, string>[]) => {
-  const sheet = new Sheet();
+  const sheet = new SheetRequestStore();
   sheet.loadSheet = jest.fn().mockResolvedValue({
     getRows: jest.fn().mockResolvedValue(rows.map(makeRow)),
-  }) as unknown as Sheet['loadSheet'];
+  }) as unknown as SheetRequestStore['loadSheet'];
   return sheet;
 };
 

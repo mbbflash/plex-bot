@@ -1,6 +1,6 @@
 export interface Environment {
   token: string;
-  log_channel: string;
+  logChannel: string;
   polling: boolean;
 }
 
@@ -12,23 +12,17 @@ const requiredEnvironmentVariable = (name: string): string => {
   return value;
 };
 
-const config = {
+const environmentConfig = {
   prod: {
     token: '7060640707:AAFfkWS-U-dQEeIQpa6i6WdS5ILobDzp1j0',
-    log_channel: '-1001155355812',
+    logChannel: '-1001155355812',
     polling: false,
   } satisfies Environment,
-  time_format: 'DD MMMM YYYY @ HH:mm',
-  ok: {
-    statusCode: 200,
-    headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Credentials': true },
-    body: JSON.stringify({ ok: true }),
-  },
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),
-    log_channel: requiredEnvironmentVariable('TELEGRAM_DEV_LOG_CHANNEL_ID'),
+    logChannel: requiredEnvironmentVariable('TELEGRAM_DEV_LOG_CHANNEL_ID'),
     polling: true,
   }),
 };
 
-export default config;
+export default environmentConfig;
