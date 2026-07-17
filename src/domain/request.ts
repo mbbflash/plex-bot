@@ -1,4 +1,5 @@
-import moment from 'moment';
+import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
+import { it } from 'date-fns/locale';
 
 export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
 
@@ -27,15 +28,11 @@ const statusLabels: Record<RequestStatus, string> = {
 
 const closedStatuses: RequestStatus[] = ['completata', 'declinata'];
 
-export const rowBuilder = (
-  source: RequestSource,
-  logChannel: string,
-  timeFormat: string
-): RequestRecord => ({
+export const rowBuilder = (source: RequestSource, logChannel: string): RequestRecord => ({
   id: `imdb.com/title/${source.data}`,
   madeby: `${source.from.username}`,
   users: `${source.from.id}`,
-  timestamp: moment.unix(source.message!.date).format(timeFormat),
+  timestamp: fromUnixTime(source.message!.date).toISOString(),
   chat_id: logChannel,
 });
 
@@ -45,18 +42,35 @@ export const statusLabel = (status?: string): string =>
 export const isClosed = (row: Pick<RequestRecord, 'status'>): boolean =>
   closedStatuses.includes(row.status ?? '');
 
-export const formatRequestList = (rows: RequestRecord[], timeFormat: string): string => {
+const parseTimestamp = (timestamp: string): Date | undefined => {
+  const parsed = parseISO(timestamp);
+  return isValid(parsed) ? parsed : undefined;
+};
+
+export const formatRequestAge = (timestamp: string): string => {
+  const parsed = parseTimestamp(timestamp);
+  return parsed
+    ? formatDistanceToNow(parsed, { addSuffix: true, locale: it })
+    : 'data non disponibile';
+};
+
+export const formatRequestList = (rows: RequestRecord[]): string => {
   const sorted = rows.toSorted((a, b) => {
     if (isClosed(a) !== isClosed(b)) {
       return isClosed(a) ? 1 : -1;
     }
-    return moment(b.timestamp, timeFormat).valueOf() - moment(a.timestamp, timeFormat).valueOf();
+    const aTimestamp = parseTimestamp(a.timestamp)?.getTime();
+    const bTimestamp = parseTimestamp(b.timestamp)?.getTime();
+    if (aTimestamp === undefined) {
+      return bTimestamp === undefined ? 0 : 1;
+    }
+    if (bTimestamp === undefined) {
+      return -1;
+    }
+    return bTimestamp - aTimestamp;
   });
 
   return sorted
-    .map(
-      (row) =>
-        `${statusLabel(row.status)} ${row.id} - ${moment(row.timestamp, timeFormat).fromNow()}`
-    )
+    .map((row) => `${statusLabel(row.status)} ${row.id} - ${formatRequestAge(row.timestamp)}`)
     .join('\n');
 };
