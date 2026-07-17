@@ -66,6 +66,7 @@ used by the bot:
 - A Telegram development log channel or chat, with the bot added to it.
 - A Google Cloud service account and JSON key.
 - A Google Spreadsheet shared with the service account.
+- Optionally, a dedicated Plex development token and direct server identifiers.
 
 Each developer must edit their untracked `.env` file and provide their own
 development values. Store the Google service-account key as compact JSON on one
@@ -75,6 +76,12 @@ line; do not point the application at a tracked credential file:
 TELEGRAM_DEV_BOT_TOKEN=your-botfather-token
 TELEGRAM_DEV_LOG_CHANNEL_ID=your-log-channel-id
 GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","client_email":"...","private_key":"..."}
+# Optional atomic group (placeholders only):
+PLEX_DEV_BASE_URL=https://plex-development.example.invalid:32400
+PLEX_DEV_TOKEN=your-development-only-token
+PLEX_DEV_SERVER_MACHINE_ID=your-development-machine-id
+PLEX_DEV_MOVIE_LIBRARY_IDS=1,2
+PLEX_DEV_SHOW_LIBRARY_IDS=3,4
 ```
 
 `TELEGRAM_DEV_BOT_TOKEN` is the token issued by BotFather.
@@ -93,6 +100,11 @@ channel and revoke them when they are no longer needed.
 > Production credentials are loaded from environment variables for deployment.
 > Keep the repository private and rotate the Telegram bot token or Google
 > service-account key if repository access is ever broader than intended.
+
+Production additionally requires `PLEX_BASE_URL`, `PLEX_TOKEN`,
+`PLEX_SERVER_MACHINE_ID`, `PLEX_MOVIE_LIBRARY_IDS`, and `PLEX_SHOW_LIBRARY_IDS` in
+the protected GitHub `production` environment. Obtain identifiers through authorized,
+read-only Plex calls and provision every value securely; never commit real values.
 
 ## AWS deployment prerequisites
 

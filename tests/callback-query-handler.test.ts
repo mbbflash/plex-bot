@@ -3,6 +3,7 @@ import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-h
 import type { TelegramApi } from '../src/bot/types';
 import type { RequestRecord } from '../src/domain/request';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
+import type { PlexAvailability } from '../src/domain/plex-availability';
 
 const timeFormat = 'DD MMMM YYYY @ HH:mm';
 
@@ -32,6 +33,19 @@ const query = (extra: Partial<CallbackQuery> = {}): CallbackQuery =>
     message: { message_id: 10, date: 1_700_000_000, chat: { id: 10, type: 'private' } },
     ...extra,
   }) as CallbackQuery;
+
+const plexResult = (status: 'present' | 'absent' | 'unknown'): jest.Mocked<PlexAvailability> => ({
+  find: jest.fn().mockResolvedValue(
+    status === 'present'
+      ? {
+          status,
+          entries: [{ libraryId: '1', libraryTitle: 'Film', details: { kind: 'movie' } }],
+        }
+      : status === 'unknown'
+        ? { status, reason: 'network' }
+        : { status }
+  ),
+});
 
 describe('callback query handler', () => {
   it('creates and links a new request', async () => {
@@ -85,4 +99,76 @@ describe('callback query handler', () => {
       parse_mode: 'MarkdownV2',
     });
   });
+});
+
+describe('callback query handler Plex availability', () => {
+  it('force refreshes and does not read or write the store when content became present', async () => {
+    const store = buildStore();
+    const plex = plexResult('present');
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store,
+      logChannel: '-100',
+      timeFormat,
+      plex,
+    });
+    await handler(query({ data: 'movie:tt1234567' }));
+    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', { forceRefresh: true });
+    expect(store.getRow).not.toHaveBeenCalled();
+    expect(store.saveRequest).not.toHaveBeenCalled();
+    expect(store.updateRequest).not.toHaveBeenCalled();
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      10,
+      expect.stringContaining('già disponibile')
+    );
+  });
+
+  it.each(['absent', 'unknown'] as const)(
+    'continues to RequestStore when Plex is %s',
+    async (status) => {
+      const store = buildStore();
+      const { api } = buildApi();
+      const handler = createCallbackQueryHandler({
+        api,
+        store,
+        logChannel: '-100',
+        timeFormat,
+        plex: plexResult(status),
+      });
+      await handler(query({ data: 'movie:tt1234567' }));
+      expect(store.getRow).toHaveBeenCalled();
+      expect(store.saveRequest).toHaveBeenCalled();
+    }
+  );
+
+  it.each(['retry movie', 'success'])(
+    'does not query Plex for excluded callback %s',
+    async (data) => {
+      const plex = plexResult('present');
+      const store = buildStore();
+      const { api } = buildApi();
+      const handler = createCallbackQueryHandler({
+        api,
+        store,
+        logChannel: '-100',
+        timeFormat,
+        plex,
+      });
+      const extra =
+        data === 'success'
+          ? {
+              data,
+              message: {
+                message_id: 10,
+                date: 1_700_000_000,
+                chat: { id: -100, type: 'supergroup' },
+                text: 'no IMDb link',
+              },
+            }
+          : { data };
+      await handler(query(extra as Partial<CallbackQuery>));
+      expect(plex.find).not.toHaveBeenCalled();
+    }
+  );
 });
