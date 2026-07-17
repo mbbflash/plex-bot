@@ -177,6 +177,10 @@ Handlers receive Telegram, persistence, and lookup dependencies explicitly. This
 keeps transport concerns out of the domain and allows workflows to be tested
 without starting a bot or connecting to Google Sheets.
 
+Public modules and non-obvious decisions are documented next to the code. The
+comments explain responsibilities and external constraints; names and small
+functions carry the straightforward implementation details.
+
 Husky runs the file-size check and lint-staged before every commit. Staged
 TypeScript and JavaScript are linted, formatted, and tested with Jest's related-test mode. Use
 these individual commands while developing:

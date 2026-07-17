@@ -1,5 +1,6 @@
 import type { UserFromGetMe } from 'grammy/types';
 
+/** Configurazione già validata consumata dal resto dell'applicazione. */
 export interface Environment {
   token: string;
   logChannel: string;
@@ -12,6 +13,7 @@ export interface GoogleServiceAccount {
   private_key: string;
 }
 
+/** Legge una variabile obbligatoria e produce subito un errore utile se manca. */
 const requiredEnvironmentVariable = (name: string): string => {
   const value = process.env[name];
   if (!value) {
@@ -20,40 +22,54 @@ const requiredEnvironmentVariable = (name: string): string => {
   return value;
 };
 
-const googleServiceAccount = (): GoogleServiceAccount => {
-  const variableName = 'GOOGLE_SERVICE_ACCOUNT_JSON';
-  const value = requiredEnvironmentVariable(variableName);
+/** Centralizza parsing e messaggi d'errore delle configurazioni JSON. */
+const jsonEnvironmentVariable = <Value>(
+  name: string,
+  isValid: (value: unknown) => value is Value,
+  errorMessage: string
+): Value => {
+  const serializedValue = requiredEnvironmentVariable(name);
 
   try {
-    const credentials = JSON.parse(value) as Partial<GoogleServiceAccount>;
-    if (!credentials.client_email || !credentials.private_key) {
-      throw new Error('missing required fields');
+    const value: unknown = JSON.parse(serializedValue);
+    if (isValid(value)) {
+      return value;
     }
-    return credentials as GoogleServiceAccount;
   } catch {
-    throw new Error(`${variableName} must be valid JSON with client_email and private_key fields.`);
+    // Il dettaglio del parser non aiuta chi configura il bot: mostriamo il formato atteso.
   }
+
+  throw new Error(`${name} ${errorMessage}`);
 };
 
-const telegramBotInfo = (): UserFromGetMe => {
-  const variableName = 'TELEGRAM_BOT_INFO_JSON';
-  const value = requiredEnvironmentVariable(variableName);
-
-  try {
-    const botInfo = JSON.parse(value) as Partial<UserFromGetMe>;
-    if (
-      typeof botInfo.id !== 'number' ||
-      botInfo.is_bot !== true ||
-      typeof botInfo.first_name !== 'string' ||
-      typeof botInfo.username !== 'string'
-    ) {
-      throw new Error('missing required fields');
-    }
-    return botInfo as UserFromGetMe;
-  } catch {
-    throw new Error(`${variableName} must be valid Telegram getMe result JSON.`);
-  }
+const isGoogleServiceAccount = (value: unknown): value is GoogleServiceAccount => {
+  const credentials = value as Partial<GoogleServiceAccount> | null;
+  return Boolean(credentials?.client_email && credentials.private_key);
 };
+
+const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
+  const botInfo = value as Partial<UserFromGetMe> | null;
+  return (
+    typeof botInfo?.id === 'number' &&
+    botInfo.is_bot === true &&
+    typeof botInfo.first_name === 'string' &&
+    typeof botInfo.username === 'string'
+  );
+};
+
+const googleServiceAccount = (): GoogleServiceAccount =>
+  jsonEnvironmentVariable(
+    'GOOGLE_SERVICE_ACCOUNT_JSON',
+    isGoogleServiceAccount,
+    'must be valid JSON with client_email and private_key fields.'
+  );
+
+const telegramBotInfo = (): UserFromGetMe =>
+  jsonEnvironmentVariable(
+    'TELEGRAM_BOT_INFO_JSON',
+    isTelegramBotInfo,
+    'must be valid Telegram getMe result JSON.'
+  );
 
 const environmentConfig = {
   production: (): Environment => ({

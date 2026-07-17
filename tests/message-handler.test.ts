@@ -6,7 +6,7 @@ import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 const timeFormat = 'DD MMMM YYYY @ HH:mm';
 
 const buildStore = (): jest.Mocked<RequestStore> => ({
-  getRow: jest.fn().mockResolvedValue(false),
+  getRow: jest.fn().mockResolvedValue(undefined),
   getRowsByUser: jest.fn().mockResolvedValue([]),
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),
@@ -37,6 +37,24 @@ describe('message handler', () => {
       10,
       expect.stringContaining('Quale tipo di contenuto'),
       expect.objectContaining({ parse_mode: 'MarkdownV2' })
+    );
+  });
+
+  it('recognizes a command addressed explicitly to the bot', async () => {
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      timeFormat,
+    });
+
+    await handler(message('/start@plex_bot'));
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      10,
+      expect.stringContaining('Quale tipo di contenuto'),
+      expect.any(Object)
     );
   });
 

@@ -1,14 +1,37 @@
 import moment from 'moment';
 import type { CallbackQuery } from 'grammy/types';
-import { rowBuilder, statusLabel, RequestRecord, RequestStatus } from '../../domain/request';
+import {
+  buildRequestRecord,
+  requesterIds,
+  statusLabel,
+  RequestRecord,
+  RequestStatus,
+} from '../../domain/request';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
 
+/** Testo grammaticale usato quando l'utente rifiuta il primo risultato IMDb. */
 const retrySubjects: Record<string, string> = {
   'retry series': 'della serie',
   'retry movie': 'del film',
 };
 
+interface StatusTransition {
+  status: RequestStatus;
+  label: string;
+}
+
+/** Unica fonte di verità per le azioni disponibili nel pannello degli amministratori. */
+const statusTransitions: Record<string, StatusTransition> = {
+  stall: { status: 'attesa', label: '⏸ In attesa' },
+  success: { status: 'completata', label: '✅ completata' },
+  deny: { status: 'declinata', label: '❌ declinata' },
+};
+
+const requestIdFromLog = (text: string): string | undefined =>
+  text.match(/imdb\.com\/title\/.+/i)?.[0];
+
+/** Coordina le callback dei pulsanti utente e del pannello amministrativo. */
 export class CallbackQueryHandler {
   constructor(private readonly dependencies: HandlerDependencies) {}
 
@@ -16,30 +39,35 @@ export class CallbackQueryHandler {
     const { api, logChannel, store, timeFormat } = this.dependencies;
     await api.answerCallbackQuery(query.id);
     const message = query.message;
-    if (!message) {
+    const action = query.data;
+    if (!message || !action) {
       return;
     }
     if (!query.from.username) {
       await api.sendMessage(query.from.id, template.missingName, { parse_mode: 'MarkdownV2' });
       return;
     }
-    if (message.chat.id === Number(logChannel)) {
+    if (this.isLogChannel(message.chat.id)) {
       await this.closeRequest(query);
       return;
     }
 
     await this.deleteCallbackMessage(message.chat.id, message.message_id);
-    const retrySubject = retrySubjects[query.data ?? ''];
+    const retrySubject = retrySubjects[action];
     if (retrySubject) {
-      await api.sendMessage(
-        message.chat.id,
-        `Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome ${retrySubject} o specificarne l'anno? (scrivimi ora il nome corretto)`,
-        { reply_markup: { force_reply: true } }
-      );
+      await this.sendRetryPrompt(message.chat.id, retrySubject);
       return;
     }
 
-    const request = rowBuilder(query, logChannel, timeFormat);
+    const request = buildRequestRecord(
+      {
+        data: action,
+        from: { id: query.from.id, username: query.from.username },
+        message: { date: message.date },
+      },
+      logChannel,
+      timeFormat
+    );
     const existing = await store.getRow(request);
     if (existing) {
       await this.joinExistingRequest(query, existing, message.chat.id);
@@ -48,11 +76,24 @@ export class CallbackQueryHandler {
     await this.createRequest(query, request, message.chat.id);
   }
 
+  private isLogChannel(chatId: number): boolean {
+    return chatId === Number(this.dependencies.logChannel);
+  }
+
+  private async sendRetryPrompt(chatId: number, subject: string): Promise<void> {
+    await this.dependencies.api.sendMessage(
+      chatId,
+      `Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome ${subject} o specificarne l'anno? (scrivimi ora il nome corretto)`,
+      { reply_markup: { force_reply: true } }
+    );
+  }
+
+  /** La cancellazione è best effort perché Telegram può aver già rimosso il messaggio. */
   private async deleteCallbackMessage(chatId: number, messageId: number): Promise<void> {
     try {
       await this.dependencies.api.deleteMessage(chatId, messageId);
     } catch {
-      // The Telegram message may already have been deleted.
+      // Nessuna azione necessaria: l'interfaccia utente è già nello stato desiderato.
     }
   }
 
@@ -81,7 +122,7 @@ export class CallbackQueryHandler {
     chatId: number
   ): Promise<void> {
     const { api, store, timeFormat } = this.dependencies;
-    const users = existing.users.split('&');
+    const users = requesterIds(existing.users);
     const userId = query.from.id;
     const requestedAgo = moment(existing.timestamp, timeFormat).fromNow();
     if (users.includes(String(userId))) {
@@ -120,11 +161,11 @@ export class CallbackQueryHandler {
     if (!message || !('text' in message) || !message.text) {
       return;
     }
-    const match = message.text.match(/imdb\.com\/title\/.+/i);
-    if (!match) {
+    const requestId = requestIdFromLog(message.text);
+    if (!requestId) {
       return;
     }
-    const request = await this.dependencies.store.getRow({ id: match[0] });
+    const request = await this.dependencies.store.getRow({ id: requestId });
     if (!request) {
       return;
     }
@@ -139,12 +180,7 @@ export class CallbackQueryHandler {
     request: RequestRecord,
     currentText: string
   ): Promise<boolean> {
-    const transitions: Record<string, { status: RequestStatus; label: string }> = {
-      stall: { status: 'attesa', label: '⏸ In attesa' },
-      success: { status: 'completata', label: '✅ completata' },
-      deny: { status: 'declinata', label: '❌ declinata' },
-    };
-    const transition = transitions[query.data ?? ''];
+    const transition = statusTransitions[query.data ?? ''];
     const message = query.message;
     if (!transition || !message || new RegExp(transition.label, 'i').test(currentText)) {
       return false;
@@ -171,15 +207,14 @@ export class CallbackQueryHandler {
     };
     const message = (messageBuilders[action ?? ''] ?? template.success)(request.id);
     await Promise.all(
-      request.users
-        .split('&')
-        .map((userId) =>
-          this.dependencies.api.sendMessage(Number(userId), message, { parse_mode: 'MarkdownV2' })
-        )
+      requesterIds(request.users).map((userId) =>
+        this.dependencies.api.sendMessage(Number(userId), message, { parse_mode: 'MarkdownV2' })
+      )
     );
   }
 }
 
+/** Espone una funzione semplice, mantenendo incapsulati i metodi di supporto della classe. */
 export const createCallbackQueryHandler = (dependencies: HandlerDependencies) => {
   const handler = new CallbackQueryHandler(dependencies);
   return handler.handle.bind(handler);
