@@ -3,6 +3,8 @@ import type { CallbackQuery } from 'grammy/types';
 import { rowBuilder, statusLabel, RequestRecord, RequestStatus } from '../../domain/request';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
+import { disabledPlexAvailability, PlexContentType } from '../../domain/plex-availability';
+import { formatAvailability } from '../../domain/plex-format';
 
 const retrySubjects: Record<string, string> = {
   'retry series': 'della serie',
@@ -39,13 +41,39 @@ export class CallbackQueryHandler {
       return;
     }
 
-    const request = rowBuilder(query, logChannel, timeFormat);
+    const requestData = this.requestData(query);
+    if (!requestData) {
+      return;
+    }
+    const availability = await (this.dependencies.plex ?? disabledPlexAvailability).find(
+      requestData.imdbId,
+      requestData.type,
+      { forceRefresh: true }
+    );
+    if (availability.status === 'present') {
+      await api.sendMessage(message.chat.id, formatAvailability(availability));
+      return;
+    }
+    const request = rowBuilder({ ...query, data: requestData.imdbId }, logChannel, timeFormat);
     const existing = await store.getRow(request);
     if (existing) {
       await this.joinExistingRequest(query, existing, message.chat.id);
       return;
     }
     await this.createRequest(query, request, message.chat.id);
+  }
+
+  private requestData(query: CallbackQuery): { imdbId: string; type: PlexContentType } | undefined {
+    const match = query.data?.match(/^(movie|series):(tt\d+)$/);
+    if (match) {
+      return { type: match[1] as PlexContentType, imdbId: match[2] };
+    }
+    const legacy = query.data?.match(/^tt\d+$/)?.[0];
+    if (!legacy) {
+      return undefined;
+    }
+    const text = query.message && 'text' in query.message ? (query.message.text ?? '') : '';
+    return { imdbId: legacy, type: /serie/i.test(text) ? 'series' : 'movie' };
   }
 
   private async deleteCallbackMessage(chatId: number, messageId: number): Promise<void> {
@@ -66,7 +94,7 @@ export class CallbackQueryHandler {
     await api.sendMessage(chatId, template.creation);
     const logMessage = await api.sendMessage(
       logChannel,
-      `Creatore: @${query.from.username}\nRichiede: imdb.com/title/${query.data}\nUtenti in attesa: 1\nStato: 📨 Nuova`,
+      `Creatore: @${query.from.username}\nRichiede: ${request.id}\nUtenti in attesa: 1\nStato: 📨 Nuova`,
       template.keyboards.log
     );
     await store.updateRequest(request, {

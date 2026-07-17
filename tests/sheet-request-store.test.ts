@@ -33,6 +33,14 @@ const buildSheet = (rows: Record<string, string>[]) => {
   return sheet;
 };
 
+const mutableRow = (data: Record<string, string>) => ({
+  ...makeRow(data),
+  set: jest.fn((key: string, value: string) => {
+    data[key] = value;
+  }),
+  save: jest.fn().mockResolvedValue(undefined),
+});
+
 describe('getRowsByUser', () => {
   it('returns rows where the uid appears in the & separated users column', async () => {
     const sheet = buildSheet([
@@ -68,5 +76,20 @@ describe('getRow', () => {
   it('returns false when only closed rows exist for an id', async () => {
     const sheet = buildSheet([{ id: 'x', status: 'declinata', users: '1' }]);
     expect(await sheet.getRow({ id: 'x' })).toBe(false);
+  });
+});
+
+describe('addUser', () => {
+  it('updates only the open row when closed history exists', async () => {
+    const closed: Record<string, string> = { id: 'x', status: 'completata', users: '1' };
+    const open: Record<string, string> = { id: 'x', status: '', users: '2' };
+    const rows = [mutableRow(closed), mutableRow(open)];
+    const sheet = new SheetRequestStore();
+    sheet.loadSheet = jest.fn().mockResolvedValue({
+      getRows: jest.fn().mockResolvedValue(rows),
+    }) as unknown as SheetRequestStore['loadSheet'];
+    await sheet.addUser({ id: 'x' }, 3);
+    expect(closed.users).toBe('1');
+    expect(open.users).toBe('2&3');
   });
 });
