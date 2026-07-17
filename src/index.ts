@@ -3,6 +3,7 @@ import type { Update } from 'grammy/types';
 import moment from 'moment';
 import { createPlexBot, startPolling } from './bot/create-bot';
 import { lambdaOkResponse, runtimeEnvironment, timeFormat } from './config/runtime';
+import { CachedPlexAvailability } from './infrastructure/plex-availability';
 
 moment.locale('it_IT');
 
@@ -11,6 +12,7 @@ const bot = createPlexBot({
   botInfo: runtimeEnvironment.botInfo,
   logChannel: runtimeEnvironment.logChannel,
   timeFormat,
+  plex: runtimeEnvironment.plex ? new CachedPlexAvailability(runtimeEnvironment.plex) : undefined,
 });
 
 if (runtimeEnvironment.polling) {

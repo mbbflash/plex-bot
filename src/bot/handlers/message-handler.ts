@@ -3,6 +3,8 @@ import { formatRequestList, statusLabel } from '../../domain/request';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
+import { disabledPlexAvailability } from '../../domain/plex-availability';
+import { formatAvailability } from '../../domain/plex-format';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
   findContent?: FindContent;
@@ -35,6 +37,11 @@ const searchContent = async (
     });
     return;
   }
+  const availability = await (dependencies.plex ?? disabledPlexAvailability).find(result, type);
+  if (availability.status === 'present') {
+    await dependencies.api.sendMessage(message.chat.id, formatAvailability(availability));
+    return;
+  }
   await dependencies.api.sendMessage(
     message.chat.id,
     `${prompt.confirm}\nimdb\\.com/title/${result}`,
@@ -42,7 +49,7 @@ const searchContent = async (
       parse_mode: 'MarkdownV2',
       reply_markup: {
         inline_keyboard: [
-          [{ text: '✅ Richiedi', callback_data: result }],
+          [{ text: '✅ Richiedi', callback_data: `${type}:${result}` }],
           [{ text: '❌ Non cerco questo', callback_data: `retry ${type}` }],
         ],
       },
