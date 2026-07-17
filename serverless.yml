@@ -23,7 +23,7 @@ build:
 
 functions:
   bot:
-    handler: index.handler
+    handler: src/index.handler
     events:
       - http:
           path: /

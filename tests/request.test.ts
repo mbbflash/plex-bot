@@ -1,4 +1,6 @@
-import { rowBuilder, statusLabel, isClosed } from '../modules/helpers';
+import { rowBuilder, statusLabel, isClosed } from '../src/domain/request';
+
+const timeFormat = 'DD MMMM YYYY @ HH:mm';
 
 /**
  * rowBuilder
@@ -10,7 +12,7 @@ it('should build a row', () => {
     message: { date: 1593612465 },
     data: 'tt6751668',
   };
-  expect(rowBuilder(d, '-1000000000001')).toEqual({
+  expect(rowBuilder(d, '-1000000000001', timeFormat)).toEqual({
     chat_id: '-1000000000001',
     id: 'imdb.com/title/tt6751668',
     madeby: 'utente_prova',
@@ -30,7 +32,7 @@ it('should throw an error', () => {
   }).toThrow(TypeError);
 
   expect(() => {
-    rowBuilder(d, '-1000000000001');
+    rowBuilder(d, '-1000000000001', timeFormat);
   }).toThrow(TypeError);
 });
 
