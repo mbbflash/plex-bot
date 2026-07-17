@@ -5,8 +5,6 @@ import type { RequestRecord } from '../src/domain/request';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 
-const timeFormat = 'DD MMMM YYYY @ HH:mm';
-
 const buildStore = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(false),
   getRowsByUser: jest.fn().mockResolvedValue([]),
@@ -51,7 +49,7 @@ describe('callback query handler', () => {
   it('creates and links a new request', async () => {
     const store = buildStore();
     const { api, methods } = buildApi();
-    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', timeFormat });
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100' });
 
     await handler(query());
 
@@ -60,6 +58,7 @@ describe('callback query handler', () => {
       expect.objectContaining({
         id: 'imdb.com/title/tt1234567',
         madeby: 'alice',
+        timestamp: '2023-11-14T22:13:20.000Z',
         users: '7',
       })
     );
@@ -74,12 +73,12 @@ describe('callback query handler', () => {
       id: 'imdb.com/title/tt1234567',
       madeby: 'alice',
       users: '7&8',
-      timestamp: '01 July 2020 @ 16:07',
+      timestamp: '2020-07-01T14:07:45.000Z',
     };
     const store = buildStore();
     store.getRow.mockResolvedValue(request);
     const { api, methods } = buildApi();
-    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', timeFormat });
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100' });
 
     await handler(
       query({
@@ -110,7 +109,6 @@ describe('callback query handler Plex availability', () => {
       api,
       store,
       logChannel: '-100',
-      timeFormat,
       plex,
     });
     await handler(query({ data: 'movie:tt1234567' }));
@@ -133,7 +131,6 @@ describe('callback query handler Plex availability', () => {
         api,
         store,
         logChannel: '-100',
-        timeFormat,
         plex: plexResult(status),
       });
       await handler(query({ data: 'movie:tt1234567' }));
@@ -152,7 +149,6 @@ describe('callback query handler Plex availability', () => {
         api,
         store,
         logChannel: '-100',
-        timeFormat,
         plex,
       });
       const extra =

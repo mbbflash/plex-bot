@@ -90,7 +90,7 @@ const listRequests = async (
   }
   const rows = await dependencies.store.getRowsByUser(message.from.id);
   const body = rows.length
-    ? `${template.myRequests.header}\n\n${formatRequestList(rows, dependencies.timeFormat)}`
+    ? `${template.myRequests.header}\n\n${formatRequestList(rows)}`
     : template.myRequests.empty;
   await dependencies.api.sendMessage(message.chat.id, body, {
     link_preview_options: { is_disabled: true },
