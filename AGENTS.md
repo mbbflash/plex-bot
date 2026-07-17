@@ -34,7 +34,7 @@ incident response or manual recovery.
 2. Open a release pull request with base `main` and head `develop`.
 3. Wait for `Release policy` and `Quality checks` to pass.
 4. Merge the release pull request; do not bypass or cancel checks.
-5. Monitor the `CI/CD` workflow triggered by the merged pull request. It must complete both
+5. Monitor the `CI/CD` workflow triggered by the resulting push to `main`. It must complete both
    `Quality checks` and `Deploy production` successfully.
 6. Verify the deployed Lambda in `eu-central-1`, the API Gateway endpoint, the
    Telegram webhook status, and any user-visible behavior changed by the release.
