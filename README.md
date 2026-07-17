@@ -68,11 +68,13 @@ used by the bot:
 - A Google Spreadsheet shared with the service account.
 
 Each developer must edit their untracked `.env` file and provide their own
-Telegram development values:
+development values. Store the Google service-account key as compact JSON on one
+line; do not point the application at a tracked credential file:
 
 ```dotenv
 TELEGRAM_DEV_BOT_TOKEN=your-botfather-token
 TELEGRAM_DEV_LOG_CHANNEL_ID=your-log-channel-id
+GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","client_email":"...","private_key":"..."}
 ```
 
 `TELEGRAM_DEV_BOT_TOKEN` is the token issued by BotFather.
@@ -88,9 +90,9 @@ through chat or commit bot tokens, AWS keys, service-account keys, or local
 environment files. Provision fresh development credentials through a secure
 channel and revoke them when they are no longer needed.
 
-> **Security warning:** a production bot token and Google credential file remain
-> tracked. Rotate them and move them to AWS Systems Manager Parameter
-> Store, AWS Secrets Manager, or another secure store before wider onboarding.
+> Production credentials are loaded from environment variables for deployment.
+> Keep the repository private and rotate the Telegram bot token or Google
+> service-account key if repository access is ever broader than intended.
 
 ## AWS deployment prerequisites
 
@@ -119,8 +121,18 @@ npm run deploy
 ```
 
 Deployment creates or updates cloud resources and can incur AWS charges. Do not
-deploy until the Node.js Lambda runtime and credential handling have been
-modernized and the target AWS account has been confirmed.
+deploy until the target AWS account has been confirmed.
+
+## CI/CD
+
+GitHub Actions runs `npm run check` on every push and pull request. A push to
+`main`, or a manual run from `main`, deploys only after that quality job passes.
+The deployment uses GitHub's OIDC identity to obtain short-lived AWS credentials
+and the protected `production` GitHub environment for production secrets.
+
+Complete the one-time repository and AWS setup in
+[`docs/ci-cd.md`](docs/ci-cd.md). Keep required reviewers enabled on the
+`production` environment if deployments should need manual approval.
 
 ## Common commands
 

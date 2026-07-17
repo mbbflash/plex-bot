@@ -1,0 +1,90 @@
+# CI/CD setup
+
+The workflow in `.github/workflows/ci-cd.yml` validates every push and pull
+request. It deploys `main` to the Serverless `prod` stage only after validation
+succeeds.
+
+## 1. Prepare production credentials
+
+Before the first automated deployment, collect these existing production values:
+
+1. Telegram bot token.
+2. Telegram production log channel ID.
+3. Complete Google service-account JSON document.
+
+Store these only in the protected GitHub `production` environment. Rotate them
+if repository access or the GitHub environment is ever broader than intended.
+
+## 2. Create the AWS OIDC role
+
+Add `https://token.actions.githubusercontent.com` as an AWS IAM OpenID Connect
+provider with audience `sts.amazonaws.com`. Create a deployment role whose trust
+policy is restricted to this repository's `production` GitHub environment:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::<AWS_ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:duckyb/plex-bot:environment:production"
+        }
+      }
+    }
+  ]
+}
+```
+
+Replace `<AWS_ACCOUNT_ID>`. Attach a permissions policy that allows the role to
+manage this service's CloudFormation stack and its Lambda, API Gateway, IAM,
+CloudWatch Logs, and Serverless deployment-bucket resources. Reuse the policy of
+an existing least-privilege Serverless deployment role if one is already
+available. Avoid long-lived AWS access keys in GitHub.
+
+## 3. Configure the GitHub environment
+
+In **Repository settings → Environments**, create an environment named exactly
+`production`. Add branch protection so only `main` can deploy, and optionally add
+required reviewers.
+
+Add this environment variable:
+
+| Variable       | Value                               |
+| -------------- | ----------------------------------- |
+| `AWS_ROLE_ARN` | ARN of the AWS OIDC deployment role |
+
+Add these environment secrets:
+
+| Secret                        | Value                           |
+| ----------------------------- | ------------------------------- |
+| `SERVERLESS_ACCESS_KEY`       | Serverless Framework access key |
+| `TELEGRAM_BOT_TOKEN`          | Production bot token            |
+| `TELEGRAM_LOG_CHANNEL_ID`     | Production log channel/chat ID  |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | Complete service-account JSON   |
+
+Paste the complete Google JSON document as the secret value. GitHub supports
+multiline secret values; the workflow passes it directly to Serverless.
+
+## 4. Protect `main`
+
+Create a branch protection ruleset for `main` and require the `Quality checks`
+status check before merging. Also require pull requests if direct production
+deployments from local pushes should be prevented.
+
+## 5. Verify the first deployment
+
+Push the workflow on a branch and open a pull request. Confirm that **Quality
+checks** passes. After merging to `main`, approve the `production` deployment if
+reviewers are configured, then verify the **Deploy production** job and the
+Lambda/API Gateway stack in `eu-central-1`.
+
+If deployment fails before `sls deploy`, check the OIDC role ARN and trust-policy
+subject. If Serverless starts but reports authorization errors, update only the
+deployment role's permissions needed by the failing AWS operation.

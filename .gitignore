@@ -11,3 +11,6 @@ coverage
 .env
 .env.*
 !.env.example
+
+# Local Google service-account keys
+product-dealer-bot-*.json
