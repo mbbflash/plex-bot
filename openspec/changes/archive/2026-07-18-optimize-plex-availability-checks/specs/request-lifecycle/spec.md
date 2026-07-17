@@ -2,17 +2,17 @@
 
 ### Requirement: Feedback durante la verifica
 
-Quando l'utente invia il titolo di un film o di una serie, il bot SHALL inviare immediatamente un messaggio che comunica la ricerca del titolo e il controllo Plex. Al termine SHALL sostituire quel messaggio con i dettagli di disponibilità, con la normale conferma oppure con la conferma accompagnata dall'avviso di verifica non riuscita. Un errore nella modifica del messaggio SHALL degradare all'invio di un nuovo messaggio finale e SHALL NOT interrompere il flusso.
+Quando l'utente invia il titolo di un film o di una serie, il bot SHALL inviare immediatamente un messaggio che comunica la ricerca del titolo e il controllo Plex. Quel messaggio SHALL restare visibile nello storico. Al termine il bot SHALL inviare un nuovo messaggio con i dettagli di disponibilità, con la normale conferma oppure con la conferma accompagnata dall'avviso di verifica non riuscita.
 
 #### Scenario: Contenuto presente dopo una verifica lenta
 
 - **WHEN** la verifica richiede un tempo percepibile e restituisce `present`
-- **THEN** l'utente vede prima il messaggio di avanzamento e poi, nello stesso messaggio quando Telegram lo consente, i dettagli Plex
+- **THEN** l'utente vede prima il messaggio di avanzamento e poi i dettagli Plex come nuovo messaggio, conservando entrambi nello storico
 
-#### Scenario: Modifica Telegram non riuscita
+#### Scenario: Conferma della richiesta
 
-- **WHEN** Telegram rifiuta la modifica del messaggio di avanzamento
-- **THEN** il bot invia il risultato come nuovo messaggio senza perdere l'esito del controllo
+- **WHEN** l'utente preme il pulsante “Richiedi” sul messaggio di conferma
+- **THEN** il bot conserva il testo della conferma, ne disattiva la tastiera inline e invia come nuovi messaggi lo stato di inoltro e il risultato finale
 
 ### Requirement: Comunicazione esplicita dell'esito sconosciuto
 
