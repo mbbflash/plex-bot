@@ -11,8 +11,6 @@ export const runtimeEnvironment = isDevelopment
   ? environmentConfig.development()
   : environmentConfig.production();
 
-export const timeFormat = 'DD MMMM YYYY @ HH:mm';
-
 export const lambdaOkResponse = {
   statusCode: 200,
   headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Credentials': true },

@@ -1,6 +1,11 @@
-import moment from 'moment';
 import type { CallbackQuery } from 'grammy/types';
-import { rowBuilder, statusLabel, RequestRecord, RequestStatus } from '../../domain/request';
+import {
+  formatRequestAge,
+  rowBuilder,
+  statusLabel,
+  RequestRecord,
+  RequestStatus,
+} from '../../domain/request';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
 import { disabledPlexAvailability, PlexContentType } from '../../domain/plex-availability';
@@ -15,7 +20,7 @@ export class CallbackQueryHandler {
   constructor(private readonly dependencies: HandlerDependencies) {}
 
   async handle(query: CallbackQuery): Promise<void> {
-    const { api, logChannel, store, timeFormat } = this.dependencies;
+    const { api, logChannel, store } = this.dependencies;
     await api.answerCallbackQuery(query.id);
     const message = query.message;
     if (!message) {
@@ -54,7 +59,7 @@ export class CallbackQueryHandler {
       await api.sendMessage(message.chat.id, formatAvailability(availability));
       return;
     }
-    const request = rowBuilder({ ...query, data: requestData.imdbId }, logChannel, timeFormat);
+    const request = rowBuilder({ ...query, data: requestData.imdbId }, logChannel);
     const existing = await store.getRow(request);
     if (existing) {
       await this.joinExistingRequest(query, existing, message.chat.id);
@@ -108,10 +113,10 @@ export class CallbackQueryHandler {
     existing: RequestRecord,
     chatId: number
   ): Promise<void> {
-    const { api, store, timeFormat } = this.dependencies;
+    const { api, store } = this.dependencies;
     const users = existing.users.split('&');
     const userId = query.from.id;
-    const requestedAgo = moment(existing.timestamp, timeFormat).fromNow();
+    const requestedAgo = formatRequestAge(existing.timestamp);
     if (users.includes(String(userId))) {
       await api.sendMessage(
         chatId,

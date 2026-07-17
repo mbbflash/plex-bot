@@ -16,8 +16,9 @@ These instructions apply to every automated agent working in this repository.
 1. Start from an up-to-date `develop` with a clean working tree.
 2. Create a branch named `agent/<short-description>`.
 3. Make only the scoped changes and preserve unrelated user work.
-4. Run `npm run check`. For deployment configuration changes, also run a
-   non-deploying Serverless package build when practical.
+4. Run `npm run check`. Ordinary development and test validation must not
+   require Serverless authentication; authenticated Serverless commands are
+   reserved for the production release workflow.
 5. Commit the intended files explicitly and push only the feature branch.
 6. Open a pull request targeting `develop` and wait for `Quality checks` to pass.
 7. Merge the pull request into `develop`; this is an integration checkpoint and

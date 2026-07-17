@@ -4,8 +4,6 @@ import type { TelegramApi } from '../src/bot/types';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 
-const timeFormat = 'DD MMMM YYYY @ HH:mm';
-
 const buildStore = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(false),
   getRowsByUser: jest.fn().mockResolvedValue([]),
@@ -44,7 +42,6 @@ describe('message handler', () => {
       api,
       store: buildStore(),
       logChannel: '-100',
-      timeFormat,
     });
 
     await handler(message('/start'));
@@ -59,7 +56,7 @@ describe('message handler', () => {
   it('lists an empty request history without touching Telegram globals', async () => {
     const store = buildStore();
     const { api, sendMessage } = buildApi();
-    const handler = createMessageHandler({ api, store, logChannel: '-100', timeFormat });
+    const handler = createMessageHandler({ api, store, logChannel: '-100' });
 
     await handler(message('/richieste'));
 
@@ -78,7 +75,6 @@ describe('message handler', () => {
       api,
       store: buildStore(),
       logChannel: '-100',
-      timeFormat,
       findContent,
     });
 
@@ -106,7 +102,6 @@ describe('message handler Plex availability', () => {
       api,
       store: buildStore(),
       logChannel: '-100',
-      timeFormat,
       findContent,
       plex,
     });
@@ -126,7 +121,6 @@ describe('message handler Plex availability', () => {
       api,
       store: buildStore(),
       logChannel: '-100',
-      timeFormat,
       findContent: jest.fn().mockResolvedValue('tt1234567'),
       plex: buildPlex(status),
     });

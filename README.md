@@ -38,9 +38,10 @@ Copy-Item .env.example .env
 npm test
 ```
 
-The TypeScript runner and Serverless Framework v4 are local development
-dependencies, so no global npm packages are required. npm scripts automatically
-use their local binaries.
+The TypeScript runner and all test tooling are local development dependencies,
+so no global npm packages or Serverless authentication are required for ordinary
+development. The release command downloads its pinned Serverless Framework v4
+CLI on demand.
 
 ### Run locally
 
@@ -116,17 +117,18 @@ deploy also needs:
   CloudWatch permissions needed by Serverless Framework.
 - Access to the Serverless Dashboard organization declared in `serverless.yml`,
   or an approved replacement for that configuration.
-- A Serverless Framework account. Run `npx serverless login` once, or provide a
+- A Serverless Framework account. Run
+  `npx --yes serverless@4.39.0 login` once, or provide a
   `SERVERLESS_ACCESS_KEY` in the deployment environment.
 
 Confirm the intended AWS identity before deploying:
 
 ```powershell
 aws sts get-caller-identity
-npx serverless --version
+npx --yes serverless@4.39.0 --version
 ```
 
-Deploy with the project-local Serverless CLI:
+Deploy with the pinned, release-only Serverless CLI:
 
 ```powershell
 npm run deploy
@@ -158,7 +160,7 @@ Complete the one-time repository and AWS setup in
 | `npm test`           | Run the unit tests once                               |
 | `npm run test:watch` | Run Jest in watch mode                                |
 | `npm run typecheck`  | Type-check the TypeScript code without emitting files |
-| `npm run deploy`     | Deploy through the local Serverless Framework v4 CLI  |
+| `npm run deploy`     | Download the pinned Serverless v4 CLI and deploy      |
 
 ## Quality gates
 
