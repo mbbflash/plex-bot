@@ -88,8 +88,8 @@ through chat or commit bot tokens, AWS keys, service-account keys, or local
 environment files. Provision fresh development credentials through a secure
 channel and revoke them when they are no longer needed.
 
-> **Security warning:** production credentials and legacy Google credential files
-> remain tracked. Rotate them and move them to AWS Systems Manager Parameter
+> **Security warning:** a production bot token and Google credential file remain
+> tracked. Rotate them and move them to AWS Systems Manager Parameter
 > Store, AWS Secrets Manager, or another secure store before wider onboarding.
 
 ## AWS deployment prerequisites
