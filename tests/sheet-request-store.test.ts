@@ -11,15 +11,13 @@ jest.mock('google-auth-library', () => ({
   JWT: jest.fn(),
 }));
 
-// The constructor requires the service-account credentials file.
-jest.mock(
-  '../product-dealer-bot-84bd072ff700.json',
-  () => ({ client_email: 'bot@example.iam.gserviceaccount.com', private_key: 'fake-key' }),
-  { virtual: true }
-);
-
 import { SheetRequestStore } from '../src/infrastructure/sheet-request-store';
 import { RequestRecord } from '../src/domain/request';
+
+process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+  client_email: 'bot@example.iam.gserviceaccount.com',
+  private_key: 'fake-key',
+});
 
 // v5 rows expose values through get()/toObject() instead of plain properties.
 const makeRow = (data: Record<string, string>) => ({
