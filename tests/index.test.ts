@@ -1,6 +1,6 @@
 jest.mock('../src/bot/create-bot', () => ({
   createPlexBot: jest.fn(() => ({
-    init: jest.fn().mockResolvedValue({ id: 1, is_bot: true, first_name: 'Plex Bot' }),
+    init: jest.fn(),
     handleUpdate: jest.fn().mockResolvedValue(undefined),
   })),
   startPolling: jest.fn(),
@@ -8,7 +8,12 @@ jest.mock('../src/bot/create-bot', () => ({
 
 jest.mock('../src/config/runtime', () => ({
   lambdaOkResponse: { statusCode: 200, body: '{"ok":true}' },
-  runtimeEnvironment: { token: 'production-token', logChannel: '-100123', polling: false },
+  runtimeEnvironment: {
+    token: 'production-token',
+    botInfo: { id: 1, is_bot: true, first_name: 'Plex Bot', username: 'plex_bot' },
+    logChannel: '-100123',
+    polling: false,
+  },
   timeFormat: 'DD MMMM YYYY @ HH:mm',
 }));
 
@@ -23,7 +28,7 @@ const handleUpdate = jest.mocked(bot.handleUpdate);
 const event = (body: unknown): APIGatewayProxyEvent =>
   ({ body: JSON.stringify(body) }) as APIGatewayProxyEvent;
 
-it('initializes the bot once before handling Lambda updates', async () => {
+it('uses cached bot info and handles Lambda updates without runtime initialization', async () => {
   const firstUpdate = { update_id: 1, message: { text: '/start' } };
   const secondUpdate = { update_id: 2, message: { text: '/richieste' } };
 
@@ -36,8 +41,7 @@ it('initializes the bot once before handling Lambda updates', async () => {
     body: '{"ok":true}',
   });
 
-  expect(init).toHaveBeenCalledTimes(1);
+  expect(init).not.toHaveBeenCalled();
   expect(handleUpdate).toHaveBeenNthCalledWith(1, firstUpdate);
   expect(handleUpdate).toHaveBeenNthCalledWith(2, secondUpdate);
-  expect(init.mock.invocationCallOrder[0]).toBeLessThan(handleUpdate.mock.invocationCallOrder[0]);
 });

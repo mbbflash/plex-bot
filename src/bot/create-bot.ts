@@ -1,17 +1,19 @@
 import { Bot } from 'grammy';
+import type { UserFromGetMe } from 'grammy/types';
 import { SheetRequestStore, RequestStore } from '../infrastructure/sheet-request-store';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
 
 interface BotOptions {
   token: string;
+  botInfo?: UserFromGetMe;
   logChannel: string;
   timeFormat: string;
   store?: RequestStore;
 }
 
 export const createPlexBot = (options: BotOptions): Bot => {
-  const bot = new Bot(options.token);
+  const bot = new Bot(options.token, { botInfo: options.botInfo });
   const dependencies = {
     api: bot.api,
     store: options.store ?? new SheetRequestStore(),
