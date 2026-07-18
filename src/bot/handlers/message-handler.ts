@@ -1,10 +1,5 @@
 import type { Message } from 'grammy/types';
-import {
-  formatSeason,
-  parseSeason,
-  requesterIds,
-  statusLabel,
-} from '../../domain/request';
+import { formatSeason, parseSeason, requesterIds, statusLabel } from '../../domain/request';
 import { formatItalianImdbUrl, formatLegacyRequestId } from '../../domain/imdb-identity';
 import { disabledPlexAvailability } from '../../domain/plex-availability';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
@@ -85,11 +80,15 @@ const sendSearchResult = async (
             },
           }
         : undefined;
-    await dependencies.api.sendMessage(
-      message.chat.id,
-      formatAvailability(availability),
-      options
-    );
+    if (options) {
+      await dependencies.api.sendMessage(
+        message.chat.id,
+        formatAvailability(availability),
+        options
+      );
+    } else {
+      await dependencies.api.sendMessage(message.chat.id, formatAvailability(availability));
+    }
     return;
   }
   const warning = availability.status === 'unknown' ? `${template.plexUnknown}\n\n` : '';

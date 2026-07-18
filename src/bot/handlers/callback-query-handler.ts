@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- This coordinator intentionally keeps the complete callback workflow together. */
 import type { CallbackQuery } from 'grammy/types';
 import {
   buildRequestRecord,
@@ -67,7 +68,7 @@ export class CallbackQueryHandler {
   constructor(private readonly dependencies: HandlerDependencies) {}
 
   async handle(query: CallbackQuery): Promise<void> {
-    const { api, logChannel, store } = this.dependencies;
+    const { api } = this.dependencies;
     await api.answerCallbackQuery(query.id);
     const message = query.message;
     const action = query.data;
@@ -110,6 +111,18 @@ export class CallbackQueryHandler {
 
     const requestData = this.requestData(query);
     if (!requestData) {
+      return;
+    }
+    await this.submitRequest(query, requestData);
+  }
+
+  private async submitRequest(
+    query: CallbackQuery,
+    requestData: { imdbId: string; type: PlexContentType; season?: number }
+  ): Promise<void> {
+    const { api, logChannel, store } = this.dependencies;
+    const message = query.message;
+    if (!message) {
       return;
     }
     if (!query.from.username) {

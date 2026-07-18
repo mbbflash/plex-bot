@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Integrated callback scenarios cover both whole-title and season requests. */
 import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../src/bot/types';
