@@ -10,7 +10,6 @@ interface BotOptions {
   token: string;
   botInfo?: UserFromGetMe;
   logChannel: string;
-  timeFormat: string;
   store?: RequestStore;
   plex?: PlexAvailability;
 }
@@ -23,7 +22,6 @@ export const createPlexBot = (options: BotOptions): Bot => {
     api: bot.api,
     store: options.store ?? new SheetRequestStore(),
     logChannel: options.logChannel,
-    timeFormat: options.timeFormat,
     plex: options.plex,
   };
 
