@@ -18,7 +18,14 @@ export interface PlexShowDetails {
   kind: 'series';
   seasons: number[];
   specials: number;
+  seasonProgress: PlexSeasonProgress[];
   latestEpisode?: { season: number; episode: number; addedAt?: Date };
+}
+
+export interface PlexSeasonProgress {
+  season: number;
+  episodeCount: number;
+  latestEpisode?: { episode: number; addedAt?: Date };
 }
 
 export interface PlexAvailabilityEntry {
