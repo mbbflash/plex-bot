@@ -29,6 +29,7 @@ import { sendTmdbCredits } from '../tmdb-credits';
 import type { HandlerDependencies } from '../types';
 import { handleRequestHistoryCallback } from './request-history-handler';
 
+/** Testo grammaticale usato quando l'utente rifiuta il primo risultato IMDb. */
 const retrySubjects: Record<string, string> = {
   'retry series': 'della serie',
   'retry movie': 'del film',
@@ -133,8 +134,7 @@ export class CallbackQueryHandler {
     await api.sendMessage(message.chat.id, template.submitProgress);
     const availability = await (this.dependencies.plex ?? disabledPlexAvailability).find(
       requestData.imdbId,
-      requestData.type,
-      { forceRefresh: true }
+      requestData.type
     );
     if (requestData.season === undefined && availability.status === 'present') {
       await api.sendMessage(message.chat.id, formatAvailability(availability));
@@ -203,11 +203,14 @@ export class CallbackQueryHandler {
     return { imdbId: legacy, type: /serie/i.test(text) ? 'series' : 'movie' };
   }
 
+  /** La rimozione della tastiera è best effort: Telegram può aver già modificato il messaggio. */
   private async deleteCallbackMessage(chatId: number, messageId: number): Promise<void> {
     try {
-      await this.dependencies.api.deleteMessage(chatId, messageId);
+      await this.dependencies.api.editMessageReplyMarkup(chatId, messageId, {
+        reply_markup: { inline_keyboard: [] },
+      });
     } catch {
-      // The Telegram message may already have been deleted.
+      // Nessuna azione necessaria: l'interfaccia utente è già nello stato desiderato.
     }
   }
 
@@ -395,6 +398,7 @@ export class CallbackQueryHandler {
   }
 }
 
+/** Espone una funzione semplice, mantenendo incapsulati i metodi di supporto della classe. */
 export const createCallbackQueryHandler = (dependencies: HandlerDependencies) => {
   const handler = new CallbackQueryHandler(dependencies);
   return handler.handle.bind(handler);

@@ -71,16 +71,6 @@ const isGoogleServiceAccount = (value: unknown): value is GoogleServiceAccount =
   return Boolean(credentials?.client_email && credentials.private_key);
 };
 
-const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
-  const botInfo = value as Partial<UserFromGetMe> | null;
-  return (
-    typeof botInfo?.id === 'number' &&
-    botInfo.is_bot === true &&
-    typeof botInfo.first_name === 'string' &&
-    typeof botInfo.username === 'string'
-  );
-};
-
 const googleServiceAccount = (): GoogleServiceAccount =>
   jsonEnvironmentVariable(
     'GOOGLE_SERVICE_ACCOUNT_JSON',
@@ -141,6 +131,16 @@ const plexEnvironment = (
     movieLibraryIds: parseLibraryIds(names.movieLibraryIds, values.movieLibraryIds!),
     showLibraryIds: parseLibraryIds(names.showLibraryIds, values.showLibraryIds!),
   };
+};
+
+const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
+  const botInfo = value as Partial<UserFromGetMe> | null;
+  return (
+    typeof botInfo?.id === 'number' &&
+    botInfo.is_bot === true &&
+    typeof botInfo.first_name === 'string' &&
+    typeof botInfo.username === 'string'
+  );
 };
 
 const environmentConfig = {

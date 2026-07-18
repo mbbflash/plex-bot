@@ -222,7 +222,7 @@ describe('callback query handler Plex availability', () => {
       plex,
     });
     await handler(query({ data: 'movie:tt1234567' }));
-    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', { forceRefresh: true });
+    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie');
     expect(store.getRow).not.toHaveBeenCalled();
     expect(store.saveRequest).not.toHaveBeenCalled();
     expect(store.updateRequest).not.toHaveBeenCalled();
@@ -330,7 +330,7 @@ describe('callback query handler season requests', () => {
     const { api, methods } = buildApi();
     const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', plex });
     await handler(query({ data: 'series-season:tt7654321:3' }));
-    expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series', { forceRefresh: true });
+    expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series');
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'imdb.com/title/tt7654321', season: 3 })
     );
