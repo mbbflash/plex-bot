@@ -29,6 +29,7 @@ import { sendTmdbCredits } from '../tmdb-credits';
 import type { HandlerDependencies } from '../types';
 import { handleRequestHistoryCallback } from './request-history-handler';
 
+/** Testo grammaticale usato quando l'utente rifiuta il primo risultato IMDb. */
 const retrySubjects: Record<string, string> = {
   'retry series': 'della serie',
   'retry movie': 'del film',
@@ -203,11 +204,24 @@ export class CallbackQueryHandler {
     return { imdbId: legacy, type: /serie/i.test(text) ? 'series' : 'movie' };
   }
 
+  private isLogChannel(chatId: number): boolean {
+    return chatId === Number(this.dependencies.logChannel);
+  }
+
+  private async sendRetryPrompt(chatId: number, subject: string): Promise<void> {
+    await this.dependencies.api.sendMessage(
+      chatId,
+      `Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome ${subject} o specificarne l'anno? (scrivimi ora il nome corretto)`,
+      { reply_markup: { force_reply: true } }
+    );
+  }
+
+  /** La cancellazione è best effort perché Telegram può aver già rimosso il messaggio. */
   private async deleteCallbackMessage(chatId: number, messageId: number): Promise<void> {
     try {
       await this.dependencies.api.deleteMessage(chatId, messageId);
     } catch {
-      // The Telegram message may already have been deleted.
+      // Nessuna azione necessaria: l'interfaccia utente è già nello stato desiderato.
     }
   }
 
@@ -395,6 +409,7 @@ export class CallbackQueryHandler {
   }
 }
 
+/** Espone una funzione semplice, mantenendo incapsulati i metodi di supporto della classe. */
 export const createCallbackQueryHandler = (dependencies: HandlerDependencies) => {
   const handler = new CallbackQueryHandler(dependencies);
   return handler.handle.bind(handler);
