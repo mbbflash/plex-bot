@@ -5,7 +5,13 @@ import {
 } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
 import environmentConfig from '../config/environment';
-import { isClosed, RequestRecord, requesterIds } from '../domain/request';
+import {
+  isClosed,
+  normalizeSeason,
+  RequestRecord,
+  requesterIds,
+  sameSeason,
+} from '../domain/request';
 
 // L'identificativo è infrastrutturale: il dominio non deve sapere dove sono salvati i dati.
 const SPREADSHEET_ID = '1Qxqong-pnXrPPRUTyIKKrdt7joK5JRaP3oqFobGaKLQ';
@@ -22,11 +28,14 @@ const createDocument = (): GoogleSpreadsheet => {
 };
 
 export interface RequestStore {
-  getRow(request: Pick<RequestRecord, 'id'>): Promise<RequestRecord | undefined>;
+  getRow(request: Pick<RequestRecord, 'id' | 'season'>): Promise<RequestRecord | undefined>;
   getRowsByUser(userId: number | string): Promise<RequestRecord[]>;
   saveRequest(request: RequestRecord): Promise<void>;
-  updateRequest(request: Pick<RequestRecord, 'id'>, update: Partial<RequestRecord>): Promise<void>;
-  addUser(request: Pick<RequestRecord, 'id'>, userId: number | string): Promise<void>;
+  updateRequest(
+    request: Pick<RequestRecord, 'id' | 'season'>,
+    update: Partial<RequestRecord>
+  ): Promise<void>;
+  addUser(request: Pick<RequestRecord, 'id' | 'season'>, userId: number | string): Promise<void>;
 }
 
 export class SheetRequestStore implements RequestStore {
@@ -43,24 +52,37 @@ export class SheetRequestStore implements RequestStore {
     return sheet.getRows<RequestRecord>();
   }
 
+  private toRecord(row: GoogleSpreadsheetRow<RequestRecord>): RequestRecord {
+    const raw = row.toObject() as RequestRecord & { season?: unknown };
+    const { season: persistedSeason, ...record } = raw;
+    const season = normalizeSeason(persistedSeason);
+    return { ...record, ...(season === undefined ? {} : { season }) };
+  }
+
   /** Cerca una riga ancora modificabile, ignorando lo storico chiuso. */
   private findOpenRow(
     rows: GoogleSpreadsheetRow<RequestRecord>[],
-    id: string
+    request: Pick<RequestRecord, 'id' | 'season'>
   ): GoogleSpreadsheetRow<RequestRecord> | undefined {
-    return rows.find((row) => row.get('id') === id && !isClosed({ status: row.get('status') }));
+    return rows.find(
+      (row) =>
+        row.get('id') === request.id &&
+        sameSeason(row.get('season'), request.season) &&
+        !isClosed({ status: row.get('status') })
+    );
   }
 
-  async getRow(request: Pick<RequestRecord, 'id'>): Promise<RequestRecord | undefined> {
+  async getRow(request: Pick<RequestRecord, 'id' | 'season'>): Promise<RequestRecord | undefined> {
     const rows = await this.loadRows();
-    return this.findOpenRow(rows, request.id)?.toObject() as RequestRecord | undefined;
+    const row = this.findOpenRow(rows, request);
+    return row ? this.toRecord(row) : undefined;
   }
 
   async getRowsByUser(userId: number | string): Promise<RequestRecord[]> {
     const rows = await this.loadRows();
     return rows
       .filter((row) => requesterIds(String(row.get('users'))).includes(String(userId)))
-      .map((row) => row.toObject() as RequestRecord);
+      .map((row) => this.toRecord(row));
   }
 
   async saveRequest(request: RequestRecord): Promise<void> {
@@ -69,20 +91,23 @@ export class SheetRequestStore implements RequestStore {
   }
 
   async updateRequest(
-    { id }: Pick<RequestRecord, 'id'>,
+    request: Pick<RequestRecord, 'id' | 'season'>,
     update: Partial<RequestRecord>
   ): Promise<void> {
     const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, id);
+    const row = this.findOpenRow(rows, request);
     if (row) {
       row.assign(update);
       await row.save();
     }
   }
 
-  async addUser({ id }: Pick<RequestRecord, 'id'>, userId: number | string): Promise<void> {
+  async addUser(
+    request: Pick<RequestRecord, 'id' | 'season'>,
+    userId: number | string
+  ): Promise<void> {
     const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, id);
+    const row = this.findOpenRow(rows, request);
     if (row) {
       row.set('users', `${row.get('users')}&${userId}`);
       await row.save();
