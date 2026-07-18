@@ -2,8 +2,11 @@ import {
   buildRequestRecord,
   formatRequestAge,
   formatRequestList,
+  formatSeason,
   isClosed,
   requesterIds,
+  parseSeason,
+  sameSeason,
   statusLabel,
 } from '../src/domain/request';
 
@@ -24,6 +27,42 @@ it('builds a persistence record from a validated Telegram callback', () => {
     timestamp: '2020-07-01T14:07:45.000Z',
     users: '100000001',
   });
+});
+
+it('stores season separately from the canonical IMDb link', () => {
+  expect(
+    buildRequestRecord(
+      {
+        from: { id: 7, username: 'alice' },
+        message: { date: 1593612465 },
+        data: 'tt6751668',
+        season: 3,
+      },
+      '-100'
+    )
+  ).toMatchObject({ id: 'imdb.com/title/tt6751668', season: 3 });
+});
+
+it.each([
+  ['3', 3],
+  ['S03', 3],
+  ['stagione 3', 3],
+  ['0', 0],
+  ['S00', 0],
+  ['-1', undefined],
+  ['3.5', undefined],
+  ['stagione tre', undefined],
+])('parses season input %s', (input, expected) => {
+  expect(parseSeason(input)).toBe(expected);
+});
+
+it('formats seasons and compares persisted numeric strings with nullable cells', () => {
+  expect(formatSeason(3)).toBe('S03');
+  expect(formatSeason(123)).toBe('S123');
+  expect(sameSeason('03', 3)).toBe(true);
+  expect(sameSeason('', undefined)).toBe(true);
+  expect(sameSeason('', 0)).toBe(false);
+  expect(sameSeason('invalid', undefined)).toBe(false);
 });
 
 it('fails when required Telegram callback data is absent', () => {
@@ -111,6 +150,7 @@ describe('request date formatting', () => {
         users: '7',
         timestamp: '2026-07-17T12:00:00.000Z',
         status: '' as const,
+        season: 3,
       },
     ];
 
@@ -119,5 +159,6 @@ describe('request date formatting', () => {
     expect(result.indexOf('newer')).toBeLessThan(result.indexOf('older'));
     expect(result.indexOf('older')).toBeLessThan(result.indexOf('invalid'));
     expect(result).toContain('data non disponibile');
+    expect(result).toContain('newer S03');
   });
 });

@@ -107,6 +107,20 @@ Production additionally requires `PLEX_BASE_URL`, `PLEX_TOKEN`,
 the protected GitHub `production` environment. Obtain identifiers through authorized,
 read-only Plex calls and provision every value securely; never commit real values.
 
+## Request spreadsheet schema
+
+The first worksheet stores one request per row. Alongside the existing `id`,
+`madeby`, `users`, `timestamp`, `chat_id`, `msg_id`, and `status` headers, it must
+contain a nullable `season` header. A blank `season` means the whole movie or
+series; a numeric value such as `3` means season `S03`. Existing rows remain
+valid with an empty cell, and the IMDb link in `id` must never include the
+season.
+
+All request operations use `(id, season)` as their logical key. To rebuild an
+administrative log message for a season, use `/resend tt1234567 S03`. The legacy
+form `/resend tt1234567` selects only a whole-content request and never chooses a
+seasonal row implicitly.
+
 ## AWS deployment prerequisites
 
 Deployment is not required for ordinary coding and unit testing. Anyone who does
