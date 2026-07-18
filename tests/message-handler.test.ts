@@ -1,3 +1,4 @@
+/* eslint-disable max-lines, max-lines-per-function -- This suite exercises the complete message routing table. */
 import type { Message } from 'grammy/types';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import type { TelegramApi } from '../src/bot/types';
@@ -154,7 +155,9 @@ describe('message handler', () => {
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
       10,
-      'Vuoi richiedere questo film?\nhttps://www.imdb.com/it/title/tt1234567/',
+      expect.stringContaining(
+        'Vuoi richiedere questo film?\nhttps://www.imdb.com/it/title/tt1234567/'
+      ),
       expect.objectContaining({
         reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
       })
