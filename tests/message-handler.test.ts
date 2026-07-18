@@ -1,3 +1,4 @@
+/* eslint-disable max-lines, max-lines-per-function -- This suite exercises the complete message routing table. */
 import type { Message } from 'grammy/types';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import type { TelegramApi } from '../src/bot/types';
@@ -9,6 +10,7 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
   getRowsByUser: jest.fn().mockResolvedValue([]),
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),
+  updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
 });
 
@@ -109,6 +111,29 @@ describe('message handler', () => {
     );
   });
 
+  it('lists a request joined by the user even when it was created by someone else', async () => {
+    const store = buildStore();
+    store.getRowsByUser.mockResolvedValue([
+      {
+        id: 'imdb.com/title/tt0133093',
+        madeby: 'bob',
+        users: '8&7',
+        timestamp: '2026-07-17T12:00:00.000Z',
+        status: 'attesa',
+      },
+    ]);
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({ api, store, logChannel: '-100' });
+
+    await handler(message('/richieste'));
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      10,
+      expect.stringContaining('https://www.imdb.com/it/title/tt0133093/'),
+      expect.objectContaining({ link_preview_options: { is_disabled: true } })
+    );
+  });
+
   it('looks up a title when replying to the movie prompt', async () => {
     const findContent = jest.fn().mockResolvedValue('tt1234567');
     const { api, sendMessage } = buildApi();
@@ -130,9 +155,14 @@ describe('message handler', () => {
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
       10,
-      expect.stringContaining('tt1234567'),
-      expect.objectContaining({ reply_markup: expect.any(Object) })
+      expect.stringContaining(
+        'Vuoi richiedere questo film?\nhttps://www.imdb.com/it/title/tt1234567/'
+      ),
+      expect.objectContaining({
+        reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
+      })
     );
+    expect(sendMessage.mock.calls.at(-1)?.[2]).not.toHaveProperty('link_preview_options');
   });
 });
 
@@ -176,7 +206,7 @@ describe('message handler Plex availability', () => {
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
       10,
-      expect.stringContaining('tt1234567'),
+      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
       expect.objectContaining({
         reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
       })

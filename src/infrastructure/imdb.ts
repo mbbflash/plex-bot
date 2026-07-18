@@ -1,6 +1,7 @@
 import nameToImdb from 'name-to-imdb';
+import type { ContentType } from '../domain/content-metadata';
 
-export type ContentType = 'movie' | 'series';
+export type { ContentType } from '../domain/content-metadata';
 export type FindContent = (name: string, type: ContentType) => Promise<string | undefined>;
 
 /** Converte l'API callback-based di name-to-imdb in una Promise usabile dagli handler. */

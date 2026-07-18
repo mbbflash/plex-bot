@@ -1,16 +1,14 @@
 import type { Message } from 'grammy/types';
-import {
-  formatRequestList,
-  formatSeason,
-  parseSeason,
-  requesterIds,
-  statusLabel,
-} from '../../domain/request';
-import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
-import * as template from '../templates';
-import type { HandlerDependencies } from '../types';
+import { formatSeason, parseSeason, requesterIds, statusLabel } from '../../domain/request';
+import { formatItalianImdbUrl, formatLegacyRequestId } from '../../domain/imdb-identity';
 import { disabledPlexAvailability } from '../../domain/plex-availability';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
+import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
+import { buildRequestHistoryView } from '../request-history';
+import { searchQuestion, startMenuOptions } from '../start-menu';
+import * as template from '../templates';
+import { sendTmdbCredits } from '../tmdb-credits';
+import type { HandlerDependencies } from '../types';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
   /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
@@ -96,7 +94,7 @@ const sendSearchResult = async (
   const warning = availability.status === 'unknown' ? `${template.plexUnknown}\n\n` : '';
   await dependencies.api.sendMessage(
     message.chat.id,
-    `${warning}${prompt.confirm}\nimdb.com/title/${result}`,
+    `${warning}${prompt.confirm}\n${formatItalianImdbUrl(result)}`,
     confirmationOptions(type, result)
   );
 };
@@ -114,14 +112,15 @@ const resendToLogChannel = async (
   if (match[2] !== undefined && season === undefined) {
     return;
   }
-  const id = `imdb.com/title/${imdbId}`;
+  const id = formatLegacyRequestId(imdbId);
   const found = await dependencies.store.getRow({ id, season });
   if (!found) {
     return;
   }
+  const seasonLine = season === undefined ? '' : `\nStagione: ${formatSeason(season)}`;
   const logMessage = await dependencies.api.sendMessage(
     dependencies.logChannel,
-    `Creatore: @${found.madeby}\nRichiede: ${found.id}${season === undefined ? '' : `\nStagione: ${formatSeason(season)}`}\nUtenti in attesa: ${requesterIds(found.users).length}\nStato: ${statusLabel(found.status)}`,
+    `Creatore: @${found.madeby}\nRichiede: ${formatItalianImdbUrl(found.id)}${seasonLine}\nUtenti in attesa: ${requesterIds(found.users).length}\nStato: ${statusLabel(found.status)}`,
     template.keyboards.log
   );
   await dependencies.store.updateRequest(
@@ -138,36 +137,14 @@ const listRequests = async (
   if (!message.from) {
     return;
   }
-  const rows = await dependencies.store.getRowsByUser(message.from.id);
-  const body = rows.length
-    ? `${template.myRequests.header}\n\n${formatRequestList(rows)}`
-    : template.myRequests.empty;
-  await dependencies.api.sendMessage(message.chat.id, body, {
+  const view = await buildRequestHistoryView(
+    message.from.id,
+    { filter: 'active', pageIndex: 0 },
+    dependencies
+  );
+  await dependencies.api.sendMessage(message.chat.id, view.text, {
+    reply_markup: view.replyMarkup,
     link_preview_options: { is_disabled: true },
-  });
-};
-
-const showRequestMenu = async (
-  message: Message,
-  dependencies: MessageHandlerDependencies
-): Promise<void> => {
-  await dependencies.api.sendMessage(message.chat.id, template.start, {
-    parse_mode: 'MarkdownV2',
-    reply_markup: {
-      one_time_keyboard: true,
-      resize_keyboard: true,
-      keyboard: [[{ text: 'Film' }, { text: 'Serie TV' }]],
-    },
-  });
-};
-
-const askForTitle = async (
-  message: Message,
-  dependencies: MessageHandlerDependencies
-): Promise<void> => {
-  const prompt = message.text === 'Film' ? 'del film' : 'della serie TV';
-  await dependencies.api.sendMessage(message.chat.id, `Ok, qual è il titolo ${prompt}?`, {
-    reply_markup: { force_reply: true },
   });
 };
 
@@ -209,7 +186,7 @@ const sendSeasonConfirmation = async (
   const seasonCode = formatSeason(season);
   await dependencies.api.sendMessage(
     message.chat.id,
-    `${formatSeasonCoverage(availability, season)}\n\nVuoi inoltrare la richiesta per ${seasonCode}?\nimdb.com/title/${imdbId}`,
+    `${formatSeasonCoverage(availability, season)}\n\nVuoi inoltrare la richiesta per ${seasonCode}?\n${formatItalianImdbUrl(imdbId)}`,
     {
       reply_markup: {
         inline_keyboard: [
@@ -232,12 +209,18 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
 
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
+    if (isCommand(text, 'crediti')) {
+      await sendTmdbCredits(api, message.chat.id);
+      return;
+    }
     if (isCommand(text, 'start') || isCommand(text, 'help')) {
-      await showRequestMenu(message, dependencies);
+      await api.sendMessage(message.chat.id, template.start, startMenuOptions());
       return;
     }
     if (text === 'Film' || text === 'Serie TV') {
-      await askForTitle(message, dependencies);
+      await api.sendMessage(message.chat.id, searchQuestion(text === 'Film' ? 'movie' : 'series'), {
+        reply_markup: { force_reply: true },
+      });
       return;
     }
     if (text === 'Non è questo film' || text === 'Non è questa serie') {
@@ -259,7 +242,7 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
       await sendSearchResult(message, replyContentType, dependencies);
       return;
     }
-    if (/\/resend (.+)/i.test(text)) {
+    if (isCommand(text, 'resend')) {
       await resendToLogChannel(text, dependencies);
       return;
     }
