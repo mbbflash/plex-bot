@@ -1,0 +1,160 @@
+# plex-availability Specification
+
+## Purpose
+
+Definire il controllo sicuro e autorevole della disponibilità di film e serie nelle sole librerie autorizzate del server Plex configurato.
+
+## Requirements
+
+### Requirement: Vincolo al server Matflix autorizzato
+
+Il sistema SHALL interrogare Plex esclusivamente tramite l'URL remoto configurato per `Matflix Plex Server` e SHALL verificare che il `machineIdentifier` restituito dal server coincida con quello configurato prima di leggere sezioni o contenuti. Il sistema SHALL NOT scoprire o selezionare automaticamente altri server associati all'account Plex.
+
+#### Scenario: Identità Matflix valida
+
+- **WHEN** il server raggiunto dall'URL configurato restituisce il `machineIdentifier` atteso
+- **THEN** il sistema può interrogare esclusivamente le librerie autorizzate di quel server
+
+#### Scenario: Identità server inattesa
+
+- **WHEN** il server raggiunto restituisce un `machineIdentifier` diverso da quello configurato
+- **THEN** il sistema non legge alcuna libreria da quel server, registra un errore privo di credenziali e tratta il controllo disponibilità come non riuscito
+
+### Requirement: Whitelist delle librerie
+
+Il sistema SHALL cercare film e serie soltanto nelle section ID configurate rispettivamente nella whitelist film e nella whitelist serie. Ogni section ID SHALL essere validata rispetto alle sezioni esposte da Matflix e al tipo atteso (`movie` o `show`). Playlist, librerie non configurate e nuove librerie aggiunte in futuro SHALL essere escluse finché non vengono autorizzate esplicitamente.
+
+#### Scenario: Film presente in una libreria autorizzata
+
+- **WHEN** l'ID IMDb di un film compare in almeno una section ID della whitelist film
+- **THEN** il sistema considera il film presente e restituisce il nome della relativa libreria
+
+#### Scenario: Contenuto presente solo fuori whitelist
+
+- **WHEN** l'ID IMDb compare esclusivamente in una libreria di Matflix non configurata per quel tipo
+- **THEN** il sistema non considera il contenuto presente ai fini del bot
+
+### Requirement: Corrispondenza esatta tramite ID IMDb
+
+Il sistema SHALL determinare la presenza confrontando l'ID IMDb risolto dal bot con i GUID esterni restituiti da Plex, normalizzando sia il formato moderno `imdb://tt...` sia i GUID IMDb legacy. Titolo e anno SHALL NOT essere sufficienti da soli per dichiarare un contenuto presente.
+
+#### Scenario: Titoli omonimi
+
+- **WHEN** Plex contiene un titolo testualmente uguale ma con un ID IMDb diverso da quello risolto
+- **THEN** il sistema non dichiara il contenuto presente
+
+#### Scenario: GUID IMDb legacy
+
+- **WHEN** un elemento autorizzato espone il medesimo ID nel formato legacy `com.plexapp.agents.imdb://tt...?`
+- **THEN** il sistema riconosce comunque la corrispondenza
+
+### Requirement: Ricerca rapida con verifica IMDb esatta
+
+Prima di ricaricare l'inventario completo, il sistema SHALL cercare il titolo fornito dall'utente separatamente in ogni libreria autorizzata del tipo richiesto e SHALL richiedere i GUID esterni dei candidati. Il sistema SHALL dichiarare un contenuto presente soltanto quando almeno un candidato espone l'IMDb ID risolto, normalizzato nei formati moderno o legacy; il titolo da solo SHALL NOT produrre un match positivo.
+
+#### Scenario: Candidato esatto trovato rapidamente
+
+- **WHEN** la ricerca per titolo in una libreria autorizzata restituisce più candidati e uno espone l'IMDb ID risolto
+- **THEN** il sistema dichiara il contenuto presente usando esclusivamente il candidato con IMDb ID esatto senza caricare l'inventario completo
+
+#### Scenario: Titolo omonimo con IMDb diverso
+
+- **WHEN** la ricerca rapida restituisce un titolo testualmente uguale ma con un IMDb ID diverso
+- **THEN** il sistema non dichiara il contenuto presente sulla base del titolo
+
+#### Scenario: Ricerca confinata alla whitelist
+
+- **WHEN** viene eseguita la ricerca rapida per un film o una serie
+- **THEN** il sistema interroga soltanto le section ID autorizzate per quel tipo e non usa una ricerca globale su librerie escluse
+
+### Requirement: Fallback autorevole per l'assenza
+
+L'assenza di un match nella ricerca rapida SHALL NOT essere considerata prova che il contenuto sia assente. Quando nessun candidato espone l'IMDb ID esatto, il sistema SHALL consultare un inventario completo ancora valido oppure SHALL tentare di aggiornarlo entro il budget complessivo del controllo.
+
+#### Scenario: Titolo localizzato diversamente su Plex
+
+- **WHEN** la ricerca rapida non trova il contenuto perché il titolo Plex differisce dal testo dell'utente ma l'inventario contiene lo stesso IMDb ID
+- **THEN** il fallback trova il match e il sistema dichiara il contenuto presente
+
+#### Scenario: Nessun match anche nell'inventario
+
+- **WHEN** la ricerca rapida non trova un IMDb ID esatto e l'inventario completo valido non contiene quell'ID
+- **THEN** il sistema restituisce `absent`
+
+### Requirement: Informazioni per un film presente
+
+Quando un film risulta presente, il sistema SHALL restituire per ogni copia autorizzata il nome della libreria, la data italiana ricavata da `addedAt` nel fuso `Europe/Rome` e una corrispondente età relativa. Il sistema SHALL distinguere `addedAt` dalla data di uscita `originallyAvailableAt`.
+
+#### Scenario: Film presente con data di aggiunta
+
+- **WHEN** un film richiesto è presente nella libreria `Film e Animazione` con un valore `addedAt` valido
+- **THEN** il messaggio indica che è già disponibile, mostra `Film e Animazione` e una data nel formato “Aggiunto il 21 dicembre 2024 (… fa)”
+
+#### Scenario: Data di aggiunta assente
+
+- **WHEN** Plex restituisce il film ma non un valore `addedAt` valido
+- **THEN** il messaggio dichiara il film presente senza inventare una data
+
+### Requirement: Avanzamento di una serie presente
+
+Quando una serie risulta presente, il sistema SHALL leggere con paginazione completa i suoi episodi e SHALL restituire separatamente per ogni libreria: stagioni regolari disponibili, episodio regolare numericamente più avanzato ordinato per coppia `(parentIndex, index)`, data `addedAt` di quell'episodio ed eventuale numero di episodi speciali con `parentIndex = 0`.
+
+#### Scenario: Serie con più stagioni e speciali
+
+- **WHEN** una serie contiene episodi regolari fino a stagione 3 episodio 4 e due episodi nella stagione 0
+- **THEN** il messaggio mostra le stagioni `S01, S02, S03`, “Ultimo episodio caricato: S03E04”, la data di aggiunta di `S03E04` e “Speciali disponibili: 2”
+
+#### Scenario: Episodio precedente aggiunto più recentemente
+
+- **WHEN** `S01E02` è stato aggiunto dopo `S03E04`
+- **THEN** il sistema continua a indicare `S03E04` e la data `addedAt` di `S03E04`, perché “ultimo episodio” significa episodio numericamente più avanzato
+
+#### Scenario: Serie presente in più librerie
+
+- **WHEN** lo stesso ID IMDb compare in due librerie serie autorizzate con coperture diverse
+- **THEN** il messaggio mostra due blocchi separati senza fondere stagioni o episodi tra le librerie
+
+#### Scenario: Serie con soli speciali
+
+- **WHEN** una serie presente contiene soltanto episodi con `parentIndex = 0`
+- **THEN** il messaggio indica che sono disponibili soltanto speciali e non inventa un episodio regolare più avanzato
+
+### Requirement: Paginazione e cache dell'inventario
+
+Il sistema SHALL paginare tutte le risposte Plex che possono essere parziali, inclusi inventario di sezione, candidati della ricerca rapida ed episodi. Il sistema SHALL memorizzare in cache per un intervallo definito dall'applicazione l'inventario IMDb completo e gli esiti recenti dei controlli; il dettaglio episodi SHALL essere richiesto soltanto per una serie già individuata. Le cache in memoria SHALL essere trattate come ottimizzazioni best-effort del singolo processo e la correttezza SHALL NOT dipendere dalla loro sopravvivenza tra invocazioni serverless.
+
+#### Scenario: Serie con più di una pagina di episodi
+
+- **WHEN** l'endpoint `grandchildren` indica che esistono più episodi di quelli contenuti nella prima pagina
+- **THEN** il sistema richiede le pagine successive prima di calcolare stagioni ed episodio più avanzato
+
+#### Scenario: Cache inventario non scaduta
+
+- **WHEN** la ricerca rapida non produce un match e l'inventario in memoria è ancora valido
+- **THEN** il sistema riutilizza l'inventario senza scaricare nuovamente tutte le librerie
+
+#### Scenario: Invocazione in un nuovo container
+
+- **WHEN** una richiesta viene gestita da un processo che non possiede la cache di un processo precedente
+- **THEN** il sistema esegue normalmente il controllo con ricerca rapida e fallback senza assumere che la cache condivisa esista
+
+### Requirement: Degrado sicuro in caso di errore Plex
+
+Il controllo disponibilità SHALL distinguere tra `present`, `absent` e `unknown`. L'intera operazione SHALL rispettare un budget massimo di cinque secondi, comprensivo di ricerca rapida, fallback, paginazione e dettagli necessari all'esito. Timeout, errori di rete o HTTP, risposte non valide, autenticazione fallita e identità server inattesa SHALL produrre `unknown`; il token Plex SHALL essere inviato soltanto tramite header e SHALL NOT apparire nei log o nei messaggi Telegram.
+
+Dopo un esito `unknown`, il processo SHALL memorizzare il fallimento per sessanta secondi e SHALL restituire immediatamente `unknown` ai controlli successivi nello stesso processo senza interrogare nuovamente Plex. Un controllo riuscito successivo SHALL rimuovere lo stato di fallimento. Questa memoria SHALL essere best-effort e locale al processo serverless.
+
+#### Scenario: Plex non raggiungibile
+
+- **WHEN** il controllo supera il budget complessivo o termina con un errore di rete
+- **THEN** il sistema restituisce `unknown` entro cinque secondi e non afferma che il contenuto sia assente
+
+#### Scenario: Nuovo controllo durante il cooldown
+
+- **WHEN** un controllo viene richiesto nello stesso processo entro sessanta secondi da un esito `unknown`
+- **THEN** il sistema restituisce immediatamente `unknown` senza effettuare richieste HTTP verso Plex
+
+#### Scenario: Token o configurazione non validi
+
+- **WHEN** Plex rifiuta l'autenticazione o l'identità o le librerie configurate non risultano valide
+- **THEN** il sistema registra soltanto diagnostica sicura, restituisce `unknown` e non espone credenziali o dettagli infrastrutturali all'utente
