@@ -23,6 +23,7 @@ provider:
     PLEX_SERVER_MACHINE_ID: ${env:PLEX_SERVER_MACHINE_ID}
     PLEX_MOVIE_LIBRARY_IDS: ${env:PLEX_MOVIE_LIBRARY_IDS}
     PLEX_SHOW_LIBRARY_IDS: ${env:PLEX_SHOW_LIBRARY_IDS}
+    TMDB_API_TOKEN: ${env:TMDB_API_TOKEN}
 
 # Serverless v4 bundles the TypeScript handler with esbuild.
 build:
@@ -32,6 +33,10 @@ build:
       - grammy
     minify: false
     sourcemap: false
+
+package:
+  patterns:
+    - assets/tmdb/blue-short.svg
 
 functions:
   bot:

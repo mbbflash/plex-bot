@@ -1,5 +1,7 @@
 import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
 import { it } from 'date-fns/locale';
+import type { ContentType } from './content-metadata';
+import { extractImdbId, formatItalianImdbUrl, formatLegacyRequestId } from './imdb-identity';
 
 /** Stati persistiti nel foglio Google per ogni richiesta Plex. */
 export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
@@ -14,6 +16,10 @@ export interface RequestRecord {
   chat_id?: string;
   msg_id?: string;
   status?: RequestStatus;
+  title?: string;
+  year?: string;
+  content_type?: ContentType;
+  metadata_updated_at?: string;
 }
 
 /** Dati minimi, già validati dall'handler, necessari per creare una richiesta. */
@@ -35,7 +41,7 @@ const closedStatuses: RequestStatus[] = ['completata', 'declinata'];
 
 /** Converte una callback Telegram validata nel record salvato sul foglio. */
 export const buildRequestRecord = (source: RequestSource, logChannel: string): RequestRecord => ({
-  id: `imdb.com/title/${source.data}`,
+  id: formatLegacyRequestId(source.data),
   ...(source.season === undefined ? {} : { season: source.season }),
   madeby: source.from.username,
   users: String(source.from.id),
@@ -92,6 +98,11 @@ const parseTimestamp = (timestamp: string): Date | undefined => {
   return isValid(parsed) ? parsed : undefined;
 };
 
+const requestUrl = (id: string): string => {
+  const imdbId = extractImdbId(id);
+  return imdbId ? formatItalianImdbUrl(imdbId) : id;
+};
+
 export const formatRequestAge = (timestamp: string): string => {
   const parsed = parseTimestamp(timestamp);
   return parsed
@@ -119,7 +130,7 @@ export const formatRequestList = (rows: RequestRecord[]): string => {
     .map((row) => {
       const season = normalizeSeason(row.season);
       const scope = season === undefined ? '' : ` ${formatSeason(season)}`;
-      return `${statusLabel(row.status)} ${row.id}${scope} - ${formatRequestAge(row.timestamp)}`;
+      return `${statusLabel(row.status)} ${requestUrl(row.id)}${scope} - ${formatRequestAge(row.timestamp)}`;
     })
     .join('\n');
 };
