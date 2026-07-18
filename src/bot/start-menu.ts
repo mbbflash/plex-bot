@@ -8,7 +8,6 @@ export const startMenuOptions = () => ({
         { text: 'Film', callback_data: 'start:movie' },
         { text: 'Serie TV', callback_data: 'start:series' },
       ],
-      [{ text: 'Crediti', callback_data: 'credits' }],
     ],
   },
 });
