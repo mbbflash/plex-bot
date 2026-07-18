@@ -2,7 +2,17 @@
 
 ### Requirement: Elenco delle proprie richieste con /richieste
 
-Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente compare nella colonna `users`. Ogni elemento SHALL mostrare stato, titolo italiano e anno quando disponibili, link IMDb italiano ed età relativa localizzata in italiano. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
+Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente compare nella colonna `users`. Ogni elemento SHALL mostrare stato, titolo italiano e anno quando disponibili, link IMDb italiano, l'eventuale stagione formattata come `Sxx` ed età relativa localizzata in italiano. Una cella `season` vuota SHALL mantenere il formato senza etichetta di stagione. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
+
+#### Scenario: Utente con richieste aperte e chiuse
+
+- **WHEN** un utente con una richiesta `S03` in attesa e una richiesta dell'intero contenuto completata invia `/richieste`
+- **THEN** la vista `Attive` mostra la richiesta in attesa con `S03`; passando a `Tutte`, la richiesta completata compare senza stagione dopo le richieste aperte
+
+#### Scenario: Utente con due stagioni dello stesso titolo
+
+- **WHEN** l'utente partecipa a richieste per `S03` e `S04` dello stesso link IMDb
+- **THEN** `/richieste` mostra due elementi distinguibili con i rispettivi codici stagione
 
 #### Scenario: Vista attiva predefinita
 
