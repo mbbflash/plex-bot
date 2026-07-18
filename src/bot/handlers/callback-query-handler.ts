@@ -134,8 +134,7 @@ export class CallbackQueryHandler {
     await api.sendMessage(message.chat.id, template.submitProgress);
     const availability = await (this.dependencies.plex ?? disabledPlexAvailability).find(
       requestData.imdbId,
-      requestData.type,
-      { forceRefresh: true }
+      requestData.type
     );
     if (requestData.season === undefined && availability.status === 'present') {
       await api.sendMessage(message.chat.id, formatAvailability(availability));
@@ -204,22 +203,12 @@ export class CallbackQueryHandler {
     return { imdbId: legacy, type: /serie/i.test(text) ? 'series' : 'movie' };
   }
 
-  private isLogChannel(chatId: number): boolean {
-    return chatId === Number(this.dependencies.logChannel);
-  }
-
-  private async sendRetryPrompt(chatId: number, subject: string): Promise<void> {
-    await this.dependencies.api.sendMessage(
-      chatId,
-      `Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome ${subject} o specificarne l'anno? (scrivimi ora il nome corretto)`,
-      { reply_markup: { force_reply: true } }
-    );
-  }
-
-  /** La cancellazione è best effort perché Telegram può aver già rimosso il messaggio. */
+  /** La rimozione della tastiera è best effort: Telegram può aver già modificato il messaggio. */
   private async deleteCallbackMessage(chatId: number, messageId: number): Promise<void> {
     try {
-      await this.dependencies.api.deleteMessage(chatId, messageId);
+      await this.dependencies.api.editMessageReplyMarkup(chatId, messageId, {
+        reply_markup: { inline_keyboard: [] },
+      });
     } catch {
       // Nessuna azione necessaria: l'interfaccia utente è già nello stato desiderato.
     }
