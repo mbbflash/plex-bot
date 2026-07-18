@@ -4,12 +4,14 @@ import type { TelegramApi } from '../src/bot/types';
 import type { RequestRecord } from '../src/domain/request';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
+import type { LocalizedMetadataProvider } from '../src/domain/content-metadata';
 
 const buildStore = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(undefined),
   getRowsByUser: jest.fn().mockResolvedValue([]),
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),
+  updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
 });
 
@@ -64,6 +66,10 @@ const seasonPlex = (episode = 8): jest.Mocked<PlexAvailability> => ({
   }),
 });
 
+const metadataResult = (
+  result: Awaited<ReturnType<LocalizedMetadataProvider['find']>>
+): jest.Mocked<LocalizedMetadataProvider> => ({ find: jest.fn().mockResolvedValue(result) });
+
 describe('callback query handler', () => {
   it('creates and links a new request', async () => {
     const store = buildStore();
@@ -85,8 +91,92 @@ describe('callback query handler', () => {
       expect.objectContaining({ id: 'imdb.com/title/tt1234567' }),
       { chat_id: '-100', msg_id: '99' }
     );
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      '-100',
+      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
+      expect.any(Object)
+    );
+  });
+});
+
+describe('callback query metadata enrichment', () => {
+  it('best-effort enriches a new request with valid normalized metadata', async () => {
+    const store = buildStore();
+    const metadata = metadataResult({
+      status: 'available',
+      title: 'Matrix',
+      year: 1999,
+      contentType: 'movie',
+      acquiredAt: '2026-07-18T12:00:00.000Z',
+    });
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });
+
+    await handler(query({ data: 'movie:tt0133093' }));
+
+    expect(store.saveRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'imdb.com/title/tt0133093',
+        title: 'Matrix',
+        year: '1999',
+        content_type: 'movie',
+        metadata_updated_at: '2026-07-18T12:00:00.000Z',
+      })
+    );
   });
 
+  it('still creates a request when metadata lookup fails', async () => {
+    const store = buildStore();
+    const metadata: jest.Mocked<LocalizedMetadataProvider> = {
+      find: jest.fn().mockRejectedValue(new Error('TMDB unavailable with secret')),
+    };
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });
+
+    await handler(query({ data: 'movie:tt0133093' }));
+
+    expect(store.saveRequest).toHaveBeenCalledWith(
+      expect.not.objectContaining({ title: expect.anything() })
+    );
+  });
+
+  it('completes missing metadata on the same open row while joining', async () => {
+    const existing: RequestRecord = {
+      id: 'imdb.com/title/tt0133093',
+      madeby: 'bob',
+      users: '8',
+      timestamp: '2026-07-17T12:00:00.000Z',
+      status: 'attesa',
+    };
+    const store = buildStore();
+    store.getRow.mockResolvedValue(existing);
+    const metadata = metadataResult({
+      status: 'available',
+      title: 'Matrix',
+      year: 1999,
+      contentType: 'movie',
+      acquiredAt: '2026-07-18T12:00:00.000Z',
+    });
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });
+
+    await handler(query({ data: 'movie:tt0133093' }));
+
+    expect(store.addUser).toHaveBeenCalledWith(existing, 7);
+    expect(store.updateMetadata).toHaveBeenCalledWith(existing, {
+      title: 'Matrix',
+      year: '1999',
+      content_type: 'movie',
+      metadata_updated_at: '2026-07-18T12:00:00.000Z',
+    });
+    expect(store.updateRequest).not.toHaveBeenCalledWith(
+      existing,
+      expect.objectContaining({ madeby: expect.anything(), timestamp: expect.anything() })
+    );
+  });
+});
+
+describe('callback query status updates', () => {
   it('applies a final status and notifies every requester', async () => {
     const request: RequestRecord = {
       id: 'imdb.com/title/tt1234567',

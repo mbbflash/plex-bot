@@ -1,0 +1,69 @@
+## MODIFIED Requirements
+
+### Requirement: Elenco delle proprie richieste con /richieste
+
+Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente compare nella colonna `users`. Ogni elemento SHALL mostrare stato, titolo italiano e anno quando disponibili, link IMDb italiano ed età relativa localizzata in italiano. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
+
+#### Scenario: Vista attiva predefinita
+
+- **WHEN** un utente con richieste nuove, in attesa e chiuse invia `/richieste`
+- **THEN** il bot mostra la prima pagina del filtro `Attive` contenente soltanto richieste nuove e in attesa ordinate dalla più recente
+
+#### Scenario: Filtro completate
+
+- **WHEN** l'utente seleziona `Completate`
+- **THEN** lo stesso messaggio mostra soltanto richieste con stato `completata`, ordinate dalla più recente, e aggiorna indicatore di pagina e conteggi
+
+#### Scenario: Filtro tutte
+
+- **WHEN** l'utente seleziona `Tutte`
+- **THEN** lo stesso messaggio mostra richieste aperte prima di quelle chiuse e include anche le richieste declinate
+
+#### Scenario: Navigazione tra pagine
+
+- **WHEN** il filtro selezionato contiene più di cinque richieste e l'utente preme la freccia successiva
+- **THEN** lo stesso messaggio mostra i successivi cinque elementi e un indicatore pagina coerente
+
+#### Scenario: Aggiornamento dopo una variazione
+
+- **WHEN** l'utente preme `Aggiorna` e il numero di pagine è diminuito
+- **THEN** il bot ricarica i dati e riconduce la selezione all'ultima pagina ancora valida
+
+#### Scenario: Utente aggiunto a una richiesta altrui
+
+- **WHEN** un utente che si è accodato a una richiesta creata da un altro invia `/richieste`
+- **THEN** la richiesta compare nel suo elenco perché il filtro usa la colonna `users` e non `madeby`
+
+#### Scenario: Record arricchito
+
+- **WHEN** una richiesta contiene titolo italiano e anno validi
+- **THEN** l'elemento mostra `Titolo (anno)` sopra il link IMDb italiano
+
+#### Scenario: Record storico senza metadati
+
+- **WHEN** una richiesta storica non contiene titolo o anno e l'arricchimento non è disponibile
+- **THEN** l'elemento resta visibile con stato, link IMDb italiano ed età relativa senza placeholder ingannevoli
+
+#### Scenario: Arricchimento progressivo dello storico
+
+- **WHEN** la pagina contiene una richiesta senza metadati e TMDB restituisce titolo e anno
+- **THEN** il bot mostra i dati localizzati e li persiste sulla riga per le consultazioni successive
+
+#### Scenario: Filtro senza risultati
+
+- **WHEN** il filtro selezionato non contiene richieste
+- **THEN** lo stesso messaggio mostra uno stato vuoto dedicato e mantiene disponibili gli altri filtri e l'azione per creare una richiesta
+
+#### Scenario: Utente senza richieste
+
+- **WHEN** un utente il cui ID non compare in alcuna riga invia `/richieste`
+- **THEN** il bot indica che non ci sono richieste e offre l'azione per avviarne una nuova
+
+### Requirement: Registrazione del comando
+
+Il comando `/richieste` SHALL essere registrato tramite `setMyCommands` accanto a `/start`, con descrizione in italiano.
+
+#### Scenario: Lista comandi del bot
+
+- **WHEN** il bot viene avviato in modalità polling
+- **THEN** `setMyCommands` include sia `start` sia `richieste`

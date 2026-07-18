@@ -5,6 +5,7 @@ import {
 } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
 import environmentConfig from '../config/environment';
+import { extractImdbId } from '../domain/imdb-identity';
 import {
   isClosed,
   normalizeSeason,
@@ -12,11 +13,43 @@ import {
   requesterIds,
   sameSeason,
 } from '../domain/request';
+import type { RequestMetadataUpdate } from '../domain/request-metadata';
 
 // L'identificativo è infrastrutturale: il dominio non deve sapere dove sono salvati i dati.
 const SPREADSHEET_ID = '1Qxqong-pnXrPPRUTyIKKrdt7joK5JRaP3oqFobGaKLQ';
 
 /** Crea il client autenticato soltanto quando viene costruito lo store reale. */
+const optionalString = (value: unknown): string | undefined => {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return undefined;
+  }
+  const normalized = String(value).trim();
+  return normalized || undefined;
+};
+
+const requestStatus = (value: unknown): RequestRecord['status'] =>
+  value === '' || value === 'attesa' || value === 'completata' || value === 'declinata'
+    ? value
+    : undefined;
+
+const toRequestRecord = (value: Record<string, unknown>): RequestRecord => {
+  const contentType = value.content_type;
+  const season = normalizeSeason(value.season);
+  return {
+    id: String(value.id ?? ''),
+    ...(season === undefined ? {} : { season }),
+    madeby: String(value.madeby ?? ''),
+    users: String(value.users ?? ''),
+    timestamp: String(value.timestamp ?? ''),
+    chat_id: optionalString(value.chat_id),
+    msg_id: optionalString(value.msg_id),
+    status: requestStatus(value.status),
+    title: optionalString(value.title),
+    year: optionalString(value.year),
+    content_type: contentType === 'movie' || contentType === 'series' ? contentType : undefined,
+    metadata_updated_at: optionalString(value.metadata_updated_at),
+  };
+};
 const createDocument = (): GoogleSpreadsheet => {
   const serviceAccount = environmentConfig.googleServiceAccount();
   const auth = new JWT({
@@ -35,6 +68,10 @@ export interface RequestStore {
     request: Pick<RequestRecord, 'id' | 'season'>,
     update: Partial<RequestRecord>
   ): Promise<void>;
+  updateMetadata(
+    request: Pick<RequestRecord, 'id' | 'timestamp'>,
+    update: RequestMetadataUpdate
+  ): Promise<void>;
   addUser(request: Pick<RequestRecord, 'id' | 'season'>, userId: number | string): Promise<void>;
 }
 
@@ -52,11 +89,11 @@ export class SheetRequestStore implements RequestStore {
     return sheet.getRows<RequestRecord>();
   }
 
-  private toRecord(row: GoogleSpreadsheetRow<RequestRecord>): RequestRecord {
-    const raw = row.toObject() as RequestRecord & { season?: unknown };
-    const { season: persistedSeason, ...record } = raw;
-    const season = normalizeSeason(persistedSeason);
-    return { ...record, ...(season === undefined ? {} : { season }) };
+  private matchesId(row: GoogleSpreadsheetRow<RequestRecord>, id: string): boolean {
+    const expected = extractImdbId(id);
+    const rowId = String(row.get('id') ?? '');
+    const candidate = extractImdbId(rowId);
+    return expected === undefined ? rowId === id : candidate === expected;
   }
 
   /** Cerca una riga ancora modificabile, ignorando lo storico chiuso. */
@@ -66,7 +103,7 @@ export class SheetRequestStore implements RequestStore {
   ): GoogleSpreadsheetRow<RequestRecord> | undefined {
     return rows.find(
       (row) =>
-        row.get('id') === request.id &&
+        this.matchesId(row, request.id) &&
         sameSeason(row.get('season'), request.season) &&
         !isClosed({ status: row.get('status') })
     );
@@ -75,14 +112,14 @@ export class SheetRequestStore implements RequestStore {
   async getRow(request: Pick<RequestRecord, 'id' | 'season'>): Promise<RequestRecord | undefined> {
     const rows = await this.loadRows();
     const row = this.findOpenRow(rows, request);
-    return row ? this.toRecord(row) : undefined;
+    return row ? toRequestRecord(row.toObject() as Record<string, unknown>) : undefined;
   }
 
   async getRowsByUser(userId: number | string): Promise<RequestRecord[]> {
     const rows = await this.loadRows();
     return rows
       .filter((row) => requesterIds(String(row.get('users'))).includes(String(userId)))
-      .map((row) => this.toRecord(row));
+      .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>));
   }
 
   async saveRequest(request: RequestRecord): Promise<void> {
@@ -96,6 +133,21 @@ export class SheetRequestStore implements RequestStore {
   ): Promise<void> {
     const rows = await this.loadRows();
     const row = this.findOpenRow(rows, request);
+    if (row) {
+      row.assign(update);
+      await row.save();
+    }
+  }
+
+  async updateMetadata(
+    { id, timestamp }: Pick<RequestRecord, 'id' | 'timestamp'>,
+    update: RequestMetadataUpdate
+  ): Promise<void> {
+    const rows = await this.loadRows();
+    const row = rows.find(
+      (candidate) =>
+        this.matchesId(candidate, id) && String(candidate.get('timestamp') ?? '') === timestamp
+    );
     if (row) {
       row.assign(update);
       await row.save();

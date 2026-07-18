@@ -14,6 +14,7 @@ Before the first automated deployment, collect these existing production values:
 2. Telegram bot metadata returned in the `result` field of the Bot API `getMe` method.
 3. Telegram production log channel ID.
 4. Complete Google service-account JSON document.
+5. TMDB API read-access token.
 
 Store credentials only in the protected GitHub `production` environment. Rotate
 them if repository access or the GitHub environment is ever broader than intended.
@@ -78,6 +79,7 @@ Add these environment secrets:
 | `PLEX_SERVER_MACHINE_ID`      | Matflix machine identifier        |
 | `PLEX_MOVIE_LIBRARY_IDS`      | Comma-separated movie section IDs |
 | `PLEX_SHOW_LIBRARY_IDS`       | Comma-separated show section IDs  |
+| `TMDB_API_TOKEN`              | TMDB API read-access token        |
 
 Paste the complete Google JSON document as the secret value. GitHub supports
 multiline secret values; the workflow passes it directly to Serverless.
