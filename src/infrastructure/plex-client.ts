@@ -45,8 +45,8 @@ export class PlexClient {
     private readonly timeoutMs = 5_000
   ) {}
 
-  async verifyServer(): Promise<void> {
-    const response = await this.get<PlexMetadata>('/', false);
+  async verifyServer(signal?: AbortSignal): Promise<void> {
+    const response = await this.get<PlexMetadata>('/', false, {}, signal);
     if (response.machineIdentifier !== this.config.machineId) {
       this.verified = false;
       throw new PlexClientError('server-mismatch');
@@ -54,39 +54,63 @@ export class PlexClient {
     this.verified = true;
   }
 
-  async validateSections(): Promise<Map<string, PlexSection>> {
-    await this.ensureVerified();
-    const container = await this.get<PlexMetadata>('/library/sections');
+  async validateSections(signal?: AbortSignal): Promise<Map<string, PlexSection>> {
+    await this.ensureVerified(signal);
+    const container = await this.get<PlexMetadata>('/library/sections', true, {}, signal);
     const sections = new Map((container.Directory ?? []).map((section) => [section.key!, section]));
     this.validateSectionGroup(sections, this.config.movieLibraryIds, 'movie');
     this.validateSectionGroup(sections, this.config.showLibraryIds, 'show');
     return sections;
   }
 
-  async sectionItems(sectionId: string): Promise<PlexMetadata[]> {
-    return this.paginate(`/library/sections/${encodeURIComponent(sectionId)}/all`, {
-      includeGuids: '1',
-    });
+  async sectionItems(sectionId: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
+    return this.paginate(
+      `/library/sections/${encodeURIComponent(sectionId)}/all`,
+      { includeGuids: '1' },
+      signal
+    );
   }
 
-  async episodes(ratingKey: string): Promise<PlexMetadata[]> {
-    return this.paginate(`/library/metadata/${encodeURIComponent(ratingKey)}/grandchildren`);
+  async searchSection(
+    sectionId: string,
+    title: string,
+    signal?: AbortSignal
+  ): Promise<PlexMetadata[]> {
+    return this.paginate(
+      `/library/sections/${encodeURIComponent(sectionId)}/all`,
+      { includeGuids: '1', title },
+      signal
+    );
+  }
+
+  async episodes(ratingKey: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
+    return this.paginate(
+      `/library/metadata/${encodeURIComponent(ratingKey)}/grandchildren`,
+      {},
+      signal
+    );
   }
 
   private async paginate(
     path: string,
-    query: Record<string, string> = {}
+    query: Record<string, string> = {},
+    signal?: AbortSignal
   ): Promise<PlexMetadata[]> {
-    await this.ensureVerified();
+    await this.ensureVerified(signal);
     const items: PlexMetadata[] = [];
     let offset = 0;
     let hasMore = true;
     while (hasMore) {
-      const page = await this.get<PlexMetadata>(path, true, {
-        ...query,
-        'X-Plex-Container-Start': String(offset),
-        'X-Plex-Container-Size': '100',
-      });
+      const page = await this.get<PlexMetadata>(
+        path,
+        true,
+        {
+          ...query,
+          'X-Plex-Container-Start': String(offset),
+          'X-Plex-Container-Size': '100',
+        },
+        signal
+      );
       const pageItems = page.Metadata ?? [];
       items.push(...pageItems);
       const size = page.size ?? pageItems.length;
@@ -101,9 +125,9 @@ export class PlexClient {
     return items;
   }
 
-  private async ensureVerified(): Promise<void> {
+  private async ensureVerified(signal?: AbortSignal): Promise<void> {
     if (!this.verified) {
-      await this.verifyServer();
+      await this.verifyServer(signal);
     }
   }
 
@@ -120,7 +144,8 @@ export class PlexClient {
   private async get<T>(
     path: string,
     requireVerified = true,
-    query: Record<string, string> = {}
+    query: Record<string, string> = {},
+    signal?: AbortSignal
   ): Promise<MediaContainer<T>> {
     if (requireVerified && !this.verified) {
       throw new PlexClientError('server-mismatch');
@@ -139,7 +164,9 @@ export class PlexClient {
           'X-Plex-Client-Identifier': 'plex-request-bot',
           'X-Plex-Product': 'Matflix Request Bot',
         },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)])
+          : AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
         throw new PlexClientError('http');
@@ -159,7 +186,9 @@ export class PlexClient {
         throw error;
       }
       const reason =
-        error instanceof DOMException && error.name === 'TimeoutError' ? 'timeout' : 'network';
+        error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name)
+          ? 'timeout'
+          : 'network';
       throw new PlexClientError(reason);
     }
   }
