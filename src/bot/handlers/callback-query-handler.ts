@@ -25,7 +25,7 @@ import {
 import { disabledLocalizedMetadataProvider } from '../../infrastructure/tmdb-metadata';
 import * as template from '../templates';
 import { searchQuestion, startSelection } from '../start-menu';
-import { sendTmdbCredits } from '../tmdb-credits';
+import { sendProjectCredits } from '../tmdb-credits';
 import type { HandlerDependencies } from '../types';
 import { handleRequestHistoryCallback } from './request-history-handler';
 
@@ -81,7 +81,7 @@ export class CallbackQueryHandler {
       return;
     }
     if (action === 'credits') {
-      await sendTmdbCredits(api, message.chat.id);
+      await sendProjectCredits(api, message.chat.id);
       return;
     }
     if (await handleRequestHistoryCallback(query, this.dependencies)) {

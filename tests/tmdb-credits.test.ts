@@ -7,9 +7,11 @@ import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-h
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import { startMenuOptions } from '../src/bot/start-menu';
 import {
-  sendTmdbCredits,
+  CREDITS_CAPTION,
+  IMDB_URL,
+  PLEX_URL,
+  sendProjectCredits,
   TMDB_ATTRIBUTION_NOTICE,
-  TMDB_CREDITS_CAPTION,
   TMDB_URL,
 } from '../src/bot/tmdb-credits';
 import type { TelegramApi } from '../src/bot/types';
@@ -47,10 +49,10 @@ describe('TMDB approved logo and attribution', () => {
     expect(text).not.toContain('transform=');
   });
 
-  it('sends the logo, TMDB link, and mandatory non-endorsement notice', async () => {
+  it('credits IMDb, Plex, and TMDB with their links', async () => {
     const { telegram, methods } = api();
 
-    await sendTmdbCredits(telegram, 7);
+    await sendProjectCredits(telegram, 7);
 
     const [chatId, document, options] = methods.sendDocument.mock.calls[0];
     expect(chatId).toBe(7);
@@ -59,15 +61,21 @@ describe('TMDB approved logo and attribution', () => {
       expect.objectContaining({
         caption: expect.stringContaining(TMDB_ATTRIBUTION_NOTICE),
         reply_markup: {
-          inline_keyboard: [[expect.objectContaining({ url: TMDB_URL })]],
+          inline_keyboard: [
+            [expect.objectContaining({ url: IMDB_URL })],
+            [expect.objectContaining({ url: PLEX_URL })],
+            [expect.objectContaining({ url: TMDB_URL })],
+          ],
         },
       })
     );
-    expect(TMDB_CREDITS_CAPTION).toContain('not endorsed, certified');
+    expect(CREDITS_CAPTION).toContain('IMDb');
+    expect(CREDITS_CAPTION).toContain('Plex');
+    expect(CREDITS_CAPTION).toContain('not endorsed, certified');
   });
 
-  it('links credits from the help/start menu', () => {
-    expect(startMenuOptions().reply_markup.inline_keyboard.flat()).toContainEqual({
+  it('keeps credits out of the help/start menu', () => {
+    expect(startMenuOptions().reply_markup.inline_keyboard.flat()).not.toContainEqual({
       text: 'Crediti',
       callback_data: 'credits',
     });

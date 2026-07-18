@@ -5,7 +5,7 @@ years, and content types. It does not persist TMDB images.
 
 ## Attribution
 
-The `/crediti` command and the `Crediti` action in the start/help menu provide:
+The `/crediti` command credits IMDb, Plex, and TMDB. Its TMDB section provides:
 
 - the approved TMDB `blue_short` logo;
 - a link to `https://www.themoviedb.org`;
