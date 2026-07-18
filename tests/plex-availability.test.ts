@@ -71,6 +71,11 @@ it('summarizes numeric episodes, special count, and numeric maximum', () => {
   ).toMatchObject({
     seasons: [1, 3],
     specials: 1,
+    seasonProgress: [
+      { season: 0, episodeCount: 1, latestEpisode: { episode: 1 } },
+      { season: 1, episodeCount: 1, latestEpisode: { episode: 2 } },
+      { season: 3, episodeCount: 1, latestEpisode: { episode: 104 } },
+    ],
     latestEpisode: { season: 3, episode: 104, addedAt: new Date(1_700_000_000_000) },
   });
 });
@@ -82,7 +87,16 @@ it('handles special-only series and missing episode numbers', () => {
       { parentIndex: 0, index: 2 },
       { parentIndex: 4 },
     ])
-  ).toEqual({ kind: 'series', seasons: [], specials: 2, latestEpisode: undefined });
+  ).toEqual({
+    kind: 'series',
+    seasons: [],
+    specials: 2,
+    seasonProgress: [
+      { season: 0, episodeCount: 2, latestEpisode: { episode: 2, addedAt: undefined } },
+      { season: 4, episodeCount: 0, latestEpisode: undefined },
+    ],
+    latestEpisode: undefined,
+  });
 });
 
 it('keeps movie copies separate and shares concurrent cache refreshes', async () => {

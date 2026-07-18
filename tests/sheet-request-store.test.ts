@@ -73,6 +73,28 @@ describe('getRow', () => {
     expect(row.users).toBe('2');
   });
 
+  it('distinguishes seasons and whole-content rows for the same id', async () => {
+    const sheet = buildSheet([
+      { id: 'x', season: '', status: '', users: '1' },
+      { id: 'x', season: '3', status: '', users: '2' },
+      { id: 'x', season: '4', status: '', users: '3' },
+    ]);
+    await expect(sheet.getRow({ id: 'x' })).resolves.toMatchObject({ users: '1' });
+    await expect(sheet.getRow({ id: 'x', season: 3 })).resolves.toMatchObject({
+      users: '2',
+      season: 3,
+    });
+    await expect(sheet.getRow({ id: 'x', season: 4 })).resolves.toMatchObject({ users: '3' });
+  });
+
+  it('allows a new open season request when only closed history exists', async () => {
+    const sheet = buildSheet([
+      { id: 'x', season: '3', status: 'completata', users: '1' },
+      { id: 'x', season: '4', status: '', users: '2' },
+    ]);
+    await expect(sheet.getRow({ id: 'x', season: 3 })).resolves.toBeUndefined();
+  });
+
   it('returns undefined when only closed rows exist for an id', async () => {
     const sheet = buildSheet([{ id: 'x', status: 'declinata', users: '1' }]);
     expect(await sheet.getRow({ id: 'x' })).toBeUndefined();
@@ -91,5 +113,18 @@ describe('addUser', () => {
     await sheet.addUser({ id: 'x' }, 3);
     expect(closed.users).toBe('1');
     expect(open.users).toBe('2&3');
+  });
+
+  it('updates only the matching open season', async () => {
+    const season3: Record<string, string> = { id: 'x', season: '3', status: '', users: '1' };
+    const season4: Record<string, string> = { id: 'x', season: '4', status: '', users: '2' };
+    const rows = [mutableRow(season3), mutableRow(season4)];
+    const sheet = new SheetRequestStore();
+    sheet.loadSheet = jest.fn().mockResolvedValue({
+      getRows: jest.fn().mockResolvedValue(rows),
+    }) as unknown as SheetRequestStore['loadSheet'];
+    await sheet.addUser({ id: 'x', season: 4 }, 3);
+    expect(season3.users).toBe('1');
+    expect(season4.users).toBe('2&3');
   });
 });
