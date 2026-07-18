@@ -1,7 +1,7 @@
-import moment from 'moment';
 import type { CallbackQuery } from 'grammy/types';
 import {
   buildRequestRecord,
+  formatRequestAge,
   requesterIds,
   statusLabel,
   RequestRecord,
@@ -43,7 +43,7 @@ export class CallbackQueryHandler {
   constructor(private readonly dependencies: HandlerDependencies) {}
 
   async handle(query: CallbackQuery): Promise<void> {
-    const { api, logChannel, store, timeFormat } = this.dependencies;
+    const { api, logChannel, store } = this.dependencies;
     await api.answerCallbackQuery(query.id);
     const message = query.message;
     const action = query.data;
@@ -87,8 +87,7 @@ export class CallbackQueryHandler {
         from: { id: query.from.id, username: query.from.username },
         message: { date: message.date },
       },
-      logChannel,
-      timeFormat
+      logChannel
     );
     const existing = await store.getRow(request);
     if (existing) {
@@ -165,11 +164,11 @@ export class CallbackQueryHandler {
     existing: RequestRecord,
     context: SubmissionContext
   ): Promise<void> {
-    const { api, store, timeFormat } = this.dependencies;
+    const { api, store } = this.dependencies;
     const { chatId, unverified } = context;
     const users = requesterIds(existing.users);
     const userId = query.from.id;
-    const requestedAgo = moment(existing.timestamp, timeFormat).fromNow();
+    const requestedAgo = formatRequestAge(existing.timestamp);
     if (users.includes(String(userId))) {
       await api.sendMessage(
         chatId,

@@ -12,8 +12,6 @@ export const runtimeEnvironment = isDevelopment
   ? environmentConfig.development()
   : environmentConfig.production();
 
-export const timeFormat = 'DD MMMM YYYY @ HH:mm';
-
 /** Risposta costante restituita ad API Gateway dopo ogni update gestito. */
 export const lambdaOkResponse = {
   statusCode: 200,

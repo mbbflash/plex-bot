@@ -1,6 +1,11 @@
-import { buildRequestRecord, isClosed, requesterIds, statusLabel } from '../src/domain/request';
-
-const timeFormat = 'DD MMMM YYYY @ HH:mm';
+import {
+  buildRequestRecord,
+  formatRequestAge,
+  formatRequestList,
+  isClosed,
+  requesterIds,
+  statusLabel,
+} from '../src/domain/request';
 
 /**
  * buildRequestRecord
@@ -12,11 +17,11 @@ it('builds a persistence record from a validated Telegram callback', () => {
     message: { date: 1593612465 },
     data: 'tt6751668',
   };
-  expect(buildRequestRecord(d, '-1001324355588', timeFormat)).toEqual({
+  expect(buildRequestRecord(d, '-1001324355588')).toEqual({
     chat_id: '-1001324355588',
     id: 'imdb.com/title/tt6751668',
     madeby: 'duckyb',
-    timestamp: '01 July 2020 @ 16:07',
+    timestamp: '2020-07-01T14:07:45.000Z',
     users: '321583791',
   });
 });
@@ -33,7 +38,7 @@ it('fails when required Telegram callback data is absent', () => {
 
   expect(() => {
     // @ts-expect-error the validated source must include the message timestamp
-    buildRequestRecord(d, '-1001324355588', timeFormat);
+    buildRequestRecord(d, '-1001324355588');
   }).toThrow(TypeError);
 });
 
@@ -68,4 +73,51 @@ it('treats only completata/declinata as closed', () => {
 it('parses requester ids from the legacy ampersand-separated column', () => {
   expect(requesterIds('7&8&9')).toEqual(['7', '8', '9']);
   expect(requesterIds('')).toEqual([]);
+});
+
+describe('request date formatting', () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-18T12:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('formats relative ages in Italian and never exposes Invalid date', () => {
+    expect(formatRequestAge('2026-07-15T12:00:00.000Z')).toBe('3 giorni fa');
+    expect(formatRequestAge('not-an-iso-date')).toBe('data non disponibile');
+  });
+
+  it('sorts valid ISO timestamps newest first and invalid timestamps last', () => {
+    const rows = [
+      {
+        id: 'invalid',
+        madeby: 'alice',
+        users: '7',
+        timestamp: 'not-an-iso-date',
+        status: '' as const,
+      },
+      {
+        id: 'older',
+        madeby: 'alice',
+        users: '7',
+        timestamp: '2026-07-14T12:00:00.000Z',
+        status: '' as const,
+      },
+      {
+        id: 'newer',
+        madeby: 'alice',
+        users: '7',
+        timestamp: '2026-07-17T12:00:00.000Z',
+        status: '' as const,
+      },
+    ];
+
+    const result = formatRequestList(rows);
+
+    expect(result.indexOf('newer')).toBeLessThan(result.indexOf('older'));
+    expect(result.indexOf('older')).toBeLessThan(result.indexOf('invalid'));
+    expect(result).toContain('data non disponibile');
+  });
 });
