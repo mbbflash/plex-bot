@@ -8,6 +8,7 @@ const OTHER_FILE_LIMIT = 250 * KIBIBYTE;
 const TEXT_EXTENSIONS = new Set(['.css', '.html', '.js', '.json', '.md', '.ts', '.yml', '.yaml']);
 const GENERATED_FILES = new Set(['package-lock.json']);
 
+// Git è la fonte dei file da controllare: output e dipendenze locali restano esclusi.
 function gitFiles(args) {
   return execFileSync('git', args, { encoding: 'utf8' }).split('\0').filter(Boolean);
 }
@@ -24,6 +25,7 @@ function selectedFiles(args) {
   return args;
 }
 
+// I file di testo hanno un limite più stretto per preservare leggibilità e manutenibilità.
 function limitFor(file) {
   return TEXT_EXTENSIONS.has(path.extname(file).toLowerCase()) ? TEXT_FILE_LIMIT : OTHER_FILE_LIMIT;
 }

@@ -16,6 +16,16 @@ const json = (MediaContainer: object, status = 200): Response =>
     headers: { 'Content-Type': 'application/json' },
   });
 
+const pendingUntilAborted = (
+  _input: string | URL | Request,
+  options?: RequestInit
+): Promise<Response> => {
+  const signal = options?.signal;
+  return new Promise((_resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+};
+
 describe('PlexClient', () => {
   it('uses only the configured server, secret header, JSON accept and no redirects', async () => {
     const fetcher = jest.fn().mockResolvedValue(json({ machineIdentifier: 'matflix-machine' }));
@@ -85,6 +95,27 @@ describe('PlexClient', () => {
     await expect(client.sectionItems('1')).resolves.toHaveLength(2);
     expect(String(fetcher.mock.calls[2][0])).toContain('X-Plex-Container-Start=1');
   });
+
+  it('searches a single authorized section by title with GUIDs and pagination', async () => {
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(
+        json({ offset: 0, size: 1, totalSize: 2, Metadata: [{ ratingKey: 'avatar-1' }] })
+      )
+      .mockResolvedValueOnce(
+        json({ offset: 1, size: 1, totalSize: 2, Metadata: [{ ratingKey: 'avatar-2' }] })
+      );
+    const client = new PlexClient(config, fetcher);
+
+    await expect(client.searchSection('1', 'Avatar')).resolves.toHaveLength(2);
+
+    const firstSearchUrl = String(fetcher.mock.calls[1][0]);
+    expect(firstSearchUrl).toContain('/library/sections/1/all');
+    expect(firstSearchUrl).toContain('title=Avatar');
+    expect(firstSearchUrl).toContain('includeGuids=1');
+    expect(String(fetcher.mock.calls[2][0])).toContain('X-Plex-Container-Start=1');
+  });
 });
 
 describe('PlexClient failures and episode pagination', () => {
@@ -109,6 +140,16 @@ describe('PlexClient failures and episode pagination', () => {
     const client = new PlexClient(config, jest.fn().mockRejectedValue(timeout));
     await expect(client.verifyServer()).rejects.toMatchObject({ reason: 'timeout' });
     await expect(client.verifyServer()).rejects.not.toThrow(config.token);
+  });
+
+  it('propagates an external abort signal to the fetch', async () => {
+    const fetcher = jest.fn(pendingUntilAborted);
+    const controller = new AbortController();
+    const pending = new PlexClient(config, fetcher).verifyServer(controller.signal);
+
+    controller.abort(new DOMException('deadline', 'TimeoutError'));
+
+    await expect(pending).rejects.toMatchObject({ reason: 'timeout' });
   });
 
   it('paginates an episode list beyond twenty records', async () => {
