@@ -33,6 +33,8 @@ export const matflixStatus = {
   unknown: '🟠 Non riesco a verificare lo stato di Matflix in questo momento.',
 };
 
+export const matflixStatusProgress = '⏳ Sto verificando la connessione a Matflix…';
+
 export const plexUnverifiedSuffix =
   '\n\nNon ho potuto verificare la disponibilità su Plex, ma la richiesta verrà gestita normalmente.';
 

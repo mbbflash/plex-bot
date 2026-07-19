@@ -19,7 +19,7 @@ const staticResolver = (): PlexEndpointResolver => ({
 });
 
 const buildClient = (fetcher: typeof fetch): PlexClient =>
-  new PlexClient(config, fetcher, 5_000, staticResolver());
+  new PlexClient(config, fetcher, { timeoutMs: 5_000, resolver: staticResolver() });
 
 const json = (MediaContainer: object, status = 200): Response =>
   new Response(JSON.stringify({ MediaContainer }), {
@@ -204,7 +204,7 @@ describe('PlexClient dynamic endpoints and episode pagination', () => {
           ],
         })
       );
-    const client = new PlexClient(config, fetcher, 5_000, resolver);
+    const client = new PlexClient(config, fetcher, { timeoutMs: 5_000, resolver });
 
     await expect(client.validateSections()).resolves.toBeInstanceOf(Map);
     expect(resolver.invalidate).toHaveBeenCalledTimes(1);
@@ -224,8 +224,7 @@ describe('PlexClient dynamic endpoints and episode pagination', () => {
     const client = new PlexClient(
       config,
       jest.fn().mockResolvedValue(json({ machineIdentifier: 'other' })),
-      5_000,
-      resolver
+      { timeoutMs: 5_000, resolver }
     );
 
     await expect(client.verifyServer()).rejects.toMatchObject({ reason: 'server-mismatch' });
@@ -260,9 +259,9 @@ describe('PlexClient endpoint HTTP recovery', () => {
       .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
       .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }));
 
-    await expect(new PlexClient(config, fetcher, 5_000, resolver).verifyServer()).resolves.toBe(
-      undefined
-    );
+    await expect(
+      new PlexClient(config, fetcher, { timeoutMs: 5_000, resolver }).verifyServer()
+    ).resolves.toBe(undefined);
     expect(resolver.invalidate).toHaveBeenCalledTimes(1);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
@@ -285,9 +284,9 @@ describe('PlexClient endpoint HTTP recovery', () => {
       .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
       .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }));
 
-    await expect(new PlexClient(config, fetcher, 5_000, resolver).probeServer()).resolves.toBe(
-      undefined
-    );
+    await expect(
+      new PlexClient(config, fetcher, { timeoutMs: 5_000, resolver }).probeServer()
+    ).resolves.toBe(undefined);
 
     expect(resolver.invalidate).toHaveBeenCalledWith(first, 'http');
     expect(fetcher.mock.calls.map(([url]) => new URL(String(url)).origin)).toEqual([

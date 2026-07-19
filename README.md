@@ -131,7 +131,12 @@ server-side failures invalidate it and permit one bounded rediscovery.
 The `/matflixstatus` command performs a fresh, lightweight reachability check
 from the bot to the configured Matflix server. It does not scan libraries and a
 successful result does not guarantee host uptime, streaming availability, or
-reachability from an individual user's network.
+reachability from an individual user's network. The normal path sends only the
+final result. If the check lasts longer than 1.5 seconds, the bot shows a single
+temporary verification message and edits it with the result. Endpoint discovery,
+the first probe, stale-endpoint invalidation, and at most one rediscovery retry
+remain bounded by an eight-second application deadline; one slow endpoint cannot
+consume the whole recovery budget.
 
 For rollback, keep `PLEX_BASE_URL` populated through the initial release window.
 Revert the feature on `develop`, release through the normal `develop` to `main`

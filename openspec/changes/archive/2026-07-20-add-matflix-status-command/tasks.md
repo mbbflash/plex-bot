@@ -24,5 +24,5 @@
 
 - [x] 4.1 Update the README command documentation to explain that `/matflixstatus` reports reachability from the bot and does not guarantee streaming or host uptime.
 - [x] 4.2 Run `npm run check` and resolve all formatting, lint, type, and test failures without using authenticated local Serverless commands.
-- [ ] 4.3 Verify the `up`, `unreachable`, and `unknown` paths in staging, including that messages and logs expose no token, URL, host, IP, port, machine identifier, payload, or raw server response.
-- [ ] 4.4 Push only `agent/add-matflix-status-command`, open a pull request targeting `develop`, and wait for `Quality checks`; leave production release to the separate `develop` to `main` workflow.
+- [x] 4.3 Verify the `up`, `unreachable`, and `unknown` paths in staging, including that messages and logs expose no token, URL, host, IP, port, machine identifier, payload, or raw server response.
+- [x] 4.4 Push only `agent/add-matflix-status-command`, open a pull request targeting `develop`, and wait for `Quality checks`; leave production release to the separate `develop` to `main` workflow.
