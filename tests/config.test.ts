@@ -8,16 +8,20 @@ const restoreEnvironmentVariable = (name: string, value: string | undefined): vo
   }
 };
 
+const developmentPlexNames = [
+  'PLEX_DEV_BASE_URL',
+  'PLEX_DEV_TOKEN',
+  'PLEX_DEV_DISCOVERY_TOKEN',
+  'PLEX_DEV_ALLOW_RELAY',
+  'PLEX_DEV_SERVER_MACHINE_ID',
+  'PLEX_DEV_MOVIE_LIBRARY_IDS',
+  'PLEX_DEV_SHOW_LIBRARY_IDS',
+];
+
 describe('development config', () => {
   const originalToken = process.env.TELEGRAM_DEV_BOT_TOKEN;
   const originalChannelId = process.env.TELEGRAM_DEV_LOG_CHANNEL_ID;
-  const plexNames = [
-    'PLEX_DEV_BASE_URL',
-    'PLEX_DEV_TOKEN',
-    'PLEX_DEV_SERVER_MACHINE_ID',
-    'PLEX_DEV_MOVIE_LIBRARY_IDS',
-    'PLEX_DEV_SHOW_LIBRARY_IDS',
-  ];
+  const plexNames = developmentPlexNames;
   const originalPlex = Object.fromEntries(plexNames.map((name) => [name, process.env[name]]));
 
   afterEach(() => {
@@ -68,7 +72,7 @@ describe('development config', () => {
     process.env.TELEGRAM_DEV_LOG_CHANNEL_ID = '-1001234567890';
     process.env.PLEX_DEV_TOKEN = 'super-secret';
 
-    expect(() => config.development()).toThrow('Missing PLEX_DEV_BASE_URL');
+    expect(() => config.development()).toThrow('Missing PLEX_DEV_SERVER_MACHINE_ID');
     try {
       config.development();
     } catch (error) {
@@ -78,6 +82,7 @@ describe('development config', () => {
 
   it.each([
     ['ftp://plex.test', '1', '2'],
+    ['https://user:password@plex.test', '1', '2'],
     ['https://plex.test', '', '2'],
     ['https://plex.test', 'movie', '2'],
   ])('rejects invalid Plex URL or section IDs', (url, movieIds, showIds) => {
@@ -121,6 +126,8 @@ const originalProduction = {
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
   TELEGRAM_BOT_INFO_JSON: process.env.TELEGRAM_BOT_INFO_JSON,
   TELEGRAM_LOG_CHANNEL_ID: process.env.TELEGRAM_LOG_CHANNEL_ID,
+  PLEX_DISCOVERY_TOKEN: process.env.PLEX_DISCOVERY_TOKEN,
+  PLEX_ALLOW_RELAY: process.env.PLEX_ALLOW_RELAY,
   ...Object.fromEntries(Object.keys(productionPlexValues).map((name) => [name, process.env[name]])),
 };
 
@@ -135,6 +142,8 @@ const setValidProduction = (): void => {
   process.env.TELEGRAM_BOT_INFO_JSON = JSON.stringify(productionBotInfo);
   process.env.TELEGRAM_LOG_CHANNEL_ID = '-1009876543210';
   Object.assign(process.env, productionPlexValues);
+  delete process.env.PLEX_DISCOVERY_TOKEN;
+  delete process.env.PLEX_ALLOW_RELAY;
 };
 
 describe('production config values', () => {
@@ -153,6 +162,8 @@ describe('production config values', () => {
       plex: {
         baseUrl: 'https://plex.example.invalid:32400',
         token: 'production-plex-token',
+        discoveryToken: 'production-plex-token',
+        allowRelay: false,
         machineId: 'machine-id',
         movieLibraryIds: ['1', '2'],
         showLibraryIds: ['3', '4'],
@@ -177,7 +188,27 @@ describe('production config validation', () => {
       delete process.env[name];
     }
 
-    expect(() => config.production()).toThrow('Missing PLEX_BASE_URL');
+    expect(() => config.production()).toThrow('Missing PLEX_TOKEN');
+  });
+
+  it('supports dynamic discovery without a static URL and a separate token', () => {
+    setValidProduction();
+    delete process.env.PLEX_BASE_URL;
+    process.env.PLEX_DISCOVERY_TOKEN = 'discovery-token';
+    process.env.PLEX_ALLOW_RELAY = 'true';
+
+    expect(config.production().plex).toMatchObject({
+      baseUrl: undefined,
+      discoveryToken: 'discovery-token',
+      allowRelay: true,
+    });
+  });
+
+  it('rejects an invalid relay flag', () => {
+    setValidProduction();
+    process.env.PLEX_ALLOW_RELAY = 'sometimes';
+
+    expect(() => config.production()).toThrow('PLEX_ALLOW_RELAY must be true or false');
   });
 
   it.each(['not-json', '{}'])('rejects invalid Telegram bot info: %s', (botInfoJson) => {
