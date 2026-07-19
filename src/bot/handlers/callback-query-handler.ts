@@ -9,7 +9,8 @@ import {
   RequestRecord,
   RequestStatus,
 } from '../../domain/request';
-import type { ContentType, LocalizedContentMetadata } from '../../domain/content-metadata';
+import type { LocalizedContentMetadata } from '../../domain/content-metadata';
+import type { ContentType } from '../../domain/content-type';
 import {
   extractImdbId,
   formatItalianImdbUrl,
@@ -19,13 +20,13 @@ import { disabledPlexAvailability, PlexContentType } from '../../domain/plex-ava
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
 import {
   availableMetadata,
+  hasCompleteMetadata,
   mergeMissingMetadata,
   metadataToRequestUpdate,
 } from '../../domain/request-metadata';
-import { disabledLocalizedMetadataProvider } from '../../infrastructure/tmdb-metadata';
+import { imdbMetadataProvider } from '../../infrastructure/imdb';
 import * as template from '../templates';
 import { searchQuestion, startSelection } from '../start-menu';
-import { sendProjectCredits } from '../tmdb-credits';
 import type { HandlerDependencies } from '../types';
 import { handleRequestHistoryCallback } from './request-history-handler';
 
@@ -78,10 +79,6 @@ export class CallbackQueryHandler {
     }
     if (this.isLogChannel(message.chat.id)) {
       await this.closeRequest(query);
-      return;
-    }
-    if (action === 'credits') {
-      await sendProjectCredits(api, message.chat.id);
       return;
     }
     if (await handleRequestHistoryCallback(query, this.dependencies)) {
@@ -311,7 +308,7 @@ export class CallbackQueryHandler {
   }
 
   private async completeMissingMetadata(existing: RequestRecord, type: ContentType): Promise<void> {
-    if (existing.title && existing.content_type && existing.metadata_updated_at) {
+    if (hasCompleteMetadata(existing)) {
       return;
     }
     const metadata = await this.findMetadata(existing.id, type);
@@ -330,10 +327,7 @@ export class CallbackQueryHandler {
 
   private async findMetadata(imdbId: string, type: ContentType): Promise<LocalizedContentMetadata> {
     try {
-      return await (this.dependencies.metadata ?? disabledLocalizedMetadataProvider).find(
-        imdbId,
-        type
-      );
+      return await (this.dependencies.metadata ?? imdbMetadataProvider).find(imdbId, type);
     } catch {
       return { status: 'unavailable' };
     }

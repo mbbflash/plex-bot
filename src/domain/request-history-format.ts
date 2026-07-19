@@ -1,5 +1,5 @@
 import { extractImdbId, formatItalianImdbUrl } from './imdb-identity';
-import { formatRequestAge, statusLabel } from './request';
+import { formatRequestAge, formatSeason, normalizeSeason, statusLabel } from './request';
 import type { RequestHistoryFilter, RequestHistoryPage } from './request-history';
 
 const TELEGRAM_TEXT_LIMIT = 4_096;
@@ -45,7 +45,9 @@ export const formatRequestHistoryPage = (page: RequestHistoryPage): string => {
   }
   const offset = page.pageIndex * 5;
   const items = page.rows.map((row, index) => {
-    const summary = `${offset + index + 1}. ${statusLabel(row.status)} · ${formatRequestAge(row.timestamp)}`;
+    const season = normalizeSeason(row.season);
+    const scope = season === undefined ? '' : ` · ${formatSeason(season)}`;
+    const summary = `${offset + index + 1}. ${statusLabel(row.status)}${scope} · ${formatRequestAge(row.timestamp)}`;
     return [summary, titleLine(row.title, row.year), requestUrl(row.id)].filter(Boolean).join('\n');
   });
   return truncate(`${header}\n\n${items.join('\n\n')}`, TELEGRAM_TEXT_LIMIT);
