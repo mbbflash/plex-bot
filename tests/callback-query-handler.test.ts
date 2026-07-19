@@ -122,7 +122,6 @@ describe('callback query metadata enrichment', () => {
         year: '1999',
         content_type: 'movie',
         metadata_updated_at: '2026-07-18T12:00:00.000Z',
-        metadata_source: 'imdb',
       })
     );
   });
@@ -170,7 +169,6 @@ describe('callback query metadata enrichment', () => {
       year: '1999',
       content_type: 'movie',
       metadata_updated_at: '2026-07-18T12:00:00.000Z',
-      metadata_source: 'imdb',
     });
     expect(store.updateRequest).not.toHaveBeenCalledWith(
       existing,

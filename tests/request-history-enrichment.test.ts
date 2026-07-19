@@ -53,7 +53,6 @@ describe('visible request history enrichment limits', () => {
       year: '1999',
       content_type: 'movie',
       metadata_updated_at: '2026-07-18T11:00:00.000Z',
-      metadata_source: 'imdb',
     });
 
     await expect(
@@ -67,7 +66,7 @@ describe('visible request history enrichment limits', () => {
 });
 
 describe('visible request history enrichment', () => {
-  it('replaces legacy metadata when IMDb enrichment succeeds', async () => {
+  it('completes partial metadata without replacing an existing title', async () => {
     const requestStore = store();
     const metadata: jest.Mocked<LocalizedMetadataProvider> = {
       find: jest.fn().mockResolvedValue({
@@ -82,7 +81,6 @@ describe('visible request history enrichment', () => {
       title: 'Legacy title',
       year: '1999',
       content_type: 'movie',
-      metadata_updated_at: '2026-07-16T12:00:00.000Z',
     });
 
     const [result] = await enrichVisibleRequestPage([legacy], {
@@ -90,9 +88,7 @@ describe('visible request history enrichment', () => {
       store: requestStore,
     });
 
-    expect(result).toEqual(
-      expect.objectContaining({ title: 'IMDb title', year: '1999', metadata_source: 'imdb' })
-    );
+    expect(result).toEqual(expect.objectContaining({ title: 'Legacy title', year: '1999' }));
     expect(requestStore.updateMetadata).toHaveBeenCalled();
   });
 

@@ -20,6 +20,7 @@ import { disabledPlexAvailability, PlexContentType } from '../../domain/plex-ava
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
 import {
   availableMetadata,
+  hasCompleteMetadata,
   mergeMissingMetadata,
   metadataToRequestUpdate,
 } from '../../domain/request-metadata';
@@ -307,12 +308,7 @@ export class CallbackQueryHandler {
   }
 
   private async completeMissingMetadata(existing: RequestRecord, type: ContentType): Promise<void> {
-    if (
-      existing.metadata_source === 'imdb' &&
-      existing.title &&
-      existing.content_type &&
-      existing.metadata_updated_at
-    ) {
+    if (hasCompleteMetadata(existing)) {
       return;
     }
     const metadata = await this.findMetadata(existing.id, type);
