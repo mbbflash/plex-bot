@@ -20,12 +20,16 @@ export const invalidSeason =
 export const seasonCreation = (seasonCode: string) =>
   `La tua richiesta per ${seasonCode} è stata inoltrata 👍🏻\nVerrai avvisato quando sarà gestita.`;
 
-export const searchProgress = '🔎 Cerco il titolo e controllo se è già disponibile su Plex…';
+export const searchProgress = '🔎 Cerco il titolo…';
 
-export const submitProgress = '⏳ Sto inoltrando la richiesta…';
+export const submitProgress =
+  '⏳ Sto inoltrando la richiesta…, prima controllo se è già disponibile su Plex.';
 
-export const plexUnknown =
-  '⚠️ In questo momento non riesco a verificare se il contenuto è già disponibile su Plex. Puoi comunque inoltrare la richiesta: non verrà bloccata.';
+// Preambolo mostrato all'utente quando la richiesta non viene inoltrata perché già presente.
+export const requestNotForwarded = 'La tua richiesta non è stata inoltrata.\nIl contenuto';
+
+// Stato usato nel canale di log per una richiesta di contenuto già presente su Plex.
+export const satisfiedLogStatus = '✅ Già soddisfatta (era già su Plex)';
 
 export const matflixStatus = {
   up: '🟢 Matflix è online e raggiungibile.',
@@ -34,7 +38,7 @@ export const matflixStatus = {
 };
 
 export const plexUnverifiedSuffix =
-  '\n\nNon ho potuto verificare la disponibilità su Plex, ma la richiesta verrà gestita normalmente.';
+  '\n\nHo provato a controllare, ma in questo momento non riesco a verificare la disponibilità su Plex. Ho comunque inoltrato la richiesta: verrà gestita normalmente.';
 
 // Messaggi inviati quando un amministratore cambia lo stato di una richiesta.
 const seasonScope = (seasonCode?: string): string => (seasonCode ? ` per *${seasonCode}*` : '');

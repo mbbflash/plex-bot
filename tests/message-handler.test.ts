@@ -226,7 +226,7 @@ describe('message handler Matflix status', () => {
 });
 
 describe('message handler Plex availability', () => {
-  it('shows Plex details and omits the request keyboard when content is present', async () => {
+  it('shows the confirmation card without checking Plex at search time', async () => {
     const findContent = jest.fn().mockResolvedValue('tt1234567');
     const plex = buildPlex('present');
     const { api, sendMessage } = buildApi();
@@ -242,26 +242,8 @@ describe('message handler Plex availability', () => {
         reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
       } as Partial<Message>)
     );
-    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', { title: 'Arrival' });
+    expect(plex.find).not.toHaveBeenCalled();
     expect(sendMessage).toHaveBeenNthCalledWith(1, 10, expect.stringContaining('Cerco il titolo'));
-    expect(sendMessage).toHaveBeenNthCalledWith(2, 10, expect.stringContaining('già disponibile'));
-    expect(sendMessage.mock.calls.flat().join(' ')).not.toContain('callback_data');
-  });
-
-  it.each(['absent', 'unknown'] as const)('keeps confirmation for Plex %s', async (status) => {
-    const { api, sendMessage } = buildApi();
-    const handler = createMessageHandler({
-      api,
-      store: buildStore(),
-      logChannel: '-100',
-      findContent: jest.fn().mockResolvedValue('tt1234567'),
-      plex: buildPlex(status),
-    });
-    await handler(
-      message('Arrival', {
-        reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
-      } as Partial<Message>)
-    );
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
       10,
@@ -270,15 +252,36 @@ describe('message handler Plex availability', () => {
         reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
       })
     );
-    if (status === 'unknown') {
+    expect(sendMessage.mock.calls.flat().join(' ')).not.toContain('già disponibile');
+  });
+
+  it.each(['absent', 'unknown', 'present'] as const)(
+    'shows the confirmation card for Plex %s without a verification warning',
+    async (status) => {
+      const { api, sendMessage } = buildApi();
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        findContent: jest.fn().mockResolvedValue('tt1234567'),
+        plex: buildPlex(status),
+      });
+      await handler(
+        message('Arrival', {
+          reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
+        } as Partial<Message>)
+      );
       expect(sendMessage).toHaveBeenNthCalledWith(
         2,
         10,
-        expect.stringContaining('non riesco a verificare'),
-        expect.any(Object)
+        expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
+        expect.objectContaining({
+          reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
+        })
       );
+      expect(sendMessage.mock.calls.flat().join(' ')).not.toContain('non riesco a verificare');
     }
-  });
+  );
 });
 
 describe('message handler progress history', () => {
@@ -309,7 +312,7 @@ describe('message handler progress history', () => {
 });
 
 describe('message handler season requests', () => {
-  it('offers a season request for a present series without offering the whole series', async () => {
+  it('offers whole-series and season choices even for a present series', async () => {
     const { api, sendMessage } = buildApi();
     const handler = createMessageHandler({
       api,
@@ -323,9 +326,9 @@ describe('message handler season requests', () => {
         reply_to_message: { text: 'Ok, qual è il titolo della serie TV?', from: { is_bot: true } },
       } as Partial<Message>)
     );
-    const options = sendMessage.mock.calls[1][2];
-    expect(JSON.stringify(options)).toContain('season:start:tt7654321');
-    expect(JSON.stringify(options)).not.toContain('series:tt7654321');
+    const options = JSON.stringify(sendMessage.mock.calls[1][2]);
+    expect(options).toContain('season:start:tt7654321');
+    expect(options).toContain('series:tt7654321');
   });
 
   it.each(['absent', 'unknown'] as const)(

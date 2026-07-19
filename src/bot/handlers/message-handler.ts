@@ -7,7 +7,7 @@ import {
 } from '../../domain/imdb-identity';
 import { disabledPlexAvailability } from '../../domain/plex-availability';
 import { disabledPlexServerStatus } from '../../domain/plex-server-status';
-import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
+import { formatSeasonCoverage } from '../../domain/plex-format';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { buildRequestHistoryView } from '../request-history';
 import { searchQuestion, startMenuOptions } from '../start-menu';
@@ -65,40 +65,10 @@ const sendSearchResult = async (
     });
     return;
   }
-  const availability = await (dependencies.plex ?? disabledPlexAvailability).find(result, type, {
-    title,
-  });
-  if (availability.status === 'present') {
-    const options =
-      type === 'series'
-        ? {
-            reply_markup: {
-              inline_keyboard: [
-                [
-                  {
-                    text: '📺 Richiedi una stagione',
-                    callback_data: `season:start:${result}`,
-                  },
-                ],
-              ],
-            },
-          }
-        : undefined;
-    if (options) {
-      await dependencies.api.sendMessage(
-        message.chat.id,
-        formatAvailability(availability),
-        options
-      );
-    } else {
-      await dependencies.api.sendMessage(message.chat.id, formatAvailability(availability));
-    }
-    return;
-  }
-  const warning = availability.status === 'unknown' ? `${template.plexUnknown}\n\n` : '';
+  // Opzione A: la disponibilità Plex viene verificata solo alla conferma, non alla ricerca.
   await dependencies.api.sendMessage(
     message.chat.id,
-    `${warning}${prompt.confirm}\n${formatItalianImdbUrl(result)}`,
+    `${prompt.confirm}\n${formatItalianImdbUrl(result)}`,
     confirmationOptions(type, result)
   );
 };
