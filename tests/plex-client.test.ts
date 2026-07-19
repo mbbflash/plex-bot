@@ -1,14 +1,25 @@
 import type { PlexEnvironment } from '../src/config/environment';
 import { PlexClient } from '../src/infrastructure/plex-client';
 import { PlexClientError } from '../src/infrastructure/plex-client-error';
+import type { PlexEndpointResolver } from '../src/infrastructure/plex-endpoint';
 
 const config: PlexEnvironment = {
   baseUrl: 'https://direct.plex.test:32400',
   token: 'top-secret-token',
+  discoveryToken: 'discovery-secret',
+  allowRelay: false,
   machineId: 'matflix-machine',
   movieLibraryIds: ['1'],
   showLibraryIds: ['2'],
 };
+
+const staticResolver = (): PlexEndpointResolver => ({
+  resolve: async () => ({ baseUrl: config.baseUrl!, origin: 'static' }),
+  invalidate: jest.fn(),
+});
+
+const buildClient = (fetcher: typeof fetch): PlexClient =>
+  new PlexClient(config, fetcher, 5_000, staticResolver());
 
 const json = (MediaContainer: object, status = 200): Response =>
   new Response(JSON.stringify({ MediaContainer }), {
@@ -21,6 +32,9 @@ const pendingUntilAborted = (
   options?: RequestInit
 ): Promise<Response> => {
   const signal = options?.signal;
+  if (signal?.aborted) {
+    return Promise.reject(signal.reason);
+  }
   return new Promise((_resolve, reject) => {
     signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
   });
@@ -29,7 +43,7 @@ const pendingUntilAborted = (
 describe('PlexClient', () => {
   it('uses only the configured server, secret header, JSON accept and no redirects', async () => {
     const fetcher = jest.fn().mockResolvedValue(json({ machineIdentifier: 'matflix-machine' }));
-    const client = new PlexClient(config, fetcher);
+    const client = buildClient(fetcher);
 
     await client.verifyServer();
 
@@ -47,7 +61,7 @@ describe('PlexClient', () => {
 
   it('blocks library reads when the machine identifier differs', async () => {
     const fetcher = jest.fn().mockResolvedValue(json({ machineIdentifier: 'other-machine' }));
-    const client = new PlexClient(config, fetcher);
+    const client = buildClient(fetcher);
 
     await expect(client.sectionItems('1')).rejects.toMatchObject({ reason: 'server-mismatch' });
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -66,7 +80,7 @@ describe('PlexClient', () => {
         })
       );
 
-    await expect(new PlexClient(config, fetcher).validateSections()).resolves.toBeInstanceOf(Map);
+    await expect(buildClient(fetcher).validateSections()).resolves.toBeInstanceOf(Map);
   });
 
   it('rejects a missing or incorrectly typed authorized section', async () => {
@@ -75,7 +89,7 @@ describe('PlexClient', () => {
       .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
       .mockResolvedValueOnce(json({ Directory: [{ key: '1', type: 'show' }] }));
 
-    await expect(new PlexClient(config, fetcher).validateSections()).rejects.toMatchObject({
+    await expect(buildClient(fetcher).validateSections()).rejects.toMatchObject({
       reason: 'invalid-library',
     });
   });
@@ -90,7 +104,7 @@ describe('PlexClient', () => {
       .mockResolvedValueOnce(
         json({ offset: 1, size: 1, totalSize: 2, Metadata: [{ ratingKey: 'b' }] })
       );
-    const client = new PlexClient(config, fetcher);
+    const client = buildClient(fetcher);
 
     await expect(client.sectionItems('1')).resolves.toHaveLength(2);
     expect(String(fetcher.mock.calls[2][0])).toContain('X-Plex-Container-Start=1');
@@ -106,7 +120,7 @@ describe('PlexClient', () => {
       .mockResolvedValueOnce(
         json({ offset: 1, size: 1, totalSize: 2, Metadata: [{ ratingKey: 'avatar-2' }] })
       );
-    const client = new PlexClient(config, fetcher);
+    const client = buildClient(fetcher);
 
     await expect(client.searchSection('1', 'Avatar')).resolves.toHaveLength(2);
 
@@ -118,12 +132,26 @@ describe('PlexClient', () => {
   });
 });
 
+it('performs a fresh root probe after a cached verification', async () => {
+  const fetcher = jest
+    .fn()
+    .mockImplementation(async () => json({ machineIdentifier: 'matflix-machine' }));
+  const client = buildClient(fetcher);
+
+  await client.verifyServer();
+  await client.verifyServer();
+  await client.probeServer();
+
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/', '/']);
+});
+
 describe('PlexClient failures and episode pagination', () => {
   it.each([
     [new Response('nope', { status: 401 }), 'http'],
     [new Response('{', { status: 200 }), 'invalid-response'],
   ])('returns sanitized errors for bad HTTP or JSON', async (response, reason) => {
-    const client = new PlexClient(config, jest.fn().mockResolvedValue(response));
+    const client = buildClient(jest.fn().mockResolvedValue(response));
     let caught: unknown;
     try {
       await client.verifyServer();
@@ -137,7 +165,7 @@ describe('PlexClient failures and episode pagination', () => {
 
   it('classifies timeouts without leaking request details', async () => {
     const timeout = new DOMException('timed out with top-secret-token', 'TimeoutError');
-    const client = new PlexClient(config, jest.fn().mockRejectedValue(timeout));
+    const client = buildClient(jest.fn().mockRejectedValue(timeout));
     await expect(client.verifyServer()).rejects.toMatchObject({ reason: 'timeout' });
     await expect(client.verifyServer()).rejects.not.toThrow(config.token);
   });
@@ -145,11 +173,63 @@ describe('PlexClient failures and episode pagination', () => {
   it('propagates an external abort signal to the fetch', async () => {
     const fetcher = jest.fn(pendingUntilAborted);
     const controller = new AbortController();
-    const pending = new PlexClient(config, fetcher).verifyServer(controller.signal);
+    const pending = buildClient(fetcher).verifyServer(controller.signal);
 
     controller.abort(new DOMException('deadline', 'TimeoutError'));
 
     await expect(pending).rejects.toMatchObject({ reason: 'timeout' });
+  });
+});
+
+describe('PlexClient dynamic endpoints and episode pagination', () => {
+  it('invalidates a stale endpoint, resolves once and verifies the replacement', async () => {
+    const stale = { baseUrl: 'https://stale.hash.plex.direct:32400', origin: 'direct' as const };
+    const fresh = { baseUrl: 'https://fresh.hash.plex.direct:32400', origin: 'direct' as const };
+    let current = stale;
+    const resolver: PlexEndpointResolver = {
+      resolve: jest.fn(async () => current),
+      invalidate: jest.fn(() => {
+        current = fresh;
+      }),
+    };
+    const fetcher = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('stale address'))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(
+        json({
+          Directory: [
+            { key: '1', type: 'movie' },
+            { key: '2', type: 'show' },
+          ],
+        })
+      );
+    const client = new PlexClient(config, fetcher, 5_000, resolver);
+
+    await expect(client.validateSections()).resolves.toBeInstanceOf(Map);
+    expect(resolver.invalidate).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[1][0])).toContain('fresh.hash.plex.direct');
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not rotate endpoints after a machine mismatch', async () => {
+    const endpoint = {
+      baseUrl: 'https://direct.hash.plex.direct:32400',
+      origin: 'direct' as const,
+    };
+    const resolver: PlexEndpointResolver = {
+      resolve: jest.fn(async () => endpoint),
+      invalidate: jest.fn(),
+    };
+    const client = new PlexClient(
+      config,
+      jest.fn().mockResolvedValue(json({ machineIdentifier: 'other' })),
+      5_000,
+      resolver
+    );
+
+    await expect(client.verifyServer()).rejects.toMatchObject({ reason: 'server-mismatch' });
+    expect(resolver.invalidate).not.toHaveBeenCalled();
   });
 
   it('paginates an episode list beyond twenty records', async () => {
@@ -161,6 +241,58 @@ describe('PlexClient failures and episode pagination', () => {
       .mockResolvedValueOnce(
         json({ offset: 20, size: 1, totalSize: 21, Metadata: [{ parentIndex: 1, index: 21 }] })
       );
-    await expect(new PlexClient(config, fetcher).episodes('show-key')).resolves.toHaveLength(21);
+    await expect(buildClient(fetcher).episodes('show-key')).resolves.toHaveLength(21);
+  });
+});
+
+describe('PlexClient endpoint HTTP recovery', () => {
+  it('invalidates and retries once after a server-side HTTP failure', async () => {
+    const endpoint = {
+      baseUrl: 'https://direct.hash.plex.direct:32400',
+      origin: 'direct' as const,
+    };
+    const resolver: PlexEndpointResolver = {
+      resolve: jest.fn(async () => endpoint),
+      invalidate: jest.fn(),
+    };
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }));
+
+    await expect(new PlexClient(config, fetcher, 5_000, resolver).verifyServer()).resolves.toBe(
+      undefined
+    );
+    expect(resolver.invalidate).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers a fresh status probe through one endpoint rediscovery', async () => {
+    const first = {
+      baseUrl: 'https://stale.hash.plex.direct:32400',
+      origin: 'direct' as const,
+    };
+    const second = {
+      baseUrl: 'https://fresh.hash.plex.direct:32400',
+      origin: 'direct' as const,
+    };
+    const resolver: PlexEndpointResolver = {
+      resolve: jest.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second),
+      invalidate: jest.fn(),
+    };
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }));
+
+    await expect(new PlexClient(config, fetcher, 5_000, resolver).probeServer()).resolves.toBe(
+      undefined
+    );
+
+    expect(resolver.invalidate).toHaveBeenCalledWith(first, 'http');
+    expect(fetcher.mock.calls.map(([url]) => new URL(String(url)).origin)).toEqual([
+      first.baseUrl,
+      second.baseUrl,
+    ]);
   });
 });

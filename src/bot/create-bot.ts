@@ -6,6 +6,7 @@ import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
 import type { PlexAvailability } from '../domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../domain/content-metadata';
+import type { PlexServerStatus } from '../domain/plex-server-status';
 
 interface BotOptions {
   token: string;
@@ -13,6 +14,7 @@ interface BotOptions {
   logChannel: string;
   store?: RequestStore;
   plex?: PlexAvailability;
+  plexStatus?: PlexServerStatus;
   metadata?: LocalizedMetadataProvider;
 }
 
@@ -25,6 +27,7 @@ export const createPlexBot = (options: BotOptions): Bot => {
     store: options.store ?? new SheetRequestStore(),
     logChannel: options.logChannel,
     plex: options.plex,
+    plexStatus: options.plexStatus,
     metadata: options.metadata,
   };
 

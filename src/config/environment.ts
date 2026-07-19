@@ -10,8 +10,10 @@ export interface Environment {
 }
 
 export interface PlexEnvironment {
-  baseUrl: string;
+  baseUrl?: string;
   token: string;
+  discoveryToken: string;
+  allowRelay: boolean;
   machineId: string;
   movieLibraryIds: string[];
   showLibraryIds: string[];
@@ -78,6 +80,16 @@ const parseLibraryIds = (name: string, value: string): string[] => {
   return [...new Set(ids)];
 };
 
+const optionalBoolean = (name: string, value?: string): boolean => {
+  if (!value) {
+    return false;
+  }
+  if (!['true', 'false'].includes(value.toLowerCase())) {
+    throw new Error(`${name} must be true or false.`);
+  }
+  return value.toLowerCase() === 'true';
+};
+
 const plexEnvironment = (
   prefix: 'PLEX' | 'PLEX_DEV',
   required: boolean
@@ -85,6 +97,8 @@ const plexEnvironment = (
   const names = {
     baseUrl: `${prefix}_BASE_URL`,
     token: `${prefix}_TOKEN`,
+    discoveryToken: `${prefix}_DISCOVERY_TOKEN`,
+    allowRelay: `${prefix}_ALLOW_RELAY`,
     machineId: `${prefix}_SERVER_MACHINE_ID`,
     movieLibraryIds: `${prefix}_MOVIE_LIBRARY_IDS`,
     showLibraryIds: `${prefix}_SHOW_LIBRARY_IDS`,
@@ -92,26 +106,32 @@ const plexEnvironment = (
   const values = Object.fromEntries(
     Object.entries(names).map(([key, name]) => [key, process.env[name]])
   ) as Record<keyof typeof names, string | undefined>;
-  const present = Object.values(values).filter(Boolean).length;
+  const present = Object.values(values).filter((value) => value?.trim()).length;
   if (!required && present === 0) {
     return undefined;
   }
-  const missing = Object.entries(names).find(([key]) => !values[key as keyof typeof names]);
+  const requiredKeys = ['token', 'machineId', 'movieLibraryIds', 'showLibraryIds'] as const;
+  const missing = requiredKeys.find((key) => !values[key]);
   if (missing) {
-    throw new Error(`Missing ${missing[1]}. Plex configuration must be provided atomically.`);
+    throw new Error(`Missing ${names[missing]}. Plex configuration must be provided atomically.`);
   }
-  let baseUrl: URL;
-  try {
-    baseUrl = new URL(values.baseUrl!);
-    if (!['http:', 'https:'].includes(baseUrl.protocol)) {
-      throw new Error('unsupported protocol');
+  let baseUrl: string | undefined;
+  if (values.baseUrl) {
+    try {
+      const parsed = new URL(values.baseUrl);
+      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+        throw new Error('unsupported protocol');
+      }
+      baseUrl = parsed.toString().replace(/\/$/, '');
+    } catch {
+      throw new Error(`${names.baseUrl} must be a valid HTTP(S) URL.`);
     }
-  } catch {
-    throw new Error(`${names.baseUrl} must be a valid HTTP(S) URL.`);
   }
   return {
-    baseUrl: baseUrl.toString().replace(/\/$/, ''),
+    baseUrl,
     token: values.token!,
+    discoveryToken: values.discoveryToken?.trim() || values.token!,
+    allowRelay: optionalBoolean(names.allowRelay, values.allowRelay),
     machineId: values.machineId!,
     movieLibraryIds: parseLibraryIds(names.movieLibraryIds, values.movieLibraryIds!),
     showLibraryIds: parseLibraryIds(names.showLibraryIds, values.showLibraryIds!),
