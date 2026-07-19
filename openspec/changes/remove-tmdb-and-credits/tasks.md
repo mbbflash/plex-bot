@@ -41,5 +41,5 @@
 
 - [x] 6.1 Eseguire `npm run check` e correggere ogni errore di formattazione, type-check o test introdotto dalla change
 - [x] 6.2 Verificare manualmente in sviluppo ricerca e conferma di un film, ricerca e conferma di una serie/stagione, accodamento e `/richieste` con metadati IMDb disponibili e non disponibili
-- [ ] 6.3 Integrare la feature tramite branch `agent/...` e pull request verso `develop`, quindi rilasciare soltanto tramite pull request `develop` verso `main` dopo il superamento di `Quality checks` e `Release policy`
+- [x] 6.3 Integrare la feature tramite branch `agent/...` e pull request verso `develop`, quindi rilasciare soltanto tramite pull request `develop` verso `main` dopo il superamento di `Quality checks` e `Release policy`
 - [ ] 6.4 Dopo il deploy verificare inizializzazione Lambda senza token TMDB, endpoint API Gateway, webhook Telegram, sincronizzazione del menu senza `/crediti`, richieste film/serie e rendering di `/richieste`
