@@ -1,4 +1,4 @@
-import type { ContentType } from '../domain/content-metadata';
+import type { ContentType } from '../domain/content-type';
 
 export const startMenuOptions = () => ({
   parse_mode: 'MarkdownV2' as const,

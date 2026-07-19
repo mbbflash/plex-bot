@@ -48,6 +48,7 @@ const toRequestRecord = (value: Record<string, unknown>): RequestRecord => {
     year: optionalString(value.year),
     content_type: contentType === 'movie' || contentType === 'series' ? contentType : undefined,
     metadata_updated_at: optionalString(value.metadata_updated_at),
+    metadata_source: value.metadata_source === 'imdb' ? 'imdb' : undefined,
   };
 };
 const createDocument = (): GoogleSpreadsheet => {

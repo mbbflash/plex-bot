@@ -11,7 +11,6 @@ const restoreEnvironmentVariable = (name: string, value: string | undefined): vo
 describe('development config', () => {
   const originalToken = process.env.TELEGRAM_DEV_BOT_TOKEN;
   const originalChannelId = process.env.TELEGRAM_DEV_LOG_CHANNEL_ID;
-  const originalTmdbToken = process.env.TMDB_DEV_API_TOKEN;
   const plexNames = [
     'PLEX_DEV_BASE_URL',
     'PLEX_DEV_TOKEN',
@@ -24,7 +23,6 @@ describe('development config', () => {
   afterEach(() => {
     restoreEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN', originalToken);
     restoreEnvironmentVariable('TELEGRAM_DEV_LOG_CHANNEL_ID', originalChannelId);
-    restoreEnvironmentVariable('TMDB_DEV_API_TOKEN', originalTmdbToken);
     for (const name of plexNames) {
       restoreEnvironmentVariable(name, originalPlex[name]);
     }
@@ -33,21 +31,12 @@ describe('development config', () => {
   it('reads Telegram credentials from the environment', () => {
     process.env.TELEGRAM_DEV_BOT_TOKEN = 'developer-token';
     process.env.TELEGRAM_DEV_LOG_CHANNEL_ID = '-1001234567890';
-    delete process.env.TMDB_DEV_API_TOKEN;
 
     expect(config.development()).toEqual({
       token: 'developer-token',
       logChannel: '-1001234567890',
       polling: true,
     });
-  });
-
-  it('uses an optional development TMDB token without exposing it', () => {
-    process.env.TELEGRAM_DEV_BOT_TOKEN = 'developer-token';
-    process.env.TELEGRAM_DEV_LOG_CHANNEL_ID = '-1001234567890';
-    process.env.TMDB_DEV_API_TOKEN = 'development-tmdb-secret';
-
-    expect(config.development().tmdb).toEqual({ apiToken: 'development-tmdb-secret' });
   });
 
   it('fails fast when the token is missing', () => {
@@ -132,7 +121,6 @@ const originalProduction = {
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
   TELEGRAM_BOT_INFO_JSON: process.env.TELEGRAM_BOT_INFO_JSON,
   TELEGRAM_LOG_CHANNEL_ID: process.env.TELEGRAM_LOG_CHANNEL_ID,
-  TMDB_API_TOKEN: process.env.TMDB_API_TOKEN,
   ...Object.fromEntries(Object.keys(productionPlexValues).map((name) => [name, process.env[name]])),
 };
 
@@ -146,7 +134,6 @@ const setValidProduction = (): void => {
   process.env.TELEGRAM_BOT_TOKEN = 'production-token';
   process.env.TELEGRAM_BOT_INFO_JSON = JSON.stringify(productionBotInfo);
   process.env.TELEGRAM_LOG_CHANNEL_ID = '-1009876543210';
-  process.env.TMDB_API_TOKEN = 'production-tmdb-token';
   Object.assign(process.env, productionPlexValues);
 };
 
@@ -170,7 +157,6 @@ describe('production config values', () => {
         movieLibraryIds: ['1', '2'],
         showLibraryIds: ['3', '4'],
       },
-      tmdb: { apiToken: 'production-tmdb-token' },
     });
   });
 });
@@ -199,13 +185,6 @@ describe('production config validation', () => {
     process.env.TELEGRAM_BOT_INFO_JSON = botInfoJson;
 
     expect(() => config.production()).toThrow('TELEGRAM_BOT_INFO_JSON must be valid');
-  });
-
-  it('requires the production TMDB token without exposing other credentials', () => {
-    setValidProduction();
-    delete process.env.TMDB_API_TOKEN;
-
-    expect(() => config.production()).toThrow('Missing TMDB_API_TOKEN');
   });
 });
 
