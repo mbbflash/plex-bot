@@ -1,0 +1,98 @@
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import type { PlexFailureReason } from '../domain/plex-availability';
+import { PlexClientError } from './plex-client-error';
+
+export interface PlexResourceConnection {
+  uri?: string;
+  protocol?: string;
+  local?: string | number | boolean;
+  relay?: string | number | boolean;
+}
+
+interface PlexResourceDevice {
+  clientIdentifier?: string;
+  provides?: string;
+  Connection?: PlexResourceConnection | PlexResourceConnection[];
+}
+
+interface ResourcesDocument {
+  MediaContainer?: { Device?: PlexResourceDevice | PlexResourceDevice[] };
+}
+
+type Fetch = typeof fetch;
+const RESOURCES_URL = 'https://plex.tv/api/resources?includeHttps=1&includeRelay=1';
+const MAX_RESOURCES_BYTES = 1024 * 1024;
+const unsafeXml = /<!DOCTYPE|<!ENTITY/i;
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '',
+  processEntities: false,
+  allowBooleanAttributes: false,
+});
+
+const asArray = <Value>(value?: Value | Value[]): Value[] =>
+  value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+const failureReason = (error: unknown): PlexFailureReason =>
+  error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name)
+    ? 'timeout'
+    : 'network';
+
+export interface PlexResourceSource {
+  connections(machineId: string, signal?: AbortSignal): Promise<PlexResourceConnection[]>;
+}
+
+export class PlexResourceClient implements PlexResourceSource {
+  constructor(
+    private readonly token: string,
+    private readonly fetcher: Fetch = fetch,
+    private readonly timeoutMs = 1_000
+  ) {}
+
+  async connections(machineId: string, signal?: AbortSignal): Promise<PlexResourceConnection[]> {
+    let response: Response;
+    try {
+      response = await this.fetcher(RESOURCES_URL, {
+        method: 'GET',
+        redirect: 'error',
+        headers: { Accept: 'application/xml', 'X-Plex-Token': this.token },
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)])
+          : AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (error) {
+      throw new PlexClientError(failureReason(error));
+    }
+    if (!response.ok) {
+      throw new PlexClientError('http');
+    }
+    let xml: string;
+    try {
+      xml = await response.text();
+    } catch (error) {
+      throw new PlexClientError(failureReason(error));
+    }
+    if (
+      Buffer.byteLength(xml) > MAX_RESOURCES_BYTES ||
+      unsafeXml.test(xml) ||
+      XMLValidator.validate(xml) !== true
+    ) {
+      throw new PlexClientError('invalid-response');
+    }
+    let document: ResourcesDocument;
+    try {
+      document = parser.parse(xml) as ResourcesDocument;
+    } catch {
+      throw new PlexClientError('invalid-response');
+    }
+    const devices = asArray(document.MediaContainer?.Device).filter(
+      ({ clientIdentifier, provides }) =>
+        clientIdentifier === machineId && provides?.split(',').includes('server')
+    );
+    if (devices.length !== 1) {
+      throw new PlexClientError('invalid-response');
+    }
+    return asArray(devices[0].Connection);
+  }
+}

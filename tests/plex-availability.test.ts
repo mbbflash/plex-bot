@@ -10,6 +10,8 @@ import { PlexClientError } from '../src/infrastructure/plex-client-error';
 const config: PlexEnvironment = {
   baseUrl: 'https://plex.test',
   token: 'secret',
+  discoveryToken: 'discovery-secret',
+  allowRelay: false,
   machineId: 'machine',
   movieLibraryIds: ['1', '2'],
   showLibraryIds: ['3'],

@@ -1,6 +1,6 @@
 # Request metadata Sheet migration
 
-The localized request-history rollout adds optional TMDB metadata to the first
+The request-history rollout adds optional IMDb metadata to the first
 worksheet used by each bot environment. Complete this additive Sheet change
 before deploying application code that writes the new fields.
 
@@ -32,4 +32,4 @@ as legacy records and progressively enriches only requests shown to users.
 
 The values are strings in Google Sheets: `content_type` is `movie` or `series`,
 `year` is a four-digit year when available, and `metadata_updated_at` is an ISO
-8601 UTC timestamp. Never place TMDB tokens or raw API responses in the Sheet.
+8601 UTC timestamp. Never place raw provider responses in the Sheet.

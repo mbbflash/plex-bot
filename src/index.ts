@@ -3,15 +3,23 @@ import type { Update } from 'grammy/types';
 import { createPlexBot, startPolling } from './bot/create-bot';
 import { lambdaOkResponse, runtimeEnvironment } from './config/runtime';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
-import { createLocalizedMetadataProvider } from './infrastructure/tmdb-metadata';
+import { imdbMetadataProvider } from './infrastructure/imdb';
+import { PlexClient } from './infrastructure/plex-client';
+import { LivePlexServerStatus } from './infrastructure/plex-server-status';
+
+const plexClient = runtimeEnvironment.plex ? new PlexClient(runtimeEnvironment.plex) : undefined;
 
 // Il bot viene creato una volta per container Lambda e riutilizzato nelle invocazioni successive.
 const bot = createPlexBot({
   token: runtimeEnvironment.token,
   botInfo: runtimeEnvironment.botInfo,
   logChannel: runtimeEnvironment.logChannel,
-  plex: runtimeEnvironment.plex ? new CachedPlexAvailability(runtimeEnvironment.plex) : undefined,
-  metadata: createLocalizedMetadataProvider(runtimeEnvironment.tmdb),
+  plex:
+    runtimeEnvironment.plex && plexClient
+      ? new CachedPlexAvailability(runtimeEnvironment.plex, plexClient)
+      : undefined,
+  plexStatus: plexClient ? new LivePlexServerStatus(plexClient) : undefined,
+  metadata: imdbMetadataProvider,
 });
 
 if (runtimeEnvironment.polling) {

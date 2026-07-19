@@ -83,7 +83,11 @@ describe('getRowsByUser', () => {
       expect.objectContaining({ id: 'a', title: undefined, metadata_updated_at: undefined })
     );
     expect(enriched).toEqual(
-      expect.objectContaining({ title: 'Matrix', year: '1999', content_type: 'movie' })
+      expect.objectContaining({
+        title: 'Matrix',
+        year: '1999',
+        content_type: 'movie',
+      })
     );
   });
 });
