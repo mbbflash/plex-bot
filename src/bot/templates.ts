@@ -12,7 +12,7 @@ export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 
 export const seasonPrompt = (imdbId: string) =>
-  `Quale stagione vuoi richiedere per imdb.com/title/${imdbId}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.`;
+  `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.`;
 
 export const invalidSeason =
   'Non riconosco questa stagione. Inserisci un numero intero non negativo, per esempio 3 o S03.';
