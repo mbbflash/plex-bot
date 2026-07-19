@@ -1,6 +1,10 @@
 import type { Message } from 'grammy/types';
 import { formatSeason, parseSeason, requesterIds, statusLabel } from '../../domain/request';
-import { formatItalianImdbUrl, formatLegacyRequestId } from '../../domain/imdb-identity';
+import {
+  extractImdbId,
+  formatItalianImdbUrl,
+  formatLegacyRequestId,
+} from '../../domain/imdb-identity';
 import { disabledPlexAvailability } from '../../domain/plex-availability';
 import { disabledPlexServerStatus } from '../../domain/plex-server-status';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
@@ -165,7 +169,7 @@ const seasonImdbIdFromReply = (message: Message): string | undefined => {
   if (!prompt || message.reply_to_message?.from?.is_bot === false) {
     return undefined;
   }
-  return prompt.match(/Quale stagione vuoi richiedere per imdb\.com\/title\/(tt\d+)/i)?.[1];
+  return /^Quale stagione vuoi richiedere per\s/i.test(prompt) ? extractImdbId(prompt) : undefined;
 };
 
 const sendSeasonConfirmation = async (
