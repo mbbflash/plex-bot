@@ -1,4 +1,6 @@
-export type ContentType = 'movie' | 'series';
+import type { ContentType } from './content-type';
+
+export type { ContentType } from './content-type';
 
 export interface AvailableLocalizedContentMetadata {
   status: 'available';

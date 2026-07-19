@@ -6,10 +6,23 @@ declare module 'name-to-imdb' {
     providers?: string[];
   }
 
+  interface NameToImdbMeta {
+    id?: string;
+    name?: string;
+    year?: number;
+    type?: string;
+  }
+
+  interface NameToImdbInfo {
+    match?: string;
+    isCached?: boolean;
+    meta?: NameToImdbMeta;
+  }
+
   type NameToImdbCallback = (
     err: Error | null,
     res: string | null | undefined,
-    inf?: unknown
+    inf?: NameToImdbInfo
   ) => void;
 
   function nameToImdb(input: NameToImdbOptions | string, callback: NameToImdbCallback): void;
