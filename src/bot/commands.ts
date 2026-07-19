@@ -4,6 +4,7 @@ import type { BotCommand } from 'grammy/types';
 export const telegramCommands: BotCommand[] = [
   { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
   { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
+  { command: 'matflixstatus', description: 'Verifica se Matflix è raggiungibile.' },
 ];
 
 interface TelegramCommandRegistrar {

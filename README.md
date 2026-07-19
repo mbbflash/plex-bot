@@ -67,7 +67,7 @@ used by the bot:
 - A Telegram development log channel or chat, with the bot added to it.
 - A Google Cloud service account and JSON key.
 - A Google Spreadsheet shared with the service account.
-- Optionally, a dedicated Plex development token and direct server identifiers.
+- Optionally, dedicated Plex development credentials and server identifiers.
 
 Each developer must edit their untracked `.env` file and provide their own
 development values. Store the Google service-account key as compact JSON on one
@@ -77,9 +77,11 @@ line; do not point the application at a tracked credential file:
 TELEGRAM_DEV_BOT_TOKEN=your-botfather-token
 TELEGRAM_DEV_LOG_CHANNEL_ID=your-log-channel-id
 GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","client_email":"...","private_key":"..."}
-# Optional atomic group (placeholders only):
+# Optional Plex configuration. BASE_URL is only a static fallback.
 PLEX_DEV_BASE_URL=https://plex-development.example.invalid:32400
 PLEX_DEV_TOKEN=your-development-only-token
+PLEX_DEV_DISCOVERY_TOKEN=your-optional-account-discovery-token
+PLEX_DEV_ALLOW_RELAY=false
 PLEX_DEV_SERVER_MACHINE_ID=your-development-machine-id
 PLEX_DEV_MOVIE_LIBRARY_IDS=1,2
 PLEX_DEV_SHOW_LIBRARY_IDS=3,4
@@ -90,6 +92,14 @@ PLEX_DEV_SHOW_LIBRARY_IDS=3,4
 development logs; add the development bot to that destination. Startup fails
 with the missing variable's name if either value is blank or absent.
 
+When Plex integration is enabled, the token, machine identifier, and both
+library ID lists form the required group. The bot uses Plex Resources to resolve
+the current secure remote endpoint for that machine identifier, so a public IP
+change does not require a new deployment. `PLEX_DEV_DISCOVERY_TOKEN` is optional
+and defaults to `PLEX_DEV_TOKEN`; use a separate account-authorized token when
+the server token cannot read Resources. `PLEX_DEV_BASE_URL` is an optional
+static fallback. Relay is opt-in and remains disabled unless
+`PLEX_DEV_ALLOW_RELAY=true`.
 The real `.env` file and environment-specific variants are ignored by Git. Only
 `.env.example`, which contains no credentials, should be committed.
 
@@ -102,11 +112,31 @@ channel and revoke them when they are no longer needed.
 > Keep the repository private and rotate the Telegram bot token or Google
 > service-account key if repository access is ever broader than intended.
 
-Production additionally requires `PLEX_BASE_URL`, `PLEX_TOKEN`,
-`PLEX_SERVER_MACHINE_ID`, `PLEX_MOVIE_LIBRARY_IDS`, and `PLEX_SHOW_LIBRARY_IDS` in
-the protected GitHub `production` environment. Obtain identifiers and tokens
-through authorized, read-only calls and provision every value securely; never
-commit real values.
+Production additionally requires `PLEX_TOKEN`, `PLEX_SERVER_MACHINE_ID`,
+`PLEX_MOVIE_LIBRARY_IDS`, and `PLEX_SHOW_LIBRARY_IDS` in the protected GitHub
+`production` environment. `PLEX_DISCOVERY_TOKEN` may contain a separate
+account-authorized token and defaults to `PLEX_TOKEN`. `PLEX_BASE_URL` is an
+optional migration fallback, while the `PLEX_ALLOW_RELAY` repository variable
+defaults to false. Obtain identifiers and tokens through authorized, read-only
+calls and provision every value securely; never commit real values.
+
+Dynamic discovery requires Plex Media Server to be signed into the expected
+account and to publish a secure remote connection through Plex Remote Access.
+The bot accepts only remote `https://*.plex.direct` candidates for the configured
+machine identifier, verifies that identifier again before reading libraries,
+and never selects another server on the account. A successful endpoint is
+cached in each Lambda container for five minutes; network, DNS, TLS, timeout, or
+server-side failures invalidate it and permit one bounded rediscovery.
+
+The `/matflixstatus` command performs a fresh, lightweight reachability check
+from the bot to the configured Matflix server. It does not scan libraries and a
+successful result does not guarantee host uptime, streaming availability, or
+reachability from an individual user's network.
+
+For rollback, keep `PLEX_BASE_URL` populated through the initial release window.
+Revert the feature on `develop`, release through the normal `develop` to `main`
+pull request, and the previous version can immediately reuse that static URL.
+Do not update or deploy production directly from a workstation.
 
 ## Request spreadsheet schema
 
