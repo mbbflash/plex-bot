@@ -1,4 +1,5 @@
 import type { AvailabilityResult, PlexAvailabilityEntry } from './plex-availability';
+import { formatSeason } from './request';
 
 const dateFormatter = new Intl.DateTimeFormat('it-IT', {
   day: 'numeric',
@@ -58,4 +59,33 @@ export const formatAvailability = (result: AvailabilityResult): string => {
   }
   const message = `È già disponibile su Plex.\n\n${result.entries.map(formatEntry).join('\n\n')}`;
   return message.length <= 4096 ? message : `${message.slice(0, 4093)}...`;
+};
+
+/** Descrive soltanto ciò che Plex contiene per una stagione, senza inferirne la completezza. */
+export const formatSeasonCoverage = (result: AvailabilityResult, season: number): string => {
+  const seasonCode = formatSeason(season);
+  if (result.status === 'unknown') {
+    return `Non riesco a verificare la disponibilità di ${seasonCode} su Plex.`;
+  }
+  if (result.status === 'absent') {
+    return `La serie non è attualmente presente su Plex; ${seasonCode} non è verificabile.`;
+  }
+  const entries = result.entries.filter((entry) => entry.details.kind === 'series');
+  const blocks = entries.map((entry) => {
+    if (entry.details.kind !== 'series') {
+      return '';
+    }
+    const progress = entry.details.seasonProgress.find((item) => item.season === season);
+    if (!progress) {
+      return `Libreria: ${entry.libraryTitle}\n${seasonCode} non è attualmente presente.`;
+    }
+    if (!progress.latestEpisode) {
+      return `Libreria: ${entry.libraryTitle}\n${seasonCode} è presente, ma la numerazione degli episodi non è disponibile.`;
+    }
+    const count = ` (${progress.episodeCount} episodi numerati)`;
+    return `Libreria: ${entry.libraryTitle}\nPlex arriva attualmente fino a ${formatEpisodeCode(season, progress.latestEpisode.episode)}${count}.`;
+  });
+  return blocks.length > 0
+    ? blocks.join('\n\n')
+    : `La serie non è attualmente presente su Plex; ${seasonCode} non è verificabile.`;
 };

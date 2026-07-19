@@ -4,6 +4,7 @@ import type { BotCommand } from 'grammy/types';
 export const telegramCommands: BotCommand[] = [
   { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
   { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
+  { command: 'crediti', description: 'Mostra crediti e fonti dei metadati.' },
 ];
 
 interface TelegramCommandRegistrar {

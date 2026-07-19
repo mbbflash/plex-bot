@@ -100,6 +100,7 @@ jobs:
           PLEX_SERVER_MACHINE_ID: ${{ secrets.PLEX_SERVER_MACHINE_ID }}
           PLEX_MOVIE_LIBRARY_IDS: ${{ secrets.PLEX_MOVIE_LIBRARY_IDS }}
           PLEX_SHOW_LIBRARY_IDS: ${{ secrets.PLEX_SHOW_LIBRARY_IDS }}
+          TMDB_API_TOKEN: ${{ secrets.TMDB_API_TOKEN }}
 
       - name: Register Telegram commands
         run: npm run telegram:register-commands
