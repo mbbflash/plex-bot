@@ -1,6 +1,6 @@
 import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
 import { it } from 'date-fns/locale';
-import type { ContentType } from './content-metadata';
+import type { ContentType } from './content-type';
 import { extractImdbId, formatItalianImdbUrl, formatLegacyRequestId } from './imdb-identity';
 
 /** Stati persistiti nel foglio Google per ogni richiesta Plex. */
@@ -20,6 +20,7 @@ export interface RequestRecord {
   year?: string;
   content_type?: ContentType;
   metadata_updated_at?: string;
+  metadata_source?: 'imdb';
 }
 
 /** Dati minimi, già validati dall'handler, necessari per creare una richiesta. */

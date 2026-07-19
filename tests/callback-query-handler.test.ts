@@ -122,6 +122,7 @@ describe('callback query metadata enrichment', () => {
         year: '1999',
         content_type: 'movie',
         metadata_updated_at: '2026-07-18T12:00:00.000Z',
+        metadata_source: 'imdb',
       })
     );
   });
@@ -129,7 +130,7 @@ describe('callback query metadata enrichment', () => {
   it('still creates a request when metadata lookup fails', async () => {
     const store = buildStore();
     const metadata: jest.Mocked<LocalizedMetadataProvider> = {
-      find: jest.fn().mockRejectedValue(new Error('TMDB unavailable with secret')),
+      find: jest.fn().mockRejectedValue(new Error('IMDb unavailable')),
     };
     const { api } = buildApi();
     const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });
@@ -169,6 +170,7 @@ describe('callback query metadata enrichment', () => {
       year: '1999',
       content_type: 'movie',
       metadata_updated_at: '2026-07-18T12:00:00.000Z',
+      metadata_source: 'imdb',
     });
     expect(store.updateRequest).not.toHaveBeenCalledWith(
       existing,

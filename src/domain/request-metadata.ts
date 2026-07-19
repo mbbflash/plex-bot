@@ -5,7 +5,7 @@ import type {
 import type { RequestRecord } from './request';
 
 export type RequestMetadataUpdate = Partial<
-  Pick<RequestRecord, 'title' | 'year' | 'content_type' | 'metadata_updated_at'>
+  Pick<RequestRecord, 'title' | 'year' | 'content_type' | 'metadata_updated_at' | 'metadata_source'>
 >;
 
 export const metadataToRequestUpdate = (
@@ -15,6 +15,7 @@ export const metadataToRequestUpdate = (
     title: metadata.title,
     content_type: metadata.contentType,
     metadata_updated_at: metadata.acquiredAt,
+    metadata_source: 'imdb',
   };
   if (metadata.year !== undefined) {
     update.year = String(metadata.year);
@@ -26,7 +27,13 @@ export const mergeMissingMetadata = (
   row: RequestRecord,
   metadata: AvailableLocalizedContentMetadata
 ): RequestMetadataUpdate => {
-  const update: RequestMetadataUpdate = { metadata_updated_at: metadata.acquiredAt };
+  if (row.metadata_source !== 'imdb') {
+    return metadataToRequestUpdate(metadata);
+  }
+  const update: RequestMetadataUpdate = {
+    metadata_updated_at: metadata.acquiredAt,
+    metadata_source: 'imdb',
+  };
   if (!row.title) {
     update.title = metadata.title;
   }
@@ -39,14 +46,9 @@ export const mergeMissingMetadata = (
   return update;
 };
 
-export const isMetadataFresh = (row: RequestRecord, ttlMs: number, now = Date.now()): boolean => {
-  if (!row.title || !row.content_type || !row.metadata_updated_at) {
-    return false;
-  }
-  const acquiredAt = Date.parse(row.metadata_updated_at);
-  const age = now - acquiredAt;
-  return Number.isFinite(acquiredAt) && age >= 0 && age < ttlMs;
-};
+export const hasImdbMetadata = (row: RequestRecord): boolean =>
+  row.metadata_source === 'imdb' &&
+  Boolean(row.title && row.content_type && row.metadata_updated_at);
 
 export const availableMetadata = (
   metadata: LocalizedContentMetadata

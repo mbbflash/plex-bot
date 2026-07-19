@@ -96,6 +96,23 @@ describe('request history formatting and empty states', () => {
     );
   });
 
+  it('shows the season scope next to the request status', () => {
+    const page = buildRequestHistoryPage(
+      [
+        row('tt5753856', 'attesa', '2026-07-17T12:00:00.000Z', {
+          title: 'Dark',
+          year: '2017',
+          season: 3,
+        }),
+      ],
+      'active',
+      0
+    );
+
+    expect(formatRequestHistoryPage(page)).toContain('In attesa · S03');
+    expect(formatRequestHistoryPage(page)).toContain('Dark (2017)');
+  });
+
   it('keeps a legacy row clean and truncates defensive long titles', () => {
     const page = buildRequestHistoryPage(
       [row('tt0133093', '', 'not-a-date', { title: 'x'.repeat(5_000), year: '1999' })],

@@ -7,7 +7,6 @@ import { findContent, FindContent, ContentType } from '../../infrastructure/imdb
 import { buildRequestHistoryView } from '../request-history';
 import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
-import { sendProjectCredits } from '../tmdb-credits';
 import type { HandlerDependencies } from '../types';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
@@ -209,10 +208,6 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
 
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
-    if (isCommand(text, 'crediti')) {
-      await sendProjectCredits(api, message.chat.id);
-      return;
-    }
     if (isCommand(text, 'start') || isCommand(text, 'help')) {
       await api.sendMessage(message.chat.id, template.start, startMenuOptions());
       return;

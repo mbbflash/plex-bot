@@ -1,23 +1,21 @@
 import type {
-  ContentType,
   LocalizedContentMetadata,
   LocalizedMetadataProvider,
 } from '../domain/content-metadata';
+import type { ContentType } from '../domain/content-type';
 import type { RequestRecord } from '../domain/request';
 import {
   availableMetadata,
-  isMetadataFresh,
+  hasImdbMetadata,
   metadataToRequestUpdate,
 } from '../domain/request-metadata';
 import type { RequestStore } from '../infrastructure/sheet-request-store';
-import { TMDB_METADATA_TTL_MS } from '../infrastructure/tmdb-metadata';
 
 const PAGE_SIZE = 5;
 
 interface EnrichmentDependencies {
   metadata: LocalizedMetadataProvider;
   store: RequestStore;
-  now?: () => number;
 }
 
 const unavailable = (): LocalizedContentMetadata => ({ status: 'unavailable' });
@@ -40,23 +38,16 @@ const findForRow = async (
   return unavailable();
 };
 
-const hideExpiredMetadata = (row: RequestRecord): RequestRecord => ({
-  ...row,
-  title: undefined,
-  year: undefined,
-});
-
 const enrichRow = async (
   row: RequestRecord,
   dependencies: EnrichmentDependencies
 ): Promise<RequestRecord> => {
-  const now = dependencies.now?.() ?? Date.now();
-  if (isMetadataFresh(row, TMDB_METADATA_TTL_MS, now)) {
+  if (hasImdbMetadata(row)) {
     return row;
   }
   const metadata = await findForRow(row, dependencies.metadata);
   if (!availableMetadata(metadata)) {
-    return hideExpiredMetadata(row);
+    return row.metadata_source === 'imdb' ? row : { ...row, title: undefined, year: undefined };
   }
   const update = metadataToRequestUpdate(metadata);
   try {
