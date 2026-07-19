@@ -97,10 +97,11 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           PLEX_BASE_URL: ${{ secrets.PLEX_BASE_URL }}
           PLEX_TOKEN: ${{ secrets.PLEX_TOKEN }}
+          PLEX_DISCOVERY_TOKEN: ${{ secrets.PLEX_DISCOVERY_TOKEN }}
+          PLEX_ALLOW_RELAY: ${{ vars.PLEX_ALLOW_RELAY }}
           PLEX_SERVER_MACHINE_ID: ${{ secrets.PLEX_SERVER_MACHINE_ID }}
           PLEX_MOVIE_LIBRARY_IDS: ${{ secrets.PLEX_MOVIE_LIBRARY_IDS }}
           PLEX_SHOW_LIBRARY_IDS: ${{ secrets.PLEX_SHOW_LIBRARY_IDS }}
-          TMDB_API_TOKEN: ${{ secrets.TMDB_API_TOKEN }}
 
       - name: Register Telegram commands
         run: npm run telegram:register-commands

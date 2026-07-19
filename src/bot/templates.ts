@@ -27,6 +27,12 @@ export const submitProgress = '⏳ Sto inoltrando la richiesta…';
 export const plexUnknown =
   '⚠️ In questo momento non riesco a verificare se il contenuto è già disponibile su Plex. Puoi comunque inoltrare la richiesta: non verrà bloccata.';
 
+export const matflixStatus = {
+  up: '🟢 Matflix è online e raggiungibile.',
+  unreachable: '🔴 Matflix non è raggiungibile in questo momento.',
+  unknown: '🟠 Non riesco a verificare lo stato di Matflix in questo momento.',
+};
+
 export const plexUnverifiedSuffix =
   '\n\nNon ho potuto verificare la disponibilità su Plex, ma la richiesta verrà gestita normalmente.';
 

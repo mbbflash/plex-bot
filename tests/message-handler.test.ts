@@ -4,6 +4,7 @@ import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import type { TelegramApi } from '../src/bot/types';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
+import type { PlexServerStatus, PlexServerStatusResult } from '../src/domain/plex-server-status';
 
 const buildStore = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(undefined),
@@ -56,6 +57,10 @@ const seriesPlex = (latestEpisode = 8): jest.Mocked<PlexAvailability> => ({
       },
     ],
   }),
+});
+
+const buildPlexStatus = (result: PlexServerStatusResult): jest.Mocked<PlexServerStatus> => ({
+  check: jest.fn().mockResolvedValue(result),
 });
 
 const message = (text: string, extra: Partial<Message> = {}): Message =>
@@ -163,6 +168,60 @@ describe('message handler', () => {
       })
     );
     expect(sendMessage.mock.calls.at(-1)?.[2]).not.toHaveProperty('link_preview_options');
+  });
+});
+
+describe('message handler Matflix status', () => {
+  it.each([
+    ['up', '🟢 Matflix è online e raggiungibile.'],
+    ['unreachable', '🔴 Matflix non è raggiungibile in questo momento.'],
+    ['unknown', '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'],
+  ] as const)('sends one safe message for %s', async (result, expected) => {
+    const { api, sendMessage } = buildApi();
+    const plexStatus = buildPlexStatus(result);
+    const handler = createMessageHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      plexStatus,
+    });
+
+    await handler(message('/matflixstatus'));
+
+    expect(plexStatus.check).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith(10, expected);
+  });
+
+  it.each(['/matflixstatus@plex_bot', '/MatflixStatus'])(
+    'recognizes %s for every user',
+    async (command) => {
+      const { api, sendMessage } = buildApi();
+      const plexStatus = buildPlexStatus('up');
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        plexStatus,
+      });
+
+      await handler(message(command, { from: { id: 999 } } as Partial<Message>));
+
+      expect(plexStatus.check).toHaveBeenCalledTimes(1);
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('returns unknown without a configured Plex integration', async () => {
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({ api, store: buildStore(), logChannel: '-100' });
+
+    await handler(message('/matflixstatus'));
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      10,
+      '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'
+    );
   });
 });
 

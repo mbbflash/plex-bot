@@ -39,14 +39,8 @@ export const mergeMissingMetadata = (
   return update;
 };
 
-export const isMetadataFresh = (row: RequestRecord, ttlMs: number, now = Date.now()): boolean => {
-  if (!row.title || !row.content_type || !row.metadata_updated_at) {
-    return false;
-  }
-  const acquiredAt = Date.parse(row.metadata_updated_at);
-  const age = now - acquiredAt;
-  return Number.isFinite(acquiredAt) && age >= 0 && age < ttlMs;
-};
+export const hasCompleteMetadata = (row: RequestRecord): boolean =>
+  Boolean(row.title && row.content_type && row.metadata_updated_at);
 
 export const availableMetadata = (
   metadata: LocalizedContentMetadata

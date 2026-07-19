@@ -129,7 +129,7 @@ describe('callback query metadata enrichment', () => {
   it('still creates a request when metadata lookup fails', async () => {
     const store = buildStore();
     const metadata: jest.Mocked<LocalizedMetadataProvider> = {
-      find: jest.fn().mockRejectedValue(new Error('TMDB unavailable with secret')),
+      find: jest.fn().mockRejectedValue(new Error('IMDb unavailable')),
     };
     const { api } = buildApi();
     const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });

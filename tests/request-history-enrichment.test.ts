@@ -59,34 +59,37 @@ describe('visible request history enrichment limits', () => {
       enrichVisibleRequestPage([enriched], {
         metadata,
         store: requestStore,
-        now: () => Date.parse('2026-07-18T12:00:00.000Z'),
       })
     ).resolves.toEqual([enriched]);
     expect(metadata.find).not.toHaveBeenCalled();
   });
 });
 
-describe('visible request history refresh', () => {
-  it('hides expired TMDB fields when refresh fails', async () => {
+describe('visible request history enrichment', () => {
+  it('completes partial metadata without replacing an existing title', async () => {
     const requestStore = store();
     const metadata: jest.Mocked<LocalizedMetadataProvider> = {
-      find: jest.fn().mockResolvedValue({ status: 'unavailable' }),
+      find: jest.fn().mockResolvedValue({
+        status: 'available',
+        title: 'IMDb title',
+        year: 1999,
+        contentType: 'movie',
+        acquiredAt: '2026-07-18T12:00:00.000Z',
+      }),
     };
-    const expired = row(1, {
-      title: 'Stale title',
+    const legacy = row(1, {
+      title: 'Legacy title',
       year: '1999',
       content_type: 'movie',
-      metadata_updated_at: '2026-07-16T12:00:00.000Z',
     });
 
-    const [result] = await enrichVisibleRequestPage([expired], {
+    const [result] = await enrichVisibleRequestPage([legacy], {
       metadata,
       store: requestStore,
-      now: () => Date.parse('2026-07-18T12:00:00.000Z'),
     });
 
-    expect(result).toEqual(expect.objectContaining({ title: undefined, year: undefined }));
-    expect(requestStore.updateMetadata).not.toHaveBeenCalled();
+    expect(result).toEqual(expect.objectContaining({ title: 'Legacy title', year: '1999' }));
+    expect(requestStore.updateMetadata).toHaveBeenCalled();
   });
 
   it('discovers the type of a legacy row and targets that exact historical record', async () => {
