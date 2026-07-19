@@ -1,5 +1,8 @@
 import type { PlexEnvironment } from '../config/environment';
 import { PlexClientError } from './plex-client-error';
+import { CachedPlexEndpointResolver } from './plex-endpoint-resolver';
+import type { PlexEndpointResolver, ResolvedPlexEndpoint } from './plex-endpoint';
+import { PlexResourceClient } from './plex-resource-client';
 
 export interface PlexGuid {
   id?: string;
@@ -37,26 +40,32 @@ export interface PlexSection {
 type Fetch = typeof fetch;
 
 export class PlexClient {
-  private verified = false;
+  private verifiedBaseUrl?: string;
+  private readonly resolver: PlexEndpointResolver;
 
   constructor(
     private readonly config: PlexEnvironment,
     private readonly fetcher: Fetch = fetch,
-    private readonly timeoutMs = 5_000
-  ) {}
+    private readonly timeoutMs = 5_000,
+    resolver?: PlexEndpointResolver
+  ) {
+    this.resolver =
+      resolver ??
+      new CachedPlexEndpointResolver(
+        config,
+        new PlexResourceClient(config.discoveryToken, fetcher, Math.min(timeoutMs, 1_000))
+      );
+  }
 
   async verifyServer(signal?: AbortSignal): Promise<void> {
-    const response = await this.get<PlexMetadata>('/', false, {}, signal);
-    if (response.machineIdentifier !== this.config.machineId) {
-      this.verified = false;
-      throw new PlexClientError('server-mismatch');
-    }
-    this.verified = true;
+    await this.withServer(async () => undefined, signal);
   }
 
   async validateSections(signal?: AbortSignal): Promise<Map<string, PlexSection>> {
-    await this.ensureVerified(signal);
-    const container = await this.get<PlexMetadata>('/library/sections', true, {}, signal);
+    const container = await this.withServer(
+      (endpoint) => this.request<PlexMetadata>(endpoint, '/library/sections', {}, signal),
+      signal
+    );
     const sections = new Map((container.Directory ?? []).map((section) => [section.key!, section]));
     this.validateSectionGroup(sections, this.config.movieLibraryIds, 'movie');
     this.validateSectionGroup(sections, this.config.showLibraryIds, 'show');
@@ -96,19 +105,22 @@ export class PlexClient {
     query: Record<string, string> = {},
     signal?: AbortSignal
   ): Promise<PlexMetadata[]> {
-    await this.ensureVerified(signal);
     const items: PlexMetadata[] = [];
     let offset = 0;
     let hasMore = true;
     while (hasMore) {
-      const page = await this.get<PlexMetadata>(
-        path,
-        true,
-        {
-          ...query,
-          'X-Plex-Container-Start': String(offset),
-          'X-Plex-Container-Size': '100',
-        },
+      const page = await this.withServer(
+        (endpoint) =>
+          this.request<PlexMetadata>(
+            endpoint,
+            path,
+            {
+              ...query,
+              'X-Plex-Container-Start': String(offset),
+              'X-Plex-Container-Size': '100',
+            },
+            signal
+          ),
         signal
       );
       const pageItems = page.Metadata ?? [];
@@ -125,12 +137,6 @@ export class PlexClient {
     return items;
   }
 
-  private async ensureVerified(signal?: AbortSignal): Promise<void> {
-    if (!this.verified) {
-      await this.verifyServer(signal);
-    }
-  }
-
   private validateSectionGroup(
     sections: Map<string, PlexSection>,
     ids: string[],
@@ -141,16 +147,54 @@ export class PlexClient {
     }
   }
 
-  private async get<T>(
+  private async withServer<T>(
+    operation: (endpoint: ResolvedPlexEndpoint) => Promise<T>,
+    signal?: AbortSignal
+  ): Promise<T> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const endpoint = await this.resolver.resolve(signal);
+      try {
+        await this.ensureVerified(endpoint, signal);
+        return await operation(endpoint);
+      } catch (error) {
+        const retry =
+          attempt === 0 &&
+          !signal?.aborted &&
+          error instanceof PlexClientError &&
+          error.endpointFailure;
+        if (!retry) {
+          throw error;
+        }
+        this.resolver.invalidate(endpoint, error.reason);
+        if (this.verifiedBaseUrl === endpoint.baseUrl) {
+          this.verifiedBaseUrl = undefined;
+        }
+      }
+    }
+    throw new PlexClientError('network');
+  }
+
+  private async ensureVerified(
+    endpoint: ResolvedPlexEndpoint,
+    signal?: AbortSignal
+  ): Promise<void> {
+    if (this.verifiedBaseUrl === endpoint.baseUrl) {
+      return;
+    }
+    const response = await this.request<PlexMetadata>(endpoint, '/', {}, signal);
+    if (response.machineIdentifier !== this.config.machineId) {
+      throw new PlexClientError('server-mismatch');
+    }
+    this.verifiedBaseUrl = endpoint.baseUrl;
+  }
+
+  private async request<T>(
+    endpoint: ResolvedPlexEndpoint,
     path: string,
-    requireVerified = true,
     query: Record<string, string> = {},
     signal?: AbortSignal
   ): Promise<MediaContainer<T>> {
-    if (requireVerified && !this.verified) {
-      throw new PlexClientError('server-mismatch');
-    }
-    const url = new URL(path, `${this.config.baseUrl}/`);
+    const url = new URL(path, `${endpoint.baseUrl}/`);
     for (const [name, value] of Object.entries(query)) {
       url.searchParams.set(name, value);
     }
@@ -169,7 +213,7 @@ export class PlexClient {
           : AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
-        throw new PlexClientError('http');
+        throw new PlexClientError('http', response.status >= 500);
       }
       let body: PlexResponse<T>;
       try {
@@ -189,7 +233,7 @@ export class PlexClient {
         error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name)
           ? 'timeout'
           : 'network';
-      throw new PlexClientError(reason);
+      throw new PlexClientError(reason, true);
     }
   }
 }
