@@ -61,6 +61,17 @@ export class PlexClient {
     await this.withServer(async () => undefined, signal);
   }
 
+  /** Esegue sempre una nuova verifica HTTP, pur riusando un endpoint ancora valido. */
+  async probeServer(signal?: AbortSignal): Promise<void> {
+    await this.withServer(
+      async (endpoint) => {
+        await this.verifyEndpoint(endpoint, signal);
+      },
+      signal,
+      false
+    );
+  }
+
   async validateSections(signal?: AbortSignal): Promise<Map<string, PlexSection>> {
     const container = await this.withServer(
       (endpoint) => this.request<PlexMetadata>(endpoint, '/library/sections', {}, signal),
@@ -149,12 +160,15 @@ export class PlexClient {
 
   private async withServer<T>(
     operation: (endpoint: ResolvedPlexEndpoint) => Promise<T>,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    verify = true
   ): Promise<T> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const endpoint = await this.resolver.resolve(signal);
       try {
-        await this.ensureVerified(endpoint, signal);
+        if (verify) {
+          await this.ensureVerified(endpoint, signal);
+        }
         return await operation(endpoint);
       } catch (error) {
         const retry =
@@ -181,6 +195,13 @@ export class PlexClient {
     if (this.verifiedBaseUrl === endpoint.baseUrl) {
       return;
     }
+    await this.verifyEndpoint(endpoint, signal);
+  }
+
+  private async verifyEndpoint(
+    endpoint: ResolvedPlexEndpoint,
+    signal?: AbortSignal
+  ): Promise<void> {
     const response = await this.request<PlexMetadata>(endpoint, '/', {}, signal);
     if (response.machineIdentifier !== this.config.machineId) {
       throw new PlexClientError('server-mismatch');

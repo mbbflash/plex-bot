@@ -2,6 +2,7 @@ import type { Message } from 'grammy/types';
 import { formatSeason, parseSeason, requesterIds, statusLabel } from '../../domain/request';
 import { formatItalianImdbUrl, formatLegacyRequestId } from '../../domain/imdb-identity';
 import { disabledPlexAvailability } from '../../domain/plex-availability';
+import { disabledPlexServerStatus } from '../../domain/plex-server-status';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { buildRequestHistoryView } from '../request-history';
@@ -208,6 +209,11 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
 
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
+    if (isCommand(text, 'matflixstatus')) {
+      const status = await (dependencies.plexStatus ?? disabledPlexServerStatus).check();
+      await api.sendMessage(message.chat.id, template.matflixStatus[status]);
+      return;
+    }
     if (isCommand(text, 'start') || isCommand(text, 'help')) {
       await api.sendMessage(message.chat.id, template.start, startMenuOptions());
       return;

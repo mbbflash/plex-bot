@@ -132,6 +132,20 @@ describe('PlexClient', () => {
   });
 });
 
+it('performs a fresh root probe after a cached verification', async () => {
+  const fetcher = jest
+    .fn()
+    .mockImplementation(async () => json({ machineIdentifier: 'matflix-machine' }));
+  const client = buildClient(fetcher);
+
+  await client.verifyServer();
+  await client.verifyServer();
+  await client.probeServer();
+
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/', '/']);
+});
+
 describe('PlexClient failures and episode pagination', () => {
   it.each([
     [new Response('nope', { status: 401 }), 'http'],
@@ -251,5 +265,34 @@ describe('PlexClient endpoint HTTP recovery', () => {
     );
     expect(resolver.invalidate).toHaveBeenCalledTimes(1);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers a fresh status probe through one endpoint rediscovery', async () => {
+    const first = {
+      baseUrl: 'https://stale.hash.plex.direct:32400',
+      origin: 'direct' as const,
+    };
+    const second = {
+      baseUrl: 'https://fresh.hash.plex.direct:32400',
+      origin: 'direct' as const,
+    };
+    const resolver: PlexEndpointResolver = {
+      resolve: jest.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second),
+      invalidate: jest.fn(),
+    };
+    const fetcher = jest
+      .fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }));
+
+    await expect(new PlexClient(config, fetcher, 5_000, resolver).probeServer()).resolves.toBe(
+      undefined
+    );
+
+    expect(resolver.invalidate).toHaveBeenCalledWith(first, 'http');
+    expect(fetcher.mock.calls.map(([url]) => new URL(String(url)).origin)).toEqual([
+      first.baseUrl,
+      second.baseUrl,
+    ]);
   });
 });
