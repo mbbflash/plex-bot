@@ -13,16 +13,47 @@ jest.mock('../src/config/runtime', () => ({
     botInfo: { id: 1, is_bot: true, first_name: 'Plex Bot', username: 'plex_bot' },
     logChannel: '-100123',
     polling: false,
+    plex: {
+      baseUrl: 'https://plex.test',
+      token: 'server-token',
+      discoveryToken: 'discovery-token',
+      allowRelay: false,
+      machineId: 'machine',
+      movieLibraryIds: ['1'],
+      showLibraryIds: ['2'],
+    },
   },
+}));
+
+jest.mock('../src/infrastructure/plex-client', () => ({
+  PlexClient: jest.fn(() => ({ probeServer: jest.fn() })),
+}));
+
+jest.mock('../src/infrastructure/plex-availability', () => ({
+  CachedPlexAvailability: jest.fn(() => ({ find: jest.fn() })),
+}));
+
+jest.mock('../src/infrastructure/plex-server-status', () => ({
+  LivePlexServerStatus: jest.fn(() => ({ check: jest.fn() })),
 }));
 
 import type { APIGatewayProxyEvent } from 'aws-lambda';
 import { createPlexBot } from '../src/bot/create-bot';
+import { runtimeEnvironment } from '../src/config/runtime';
 import { handler } from '../src/index';
+import { CachedPlexAvailability } from '../src/infrastructure/plex-availability';
+import { PlexClient } from '../src/infrastructure/plex-client';
+import { LivePlexServerStatus } from '../src/infrastructure/plex-server-status';
 
 const bot = jest.mocked(createPlexBot).mock.results[0].value;
 const init = jest.mocked(bot.init);
 const handleUpdate = jest.mocked(bot.handleUpdate);
+const sharedClient = jest.mocked(PlexClient).mock.results[0].value;
+const availability = jest.mocked(CachedPlexAvailability).mock.results[0].value;
+const status = jest.mocked(LivePlexServerStatus).mock.results[0].value;
+const availabilityArguments = jest.mocked(CachedPlexAvailability).mock.calls[0];
+const statusArguments = jest.mocked(LivePlexServerStatus).mock.calls[0];
+const botOptions = jest.mocked(createPlexBot).mock.calls[0][0];
 
 const event = (body: unknown): APIGatewayProxyEvent =>
   ({ body: JSON.stringify(body) }) as APIGatewayProxyEvent;
@@ -43,4 +74,10 @@ it('uses cached bot info and handles Lambda updates without runtime initializati
   expect(init).not.toHaveBeenCalled();
   expect(handleUpdate).toHaveBeenNthCalledWith(1, firstUpdate);
   expect(handleUpdate).toHaveBeenNthCalledWith(2, secondUpdate);
+});
+
+it('shares one Plex client between availability and status services', () => {
+  expect(availabilityArguments).toEqual([runtimeEnvironment.plex, sharedClient]);
+  expect(statusArguments).toEqual([sharedClient]);
+  expect(botOptions).toEqual(expect.objectContaining({ plex: availability, plexStatus: status }));
 });

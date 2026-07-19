@@ -128,6 +128,11 @@ and never selects another server on the account. A successful endpoint is
 cached in each Lambda container for five minutes; network, DNS, TLS, timeout, or
 server-side failures invalidate it and permit one bounded rediscovery.
 
+The `/matflixstatus` command performs a fresh, lightweight reachability check
+from the bot to the configured Matflix server. It does not scan libraries and a
+successful result does not guarantee host uptime, streaming availability, or
+reachability from an individual user's network.
+
 For rollback, keep `PLEX_BASE_URL` populated through the initial release window.
 Revert the feature on `develop`, release through the normal `develop` to `main`
 pull request, and the previous version can immediately reuse that static URL.
