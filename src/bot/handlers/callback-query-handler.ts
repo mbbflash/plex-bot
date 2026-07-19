@@ -16,7 +16,11 @@ import {
   formatItalianImdbUrl,
   formatLegacyRequestId,
 } from '../../domain/imdb-identity';
-import { disabledPlexAvailability, PlexContentType } from '../../domain/plex-availability';
+import {
+  AvailabilityResult,
+  disabledPlexAvailability,
+  PlexContentType,
+} from '../../domain/plex-availability';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
 import {
   availableMetadata,
@@ -134,7 +138,12 @@ export class CallbackQueryHandler {
       requestData.type
     );
     if (requestData.season === undefined && availability.status === 'present') {
-      await api.sendMessage(message.chat.id, formatAvailability(availability));
+      const details = formatAvailability(availability);
+      await api.sendMessage(
+        message.chat.id,
+        `${template.requestNotForwarded} ${details.charAt(0).toLowerCase()}${details.slice(1)}`
+      );
+      await this.logSatisfiedRequest(query, requestData.imdbId, availability);
       return;
     }
     const context: SubmissionContext = {
@@ -164,6 +173,45 @@ export class CallbackQueryHandler {
       ? { ...request, ...metadataToRequestUpdate(metadata) }
       : request;
     await this.createRequest(query, enrichedRequest, context);
+  }
+
+  /**
+   * Registra come completata una richiesta di contenuto già presente e la annuncia nel canale
+   * di log senza pulsanti. È best-effort: un errore non deve impedire il messaggio all'utente.
+   */
+  private async logSatisfiedRequest(
+    query: CallbackQuery,
+    imdbId: string,
+    availability: AvailabilityResult
+  ): Promise<void> {
+    const message = query.message;
+    if (!message || !query.from.username) {
+      return;
+    }
+    try {
+      const record: RequestRecord = {
+        ...buildRequestRecord(
+          {
+            data: imdbId,
+            from: { id: query.from.id, username: query.from.username },
+            message: { date: message.date },
+          },
+          this.dependencies.logChannel
+        ),
+        status: 'completata',
+      };
+      await this.dependencies.store.saveRequest(record);
+      await this.dependencies.api.sendMessage(
+        this.dependencies.logChannel,
+        this.satisfiedLogText(record, availability)
+      );
+    } catch {
+      // Registrazione non riuscita: la disponibilità è comunque già stata comunicata all'utente.
+    }
+  }
+
+  private satisfiedLogText(request: RequestRecord, availability: AvailabilityResult): string {
+    return `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${template.satisfiedLogStatus}\n\n${formatAvailability(availability)}`;
   }
 
   private isLogChannel(chatId: number): boolean {

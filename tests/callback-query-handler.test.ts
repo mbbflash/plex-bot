@@ -211,7 +211,7 @@ describe('callback query status updates', () => {
 });
 
 describe('callback query handler Plex availability', () => {
-  it('checks normally and does not read or write the store when content is present', async () => {
+  it('logs the attempt as completata and posts to the log channel without buttons when present', async () => {
     const store = buildStore();
     const plex = plexResult('present');
     const { api, methods } = buildApi();
@@ -224,9 +224,53 @@ describe('callback query handler Plex availability', () => {
     await handler(query({ data: 'movie:tt1234567' }));
     expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie');
     expect(store.getRow).not.toHaveBeenCalled();
-    expect(store.saveRequest).not.toHaveBeenCalled();
-    expect(store.updateRequest).not.toHaveBeenCalled();
-    expect(methods.sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('Sto inoltrando'));
+    expect(store.saveRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'imdb.com/title/tt1234567',
+        madeby: 'alice',
+        status: 'completata',
+      })
+    );
+    // L'utente riceve comunque il messaggio di disponibilità.
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      10,
+      expect.stringContaining('già disponibile')
+    );
+    // Il canale di log riceve un messaggio "già soddisfatta" senza tastiera inline.
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      '-100',
+      expect.stringContaining('Già soddisfatta')
+    );
+    const channelCall = methods.sendMessage.mock.calls.find((call) => call[0] === '-100');
+    expect(channelCall?.[2]).toBeUndefined();
+  });
+
+  it('records a separate completata row for each confirmation of a present title', async () => {
+    const store = buildStore();
+    const plex = plexResult('present');
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', plex });
+    await handler(
+      query({
+        data: 'movie:tt1234567',
+        from: { id: 7, username: 'alice' } as CallbackQuery['from'],
+      })
+    );
+    await handler(
+      query({ data: 'movie:tt1234567', from: { id: 8, username: 'bob' } as CallbackQuery['from'] })
+    );
+    expect(store.saveRequest).toHaveBeenCalledTimes(2);
+    const channelCalls = methods.sendMessage.mock.calls.filter((call) => call[0] === '-100');
+    expect(channelCalls).toHaveLength(2);
+  });
+
+  it('still tells the user about availability when logging the satisfied request fails', async () => {
+    const store = buildStore();
+    store.saveRequest.mockRejectedValue(new Error('sheet down'));
+    const plex = plexResult('present');
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', plex });
+    await expect(handler(query({ data: 'movie:tt1234567' }))).resolves.toBeUndefined();
     expect(methods.sendMessage).toHaveBeenCalledWith(
       10,
       expect.stringContaining('già disponibile')
@@ -250,8 +294,8 @@ describe('callback query handler Plex availability', () => {
       expect(methods.sendMessage).toHaveBeenCalledWith(
         10,
         status === 'unknown'
-          ? expect.stringContaining('Non ho potuto verificare')
-          : expect.not.stringContaining('Non ho potuto verificare')
+          ? expect.stringContaining('non riesco a verificare la disponibilità')
+          : expect.not.stringContaining('non riesco a verificare la disponibilità')
       );
     }
   );
@@ -274,7 +318,7 @@ describe('callback query handler progress and routing', () => {
     expect(methods.sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('Sto inoltrando'));
     expect(methods.sendMessage).toHaveBeenCalledWith(
       10,
-      expect.stringContaining('Non ho potuto verificare')
+      expect.stringContaining('non riesco a verificare la disponibilità')
     );
   });
 
