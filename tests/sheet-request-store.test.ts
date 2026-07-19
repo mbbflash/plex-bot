@@ -74,7 +74,6 @@ describe('getRowsByUser', () => {
         year: '1999',
         content_type: 'movie',
         metadata_updated_at: '2026-07-18T12:01:00.000Z',
-        metadata_source: 'imdb',
       },
     ]);
 
@@ -88,7 +87,6 @@ describe('getRowsByUser', () => {
         title: 'Matrix',
         year: '1999',
         content_type: 'movie',
-        metadata_source: 'imdb',
       })
     );
   });

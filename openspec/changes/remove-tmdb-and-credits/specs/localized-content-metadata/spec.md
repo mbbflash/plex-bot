@@ -24,20 +24,6 @@ Il sistema SHALL usare esclusivamente il provider `imdbFind` per risolvere un IM
 - **WHEN** `imdbFind` restituisce un risultato incompatibile con il tipo film o serie richiesto
 - **THEN** il sistema considera i metadati non disponibili e non associa dati di un altro tipo di contenuto
 
-### Requirement: Provenienza dei metadati persistiti
-
-Il sistema SHALL marcare i metadati acquisiti tramite `imdbFind` con `metadata_source = imdb` e SHALL registrare il momento di acquisizione. Una riga priva della provenienza IMDb SHALL restare leggibile e SHALL poter essere sostituita progressivamente con metadati IMDb senza cambiare la sua identità o il suo stato.
-
-#### Scenario: Persistenza di metadati IMDb
-
-- **WHEN** il lookup IMDb restituisce titolo, anno e tipo validi per una richiesta
-- **THEN** il sistema persiste i valori insieme a `metadata_source = imdb` e al timestamp di acquisizione
-
-#### Scenario: Riga con provenienza legacy
-
-- **WHEN** una riga contiene metadati ma non contiene `metadata_source = imdb`
-- **THEN** il sistema la considera idonea a un successivo arricchimento IMDb senza cancellare preventivamente la richiesta
-
 ## MODIFIED Requirements
 
 ### Requirement: Fallback non bloccante dei metadati
@@ -83,4 +69,4 @@ L'indisponibilità di `imdbFind`, una risposta invalida, un timeout o metadati i
 
 **Reason**: Il limite di conservazione e il refresh periodico erano specifici dell'integrazione TMDB rimossa.
 
-**Migration**: Trattare i metadati IMDb come dati fill-once marcati con la loro provenienza; le righe legacy vengono sostituite progressivamente quando il lookup IMDb riesce.
+**Migration**: Trattare i metadati IMDb come dati fill-once; le righe prive dei campi metadata vengono completate progressivamente quando il lookup IMDb riesce.

@@ -5,7 +5,7 @@ import type {
 import type { RequestRecord } from './request';
 
 export type RequestMetadataUpdate = Partial<
-  Pick<RequestRecord, 'title' | 'year' | 'content_type' | 'metadata_updated_at' | 'metadata_source'>
+  Pick<RequestRecord, 'title' | 'year' | 'content_type' | 'metadata_updated_at'>
 >;
 
 export const metadataToRequestUpdate = (
@@ -15,7 +15,6 @@ export const metadataToRequestUpdate = (
     title: metadata.title,
     content_type: metadata.contentType,
     metadata_updated_at: metadata.acquiredAt,
-    metadata_source: 'imdb',
   };
   if (metadata.year !== undefined) {
     update.year = String(metadata.year);
@@ -27,13 +26,7 @@ export const mergeMissingMetadata = (
   row: RequestRecord,
   metadata: AvailableLocalizedContentMetadata
 ): RequestMetadataUpdate => {
-  if (row.metadata_source !== 'imdb') {
-    return metadataToRequestUpdate(metadata);
-  }
-  const update: RequestMetadataUpdate = {
-    metadata_updated_at: metadata.acquiredAt,
-    metadata_source: 'imdb',
-  };
+  const update: RequestMetadataUpdate = { metadata_updated_at: metadata.acquiredAt };
   if (!row.title) {
     update.title = metadata.title;
   }
@@ -46,8 +39,7 @@ export const mergeMissingMetadata = (
   return update;
 };
 
-export const hasImdbMetadata = (row: RequestRecord): boolean =>
-  row.metadata_source === 'imdb' &&
+export const hasCompleteMetadata = (row: RequestRecord): boolean =>
   Boolean(row.title && row.content_type && row.metadata_updated_at);
 
 export const availableMetadata = (

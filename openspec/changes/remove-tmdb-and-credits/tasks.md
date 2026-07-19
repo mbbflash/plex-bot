@@ -8,26 +8,26 @@
 
 ## 2. Persistenza e ciclo di vita delle richieste
 
-- [x] 2.1 Estendere il record e l'adapter Google Sheets con il campo opzionale `metadata_source`, mantenendo leggibili le righe storiche e scrivendo `imdb` soltanto per metadati IMDb validi
-- [x] 2.2 Arricchire best-effort la nuova richiesta tramite lookup IMDb per ID durante la conferma, persistendo titolo, anno, tipo, fonte e timestamp quando disponibili senza bloccare la creazione in caso di errore
+- [x] 2.1 Mantenere opzionali i campi metadata esistenti nel record e nell'adapter Google Sheets, senza aggiungere una colonna di provenienza
+- [x] 2.2 Arricchire best-effort la nuova richiesta tramite lookup IMDb per ID durante la conferma, persistendo titolo, anno, tipo e timestamp quando disponibili senza bloccare la creazione in caso di errore
 - [x] 2.3 Preservare esattamente la conferma utente esistente con domanda, link `https://www.imdb.com/it/title/<id>/` e pulsanti, senza aggiungere titolo o anno al callback Telegram
 - [x] 2.4 Tentare lo stesso arricchimento sulla riga esistente quando un utente si accoda, senza cambiare IMDb ID, stagione, creatore, data o stato della richiesta
-- [x] 2.5 Verificare con test film, serie e stagione, nuova richiesta senza metadati, accodamento storico e persistenza della provenienza IMDb
+- [x] 2.5 Verificare con test film, serie e stagione, nuova richiesta senza metadati e accodamento storico
 
 ## 3. Storico `/richieste`
 
 - [x] 3.1 Sostituire l'arricchimento TMDB dello storico con lookup IMDb diretto limitato ai cinque record della pagina visibile
-- [x] 3.2 Considerare completi soltanto i record con titolo, anno, tipo e `metadata_source = imdb`; tentare di sostituire progressivamente metadati mancanti o legacy e persistere i successi best-effort
+- [x] 3.2 Considerare completi i record con titolo, tipo e timestamp di acquisizione; completare progressivamente i metadati mancanti e persistere i successi best-effort
 - [x] 3.3 Formattare ogni elemento con stato, `Titolo (anno)` quando disponibile, eventuale stagione `Sxx`, link IMDb italiano ed età relativa, mantenendo il solo link come fallback universale
 - [x] 3.4 Rimuovere la scadenza e il refresh periodico specifici di TMDB lasciando `metadata_updated_at` come sola informazione di acquisizione
-- [x] 3.5 Aggiornare i test di `/richieste` per titoli IMDb anche inglesi, record legacy, lookup fallito, stagione, provenienza, limite della pagina, filtri e paginazione invariati
+- [x] 3.5 Aggiornare i test di `/richieste` per titoli IMDb anche inglesi, record storici, lookup fallito, stagione, limite della pagina, filtri e paginazione invariati
 
 ## 4. Rimozione di TMDB e Cinemeta
 
 - [x] 4.1 Eliminare client, provider, errori, cache, TTL e test dedicati a TMDB dopo aver migrato tutti i consumer all'adapter IMDb
 - [x] 4.2 Rimuovere `TMDB_API_TOKEN` e `TMDB_DEV_API_TOKEN` da configurazione, `.env.example`, Serverless, GitHub Actions e test di bootstrap, verificando che produzione e sviluppo si avviino senza credenziali TMDB
 - [x] 4.3 Rimuovere il packaging dell'asset TMDB, la cartella `assets/tmdb` e la documentazione di attribuzione e conformità non più applicabile
-- [x] 4.4 Aggiornare README, documentazione CI/CD e guida alla migrazione del foglio per descrivere l'arricchimento IMDb, il fallback non bloccante e la nuova intestazione `metadata_source`
+- [x] 4.4 Aggiornare README, documentazione CI/CD e guida al foglio per descrivere l'arricchimento IMDb e il fallback non bloccante senza nuove intestazioni
 - [x] 4.5 Eseguire una ricerca statica sul codice e sulla configurazione attivi per verificare che non rimangano chiamate TMDB, token, TTL o provider Cinemeta, escludendo soltanto lo storico OpenSpec archiviato
 
 ## 5. Rimozione di `/crediti`
@@ -39,8 +39,7 @@
 
 ## 6. Validazione e preparazione del rilascio
 
-- [ ] 6.1 Aggiungere e verificare l'intestazione additiva `metadata_source` nel foglio richieste dell'ambiente di destinazione senza modificare o cancellare righe storiche
-- [x] 6.2 Eseguire `npm run check` e correggere ogni errore di formattazione, type-check o test introdotto dalla change
-- [ ] 6.3 Verificare manualmente in sviluppo ricerca e conferma di un film, ricerca e conferma di una serie/stagione, accodamento e `/richieste` con metadati IMDb disponibili e non disponibili
-- [ ] 6.4 Integrare la feature tramite branch `agent/...` e pull request verso `develop`, quindi rilasciare soltanto tramite pull request `develop` verso `main` dopo il superamento di `Quality checks` e `Release policy`
-- [ ] 6.5 Dopo il deploy verificare inizializzazione Lambda senza token TMDB, endpoint API Gateway, webhook Telegram, sincronizzazione del menu senza `/crediti`, richieste film/serie e rendering di `/richieste`
+- [x] 6.1 Eseguire `npm run check` e correggere ogni errore di formattazione, type-check o test introdotto dalla change
+- [ ] 6.2 Verificare manualmente in sviluppo ricerca e conferma di un film, ricerca e conferma di una serie/stagione, accodamento e `/richieste` con metadati IMDb disponibili e non disponibili
+- [ ] 6.3 Integrare la feature tramite branch `agent/...` e pull request verso `develop`, quindi rilasciare soltanto tramite pull request `develop` verso `main` dopo il superamento di `Quality checks` e `Release policy`
+- [ ] 6.4 Dopo il deploy verificare inizializzazione Lambda senza token TMDB, endpoint API Gateway, webhook Telegram, sincronizzazione del menu senza `/crediti`, richieste film/serie e rendering di `/richieste`

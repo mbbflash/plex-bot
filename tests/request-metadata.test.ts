@@ -12,7 +12,6 @@ it('omits unavailable optional values from new Sheet rows', () => {
     title: 'Matrix',
     content_type: 'movie',
     metadata_updated_at: '2026-07-18T12:00:00.000Z',
-    metadata_source: 'imdb',
   });
   expect(metadataToRequestUpdate(metadata)).not.toHaveProperty('year');
 });
@@ -27,13 +26,11 @@ it('updates only missing metadata fields on an existing row', () => {
         timestamp: 'created',
         title: 'Titolo già presente',
         content_type: 'movie',
-        metadata_source: 'imdb',
       },
       { ...metadata, year: 1999 }
     )
   ).toEqual({
     year: '1999',
     metadata_updated_at: '2026-07-18T12:00:00.000Z',
-    metadata_source: 'imdb',
   });
 });

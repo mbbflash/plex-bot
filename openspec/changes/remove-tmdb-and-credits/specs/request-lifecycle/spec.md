@@ -2,12 +2,12 @@
 
 ### Requirement: Persistenza retrocompatibile dei metadati
 
-Quando crea una nuova richiesta, il sistema SHALL cercare tramite `imdbFind` l'IMDb ID confermato e SHALL salvare titolo, anno, tipo, provenienza IMDb e timestamp di acquisizione quando disponibili. Quando un utente si accoda a una richiesta aperta priva di metadati IMDb completi, il sistema SHALL tentare di aggiornarla senza cambiare identità, stagione, creatore, timestamp o stato. I campi SHALL restare opzionali per consentire la lettura delle righe storiche e il fallimento del lookup SHALL NOT bloccare la richiesta.
+Quando crea una nuova richiesta, il sistema SHALL cercare tramite `imdbFind` l'IMDb ID confermato e SHALL salvare titolo, anno, tipo e timestamp di acquisizione quando disponibili. Quando un utente si accoda a una richiesta aperta priva di metadati completi, il sistema SHALL tentare di aggiornarla senza cambiare identità, stagione, creatore, timestamp o stato. I campi SHALL restare opzionali per consentire la lettura delle righe storiche e il fallimento del lookup SHALL NOT bloccare la richiesta.
 
 #### Scenario: Nuova richiesta arricchita
 
 - **WHEN** l'utente conferma una richiesta e `imdbFind` restituisce metadati validi per l'IMDb ID
-- **THEN** la nuova riga conserva titolo, anno, tipo, `metadata_source = imdb` e timestamp di acquisizione insieme ai dati esistenti
+- **THEN** la nuova riga conserva titolo, anno, tipo e timestamp di acquisizione insieme ai dati esistenti
 
 #### Scenario: Nuova richiesta senza metadati
 

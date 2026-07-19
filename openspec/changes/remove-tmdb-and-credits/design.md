@@ -2,6 +2,8 @@
 
 The deployed bot currently creates a TMDB-backed metadata provider during Lambda initialization. Production treats `TMDB_API_TOKEN` as mandatory, so the missing GitHub environment secret causes every API Gateway invocation to fail with HTTP 502 even though metadata enrichment is intended to be non-blocking.
 
+TMDB enrichment never reached production because initialization failed before the provider could write metadata. Production therefore contains no TMDB-derived title, year, type, or acquisition timestamp that must be distinguished or replaced.
+
 The existing `name-to-imdb` dependency already calls its `imdbFind` provider to resolve user searches. Exploratory calls confirmed that the provider returns the canonical IMDb ID, title, year, and IMDb media type for both title searches and direct `tt...` searches. An Italian query can resolve correctly while returning the English IMDb title, which is acceptable for `/richieste`. The same dependency also has a `metadata` provider backed by Cinemeta; that fallback and all TMDB use must be removed.
 
 Request confirmation and persistence happen in separate Telegram updates and potentially separate Lambda containers. Telegram callback data cannot safely carry arbitrary titles because it is limited to 64 bytes. The design therefore cannot depend on in-memory state from the initial search or encode the title into the callback.
@@ -13,9 +15,9 @@ Request confirmation and persistence happen in separate Telegram updates and pot
 - Restore production without requiring a TMDB credential.
 - Use only `imdbFind` for external title identification and metadata.
 - Preserve the current confirmation message containing only the Italian IMDb link.
-- Persist IMDb title, year, content type, acquisition time, and source when available.
+- Persist IMDb title, year, content type, and acquisition time when available.
 - Keep request creation, joining, and `/richieste` usable when IMDb metadata lookup fails.
-- Progressively replace missing or legacy metadata as historical rows are viewed or joined.
+- Progressively fill missing metadata as historical rows are viewed or joined.
 - Remove TMDB, Cinemeta, `/crediti`, attribution assets, and deployment configuration.
 
 **Non-Goals:**
@@ -52,15 +54,15 @@ Alternatives considered:
 - Keeping pending lookups in memory fails across Lambda containers.
 - Adding a persistent pending-request store would add infrastructure solely to bridge a Telegram interaction.
 
-### Mark persisted metadata with its source
+### Reuse the existing metadata columns without a source marker
 
-The request sheet will retain optional `title`, `year`, `content_type`, and `metadata_updated_at` fields and add an optional `metadata_source` field. Newly acquired values use `metadata_source = imdb`. Rows without that marker are treated as historical or legacy-source metadata and are eligible for IMDb replacement.
+The request sheet will retain the optional `title`, `year`, `content_type`, and `metadata_updated_at` fields. It will not add `metadata_source`: there are no TMDB-enriched production rows to distinguish, so field completeness is sufficient to decide whether a lookup is needed.
 
-This marker avoids silently retaining TMDB-derived values after removing TMDB attribution. It is backward compatible because old rows may leave the field empty and old application versions ignore additional sheet columns.
+A row with title, content type, and acquisition timestamp is treated as already enriched; year remains optional because IMDb may omit it. Rows missing the required metadata fields remain eligible for progressive IMDb enrichment.
 
 ### Enrich only visible historical rows and keep fallback non-blocking
 
-`/richieste` will inspect at most the five rows on the requested page. A row already carrying complete IMDb-sourced metadata is rendered without a lookup. Otherwise the bot tries a direct IMDb-ID lookup, persists successful normalized values best-effort, and renders them immediately. Failure renders status, age, season when present, and the Italian IMDb link without placeholders or errors.
+`/richieste` will inspect at most the five rows on the requested page. A row already carrying complete metadata is rendered without a lookup. Otherwise the bot tries a direct IMDb-ID lookup, persists successful normalized values best-effort, and renders them immediately. Failure renders status, age, season when present, and the Italian IMDb link without placeholders or errors.
 
 IMDb metadata is stable enough to be treated as fill-once for this use case; the TMDB-specific 24-hour retention refresh is removed. `metadata_updated_at` remains an acquisition audit field, not a mandatory refresh deadline.
 
@@ -78,18 +80,16 @@ The `/crediti` command, `credits` callback action, Telegram command entry, docum
 - [Removing Cinemeta lowers title-search recall] → Continue the existing retry flow that asks users to correct the title or specify the year.
 - [IMDb returns an English rather than Italian title] → Accept the returned title as authoritative for display; never claim guaranteed localization.
 - [`name-to-imdb` returns cached IDs without metadata] → Normalize behind an adapter-owned IMDb-ID cache and retry by ID when necessary.
-- [Historical rows temporarily contain TMDB-derived fields] → Treat rows without `metadata_source = imdb` as eligible for replacement and avoid considering them current IMDb metadata.
-- [A new sheet header is missing during rollout] → Document and verify the additive `metadata_source` header before production release; all other request fields remain backward compatible.
+- [A historical row has partial metadata] → Treat it as eligible for best-effort IMDb completion while preserving request identity and status.
 - [Rollback restores code that still requires TMDB] → Roll back through `develop` and a new release PR as required by repository policy, and configure `TMDB_API_TOKEN` first if the rollback target needs it.
 
 ## Migration Plan
 
-1. Add the optional `metadata_source` header to the production request sheet and update the migration documentation.
-2. Implement and validate the change on a dedicated `agent/...` branch, then merge it into `develop` through a pull request after `npm run check` passes.
-3. Confirm the production GitHub environment no longer needs `TMDB_API_TOKEN` and that the release diff removes all TMDB and credits wiring.
-4. Release only through a reviewed `develop` to `main` pull request and wait for `Release policy` and `Quality checks`.
-5. Monitor `Deploy production`, confirm the `plex-bot-prod` Lambda initializes, verify the API Gateway webhook endpoint, Telegram webhook behavior, command synchronization, film/series request confirmation, and `/richieste` rendering.
-6. Leave historical rows in place; enrich them lazily with `metadata_source = imdb` when accessed.
+1. Implement and validate the change on a dedicated `agent/...` branch, then merge it into `develop` through a pull request after `npm run check` passes.
+2. Confirm the production GitHub environment no longer needs `TMDB_API_TOKEN` and that the release diff removes all TMDB and credits wiring.
+3. Release only through a reviewed `develop` to `main` pull request and wait for `Release policy` and `Quality checks`.
+4. Monitor `Deploy production`, confirm the `plex-bot-prod` Lambda initializes, verify the API Gateway webhook endpoint, Telegram webhook behavior, command synchronization, film/series request confirmation, and `/richieste` rendering.
+5. Leave historical rows in place; enrich rows missing metadata lazily when accessed.
 
 Rollback uses a revert landed in `develop` and released through a new `develop` to `main` pull request. No branch history is rewritten and no local production deployment is performed.
 

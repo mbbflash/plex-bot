@@ -61,8 +61,8 @@ Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del
 
 #### Scenario: Arricchimento progressivo dello storico
 
-- **WHEN** la pagina contiene una richiesta senza metadati IMDb correnti e `imdbFind` restituisce titolo e anno tramite l'IMDb ID
-- **THEN** il bot mostra i dati IMDb e li persiste sulla stessa riga con `metadata_source = imdb`
+- **WHEN** la pagina contiene una richiesta senza metadati completi e `imdbFind` restituisce titolo e anno tramite l'IMDb ID
+- **THEN** il bot mostra i dati IMDb e li persiste sulla stessa riga
 
 #### Scenario: Arricchimento limitato alla pagina visibile
 

@@ -6,8 +6,8 @@ import type { ContentType } from '../domain/content-type';
 import type { RequestRecord } from '../domain/request';
 import {
   availableMetadata,
-  hasImdbMetadata,
-  metadataToRequestUpdate,
+  hasCompleteMetadata,
+  mergeMissingMetadata,
 } from '../domain/request-metadata';
 import type { RequestStore } from '../infrastructure/sheet-request-store';
 
@@ -42,14 +42,14 @@ const enrichRow = async (
   row: RequestRecord,
   dependencies: EnrichmentDependencies
 ): Promise<RequestRecord> => {
-  if (hasImdbMetadata(row)) {
+  if (hasCompleteMetadata(row)) {
     return row;
   }
   const metadata = await findForRow(row, dependencies.metadata);
   if (!availableMetadata(metadata)) {
-    return row.metadata_source === 'imdb' ? row : { ...row, title: undefined, year: undefined };
+    return row;
   }
-  const update = metadataToRequestUpdate(metadata);
+  const update = mergeMissingMetadata(row, metadata);
   try {
     await dependencies.store.updateMetadata(row, update);
   } catch {

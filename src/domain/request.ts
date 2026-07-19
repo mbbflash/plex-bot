@@ -20,7 +20,6 @@ export interface RequestRecord {
   year?: string;
   content_type?: ContentType;
   metadata_updated_at?: string;
-  metadata_source?: 'imdb';
 }
 
 /** Dati minimi, già validati dall'handler, necessari per creare una richiesta. */
