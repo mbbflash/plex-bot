@@ -38,6 +38,7 @@ const mutableRow = (data: Record<string, string>) => ({
   set: jest.fn((key: string, value: string) => {
     data[key] = value;
   }),
+  assign: jest.fn((update: Record<string, string>) => Object.assign(data, update)),
   save: jest.fn().mockResolvedValue(undefined),
 });
 
@@ -60,6 +61,31 @@ describe('getRowsByUser', () => {
     const result = await sheet.getRowsByUser(22);
     expect(result.map((r) => r.id)).toEqual(['b']);
   });
+
+  it('reads enriched and legacy rows with optional metadata', async () => {
+    const sheet = buildSheet([
+      { id: 'a', madeby: 'alice', users: '22', timestamp: 'legacy' },
+      {
+        id: 'b',
+        madeby: 'bob',
+        users: '22',
+        timestamp: '2026-07-18T12:00:00.000Z',
+        title: 'Matrix',
+        year: '1999',
+        content_type: 'movie',
+        metadata_updated_at: '2026-07-18T12:01:00.000Z',
+      },
+    ]);
+
+    const [legacy, enriched] = await sheet.getRowsByUser(22);
+
+    expect(legacy).toEqual(
+      expect.objectContaining({ id: 'a', title: undefined, metadata_updated_at: undefined })
+    );
+    expect(enriched).toEqual(
+      expect.objectContaining({ title: 'Matrix', year: '1999', content_type: 'movie' })
+    );
+  });
 });
 
 describe('getRow', () => {
@@ -73,9 +99,41 @@ describe('getRow', () => {
     expect(row.users).toBe('2');
   });
 
+  it('distinguishes seasons and whole-content rows for the same id', async () => {
+    const sheet = buildSheet([
+      { id: 'x', season: '', status: '', users: '1' },
+      { id: 'x', season: '3', status: '', users: '2' },
+      { id: 'x', season: '4', status: '', users: '3' },
+    ]);
+    await expect(sheet.getRow({ id: 'x' })).resolves.toMatchObject({ users: '1' });
+    await expect(sheet.getRow({ id: 'x', season: 3 })).resolves.toMatchObject({
+      users: '2',
+      season: 3,
+    });
+    await expect(sheet.getRow({ id: 'x', season: 4 })).resolves.toMatchObject({ users: '3' });
+  });
+
+  it('allows a new open season request when only closed history exists', async () => {
+    const sheet = buildSheet([
+      { id: 'x', season: '3', status: 'completata', users: '1' },
+      { id: 'x', season: '4', status: '', users: '2' },
+    ]);
+    await expect(sheet.getRow({ id: 'x', season: 3 })).resolves.toBeUndefined();
+  });
+
   it('returns undefined when only closed rows exist for an id', async () => {
     const sheet = buildSheet([{ id: 'x', status: 'declinata', users: '1' }]);
     expect(await sheet.getRow({ id: 'x' })).toBeUndefined();
+  });
+
+  it('matches a localized presentation URL to a legacy storage key', async () => {
+    const sheet = buildSheet([
+      { id: 'imdb.com/title/tt0133093', status: '', users: '1', timestamp: 'created' },
+    ]);
+
+    await expect(sheet.getRow({ id: 'https://www.imdb.com/it/title/tt0133093/' })).resolves.toEqual(
+      expect.objectContaining({ id: 'imdb.com/title/tt0133093' })
+    );
   });
 });
 
@@ -91,5 +149,81 @@ describe('addUser', () => {
     await sheet.addUser({ id: 'x' }, 3);
     expect(closed.users).toBe('1');
     expect(open.users).toBe('2&3');
+  });
+
+  it('updates only the matching open season', async () => {
+    const season3: Record<string, string> = { id: 'x', season: '3', status: '', users: '1' };
+    const season4: Record<string, string> = { id: 'x', season: '4', status: '', users: '2' };
+    const rows = [mutableRow(season3), mutableRow(season4)];
+    const sheet = new SheetRequestStore();
+    sheet.loadSheet = jest.fn().mockResolvedValue({
+      getRows: jest.fn().mockResolvedValue(rows),
+    }) as unknown as SheetRequestStore['loadSheet'];
+    await sheet.addUser({ id: 'x', season: 4 }, 3);
+    expect(season3.users).toBe('1');
+    expect(season4.users).toBe('2&3');
+  });
+});
+
+describe('updateMetadata', () => {
+  it('targets one legacy row by canonical IMDb id and timestamp', async () => {
+    const closed: Record<string, string> = {
+      id: 'imdb.com/title/tt0133093',
+      timestamp: 'old',
+      status: 'completata',
+      users: '1',
+    };
+    const open: Record<string, string> = {
+      id: 'imdb.com/title/tt0133093',
+      timestamp: 'new',
+      status: '',
+      users: '2',
+    };
+    const rows = [mutableRow(closed), mutableRow(open)];
+    const sheet = new SheetRequestStore();
+    sheet.loadSheet = jest.fn().mockResolvedValue({
+      getRows: jest.fn().mockResolvedValue(rows),
+    }) as unknown as SheetRequestStore['loadSheet'];
+
+    await sheet.updateMetadata(
+      { id: 'https://www.imdb.com/it/title/tt0133093/', timestamp: 'new' },
+      { title: 'Matrix', content_type: 'movie' }
+    );
+
+    expect(closed.title).toBeUndefined();
+    expect(open).toEqual(expect.objectContaining({ title: 'Matrix', content_type: 'movie' }));
+  });
+
+  it('applies partial metadata updates without changing request identity fields', async () => {
+    const data: Record<string, string> = {
+      id: 'imdb.com/title/tt0133093',
+      timestamp: 'created',
+      madeby: 'alice',
+      users: '7',
+      status: 'attesa',
+      title: 'Matrix',
+    };
+    const row = mutableRow(data);
+    const sheet = new SheetRequestStore();
+    sheet.loadSheet = jest.fn().mockResolvedValue({
+      getRows: jest.fn().mockResolvedValue([row]),
+    }) as unknown as SheetRequestStore['loadSheet'];
+
+    await sheet.updateMetadata(
+      { id: data.id, timestamp: data.timestamp },
+      { year: '1999', metadata_updated_at: '2026-07-18T12:00:00.000Z' }
+    );
+
+    expect(data).toEqual(
+      expect.objectContaining({
+        id: 'imdb.com/title/tt0133093',
+        timestamp: 'created',
+        madeby: 'alice',
+        users: '7',
+        status: 'attesa',
+        title: 'Matrix',
+        year: '1999',
+      })
+    );
   });
 });

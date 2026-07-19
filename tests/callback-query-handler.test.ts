@@ -1,15 +1,18 @@
+/* eslint-disable max-lines -- Integrated callback scenarios cover both whole-title and season requests. */
 import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../src/bot/types';
 import type { RequestRecord } from '../src/domain/request';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
+import type { LocalizedMetadataProvider } from '../src/domain/content-metadata';
 
 const buildStore = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(undefined),
   getRowsByUser: jest.fn().mockResolvedValue([]),
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),
+  updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
 });
 
@@ -45,6 +48,29 @@ const plexResult = (status: 'present' | 'absent' | 'unknown'): jest.Mocked<PlexA
   ),
 });
 
+const seasonPlex = (episode = 8): jest.Mocked<PlexAvailability> => ({
+  find: jest.fn().mockResolvedValue({
+    status: 'present',
+    entries: [
+      {
+        libraryId: '1',
+        libraryTitle: 'Serie TV',
+        details: {
+          kind: 'series',
+          seasons: [3],
+          specials: 0,
+          seasonProgress: [{ season: 3, episodeCount: episode, latestEpisode: { episode } }],
+          latestEpisode: { season: 3, episode },
+        },
+      },
+    ],
+  }),
+});
+
+const metadataResult = (
+  result: Awaited<ReturnType<LocalizedMetadataProvider['find']>>
+): jest.Mocked<LocalizedMetadataProvider> => ({ find: jest.fn().mockResolvedValue(result) });
+
 describe('callback query handler', () => {
   it('creates and links a new request', async () => {
     const store = buildStore();
@@ -66,8 +92,92 @@ describe('callback query handler', () => {
       expect.objectContaining({ id: 'imdb.com/title/tt1234567' }),
       { chat_id: '-100', msg_id: '99' }
     );
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      '-100',
+      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
+      expect.any(Object)
+    );
+  });
+});
+
+describe('callback query metadata enrichment', () => {
+  it('best-effort enriches a new request with valid normalized metadata', async () => {
+    const store = buildStore();
+    const metadata = metadataResult({
+      status: 'available',
+      title: 'Matrix',
+      year: 1999,
+      contentType: 'movie',
+      acquiredAt: '2026-07-18T12:00:00.000Z',
+    });
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });
+
+    await handler(query({ data: 'movie:tt0133093' }));
+
+    expect(store.saveRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'imdb.com/title/tt0133093',
+        title: 'Matrix',
+        year: '1999',
+        content_type: 'movie',
+        metadata_updated_at: '2026-07-18T12:00:00.000Z',
+      })
+    );
   });
 
+  it('still creates a request when metadata lookup fails', async () => {
+    const store = buildStore();
+    const metadata: jest.Mocked<LocalizedMetadataProvider> = {
+      find: jest.fn().mockRejectedValue(new Error('TMDB unavailable with secret')),
+    };
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });
+
+    await handler(query({ data: 'movie:tt0133093' }));
+
+    expect(store.saveRequest).toHaveBeenCalledWith(
+      expect.not.objectContaining({ title: expect.anything() })
+    );
+  });
+
+  it('completes missing metadata on the same open row while joining', async () => {
+    const existing: RequestRecord = {
+      id: 'imdb.com/title/tt0133093',
+      madeby: 'bob',
+      users: '8',
+      timestamp: '2026-07-17T12:00:00.000Z',
+      status: 'attesa',
+    };
+    const store = buildStore();
+    store.getRow.mockResolvedValue(existing);
+    const metadata = metadataResult({
+      status: 'available',
+      title: 'Matrix',
+      year: 1999,
+      contentType: 'movie',
+      acquiredAt: '2026-07-18T12:00:00.000Z',
+    });
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', metadata });
+
+    await handler(query({ data: 'movie:tt0133093' }));
+
+    expect(store.addUser).toHaveBeenCalledWith(existing, 7);
+    expect(store.updateMetadata).toHaveBeenCalledWith(existing, {
+      title: 'Matrix',
+      year: '1999',
+      content_type: 'movie',
+      metadata_updated_at: '2026-07-18T12:00:00.000Z',
+    });
+    expect(store.updateRequest).not.toHaveBeenCalledWith(
+      existing,
+      expect.objectContaining({ madeby: expect.anything(), timestamp: expect.anything() })
+    );
+  });
+});
+
+describe('callback query status updates', () => {
   it('applies a final status and notifies every requester', async () => {
     const request: RequestRecord = {
       id: 'imdb.com/title/tt1234567',
@@ -116,7 +226,6 @@ describe('callback query handler Plex availability', () => {
     expect(store.getRow).not.toHaveBeenCalled();
     expect(store.saveRequest).not.toHaveBeenCalled();
     expect(store.updateRequest).not.toHaveBeenCalled();
-    expect(methods.editMessageReplyMarkup).toHaveBeenCalledWith(10, 10, expect.any(Object));
     expect(methods.sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('Sto inoltrando'));
     expect(methods.sendMessage).toHaveBeenCalledWith(
       10,
@@ -197,4 +306,108 @@ describe('callback query handler progress and routing', () => {
       expect(plex.find).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('callback query handler season requests', () => {
+  it('starts a stateless season prompt without querying Plex', async () => {
+    const plex = seasonPlex();
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      plex,
+    });
+    await handler(query({ data: 'season:start:tt7654321' }));
+    expect(methods.sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('tt7654321'), {
+      reply_markup: { force_reply: true },
+    });
+  });
+
+  it('creates a season request even when that season is present', async () => {
+    const store = buildStore();
+    const plex = seasonPlex(9);
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', plex });
+    await handler(query({ data: 'series-season:tt7654321:3' }));
+    expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series');
+    expect(store.saveRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'imdb.com/title/tt7654321', season: 3 })
+    );
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      '-100',
+      expect.stringContaining('S03E09'),
+      expect.any(Object)
+    );
+  });
+});
+
+describe('callback query handler season lifecycle', () => {
+  it('deduplicates using the same season key', async () => {
+    const existing: RequestRecord = {
+      id: 'imdb.com/title/tt7654321',
+      season: 3,
+      madeby: 'alice',
+      users: '8',
+      timestamp: '2026-07-18T12:00:00.000Z',
+    };
+    const store = buildStore();
+    store.getRow.mockResolvedValue(existing);
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store,
+      logChannel: '-100',
+      plex: seasonPlex(),
+    });
+    await handler(query({ data: 'series-season:tt7654321:3' }));
+    expect(store.getRow).toHaveBeenCalledWith(expect.objectContaining({ season: 3 }));
+    expect(store.addUser).toHaveBeenCalledWith(existing, 7);
+    expect(store.saveRequest).not.toHaveBeenCalled();
+  });
+
+  it('closes only the season encoded in the admin log and identifies it in notifications', async () => {
+    const request: RequestRecord = {
+      id: 'imdb.com/title/tt7654321',
+      season: 3,
+      madeby: 'alice',
+      users: '7&8',
+      timestamp: '2026-07-18T12:00:00.000Z',
+    };
+    const store = buildStore();
+    store.getRow.mockResolvedValue(request);
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100' });
+    await handler(
+      query({
+        data: 'success',
+        message: {
+          message_id: 10,
+          date: 1_700_000_000,
+          chat: { id: -100, type: 'supergroup' },
+          text: 'Richiede: imdb.com/title/tt7654321\nStagione: S03\nStato: 📨 Nuova',
+        },
+      } as Partial<CallbackQuery>)
+    );
+    expect(store.getRow).toHaveBeenCalledWith({
+      id: 'imdb.com/title/tt7654321',
+      season: 3,
+    });
+    expect(methods.sendMessage).toHaveBeenCalledWith(7, expect.stringContaining('S03'), {
+      parse_mode: 'MarkdownV2',
+    });
+  });
+
+  it('does not start a season flow for a user without a username', async () => {
+    const store = buildStore();
+    const { api } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100' });
+    await handler(
+      query({
+        data: 'series-season:tt7654321:3',
+        from: { id: 7, first_name: 'Alice', is_bot: false },
+      })
+    );
+    expect(store.saveRequest).not.toHaveBeenCalled();
+  });
 });

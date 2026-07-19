@@ -1,3 +1,4 @@
+/* eslint-disable max-lines, max-lines-per-function -- This suite exercises the complete message routing table. */
 import type { Message } from 'grammy/types';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import type { TelegramApi } from '../src/bot/types';
@@ -9,6 +10,7 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
   getRowsByUser: jest.fn().mockResolvedValue([]),
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),
+  updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
 });
 
@@ -33,6 +35,27 @@ const buildPlex = (status: 'present' | 'absent' | 'unknown'): jest.Mocked<PlexAv
         ? { status, reason: 'network' }
         : { status }
   ),
+});
+
+const seriesPlex = (latestEpisode = 8): jest.Mocked<PlexAvailability> => ({
+  find: jest.fn().mockResolvedValue({
+    status: 'present',
+    entries: [
+      {
+        libraryId: '1',
+        libraryTitle: 'Serie TV',
+        details: {
+          kind: 'series',
+          seasons: [3],
+          specials: 0,
+          seasonProgress: [
+            { season: 3, episodeCount: latestEpisode, latestEpisode: { episode: latestEpisode } },
+          ],
+          latestEpisode: { season: 3, episode: latestEpisode },
+        },
+      },
+    ],
+  }),
 });
 
 const message = (text: string, extra: Partial<Message> = {}): Message =>
@@ -88,6 +111,29 @@ describe('message handler', () => {
     );
   });
 
+  it('lists a request joined by the user even when it was created by someone else', async () => {
+    const store = buildStore();
+    store.getRowsByUser.mockResolvedValue([
+      {
+        id: 'imdb.com/title/tt0133093',
+        madeby: 'bob',
+        users: '8&7',
+        timestamp: '2026-07-17T12:00:00.000Z',
+        status: 'attesa',
+      },
+    ]);
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({ api, store, logChannel: '-100' });
+
+    await handler(message('/richieste'));
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      10,
+      expect.stringContaining('https://www.imdb.com/it/title/tt0133093/'),
+      expect.objectContaining({ link_preview_options: { is_disabled: true } })
+    );
+  });
+
   it('looks up a title when replying to the movie prompt', async () => {
     const findContent = jest.fn().mockResolvedValue('tt1234567');
     const { api, sendMessage } = buildApi();
@@ -109,9 +155,14 @@ describe('message handler', () => {
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
       10,
-      expect.stringContaining('tt1234567'),
-      expect.objectContaining({ reply_markup: expect.any(Object) })
+      expect.stringContaining(
+        'Vuoi richiedere questo film?\nhttps://www.imdb.com/it/title/tt1234567/'
+      ),
+      expect.objectContaining({
+        reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
+      })
     );
+    expect(sendMessage.mock.calls.at(-1)?.[2]).not.toHaveProperty('link_preview_options');
   });
 });
 
@@ -155,7 +206,7 @@ describe('message handler Plex availability', () => {
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
       10,
-      expect.stringContaining('tt1234567'),
+      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
       expect.objectContaining({
         reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
       })
@@ -193,6 +244,113 @@ describe('message handler progress history', () => {
       2,
       10,
       expect.stringContaining('tt1234567'),
+      expect.any(Object)
+    );
+  });
+});
+
+describe('message handler season requests', () => {
+  it('offers a season request for a present series without offering the whole series', async () => {
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      findContent: jest.fn().mockResolvedValue('tt7654321'),
+      plex: seriesPlex(),
+    });
+    await handler(
+      message('Example', {
+        reply_to_message: { text: 'Ok, qual è il titolo della serie TV?', from: { is_bot: true } },
+      } as Partial<Message>)
+    );
+    const options = sendMessage.mock.calls[1][2];
+    expect(JSON.stringify(options)).toContain('season:start:tt7654321');
+    expect(JSON.stringify(options)).not.toContain('series:tt7654321');
+  });
+
+  it.each(['absent', 'unknown'] as const)(
+    'offers whole-series and season choices when Plex is %s',
+    async (status) => {
+      const { api, sendMessage } = buildApi();
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        findContent: jest.fn().mockResolvedValue('tt7654321'),
+        plex: buildPlex(status),
+      });
+      await handler(
+        message('Example', {
+          reply_to_message: {
+            text: 'Ok, qual è il titolo della serie TV?',
+            from: { is_bot: true },
+          },
+        } as Partial<Message>)
+      );
+      const options = JSON.stringify(sendMessage.mock.calls[1][2]);
+      expect(options).toContain('series:tt7654321');
+      expect(options).toContain('season:start:tt7654321');
+    }
+  );
+});
+
+describe('message handler season selection and administration', () => {
+  it('shows current coverage and a season-scoped confirmation', async () => {
+    const plex = seriesPlex();
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({ api, store: buildStore(), logChannel: '-100', plex });
+    await handler(
+      message('stagione 3', {
+        reply_to_message: {
+          text: 'Quale stagione vuoi richiedere per imdb.com/title/tt7654321?',
+          from: { is_bot: true },
+        },
+      } as Partial<Message>)
+    );
+    expect(sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('S03E08'), {
+      reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
+    });
+    expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:3');
+  });
+
+  it('accepts S00 and rejects invalid season input without querying Plex', async () => {
+    const plex = buildPlex('absent');
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({ api, store: buildStore(), logChannel: '-100', plex });
+    const reply = {
+      text: 'Quale stagione vuoi richiedere per imdb.com/title/tt7654321?',
+      from: { is_bot: true },
+    };
+    await handler(message('tre', { reply_to_message: reply } as Partial<Message>));
+    expect(plex.find).not.toHaveBeenCalled();
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      10,
+      expect.stringContaining('Non riconosco'),
+      expect.any(Object)
+    );
+    await handler(message('S00', { reply_to_message: reply } as Partial<Message>));
+    expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:0');
+  });
+
+  it('resends only the requested season key', async () => {
+    const store = buildStore();
+    store.getRow.mockResolvedValue({
+      id: 'imdb.com/title/tt7654321',
+      season: 3,
+      madeby: 'alice',
+      users: '7',
+      timestamp: '2026-07-18T12:00:00.000Z',
+    });
+    const { api } = buildApi();
+    const handler = createMessageHandler({ api, store, logChannel: '-100' });
+    await handler(message('/resend tt7654321 S03'));
+    expect(store.getRow).toHaveBeenCalledWith({
+      id: 'imdb.com/title/tt7654321',
+      season: 3,
+    });
+    expect(store.updateRequest).toHaveBeenCalledWith(
+      { id: 'imdb.com/title/tt7654321', season: 3 },
       expect.any(Object)
     );
   });

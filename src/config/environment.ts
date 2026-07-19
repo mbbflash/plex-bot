@@ -7,6 +7,7 @@ export interface Environment {
   polling: boolean;
   botInfo?: UserFromGetMe;
   plex?: PlexEnvironment;
+  tmdb?: TmdbEnvironment;
 }
 
 export interface PlexEnvironment {
@@ -20,6 +21,10 @@ export interface PlexEnvironment {
 export interface GoogleServiceAccount {
   client_email: string;
   private_key: string;
+}
+
+export interface TmdbEnvironment {
+  apiToken: string;
 }
 
 /** Legge una variabile obbligatoria e produce subito un errore utile se manca. */
@@ -51,19 +56,19 @@ const jsonEnvironmentVariable = <Value>(
   throw new Error(`${name} ${errorMessage}`);
 };
 
+const optionalEnvironmentVariable = (name: string): string | undefined => {
+  const value = process.env[name]?.trim();
+  return value || undefined;
+};
+
+const optionalTmdbEnvironment = (name: string): TmdbEnvironment | undefined => {
+  const apiToken = optionalEnvironmentVariable(name);
+  return apiToken ? { apiToken } : undefined;
+};
+
 const isGoogleServiceAccount = (value: unknown): value is GoogleServiceAccount => {
   const credentials = value as Partial<GoogleServiceAccount> | null;
   return Boolean(credentials?.client_email && credentials.private_key);
-};
-
-const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
-  const botInfo = value as Partial<UserFromGetMe> | null;
-  return (
-    typeof botInfo?.id === 'number' &&
-    botInfo.is_bot === true &&
-    typeof botInfo.first_name === 'string' &&
-    typeof botInfo.username === 'string'
-  );
 };
 
 const googleServiceAccount = (): GoogleServiceAccount =>
@@ -128,6 +133,16 @@ const plexEnvironment = (
   };
 };
 
+const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
+  const botInfo = value as Partial<UserFromGetMe> | null;
+  return (
+    typeof botInfo?.id === 'number' &&
+    botInfo.is_bot === true &&
+    typeof botInfo.first_name === 'string' &&
+    typeof botInfo.username === 'string'
+  );
+};
+
 const environmentConfig = {
   production: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_BOT_TOKEN'),
@@ -135,12 +150,14 @@ const environmentConfig = {
     logChannel: requiredEnvironmentVariable('TELEGRAM_LOG_CHANNEL_ID'),
     polling: false,
     plex: plexEnvironment('PLEX', true),
+    tmdb: { apiToken: requiredEnvironmentVariable('TMDB_API_TOKEN') },
   }),
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),
     logChannel: requiredEnvironmentVariable('TELEGRAM_DEV_LOG_CHANNEL_ID'),
     polling: true,
     plex: plexEnvironment('PLEX_DEV', false),
+    tmdb: optionalTmdbEnvironment('TMDB_DEV_API_TOKEN'),
   }),
   googleServiceAccount,
 };

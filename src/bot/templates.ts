@@ -1,4 +1,5 @@
 import type { InlineKeyboardMarkup } from 'grammy/types';
+import { formatItalianImdbUrl } from '../domain/imdb-identity';
 
 // I testi MarkdownV2 restano centralizzati qui per non mescolare copy e flussi applicativi.
 export const start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
@@ -10,8 +11,14 @@ export const searchFail = `Spiacente, non riesco a trovare risultati con questo 
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 
-/** Nei link MarkdownV2 ogni punto deve essere preceduto da una barra inversa. */
-const escapedRequestLink = (id: string): string => id.replaceAll('.', '\\.');
+export const seasonPrompt = (imdbId: string) =>
+  `Quale stagione vuoi richiedere per imdb.com/title/${imdbId}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.`;
+
+export const invalidSeason =
+  'Non riconosco questa stagione. Inserisci un numero intero non negativo, per esempio 3 o S03.';
+
+export const seasonCreation = (seasonCode: string) =>
+  `La tua richiesta per ${seasonCode} è stata inoltrata 👍🏻\nVerrai avvisato quando sarà gestita.`;
 
 export const searchProgress = '🔎 Cerco il titolo e controllo se è già disponibile su Plex…';
 
@@ -24,9 +31,11 @@ export const plexUnverifiedSuffix =
   '\n\nNon ho potuto verificare la disponibilità su Plex, ma la richiesta verrà gestita normalmente.';
 
 // Messaggi inviati quando un amministratore cambia lo stato di una richiesta.
-export const stall = (id: string) =>
+const seasonScope = (seasonCode?: string): string => (seasonCode ? ` per *${seasonCode}*` : '');
+
+export const stall = (id: string, seasonCode?: string) =>
   `Purtroppo non è stato possibile trovare ciò che hai chiesto\\. 😔
-[La tua richiesta](${escapedRequestLink(id)}) è stata messa in pausa\\. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
+[La tua richiesta](${formatItalianImdbUrl(id)})${seasonScope(seasonCode)} è stata messa in pausa\\. Si trova ancora nella coda, ma probabilmente non verrà aggiunta a Plex in tempi brevi\\.
 
 Per garantire la miglior qualità possibile dei contenuti, *i film e le serie sono solitamente disponibili quando escono le versioni DVD\\/Blu\\-ray \\(italiane\\)*\\.
 
@@ -40,8 +49,8 @@ Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto c
 
 *Grazie\\!*`;
 
-export const success = (id: string) =>
-  `La tua [richiesta](${escapedRequestLink(id)}) è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
+export const success = (id: string, seasonCode?: string) =>
+  `La tua [richiesta](${formatItalianImdbUrl(id)})${seasonScope(seasonCode)} è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
 
 Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
 
@@ -49,8 +58,8 @@ Vuoi richiedere altri contenuti?\nUsa il comando /start nel menù in basso a sin
 
 ▶ _Buona Visione_`;
 
-export const deny = (id: string) =>
-  `Siamo spiacenti, la tua [richiesta](${escapedRequestLink(id)}) è stata rifiutata\\.
+export const deny = (id: string, seasonCode?: string) =>
+  `Siamo spiacenti, la tua [richiesta](${formatItalianImdbUrl(id)})${seasonScope(seasonCode)} è stata rifiutata\\.
 
 Solitamente la causa rientra tra una di queste possibilità\\:
 • L'elemento richiesto è di scarsissima reperibilità, per cui risulta impossibile aggiungerlo all'archivio\\.

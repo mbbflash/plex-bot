@@ -8,21 +8,46 @@ Definire il ciclo di vita delle richieste sul Google Sheet: gli esiti finali ven
 
 ### Requirement: Soft-delete delle richieste chiuse
 
-Quando l'admin chiude una richiesta dal canale di log, il bot SHALL aggiornare la riga sullo Sheet impostando `status: 'completata'` (esito "success") o `status: 'declinata'` (esito "deny") invece di cancellarla. Le notifiche agli utenti in attesa e l'aggiornamento del messaggio nel canale di log SHALL restare invariati.
+Quando l'admin chiude una richiesta dal canale di log, il bot SHALL ricostruire dal messaggio la chiave composta `(id, season)` e SHALL aggiornare esclusivamente la riga aperta corrispondente sullo Sheet, impostando `status: 'completata'` (esito "success") o `status: 'declinata'` (esito "deny") invece di cancellarla. Per una richiesta dell'intero contenuto `season` SHALL essere vuota. Le notifiche agli utenti in attesa e l'aggiornamento del messaggio nel canale di log SHALL includere `Sxx` per una richiesta stagionale.
 
-#### Scenario: Richiesta completata
+#### Scenario: Richiesta stagionale completata
 
-- **WHEN** l'admin preme "success" sul messaggio di log di una richiesta
-- **THEN** la riga resta sullo Sheet con `status = 'completata'` e tutti gli utenti in `users` ricevono la notifica di completamento
+- **WHEN** l'admin preme "success" sul messaggio di log della richiesta `(id, season = 3)`
+- **THEN** soltanto quella riga resta sullo Sheet con `status = 'completata'` e tutti i relativi utenti ricevono una notifica che identifica `S03`
 
-#### Scenario: Richiesta declinata
+#### Scenario: Richiesta dell'intero contenuto declinata
 
-- **WHEN** l'admin preme "deny" sul messaggio di log di una richiesta
-- **THEN** la riga resta sullo Sheet con `status = 'declinata'` e tutti gli utenti in `users` ricevono la notifica di declino
+- **WHEN** l'admin preme "deny" su un messaggio di log senza stagione
+- **THEN** la riga aperta con lo stesso `id` e `season` vuota resta sullo Sheet con `status = 'declinata'` e tutti i relativi utenti ricevono la notifica di declino
+
+#### Scenario: Due stagioni aperte dello stesso titolo
+
+- **WHEN** esistono richieste aperte per `S03` e `S04` dello stesso `id` e l'admin completa `S04`
+- **THEN** lo stato e il messaggio di `S03` restano invariati
 
 ### Requirement: Le richieste chiuse non bloccano nuove richieste
 
-Una riga con `status` `completata` o `declinata` SHALL essere considerata chiusa: il lookup di richieste esistenti sul Google Sheet (`getRow`, `/resend`, chiusura dal log) SHALL considerare solo le righe aperte (`status` vuoto o `attesa`). Durante una nuova richiesta, il bot SHALL tuttavia controllare prima la disponibilità corrente su Plex: una riga storica chiusa non blocca una nuova richiesta soltanto quando il contenuto non risulta presente nelle librerie Plex autorizzate o quando il controllo Plex non è riuscito.
+Una riga con `status` `completata` o `declinata` SHALL essere considerata chiusa. La deduplicazione, `getRow`, `/resend`, gli aggiornamenti, l'accodamento e la chiusura dal log SHALL confrontare la coppia `(id, season)`, normalizzando una stagione assente o vuota come richiesta dell'intero contenuto, e SHALL considerare soltanto la riga aperta con la stessa coppia. Durante una richiesta dell'intero contenuto, il bot SHALL controllare prima la disponibilità Plex e SHALL bloccare la creazione quando il contenuto è presente. Durante una richiesta stagionale, la presenza della serie o della stagione su Plex SHALL NOT bloccare la creazione di una nuova riga quando l'unica riga con la stessa coppia è chiusa.
+
+#### Scenario: Accodamento alla stessa stagione
+
+- **WHEN** esiste una richiesta aperta `(id, season = 3)` e un altro utente conferma lo stesso `id` e `S03`
+- **THEN** il bot aggiunge l'utente a quella riga invece di crearne una nuova
+
+#### Scenario: Stagioni diverse dello stesso titolo
+
+- **WHEN** esiste una richiesta aperta `(id, season = 3)` e un utente conferma lo stesso `id` con `S04`
+- **THEN** il bot crea o accoda esclusivamente la richiesta `(id, season = 4)` senza modificare `S03`
+
+#### Scenario: Richiesta intera e richiesta stagionale
+
+- **WHEN** esiste una richiesta aperta con `season` vuota e un utente conferma una stagione dello stesso `id`
+- **THEN** la richiesta dell'intero contenuto non deduplica né assorbe automaticamente la richiesta stagionale
+
+#### Scenario: Nuova richiesta per una stagione già completata
+
+- **WHEN** l'unica riga `(id, season = 3)` ha `status = 'completata'` e l'utente conferma nuovamente `S03`
+- **THEN** il bot crea una nuova riga aperta per `S03`, anche se Plex contiene già episodi di quella stagione
 
 #### Scenario: Titolo storico completato ancora presente su Plex
 
@@ -36,7 +61,7 @@ Una riga con `status` `completata` o `declinata` SHALL essere considerata chiusa
 
 #### Scenario: Chiusura con riga storica presente
 
-- **WHEN** esistono per lo stesso id una riga chiusa e una aperta e l'admin chiude la richiesta dal log
+- **WHEN** esistono per la stessa coppia `(id, season)` una riga chiusa e una aperta e l'admin chiude la richiesta dal log
 - **THEN** viene aggiornata solo la riga aperta; la riga storica resta invariata
 
 ### Requirement: Feedback durante la verifica
@@ -104,3 +129,60 @@ Il sistema SHALL riconoscere quattro stati: vuoto (nuova), `attesa`, `completata
 
 - **WHEN** una richiesta è in stato `attesa`
 - **THEN** sia il messaggio nel canale di log sia la riga in `/richieste` la mostrano come "⏸ In attesa"
+
+### Requirement: Username obbligatorio per i richiedenti
+
+Il sistema SHALL richiedere uno username Telegram soltanto quando un utente conferma la creazione di una richiesta o l'accodamento a una richiesta aperta. Ricerca, annullamento, nuova ricerca, consultazione di `/richieste` e azioni amministrative nel canale di log SHALL NOT essere bloccate dall'assenza dello username.
+
+#### Scenario: Creazione senza username
+
+- **WHEN** un utente senza username preme `Richiedi` per un contenuto senza richiesta aperta
+- **THEN** il bot non crea la richiesta e spiega come configurare lo username
+
+#### Scenario: Accodamento senza username
+
+- **WHEN** un utente senza username preme `Richiedi` per un contenuto con una richiesta aperta
+- **THEN** il bot non aggiunge l'utente e spiega come configurare lo username
+
+#### Scenario: Nuova ricerca senza username
+
+- **WHEN** un utente senza username rifiuta il risultato e sceglie di cercare nuovamente
+- **THEN** il bot permette la nuova ricerca senza mostrare l'avviso sullo username
+
+#### Scenario: Azione amministrativa senza username
+
+- **WHEN** un amministratore autorizzato senza username cambia lo stato di una richiesta nel canale di log
+- **THEN** il bot elabora l'azione senza applicare il requisito destinato ai richiedenti
+
+### Requirement: Conferma mediante anteprima IMDb italiana
+
+Dopo la risoluzione del singolo risultato, il bot SHALL mostrare la domanda di conferma e il solo link IMDb italiano assoluto, mantenendo abilitata l'anteprima Telegram del link. Il testo SHALL NOT duplicare titolo, anno, genere o copertina già presentati dall'anteprima.
+
+#### Scenario: Risultato confermabile
+
+- **WHEN** la ricerca risolve l'IMDb ID `tt33764258` e Plex non segnala il contenuto come presente
+- **THEN** il bot mostra la domanda di conferma, `https://www.imdb.com/it/title/tt33764258/`, l'anteprima Telegram e i pulsanti per richiedere o cercare di nuovo
+
+#### Scenario: Anteprima non disponibile
+
+- **WHEN** Telegram non riesce a generare l'anteprima del link
+- **THEN** il link italiano resta visibile e utilizzabile senza richiedere al bot di duplicarne i metadati
+
+### Requirement: Persistenza retrocompatibile dei metadati
+
+Quando crea una nuova richiesta, il sistema SHALL salvare titolo, anno e tipo se l'arricchimento TMDB è disponibile. Quando un utente si accoda a una richiesta aperta priva di tali campi, il sistema SHALL aggiornarla con i metadati disponibili senza cambiare identità, creatore, timestamp o stato. I campi SHALL restare opzionali per consentire la lettura delle righe storiche.
+
+#### Scenario: Nuova richiesta arricchita
+
+- **WHEN** l'utente conferma una richiesta e TMDB restituisce metadati validi
+- **THEN** la nuova riga conserva titolo, anno e tipo insieme ai dati esistenti
+
+#### Scenario: Nuova richiesta senza metadati
+
+- **WHEN** l'utente conferma una richiesta e TMDB non è disponibile
+- **THEN** la nuova riga viene comunque creata con i dati esistenti e senza valori inventati nei campi opzionali
+
+#### Scenario: Accodamento a richiesta storica
+
+- **WHEN** l'utente si accoda a una richiesta aperta priva di metadati e l'arricchimento ha successo
+- **THEN** il sistema aggiunge l'utente e completa i campi mancanti sulla stessa riga
