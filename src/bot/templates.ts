@@ -66,8 +66,6 @@ export const success = (id: string, seasonCode?: string) =>
 
 Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
 
-Vuoi richiedere altri contenuti?\nUsa il comando /start nel menù in basso a sinistra nella chat\\!
-
 ▶ _Buona Visione_`;
 
 export const deny = (id: string, seasonCode?: string) =>
@@ -105,5 +103,12 @@ export const keyboards: { log: { reply_markup: InlineKeyboardMarkup } } = {
         ],
       ],
     },
+  },
+};
+
+// Scorciatoia agganciata agli esiti terminali: riapre il menù /start (callback start:new).
+export const newRequestKeyboard: { reply_markup: InlineKeyboardMarkup } = {
+  reply_markup: {
+    inline_keyboard: [[{ text: '🔎 Fai una nuova richiesta', callback_data: 'start:new' }]],
   },
 };
