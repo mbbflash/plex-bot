@@ -110,6 +110,13 @@ pass. After merging the release pull request, approve the `production` deploymen
 if reviewers are configured, then verify the **Deploy production** job and the
 Lambda/API Gateway stack in `eu-central-1`.
 
+The deployed `bot` Lambda has a twelve-second timeout. `/matflixstatus` reserves
+at most eight seconds for Plex discovery and probes, leaving the remaining margin
+for Telegram message delivery and handler completion. During release verification,
+confirm both the fast final response and the adaptive progress message shown by a
+slow check; the latter must be edited in place rather than followed by a second
+permanent result message.
+
 If deployment fails before `sls deploy`, check the OIDC role ARN and trust-policy
 subject. If Serverless starts but reports authorization errors, update only the
 deployment role's permissions needed by the failing AWS operation.

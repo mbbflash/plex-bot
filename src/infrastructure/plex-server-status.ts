@@ -29,7 +29,7 @@ export class LivePlexServerStatus implements PlexServerStatus {
     private readonly client: PlexClient,
     options: PlexServerStatusOptions = {}
   ) {
-    this.budgetMs = options.budgetMs ?? 5_000;
+    this.budgetMs = options.budgetMs ?? 8_000;
     this.now = options.now ?? Date.now;
     this.log = options.log ?? defaultLogger;
   }

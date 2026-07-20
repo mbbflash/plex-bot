@@ -38,6 +38,7 @@ build:
 functions:
   bot:
     handler: src/index.handler
+    timeout: 12
     events:
       - http:
           path: /

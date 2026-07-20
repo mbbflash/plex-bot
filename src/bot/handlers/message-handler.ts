@@ -17,7 +17,10 @@ import type { HandlerDependencies } from '../types';
 interface MessageHandlerDependencies extends HandlerDependencies {
   /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
   findContent?: FindContent;
+  statusProgressDelayMs?: number;
 }
+
+const STATUS_PROGRESS_DELAY_MS = 1_500;
 
 const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
   movie: {
@@ -35,6 +38,49 @@ const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
 /** Riconosce un comando Telegram anche quando contiene il suffisso @nome_bot. */
 const isCommand = (text: string, command: string): boolean =>
   new RegExp(`^/${command}(?:@\\w+)?(?:\\s|$)`, 'i').test(text);
+
+const progressDelay = (delayMs: number) => {
+  let timeout: ReturnType<typeof setTimeout>;
+  return {
+    promise: new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, delayMs);
+    }),
+    cancel: () => clearTimeout(timeout),
+  };
+};
+
+const sendMatflixStatus = async (
+  message: Message,
+  dependencies: MessageHandlerDependencies
+): Promise<void> => {
+  const status = (dependencies.plexStatus ?? disabledPlexServerStatus).check();
+  const delay = progressDelay(dependencies.statusProgressDelayMs ?? STATUS_PROGRESS_DELAY_MS);
+  try {
+    const fastResult = await Promise.race([
+      status.then((result) => ({ result })),
+      delay.promise.then(() => undefined),
+    ]);
+    if (fastResult) {
+      await dependencies.api.sendMessage(
+        message.chat.id,
+        template.matflixStatus[fastResult.result]
+      );
+      return;
+    }
+    const progress = await dependencies.api.sendMessage(
+      message.chat.id,
+      template.matflixStatusProgress
+    );
+    const result = await status;
+    await dependencies.api.editMessageText(
+      message.chat.id,
+      progress.message_id,
+      template.matflixStatus[result]
+    );
+  } finally {
+    delay.cancel();
+  }
+};
 
 const confirmationOptions = (type: ContentType, imdbId: string) => ({
   reply_markup: {
@@ -184,8 +230,7 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
     if (isCommand(text, 'matflixstatus')) {
-      const status = await (dependencies.plexStatus ?? disabledPlexServerStatus).check();
-      await api.sendMessage(message.chat.id, template.matflixStatus[status]);
+      await sendMatflixStatus(message, dependencies);
       return;
     }
     if (isCommand(text, 'start') || isCommand(text, 'help')) {
