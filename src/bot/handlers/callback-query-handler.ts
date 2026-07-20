@@ -30,7 +30,7 @@ import {
 } from '../../domain/request-metadata';
 import { imdbMetadataProvider } from '../../infrastructure/imdb';
 import * as template from '../templates';
-import { searchQuestion, startSelection } from '../start-menu';
+import { searchQuestion, startMenuOptions, startSelection } from '../start-menu';
 import type { HandlerDependencies } from '../types';
 import { handleRequestHistoryCallback } from './request-history-handler';
 
@@ -88,6 +88,10 @@ export class CallbackQueryHandler {
     if (await handleRequestHistoryCallback(query, this.dependencies)) {
       return;
     }
+    if (action === 'start:new') {
+      await api.sendMessage(message.chat.id, template.start, startMenuOptions());
+      return;
+    }
     const selectedType = startSelection(action);
     if (selectedType) {
       await this.deleteCallbackMessage(message.chat.id, message.message_id);
@@ -141,7 +145,8 @@ export class CallbackQueryHandler {
       const details = formatAvailability(availability);
       await api.sendMessage(
         message.chat.id,
-        `${template.requestNotForwarded} ${details.charAt(0).toLowerCase()}${details.slice(1)}`
+        `${template.requestNotForwarded} ${details.charAt(0).toLowerCase()}${details.slice(1)}`,
+        template.newRequestKeyboard
       );
       await this.logSatisfiedRequest(query, requestData.imdbId, availability);
       return;
@@ -282,7 +287,11 @@ export class CallbackQueryHandler {
       request.season === undefined
         ? template.creation
         : template.seasonCreation(formatSeason(request.season));
-    await api.sendMessage(chatId, this.withPlexWarning(creation, unverified));
+    await api.sendMessage(
+      chatId,
+      this.withPlexWarning(creation, unverified),
+      template.newRequestKeyboard
+    );
     const logMessage = await api.sendMessage(
       logChannel,
       this.logText(request, 1, coverage),
@@ -311,7 +320,8 @@ export class CallbackQueryHandler {
         this.withPlexWarning(
           `${this.requestSubject(existing)} è già stato richiesto ${requestedAgo}.\nFai già parte della lista di utenti che verranno avvisati quando la richiesta verrà gestita.`,
           unverified
-        )
+        ),
+        template.newRequestKeyboard
       );
       return;
     }
@@ -319,7 +329,8 @@ export class CallbackQueryHandler {
     await this.completeMissingMetadata(existing, type);
     await api.sendMessage(
       chatId,
-      this.withPlexWarning(this.joinedUserMessage(existing, requestedAgo), unverified)
+      this.withPlexWarning(this.joinedUserMessage(existing, requestedAgo), unverified),
+      template.newRequestKeyboard
     );
     if (existing.msg_id && existing.chat_id) {
       await api.editMessageText(
@@ -432,9 +443,14 @@ export class CallbackQueryHandler {
     };
     const seasonCode = request.season === undefined ? undefined : formatSeason(request.season);
     const message = (messageBuilders[action ?? ''] ?? template.success)(request.id, seasonCode);
+    // Solo il completamento invita a ripartire: gli esiti negativi restano senza pulsante.
+    const isCompletion = action !== 'stall' && action !== 'deny';
+    const options = isCompletion
+      ? { parse_mode: 'MarkdownV2' as const, ...template.newRequestKeyboard }
+      : { parse_mode: 'MarkdownV2' as const };
     await Promise.all(
       requesterIds(request.users).map((userId) =>
-        this.dependencies.api.sendMessage(Number(userId), message, { parse_mode: 'MarkdownV2' })
+        this.dependencies.api.sendMessage(Number(userId), message, options)
       )
     );
   }
