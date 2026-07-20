@@ -6,6 +6,10 @@ import type { RequestRecord } from '../src/domain/request';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../src/domain/content-metadata';
+import { newRequestKeyboard, start as startTemplate } from '../src/bot/templates';
+import { startMenuOptions } from '../src/bot/start-menu';
+
+const completionOptions = { parse_mode: 'MarkdownV2', ...newRequestKeyboard };
 
 const buildStore = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(undefined),
@@ -204,7 +208,38 @@ describe('callback query status updates', () => {
 
     expect(store.updateRequest).toHaveBeenCalledWith(request, { status: 'completata' });
     expect(methods.sendMessage).toHaveBeenCalledTimes(2);
-    expect(methods.sendMessage).toHaveBeenCalledWith(7, expect.stringContaining('completata'), {
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      7,
+      expect.stringContaining('completata'),
+      completionOptions
+    );
+  });
+
+  it('omits the new-request button on stall and deny notifications', async () => {
+    const request: RequestRecord = {
+      id: 'imdb.com/title/tt1234567',
+      madeby: 'alice',
+      users: '7',
+      timestamp: '2020-07-01T14:07:45.000Z',
+    };
+    const store = buildStore();
+    store.getRow.mockResolvedValue(request);
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({ api, store, logChannel: '-100' });
+
+    await handler(
+      query({
+        data: 'deny',
+        message: {
+          message_id: 10,
+          date: 1_700_000_000,
+          chat: { id: -100, type: 'supergroup' },
+          text: 'Richiede: imdb.com/title/tt1234567\nStato: 📨 Nuova',
+        },
+      } as Partial<CallbackQuery>)
+    );
+
+    expect(methods.sendMessage).toHaveBeenCalledWith(7, expect.stringContaining('rifiutata'), {
       parse_mode: 'MarkdownV2',
     });
   });
@@ -297,7 +332,8 @@ describe('callback query handler Plex availability fallbacks', () => {
         10,
         status === 'unknown'
           ? expect.stringContaining('non riesco a verificare la disponibilità')
-          : expect.not.stringContaining('non riesco a verificare la disponibilità')
+          : expect.not.stringContaining('non riesco a verificare la disponibilità'),
+        newRequestKeyboard
       );
     }
   );
@@ -320,7 +356,8 @@ describe('callback query handler progress and routing', () => {
     expect(methods.sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('Sto inoltrando'));
     expect(methods.sendMessage).toHaveBeenCalledWith(
       10,
-      expect.stringContaining('non riesco a verificare la disponibilità')
+      expect.stringContaining('non riesco a verificare la disponibilità'),
+      newRequestKeyboard
     );
   });
 
@@ -439,9 +476,11 @@ describe('callback query handler season lifecycle', () => {
       id: 'imdb.com/title/tt7654321',
       season: 3,
     });
-    expect(methods.sendMessage).toHaveBeenCalledWith(7, expect.stringContaining('S03'), {
-      parse_mode: 'MarkdownV2',
-    });
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      7,
+      expect.stringContaining('S03'),
+      completionOptions
+    );
   });
 
   it('does not start a season flow for a user without a username', async () => {
@@ -455,5 +494,126 @@ describe('callback query handler season lifecycle', () => {
       })
     );
     expect(store.saveRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('callback query handler new request button', () => {
+  it('reopens the start menu on the start:new callback', async () => {
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+    });
+
+    await handler(query({ data: 'start:new' }));
+
+    expect(methods.sendMessage).toHaveBeenCalledWith(10, startTemplate, startMenuOptions());
+    expect(methods.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('attaches the new-request button when the content is already on Plex', async () => {
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      plex: plexResult('present'),
+    });
+
+    await handler(query({ data: 'movie:tt1234567' }));
+
+    const userCall = methods.sendMessage.mock.calls.find(
+      (call) => call[0] === 10 && typeof call[1] === 'string' && call[1].includes('Libreria')
+    );
+    expect(userCall?.[2]).toEqual(newRequestKeyboard);
+  });
+
+  it('attaches the new-request button when a fresh request is forwarded', async () => {
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      plex: plexResult('absent'),
+    });
+
+    await handler(query({ data: 'movie:tt1234567' }));
+
+    const userCall = methods.sendMessage.mock.calls.find(
+      (call) => call[0] === 10 && typeof call[1] === 'string' && call[1].includes('inoltrata')
+    );
+    expect(userCall?.[2]).toEqual(newRequestKeyboard);
+  });
+
+  it('attaches the new-request button when a season request is forwarded', async () => {
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store: buildStore(),
+      logChannel: '-100',
+      plex: seasonPlex(9),
+    });
+
+    await handler(query({ data: 'series-season:tt7654321:3' }));
+
+    const userCall = methods.sendMessage.mock.calls.find(
+      (call) => call[0] === 10 && typeof call[1] === 'string' && call[1].includes('inoltrata')
+    );
+    expect(userCall?.[2]).toEqual(newRequestKeyboard);
+  });
+});
+
+describe('callback query handler new request button on join outcomes', () => {
+  it('attaches the new-request button when a new user joins an open request', async () => {
+    const existing: RequestRecord = {
+      id: 'imdb.com/title/tt1234567',
+      madeby: 'bob',
+      users: '8',
+      timestamp: '2026-07-18T12:00:00.000Z',
+      status: 'attesa',
+    };
+    const store = buildStore();
+    store.getRow.mockResolvedValue(existing);
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store,
+      logChannel: '-100',
+      plex: plexResult('absent'),
+    });
+
+    await handler(query({ data: 'movie:tt1234567' }));
+
+    const userCall = methods.sendMessage.mock.calls.find(
+      (call) => call[0] === 10 && typeof call[1] === 'string' && call[1].includes('richiesto')
+    );
+    expect(userCall?.[2]).toEqual(newRequestKeyboard);
+  });
+
+  it('attaches the new-request button when the user is already on the waiting list', async () => {
+    const existing: RequestRecord = {
+      id: 'imdb.com/title/tt1234567',
+      madeby: 'alice',
+      users: '7',
+      timestamp: '2026-07-18T12:00:00.000Z',
+      status: 'attesa',
+    };
+    const store = buildStore();
+    store.getRow.mockResolvedValue(existing);
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store,
+      logChannel: '-100',
+      plex: plexResult('absent'),
+    });
+
+    await handler(query({ data: 'movie:tt1234567' }));
+
+    const userCall = methods.sendMessage.mock.calls.find(
+      (call) => call[0] === 10 && typeof call[1] === 'string' && call[1].includes('lista di utenti')
+    );
+    expect(userCall?.[2]).toEqual(newRequestKeyboard);
   });
 });
