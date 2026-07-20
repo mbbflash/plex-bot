@@ -17,9 +17,11 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
 
 const buildApi = () => {
   const sendMessage = jest.fn().mockResolvedValue({ chat: { id: -100 }, message_id: 99 });
+  const editMessageText = jest.fn().mockResolvedValue(undefined);
   return {
-    api: { sendMessage } as unknown as TelegramApi,
+    api: { sendMessage, editMessageText } as unknown as TelegramApi,
     sendMessage,
+    editMessageText,
   };
 };
 
@@ -177,7 +179,7 @@ describe('message handler Matflix status', () => {
     ['unreachable', '🔴 Matflix non è raggiungibile in questo momento.'],
     ['unknown', '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'],
   ] as const)('sends one safe message for %s', async (result, expected) => {
-    const { api, sendMessage } = buildApi();
+    const { api, sendMessage, editMessageText } = buildApi();
     const plexStatus = buildPlexStatus(result);
     const handler = createMessageHandler({
       api,
@@ -191,6 +193,82 @@ describe('message handler Matflix status', () => {
     expect(plexStatus.check).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledWith(10, expected);
+    expect(editMessageText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['up', '🟢 Matflix è online e raggiungibile.'],
+    ['unreachable', '🔴 Matflix non è raggiungibile in questo momento.'],
+    ['unknown', '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'],
+  ] as const)('updates one progress message when %s is slow', async (result, expected) => {
+    jest.useFakeTimers();
+    try {
+      let finish: ((value: PlexServerStatusResult) => void) | undefined;
+      const plexStatus: PlexServerStatus = {
+        check: jest.fn(
+          () =>
+            new Promise<PlexServerStatusResult>((resolve) => {
+              finish = resolve;
+            })
+        ),
+      };
+      const { api, sendMessage, editMessageText } = buildApi();
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        plexStatus,
+      });
+
+      const pending = handler(message('/matflixstatus'));
+      await jest.advanceTimersByTimeAsync(1_499);
+      expect(sendMessage).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(sendMessage).toHaveBeenCalledWith(10, '⏳ Sto verificando la connessione a Matflix…');
+      finish?.(result);
+      await pending;
+
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(editMessageText).toHaveBeenCalledWith(10, 99, expected);
+      expect(JSON.stringify([sendMessage.mock.calls, editMessageText.mock.calls])).not.toMatch(
+        /token|https?:|machine|32400|hostname|endpoint|duration/i
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps concurrent slow commands isolated per chat', async () => {
+    jest.useFakeTimers();
+    try {
+      let finish: ((value: PlexServerStatusResult) => void) | undefined;
+      const shared = new Promise<PlexServerStatusResult>((resolve) => {
+        finish = resolve;
+      });
+      const plexStatus: PlexServerStatus = { check: jest.fn(() => shared) };
+      const { api, sendMessage, editMessageText } = buildApi();
+      sendMessage
+        .mockResolvedValueOnce({ chat: { id: 10 }, message_id: 101 })
+        .mockResolvedValueOnce({ chat: { id: 11 }, message_id: 202 });
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        plexStatus,
+      });
+
+      const first = handler(message('/matflixstatus'));
+      const second = handler(message('/matflixstatus', { chat: { id: 11 } } as Partial<Message>));
+      await jest.advanceTimersByTimeAsync(1_500);
+      finish?.('up');
+      await Promise.all([first, second]);
+
+      expect(sendMessage).toHaveBeenCalledTimes(2);
+      expect(editMessageText).toHaveBeenCalledWith(10, 101, '🟢 Matflix è online e raggiungibile.');
+      expect(editMessageText).toHaveBeenCalledWith(11, 202, '🟢 Matflix è online e raggiungibile.');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it.each(['/matflixstatus@plex_bot', '/MatflixStatus'])(
@@ -226,7 +304,7 @@ describe('message handler Matflix status', () => {
 });
 
 describe('message handler Plex availability', () => {
-  it('shows Plex details and omits the request keyboard when content is present', async () => {
+  it('shows the confirmation card without checking Plex at search time', async () => {
     const findContent = jest.fn().mockResolvedValue('tt1234567');
     const plex = buildPlex('present');
     const { api, sendMessage } = buildApi();
@@ -242,26 +320,8 @@ describe('message handler Plex availability', () => {
         reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
       } as Partial<Message>)
     );
-    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', { title: 'Arrival' });
+    expect(plex.find).not.toHaveBeenCalled();
     expect(sendMessage).toHaveBeenNthCalledWith(1, 10, expect.stringContaining('Cerco il titolo'));
-    expect(sendMessage).toHaveBeenNthCalledWith(2, 10, expect.stringContaining('già disponibile'));
-    expect(sendMessage.mock.calls.flat().join(' ')).not.toContain('callback_data');
-  });
-
-  it.each(['absent', 'unknown'] as const)('keeps confirmation for Plex %s', async (status) => {
-    const { api, sendMessage } = buildApi();
-    const handler = createMessageHandler({
-      api,
-      store: buildStore(),
-      logChannel: '-100',
-      findContent: jest.fn().mockResolvedValue('tt1234567'),
-      plex: buildPlex(status),
-    });
-    await handler(
-      message('Arrival', {
-        reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
-      } as Partial<Message>)
-    );
     expect(sendMessage).toHaveBeenNthCalledWith(
       2,
       10,
@@ -270,15 +330,36 @@ describe('message handler Plex availability', () => {
         reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
       })
     );
-    if (status === 'unknown') {
+    expect(sendMessage.mock.calls.flat().join(' ')).not.toContain('già disponibile');
+  });
+
+  it.each(['absent', 'unknown', 'present'] as const)(
+    'shows the confirmation card for Plex %s without a verification warning',
+    async (status) => {
+      const { api, sendMessage } = buildApi();
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        findContent: jest.fn().mockResolvedValue('tt1234567'),
+        plex: buildPlex(status),
+      });
+      await handler(
+        message('Arrival', {
+          reply_to_message: { text: 'Ok, qual è il titolo del film?', from: { is_bot: true } },
+        } as Partial<Message>)
+      );
       expect(sendMessage).toHaveBeenNthCalledWith(
         2,
         10,
-        expect.stringContaining('non riesco a verificare'),
-        expect.any(Object)
+        expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
+        expect.objectContaining({
+          reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
+        })
       );
+      expect(sendMessage.mock.calls.flat().join(' ')).not.toContain('non riesco a verificare');
     }
-  });
+  );
 });
 
 describe('message handler progress history', () => {
@@ -309,7 +390,7 @@ describe('message handler progress history', () => {
 });
 
 describe('message handler season requests', () => {
-  it('offers a season request for a present series without offering the whole series', async () => {
+  it('offers whole-series and season choices even for a present series', async () => {
     const { api, sendMessage } = buildApi();
     const handler = createMessageHandler({
       api,
@@ -323,9 +404,9 @@ describe('message handler season requests', () => {
         reply_to_message: { text: 'Ok, qual è il titolo della serie TV?', from: { is_bot: true } },
       } as Partial<Message>)
     );
-    const options = sendMessage.mock.calls[1][2];
-    expect(JSON.stringify(options)).toContain('season:start:tt7654321');
-    expect(JSON.stringify(options)).not.toContain('series:tt7654321');
+    const options = JSON.stringify(sendMessage.mock.calls[1][2]);
+    expect(options).toContain('season:start:tt7654321');
+    expect(options).toContain('series:tt7654321');
   });
 
   it.each(['absent', 'unknown'] as const)(
@@ -362,7 +443,7 @@ describe('message handler season selection and administration', () => {
     await handler(
       message('stagione 3', {
         reply_to_message: {
-          text: 'Quale stagione vuoi richiedere per imdb.com/title/tt7654321?',
+          text: 'Quale stagione vuoi richiedere per https://www.imdb.com/it/title/tt7654321/?',
           from: { is_bot: true },
         },
       } as Partial<Message>)
@@ -378,7 +459,7 @@ describe('message handler season selection and administration', () => {
     const { api, sendMessage } = buildApi();
     const handler = createMessageHandler({ api, store: buildStore(), logChannel: '-100', plex });
     const reply = {
-      text: 'Quale stagione vuoi richiedere per imdb.com/title/tt7654321?',
+      text: 'Quale stagione vuoi richiedere per https://www.imdb.com/it/title/tt7654321/?',
       from: { is_bot: true },
     };
     await handler(message('tre', { reply_to_message: reply } as Partial<Message>));
@@ -388,8 +469,48 @@ describe('message handler season selection and administration', () => {
       expect.stringContaining('Non riconosco'),
       expect.any(Object)
     );
+    expect(sendMessage.mock.calls.at(-1)?.[1]).toContain(
+      'https://www.imdb.com/it/title/tt7654321/'
+    );
+    expect(sendMessage.mock.calls.at(-1)?.[1]).not.toContain('per imdb.com/title/tt7654321');
     await handler(message('S00', { reply_to_message: reply } as Partial<Message>));
     expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:0');
+  });
+
+  it('keeps accepting replies to legacy season prompts', async () => {
+    const plex = buildPlex('absent');
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({ api, store: buildStore(), logChannel: '-100', plex });
+
+    await handler(
+      message('3', {
+        reply_to_message: {
+          text: 'Quale stagione vuoi richiedere per imdb.com/title/tt7654321?',
+          from: { is_bot: true },
+        },
+      } as Partial<Message>)
+    );
+
+    expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series');
+    expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:3');
+  });
+
+  it('does not treat another bot message with an IMDb id as a season prompt', async () => {
+    const plex = buildPlex('absent');
+    const { api, sendMessage } = buildApi();
+    const handler = createMessageHandler({ api, store: buildStore(), logChannel: '-100', plex });
+
+    await handler(
+      message('3', {
+        reply_to_message: {
+          text: 'Dettagli: https://www.imdb.com/it/title/tt7654321/',
+          from: { is_bot: true },
+        },
+      } as Partial<Message>)
+    );
+
+    expect(plex.find).not.toHaveBeenCalled();
+    expect(sendMessage).toHaveBeenLastCalledWith(10, expect.stringContaining('Non riconosco'));
   });
 
   it('resends only the requested season key', async () => {
@@ -401,7 +522,7 @@ describe('message handler season selection and administration', () => {
       users: '7',
       timestamp: '2026-07-18T12:00:00.000Z',
     });
-    const { api } = buildApi();
+    const { api, sendMessage } = buildApi();
     const handler = createMessageHandler({ api, store, logChannel: '-100' });
     await handler(message('/resend tt7654321 S03'));
     expect(store.getRow).toHaveBeenCalledWith({
@@ -410,6 +531,11 @@ describe('message handler season selection and administration', () => {
     });
     expect(store.updateRequest).toHaveBeenCalledWith(
       { id: 'imdb.com/title/tt7654321', season: 3 },
+      expect.any(Object)
+    );
+    expect(sendMessage).toHaveBeenCalledWith(
+      '-100',
+      expect.stringContaining('Richiede: https://www.imdb.com/it/title/tt7654321/\nStagione: S03'),
       expect.any(Object)
     );
   });

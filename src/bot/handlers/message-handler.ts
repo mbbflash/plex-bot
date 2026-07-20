@@ -1,9 +1,13 @@
 import type { Message } from 'grammy/types';
 import { formatSeason, parseSeason, requesterIds, statusLabel } from '../../domain/request';
-import { formatItalianImdbUrl, formatLegacyRequestId } from '../../domain/imdb-identity';
+import {
+  extractImdbId,
+  formatItalianImdbUrl,
+  formatLegacyRequestId,
+} from '../../domain/imdb-identity';
 import { disabledPlexAvailability } from '../../domain/plex-availability';
 import { disabledPlexServerStatus } from '../../domain/plex-server-status';
-import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
+import { formatSeasonCoverage } from '../../domain/plex-format';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { buildRequestHistoryView } from '../request-history';
 import { searchQuestion, startMenuOptions } from '../start-menu';
@@ -13,7 +17,10 @@ import type { HandlerDependencies } from '../types';
 interface MessageHandlerDependencies extends HandlerDependencies {
   /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
   findContent?: FindContent;
+  statusProgressDelayMs?: number;
 }
+
+const STATUS_PROGRESS_DELAY_MS = 1_500;
 
 const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
   movie: {
@@ -31,6 +38,49 @@ const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
 /** Riconosce un comando Telegram anche quando contiene il suffisso @nome_bot. */
 const isCommand = (text: string, command: string): boolean =>
   new RegExp(`^/${command}(?:@\\w+)?(?:\\s|$)`, 'i').test(text);
+
+const progressDelay = (delayMs: number) => {
+  let timeout: ReturnType<typeof setTimeout>;
+  return {
+    promise: new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, delayMs);
+    }),
+    cancel: () => clearTimeout(timeout),
+  };
+};
+
+const sendMatflixStatus = async (
+  message: Message,
+  dependencies: MessageHandlerDependencies
+): Promise<void> => {
+  const status = (dependencies.plexStatus ?? disabledPlexServerStatus).check();
+  const delay = progressDelay(dependencies.statusProgressDelayMs ?? STATUS_PROGRESS_DELAY_MS);
+  try {
+    const fastResult = await Promise.race([
+      status.then((result) => ({ result })),
+      delay.promise.then(() => undefined),
+    ]);
+    if (fastResult) {
+      await dependencies.api.sendMessage(
+        message.chat.id,
+        template.matflixStatus[fastResult.result]
+      );
+      return;
+    }
+    const progress = await dependencies.api.sendMessage(
+      message.chat.id,
+      template.matflixStatusProgress
+    );
+    const result = await status;
+    await dependencies.api.editMessageText(
+      message.chat.id,
+      progress.message_id,
+      template.matflixStatus[result]
+    );
+  } finally {
+    delay.cancel();
+  }
+};
 
 const confirmationOptions = (type: ContentType, imdbId: string) => ({
   reply_markup: {
@@ -61,40 +111,10 @@ const sendSearchResult = async (
     });
     return;
   }
-  const availability = await (dependencies.plex ?? disabledPlexAvailability).find(result, type, {
-    title,
-  });
-  if (availability.status === 'present') {
-    const options =
-      type === 'series'
-        ? {
-            reply_markup: {
-              inline_keyboard: [
-                [
-                  {
-                    text: '📺 Richiedi una stagione',
-                    callback_data: `season:start:${result}`,
-                  },
-                ],
-              ],
-            },
-          }
-        : undefined;
-    if (options) {
-      await dependencies.api.sendMessage(
-        message.chat.id,
-        formatAvailability(availability),
-        options
-      );
-    } else {
-      await dependencies.api.sendMessage(message.chat.id, formatAvailability(availability));
-    }
-    return;
-  }
-  const warning = availability.status === 'unknown' ? `${template.plexUnknown}\n\n` : '';
+  // Opzione A: la disponibilità Plex viene verificata solo alla conferma, non alla ricerca.
   await dependencies.api.sendMessage(
     message.chat.id,
-    `${warning}${prompt.confirm}\n${formatItalianImdbUrl(result)}`,
+    `${prompt.confirm}\n${formatItalianImdbUrl(result)}`,
     confirmationOptions(type, result)
   );
 };
@@ -165,7 +185,7 @@ const seasonImdbIdFromReply = (message: Message): string | undefined => {
   if (!prompt || message.reply_to_message?.from?.is_bot === false) {
     return undefined;
   }
-  return prompt.match(/Quale stagione vuoi richiedere per imdb\.com\/title\/(tt\d+)/i)?.[1];
+  return /^Quale stagione vuoi richiedere per\s/i.test(prompt) ? extractImdbId(prompt) : undefined;
 };
 
 const sendSeasonConfirmation = async (
@@ -210,8 +230,7 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
     if (isCommand(text, 'matflixstatus')) {
-      const status = await (dependencies.plexStatus ?? disabledPlexServerStatus).check();
-      await api.sendMessage(message.chat.id, template.matflixStatus[status]);
+      await sendMatflixStatus(message, dependencies);
       return;
     }
     if (isCommand(text, 'start') || isCommand(text, 'help')) {
