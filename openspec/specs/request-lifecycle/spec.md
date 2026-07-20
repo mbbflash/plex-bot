@@ -66,12 +66,12 @@ Una riga con `status` `completata` o `declinata` SHALL essere considerata chiusa
 
 ### Requirement: Feedback durante la verifica
 
-Quando l'utente invia il titolo di un film o di una serie, il bot SHALL inviare immediatamente un messaggio che comunica la ricerca del titolo e il controllo Plex. Quel messaggio SHALL restare visibile nello storico. Al termine il bot SHALL inviare un nuovo messaggio con i dettagli di disponibilità, con la normale conferma oppure con la conferma accompagnata dall'avviso di verifica non riuscita.
+Quando l'utente invia il titolo di un film o di una serie, il bot SHALL inviare immediatamente un messaggio che comunica la ricerca del titolo. Quel messaggio SHALL restare visibile nello storico. Al termine della sola risoluzione IMDb il bot SHALL inviare un nuovo messaggio di conferma. In questa fase il bot SHALL NOT verificare la disponibilità su Plex e SHALL NOT mostrare dettagli di disponibilità né avvisi di verifica non riuscita.
 
-#### Scenario: Contenuto presente dopo una verifica lenta
+#### Scenario: Ricerca senza verifica Plex
 
-- **WHEN** la verifica richiede un tempo percepibile e restituisce `present`
-- **THEN** l'utente vede prima il messaggio di avanzamento e poi i dettagli Plex come nuovo messaggio, conservando entrambi nello storico
+- **WHEN** la ricerca IMDb risolve un risultato
+- **THEN** l'utente vede prima il messaggio di avanzamento e poi la scheda di conferma come nuovo messaggio, senza alcun controllo Plex in questa fase, conservando entrambi nello storico
 
 #### Scenario: Conferma della richiesta
 
@@ -80,46 +80,60 @@ Quando l'utente invia il titolo di un film o di una serie, il bot SHALL inviare 
 
 ### Requirement: Comunicazione esplicita dell'esito sconosciuto
 
-Quando Plex restituisce `unknown`, il bot SHALL informare l'utente in linguaggio non tecnico che la disponibilità non è stata verificata e che la richiesta può comunque proseguire. Il messaggio SHALL NOT esporre la ragione tecnica, credenziali, URL o configurazione; la creazione e la deduplicazione sullo Sheet SHALL restare fail-open.
-
-#### Scenario: Verifica iniziale non riuscita
-
-- **WHEN** il primo controllo Plex restituisce `unknown`
-- **THEN** il bot mostra l'avviso e il pulsante per inoltrare comunque la richiesta
+Quando Plex restituisce `unknown`, il bot SHALL informare l'utente in linguaggio non tecnico che la disponibilità non è stata verificata e che la richiesta può comunque proseguire. Poiché il controllo avviene soltanto alla conferma, l'avviso SHALL comparire insieme al risultato dell'inoltro e SHALL NOT essere anticipato alla ricerca. Il messaggio SHALL NOT esporre la ragione tecnica, credenziali, URL o configurazione; la creazione e la deduplicazione sullo Sheet SHALL restare fail-open.
 
 #### Scenario: Richiesta creata senza verifica Plex
 
-- **WHEN** l'utente conferma dopo un esito `unknown` e non esiste una richiesta aperta
+- **WHEN** l'utente conferma, il controllo Plex alla conferma restituisce `unknown` e non esiste una richiesta aperta
 - **THEN** il bot crea la richiesta e conferma sia l'inoltro sia il fatto che la disponibilità Plex non è stata verificata
 
 #### Scenario: Accodamento senza verifica Plex
 
-- **WHEN** l'utente conferma dopo un esito `unknown` e viene aggiunto a una richiesta aperta
+- **WHEN** l'utente conferma, il controllo Plex alla conferma restituisce `unknown` e viene aggiunto a una richiesta aperta
 - **THEN** il bot conferma l'accodamento e ricorda che la disponibilità Plex non è stata verificata
 
-### Requirement: Doppio controllo prima della creazione
+### Requirement: Controllo Plex alla conferma
 
-Il bot SHALL controllare la disponibilità Plex dopo la risoluzione IMDb. Quando l'utente conferma, il bot SHALL riutilizzare un esito recente disponibile nello stesso processo; se l'esito non è più recente o non è disponibile, SHALL ripetere il controllo entro il budget complessivo. Il bot SHALL NOT forzare una scansione completa quando possiede già un esito recente. Se un controllo restituisce `present`, il bot SHALL mostrare i dettagli Plex e SHALL NOT creare né modificare righe sul Google Sheet. Se restituisce `unknown`, SHALL informare l'utente e proseguire fail-open.
+Il bot SHALL controllare la disponibilità Plex soltanto quando l'utente conferma la richiesta, non alla ricerca. Il controllo SHALL avvenire una sola volta per conferma, entro il budget complessivo. Se il controllo restituisce `present` per una richiesta dell'intero contenuto (`season` vuota), il bot SHALL mostrare i dettagli di disponibilità e SHALL NOT creare né modificare una richiesta aperta sul Google Sheet. Se restituisce `unknown`, il bot SHALL informare l'utente e proseguire fail-open.
 
-#### Scenario: Contenuto già presente alla ricerca
+#### Scenario: Presente alla conferma
+
+- **WHEN** l'utente preme "Richiedi" e il controllo Plex alla conferma restituisce `present` per l'intero contenuto
+- **THEN** il bot mostra i dettagli di disponibilità e non crea né accoda una richiesta aperta
+
+#### Scenario: Assente alla conferma
+
+- **WHEN** l'utente preme "Richiedi" e il controllo Plex alla conferma restituisce `absent`
+- **THEN** il bot procede con deduplicazione e creazione o accodamento della richiesta
+
+#### Scenario: Nessun controllo alla ricerca
 
 - **WHEN** la ricerca IMDb risolve un contenuto già presente su Plex
-- **THEN** il bot mostra i dettagli di disponibilità senza presentare il pulsante “Richiedi”
+- **THEN** il bot mostra comunque la scheda di conferma con i pulsanti, senza verificare Plex, e la disponibilità viene comunicata solo dopo la conferma
 
-#### Scenario: Conferma con esito assente recente
+### Requirement: Registrazione delle richieste già soddisfatte
 
-- **WHEN** l'utente conferma poco dopo un controllo `absent` ancora considerato recente nello stesso processo
-- **THEN** il bot riutilizza quell'esito senza forzare una nuova scansione completa e procede con deduplicazione e creazione o accodamento
+Quando, alla conferma di una richiesta dell'intero contenuto (`season` vuota), il controllo Plex restituisce `present`, il bot SHALL, oltre a informare l'utente della disponibilità, registrare sul Google Sheet una nuova riga con `status = 'completata'` e SHALL pubblicare nel canale di log un messaggio SENZA tastiera inline che identifica il richiedente e il contenuto come già soddisfatto. Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme di utenti diversi. Le richieste di singola stagione SHALL NOT essere registrate da questo meccanismo. Un errore di scrittura sullo Sheet o di pubblicazione nel canale SHALL NOT impedire l'invio del messaggio di disponibilità all'utente.
 
-#### Scenario: Conferma gestita da un nuovo container
+#### Scenario: Contenuto presente registrato
 
-- **WHEN** la conferma viene gestita da un processo che non possiede l'esito precedente
-- **THEN** il bot esegue un nuovo controllo entro il budget complessivo prima di consultare o modificare lo Sheet
+- **WHEN** un utente conferma un film già presente su Plex
+- **THEN** l'utente riceve un messaggio che indica che la richiesta non è stata inoltrata perché il contenuto è già disponibile su Plex, una nuova riga con `status = 'completata'` viene aggiunta sullo Sheet e il canale di log riceve un messaggio senza pulsanti che segnala la richiesta come già soddisfatta
 
-#### Scenario: Conferma dopo un fallimento recente
+#### Scenario: Due utenti sullo stesso titolo presente
 
-- **WHEN** il primo controllo ha restituito `unknown` e il cooldown è ancora attivo nello stesso processo
-- **THEN** il bot non attende un secondo tentativo Plex, informa l'utente e prosegue con deduplicazione e creazione o accodamento
+- **WHEN** due utenti diversi confermano lo stesso film già presente su Plex
+- **THEN** vengono registrate due righe `completata` distinte e pubblicati due messaggi nel canale di log, senza aggregazione
+
+#### Scenario: Singola stagione esclusa
+
+- **WHEN** un utente conferma la richiesta di una singola stagione già presente su Plex
+- **THEN** il meccanismo di registrazione già-soddisfatta non scatta e non viene aggiunta alcuna riga `completata` né pubblicato un messaggio di richiesta soddisfatta
+
+#### Scenario: Fallimento del logging non blocca l'utente
+
+- **WHEN** la scrittura sullo Sheet o la pubblicazione nel canale di log fallisce durante la registrazione di una richiesta già soddisfatta
+- **THEN** l'utente riceve comunque il messaggio di disponibilità
 
 ### Requirement: Stati canonici delle richieste
 
@@ -156,12 +170,12 @@ Il sistema SHALL richiedere uno username Telegram soltanto quando un utente conf
 
 ### Requirement: Conferma mediante anteprima IMDb italiana
 
-Dopo la risoluzione del singolo risultato, il bot SHALL mostrare la domanda di conferma e il solo link IMDb italiano assoluto, mantenendo abilitata l'anteprima Telegram del link. Il testo SHALL NOT duplicare titolo, anno, genere o copertina già presentati dall'anteprima.
+Dopo la risoluzione del singolo risultato, il bot SHALL mostrare la domanda di conferma e il solo link IMDb italiano assoluto, mantenendo abilitata l'anteprima Telegram del link, indipendentemente dalla disponibilità Plex (non verificata in questa fase). Il testo SHALL NOT duplicare titolo, anno, genere o copertina già presentati dall'anteprima.
 
 #### Scenario: Risultato confermabile
 
-- **WHEN** la ricerca risolve l'IMDb ID `tt33764258` e Plex non segnala il contenuto come presente
-- **THEN** il bot mostra la domanda di conferma, `https://www.imdb.com/it/title/tt33764258/`, l'anteprima Telegram e i pulsanti per richiedere o cercare di nuovo
+- **WHEN** la ricerca risolve l'IMDb ID `tt33764258`
+- **THEN** il bot mostra la domanda di conferma, `https://www.imdb.com/it/title/tt33764258/`, l'anteprima Telegram e i pulsanti per richiedere o cercare di nuovo, senza controllare Plex
 
 #### Scenario: Anteprima non disponibile
 
