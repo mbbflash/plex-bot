@@ -13,3 +13,10 @@ it.each([stall, success, deny])('uses the Italian IMDb URL in request notificati
   expect(message).toContain('https://www.imdb.com/it/title/tt0133093/');
   expect(message).not.toContain('(imdb.com/title/');
 });
+
+it('no longer invites the user to type /start in the completion notification', () => {
+  const message = success('imdb.com/title/tt0133093');
+
+  expect(message).not.toContain('/start');
+  expect(message).toContain('/dona');
+});
