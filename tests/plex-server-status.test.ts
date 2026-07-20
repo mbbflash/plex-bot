@@ -20,6 +20,16 @@ it('performs a fresh probe for sequential checks', async () => {
   expect(probe).toHaveBeenCalledTimes(2);
 });
 
+it('uses an eight-second budget by default', async () => {
+  const timeout = jest.spyOn(AbortSignal, 'timeout');
+  const status = new LivePlexServerStatus(buildClient());
+
+  await expect(status.check()).resolves.toBe('up');
+
+  expect(timeout).toHaveBeenCalledWith(8_000);
+  timeout.mockRestore();
+});
+
 it('coalesces only concurrent probes', async () => {
   let finish: (() => void) | undefined;
   const probe = jest.fn(

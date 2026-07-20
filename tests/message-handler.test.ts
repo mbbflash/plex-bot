@@ -17,9 +17,11 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
 
 const buildApi = () => {
   const sendMessage = jest.fn().mockResolvedValue({ chat: { id: -100 }, message_id: 99 });
+  const editMessageText = jest.fn().mockResolvedValue(undefined);
   return {
-    api: { sendMessage } as unknown as TelegramApi,
+    api: { sendMessage, editMessageText } as unknown as TelegramApi,
     sendMessage,
+    editMessageText,
   };
 };
 
@@ -177,7 +179,7 @@ describe('message handler Matflix status', () => {
     ['unreachable', '🔴 Matflix non è raggiungibile in questo momento.'],
     ['unknown', '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'],
   ] as const)('sends one safe message for %s', async (result, expected) => {
-    const { api, sendMessage } = buildApi();
+    const { api, sendMessage, editMessageText } = buildApi();
     const plexStatus = buildPlexStatus(result);
     const handler = createMessageHandler({
       api,
@@ -191,6 +193,82 @@ describe('message handler Matflix status', () => {
     expect(plexStatus.check).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledWith(10, expected);
+    expect(editMessageText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['up', '🟢 Matflix è online e raggiungibile.'],
+    ['unreachable', '🔴 Matflix non è raggiungibile in questo momento.'],
+    ['unknown', '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'],
+  ] as const)('updates one progress message when %s is slow', async (result, expected) => {
+    jest.useFakeTimers();
+    try {
+      let finish: ((value: PlexServerStatusResult) => void) | undefined;
+      const plexStatus: PlexServerStatus = {
+        check: jest.fn(
+          () =>
+            new Promise<PlexServerStatusResult>((resolve) => {
+              finish = resolve;
+            })
+        ),
+      };
+      const { api, sendMessage, editMessageText } = buildApi();
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        plexStatus,
+      });
+
+      const pending = handler(message('/matflixstatus'));
+      await jest.advanceTimersByTimeAsync(1_499);
+      expect(sendMessage).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(sendMessage).toHaveBeenCalledWith(10, '⏳ Sto verificando la connessione a Matflix…');
+      finish?.(result);
+      await pending;
+
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(editMessageText).toHaveBeenCalledWith(10, 99, expected);
+      expect(JSON.stringify([sendMessage.mock.calls, editMessageText.mock.calls])).not.toMatch(
+        /token|https?:|machine|32400|hostname|endpoint|duration/i
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps concurrent slow commands isolated per chat', async () => {
+    jest.useFakeTimers();
+    try {
+      let finish: ((value: PlexServerStatusResult) => void) | undefined;
+      const shared = new Promise<PlexServerStatusResult>((resolve) => {
+        finish = resolve;
+      });
+      const plexStatus: PlexServerStatus = { check: jest.fn(() => shared) };
+      const { api, sendMessage, editMessageText } = buildApi();
+      sendMessage
+        .mockResolvedValueOnce({ chat: { id: 10 }, message_id: 101 })
+        .mockResolvedValueOnce({ chat: { id: 11 }, message_id: 202 });
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        plexStatus,
+      });
+
+      const first = handler(message('/matflixstatus'));
+      const second = handler(message('/matflixstatus', { chat: { id: 11 } } as Partial<Message>));
+      await jest.advanceTimersByTimeAsync(1_500);
+      finish?.('up');
+      await Promise.all([first, second]);
+
+      expect(sendMessage).toHaveBeenCalledTimes(2);
+      expect(editMessageText).toHaveBeenCalledWith(10, 101, '🟢 Matflix è online e raggiungibile.');
+      expect(editMessageText).toHaveBeenCalledWith(11, 202, '🟢 Matflix è online e raggiungibile.');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it.each(['/matflixstatus@plex_bot', '/MatflixStatus'])(
