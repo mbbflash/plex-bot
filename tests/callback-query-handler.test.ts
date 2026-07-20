@@ -263,7 +263,9 @@ describe('callback query handler Plex availability', () => {
     const channelCalls = methods.sendMessage.mock.calls.filter((call) => call[0] === '-100');
     expect(channelCalls).toHaveLength(2);
   });
+});
 
+describe('callback query handler Plex availability fallbacks', () => {
   it('still tells the user about availability when logging the satisfied request fails', async () => {
     const store = buildStore();
     store.saveRequest.mockRejectedValue(new Error('sheet down'));
