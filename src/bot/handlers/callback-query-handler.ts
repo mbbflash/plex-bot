@@ -20,6 +20,7 @@ import {
   AvailabilityResult,
   disabledPlexAvailability,
   PlexContentType,
+  plexCheckOptions,
 } from '../../domain/plex-availability';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
 import { seasonRequestKind } from '../../domain/series-overview';
@@ -143,10 +144,16 @@ export class CallbackQueryHandler {
     // La conferma stagionale segue da vicino il controllo mostrato all'utente: la cache degli
     // esiti viene ignorata per rileggere gli episodi, senza ricaricare l'inventario.
     const plex = this.dependencies.plex ?? disabledPlexAvailability;
-    const availability =
-      requestData.season === undefined
-        ? await plex.find(requestData.imdbId, requestData.type)
-        : await plex.find(requestData.imdbId, requestData.type, { skipRecent: true });
+    const availability = await plex.find(
+      requestData.imdbId,
+      requestData.type,
+      plexCheckOptions(
+        this.dependencies.metadata ?? imdbMetadataProvider,
+        requestData.imdbId,
+        requestData.type,
+        requestData.season === undefined ? {} : { skipRecent: true }
+      )
+    );
     if (requestData.season === undefined && availability.status === 'present') {
       await this.reportPresent(message.chat.id, query, requestData, availability);
       return;

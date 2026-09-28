@@ -1,5 +1,6 @@
 import nameToImdb from 'name-to-imdb';
 import type {
+  AvailableLocalizedContentMetadata,
   LocalizedContentMetadata,
   LocalizedMetadataProvider,
 } from '../domain/content-metadata';
@@ -105,13 +106,18 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
     return result.id;
   }
 
+  cached(imdbId: string, type: ContentType): AvailableLocalizedContentMetadata | undefined {
+    const cached = this.metadataCache.get(imdbId);
+    return cached?.status === 'available' && cached.contentType === type ? cached : undefined;
+  }
+
   async find(value: string, type: ContentType): Promise<LocalizedContentMetadata> {
     const id = value.match(/tt\d{7,8}/)?.[0];
     if (!id || !IMDB_ID.test(id)) {
       return { status: 'unavailable' };
     }
-    const cached = this.metadataCache.get(id);
-    if (cached?.status === 'available' && cached.contentType === type) {
+    const cached = this.cached(id, type);
+    if (cached) {
       return cached;
     }
     const result = await callNameToImdb(this.client, id, type, this.timeoutMs);

@@ -1,7 +1,9 @@
+import type { LocalizedMetadataProvider } from '../domain/content-metadata';
 import {
   AvailabilityResult,
   disabledPlexAvailability,
   PlexAvailability,
+  plexCheckOptions,
 } from '../domain/plex-availability';
 import { CardView, seasonCard, seasonPicker, seriesCard } from './series-card-view';
 import type { TelegramApi } from './types';
@@ -9,6 +11,7 @@ import type { TelegramApi } from './types';
 interface CardDependencies {
   api: TelegramApi;
   plex?: PlexAvailability;
+  metadata?: LocalizedMetadataProvider;
 }
 
 interface CardTarget {
@@ -41,7 +44,11 @@ const present = async (
 };
 
 const check = (dependencies: CardDependencies, imdbId: string): Promise<AvailabilityResult> =>
-  (dependencies.plex ?? disabledPlexAvailability).find(imdbId, 'series');
+  (dependencies.plex ?? disabledPlexAvailability).find(
+    imdbId,
+    'series',
+    plexCheckOptions(dependencies.metadata, imdbId, 'series')
+  );
 
 /** Mostra la scheda Plex della serie, riusando un controllo già eseguito quando disponibile. */
 export const showSeriesCard = async (
