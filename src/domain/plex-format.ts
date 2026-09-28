@@ -61,6 +61,17 @@ export const formatAvailability = (result: AvailabilityResult): string => {
   return message.length <= 4096 ? message : `${message.slice(0, 4093)}...`;
 };
 
+/** Stagione regolare più alta presente in qualsiasi libreria; gli speciali (S00) sono esclusi. */
+export const latestRegularSeason = (result: AvailabilityResult): number | undefined => {
+  if (result.status !== 'present') {
+    return undefined;
+  }
+  const seasons = result.entries.flatMap((entry) =>
+    entry.details.kind === 'series' ? entry.details.seasons.filter((season) => season > 0) : []
+  );
+  return seasons.length > 0 ? Math.max(...seasons) : undefined;
+};
+
 /** Descrive soltanto ciò che Plex contiene per una stagione, senza inferirne la completezza. */
 export const formatSeasonCoverage = (result: AvailabilityResult, season: number): string => {
   const seasonCode = formatSeason(season);
