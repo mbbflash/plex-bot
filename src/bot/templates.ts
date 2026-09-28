@@ -1,6 +1,5 @@
 import type { InlineKeyboardMarkup } from 'grammy/types';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
-import { formatSeason } from '../domain/request';
 
 // I testi MarkdownV2 restano centralizzati qui per non mescolare copy e flussi applicativi.
 export const start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
@@ -12,19 +11,10 @@ export const searchFail = `Spiacente, non riesco a trovare risultati con questo 
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 
-// Il riferimento al log "già soddisfatta" viaggia nel prompt perché il bot non conserva stato.
-const seasonPromptReference = /^Rif\. #(\d+)$/m;
+export const seasonPrompt = (imdbId: string) =>
+  `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?
 
-export const seasonPrompt = (imdbId: string, logMsgId?: number) => {
-  const reference = logMsgId === undefined ? '' : `\n\nRif. #${logMsgId}`;
-  return `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.\n\nSe mancano degli episodi, indica la stagione a cui appartengono: segnalerò all'admin fin dove arriva Plex.${reference}`;
-};
-
-/** Ricava dal testo di un prompt stagionale l'eventuale riferimento al log "già soddisfatta". */
-export const seasonPromptLogReference = (prompt: string): number | undefined => {
-  const match = prompt.match(seasonPromptReference)?.[1];
-  return match === undefined ? undefined : Number(match);
-};
+Puoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.`;
 
 export const invalidSeason =
   'Non riconosco questa stagione. Inserisci un numero intero non negativo, per esempio 3 o S03.';
@@ -42,10 +32,6 @@ export const requestNotForwarded = 'La tua richiesta non è stata inoltrata.\nIl
 
 // Stato usato nel canale di log per una richiesta di contenuto già presente su Plex.
 export const satisfiedLogStatus = '✅ Già soddisfatta (era già su Plex)';
-
-// Fallback quando Telegram non consente più di cancellare il messaggio "già soddisfatta".
-export const retractedLogStatus = (seasonCode: string) =>
-  `↪️ Ritirata (convertita in richiesta ${seasonCode})`;
 
 export const matflixStatus = {
   up: '🟢 Matflix è online e raggiungibile.',
@@ -128,42 +114,3 @@ export const newRequestKeyboard: { reply_markup: InlineKeyboardMarkup } = {
     inline_keyboard: [[{ text: '🔎 Fai una nuova richiesta', callback_data: 'start:new' }]],
   },
 };
-
-/** Accoda il riferimento opzionale al messaggio di log "già soddisfatta". */
-export const withLogReference = (callbackData: string, logMsgId?: number): string =>
-  logMsgId === undefined ? callbackData : `${callbackData}:${logMsgId}`;
-
-const seasonShortcut = (text: string, imdbId: string, season: number, logMsgId?: number) => [
-  {
-    text: `${text} ${formatSeason(season)}`,
-    callback_data: withLogReference(`season:update:${imdbId}:${season}`, logMsgId),
-  },
-];
-
-/**
- * Tastiera dell'esito "già disponibile" di una serie: scorciatoie sull'ultima stagione regolare
- * e sulla successiva, scelta libera di una stagione e nuova richiesta.
- */
-export const presentSeriesKeyboard = (
-  imdbId: string,
-  latestSeason: number | undefined,
-  logMsgId?: number
-): { reply_markup: InlineKeyboardMarkup } => ({
-  reply_markup: {
-    inline_keyboard: [
-      ...(latestSeason === undefined
-        ? []
-        : [
-            seasonShortcut('🔄 Nuovi episodi', imdbId, latestSeason, logMsgId),
-            seasonShortcut('🆕 Nuova stagione', imdbId, latestSeason + 1, logMsgId),
-          ]),
-      [
-        {
-          text: '📺 Altra stagione o episodi',
-          callback_data: withLogReference(`season:start:${imdbId}`, logMsgId),
-        },
-      ],
-      ...newRequestKeyboard.reply_markup.inline_keyboard,
-    ],
-  },
-});

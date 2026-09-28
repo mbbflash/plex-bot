@@ -18,7 +18,6 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
   updateRequest: jest.fn().mockResolvedValue(undefined),
   updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
-  deleteSatisfiedRequest: jest.fn().mockResolvedValue(true),
 });
 
 const buildApi = () => {
@@ -64,7 +63,14 @@ const seasonPlex = (episode = 8): jest.Mocked<PlexAvailability> => ({
           kind: 'series',
           seasons: [3],
           specials: 0,
-          seasonProgress: [{ season: 3, episodeCount: episode, latestEpisode: { episode } }],
+          seasonProgress: [
+            {
+              season: 3,
+              episodeCount: episode,
+              episodes: Array.from({ length: episode }, (_, index) => index + 1),
+              latestEpisode: { episode },
+            },
+          ],
           latestEpisode: { season: 3, episode },
         },
       },

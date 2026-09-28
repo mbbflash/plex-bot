@@ -1,0 +1,116 @@
+import type { AvailabilityResult, PlexAvailabilityEntry } from '../src/domain/plex-availability';
+import {
+  formatMissingEpisodes,
+  neutralSeasonGrid,
+  seasonGrid,
+  seasonRequestKind,
+  seasonState,
+} from '../src/domain/series-overview';
+
+const range = (from: number, to: number): number[] =>
+  Array.from({ length: to - from + 1 }, (_, index) => from + index);
+
+const library = (libraryId: string, seasons: Record<number, number[]>): PlexAvailabilityEntry => ({
+  libraryId,
+  libraryTitle: libraryId,
+  details: {
+    kind: 'series',
+    seasons: Object.keys(seasons)
+      .map(Number)
+      .filter((season) => season > 0),
+    specials: seasons[0]?.length ?? 0,
+    seasonProgress: Object.entries(seasons).map(([season, episodes]) => ({
+      season: Number(season),
+      episodeCount: episodes.length,
+      episodes,
+      latestEpisode: episodes.length > 0 ? { episode: Math.max(...episodes) } : undefined,
+    })),
+  },
+});
+
+const present = (...entries: PlexAvailabilityEntry[]): AvailabilityResult => ({
+  status: 'present',
+  entries,
+});
+
+describe('seasonState', () => {
+  it('reports a season without holes', () => {
+    expect(seasonState(present(library('a', { 1: range(1, 7) })), 1)).toEqual({
+      kind: 'present',
+      season: 1,
+      episodes: range(1, 7),
+      missing: [],
+      latest: 7,
+    });
+  });
+
+  it('detects holes, including a missing first episode', () => {
+    expect(seasonState(present(library('a', { 3: [1, 2, 3, 5, 6] })), 3)).toMatchObject({
+      missing: [4],
+      latest: 6,
+    });
+    expect(seasonState(present(library('a', { 2: range(2, 6) })), 2)).toMatchObject({
+      missing: [1],
+    });
+  });
+
+  it('merges episodes across libraries', () => {
+    const result = present(library('a', { 1: [1, 2, 3, 5] }), library('b', { 1: [4] }));
+    expect(seasonState(result, 1)).toMatchObject({ missing: [], episodes: range(1, 5) });
+  });
+
+  it('distinguishes absent and unnumbered seasons', () => {
+    const result = present(library('a', { 1: range(1, 3), 2: [] }));
+    expect(seasonState(result, 2)).toEqual({ kind: 'unnumbered', season: 2 });
+    expect(seasonState(result, 4)).toEqual({ kind: 'absent', season: 4 });
+    expect(seasonState({ status: 'absent' }, 1)).toEqual({ kind: 'absent', season: 1 });
+  });
+});
+
+describe('seasonGrid', () => {
+  it('lists seasons up to the next one', () => {
+    const result = present(library('a', { 1: range(1, 10), 3: range(1, 9) }));
+    expect(seasonGrid(result)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('keeps only the twelve most recent seasons', () => {
+    const seasons = Object.fromEntries(range(1, 35).map((season) => [season, [1]]));
+    expect(seasonGrid(present(library('a', seasons)))).toEqual(range(25, 36));
+  });
+
+  it('proposes only S01 for a specials-only series', () => {
+    expect(seasonGrid(present(library('a', { 0: [1, 2] })))).toEqual([1]);
+  });
+
+  it('offers a neutral grid from S01 to S08', () => {
+    expect(neutralSeasonGrid()).toEqual(range(1, 8));
+  });
+});
+
+describe('formatMissingEpisodes', () => {
+  it('lists at most ten episodes', () => {
+    expect(formatMissingEpisodes([4])).toBe('E04');
+    expect(formatMissingEpisodes(range(2, 19))).toBe(
+      'E02, E03, E04, E05, E06, E07, E08, E09, E10, E11 e altri 8'
+    );
+  });
+});
+
+describe('seasonRequestKind', () => {
+  const result = present(library('a', { 1: range(1, 7), 3: [1, 2, 3, 5, 6, 7, 8, 9], 4: [] }));
+
+  it.each([
+    [1, '🔄 nuovi episodi dopo E07'],
+    [3, '⚠️ episodi mancanti: E04'],
+    [4, '❔ copertura non verificabile'],
+    [5, '🆕 stagione non presente'],
+  ])('describes season %i', (season, expected) => {
+    expect(seasonRequestKind(result, season)).toBe(expected);
+  });
+
+  it('stays neutral when Plex is unknown', () => {
+    expect(seasonRequestKind({ status: 'unknown', reason: 'timeout' }, 1)).toBe(
+      '❔ copertura non verificabile'
+    );
+  });
+});
