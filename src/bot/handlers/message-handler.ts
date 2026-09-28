@@ -8,7 +8,8 @@ import {
 import { disabledPlexServerStatus } from '../../domain/plex-server-status';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { buildRequestHistoryView } from '../request-history';
-import { sendSeasonConfirmation } from '../season-confirmation';
+import { showSeasonCard } from '../series-card';
+import { callbacks } from '../series-card-view';
 import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
@@ -28,7 +29,7 @@ const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
       "Non mi viene in mente nessun film con questo titolo 🤔. Puoi provare a correggere il nome o specificarne l'anno? (scrivimi ora il nome corretto)",
   },
   series: {
-    confirm: 'Vuoi richiedere questa serie?',
+    confirm: 'È questa la serie?',
     retry:
       "Non mi viene in mente nessuna serie con questo titolo 🤔. Puoi provare a correggere il nome o specificarne l'anno? (scrivimi ora il nome corretto)",
   },
@@ -81,27 +82,19 @@ const sendMatflixStatus = async (
   }
 };
 
+// La scheda della serie serve solo a identificarla: la scelta avviene nella scheda Plex.
 const confirmationOptions = (type: ContentType, imdbId: string) => ({
   reply_markup: {
-    inline_keyboard: [
-      [
-        {
-          text: type === 'series' ? '✅ Richiedi la serie' : '✅ Richiedi',
-          callback_data: `${type}:${imdbId}`,
-        },
-      ],
-      ...(type === 'series'
+    inline_keyboard:
+      type === 'series'
         ? [
-            [
-              {
-                text: '📺 Stagione o episodi mancanti',
-                callback_data: `season:start:${imdbId}`,
-              },
-            ],
+            [{ text: '👍 Sì, è questa', callback_data: callbacks.seriesCard(imdbId) }],
+            [{ text: '❌ No, cerca ancora', callback_data: 'retry series' }],
           ]
-        : []),
-      [{ text: '❌ Non cerco questo', callback_data: `retry ${type}` }],
-    ],
+        : [
+            [{ text: '✅ Richiedi', callback_data: `movie:${imdbId}` }],
+            [{ text: '❌ Non cerco questo', callback_data: 'retry movie' }],
+          ],
   },
 });
 
@@ -191,43 +184,31 @@ const contentTypeFromReply = (message: Message): ContentType | undefined => {
   return /film/i.test(prompt) ? 'movie' : undefined;
 };
 
-interface SeasonReply {
-  imdbId: string;
-  logMsgId?: number;
-}
-
-const seasonReply = (message: Message): SeasonReply | undefined => {
+const seasonReply = (message: Message): string | undefined => {
   const prompt = message.reply_to_message?.text;
   if (!prompt || message.reply_to_message?.from?.is_bot === false) {
     return undefined;
   }
   // Multilinea: il prompt riproposto dopo un input invalido è preceduto dall'avviso di errore.
-  const imdbId = /^Quale stagione vuoi richiedere per\s/im.test(prompt)
-    ? extractImdbId(prompt)
-    : undefined;
-  return imdbId ? { imdbId, logMsgId: template.seasonPromptLogReference(prompt) } : undefined;
+  // I prompt legacy possono contenere un riferimento al log, che viene ignorato.
+  return /^Quale stagione vuoi richiedere per\s/im.test(prompt) ? extractImdbId(prompt) : undefined;
 };
 
 const confirmSeasonReply = async (
   message: Message,
-  { imdbId, logMsgId }: SeasonReply,
+  imdbId: string,
   dependencies: MessageHandlerDependencies
 ): Promise<void> => {
   const season = parseSeason(message.text ?? '');
   if (season === undefined) {
     await dependencies.api.sendMessage(
       message.chat.id,
-      `${template.invalidSeason}\n\n${template.seasonPrompt(imdbId, logMsgId)}`,
+      `${template.invalidSeason}\n\n${template.seasonPrompt(imdbId)}`,
       { reply_markup: { force_reply: true } }
     );
     return;
   }
-  await sendSeasonConfirmation(dependencies, {
-    chatId: message.chat.id,
-    imdbId,
-    season,
-    logMsgId,
-  });
+  await showSeasonCard(dependencies, { chatId: message.chat.id, imdbId, season });
 };
 
 /** Compone l'handler mantenendo iniettate tutte le dipendenze esterne. */
