@@ -77,3 +77,16 @@ it('converts provider errors, malformed IDs and timeouts into unavailable result
     new ImdbAdapter(errorClient as unknown as NameToImdbClient).find('not-an-id', 'movie')
   ).resolves.toEqual({ status: 'unavailable' });
 });
+
+it('reads cached metadata without calling IMDb', async () => {
+  const client = result('tt0499549', { name: 'Avatar', year: 2009, type: 'feature' });
+  const adapter = new ImdbAdapter(client);
+
+  expect(adapter.cached('tt0499549', 'movie')).toBeUndefined();
+  await adapter.search('Avatar', 'movie');
+
+  expect(adapter.cached('tt0499549', 'movie')).toMatchObject({ title: 'Avatar' });
+  expect(adapter.cached('tt0499549', 'series')).toBeUndefined();
+  expect(adapter.cached('tt9999999', 'movie')).toBeUndefined();
+  expect(client).toHaveBeenCalledTimes(1);
+});
