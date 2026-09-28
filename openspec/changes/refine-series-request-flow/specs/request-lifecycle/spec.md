@@ -4,7 +4,7 @@
 
 Dopo la risoluzione del singolo risultato, il bot SHALL mostrare la domanda di conferma e il solo link IMDb italiano assoluto, mantenendo abilitata l'anteprima Telegram del link. La scheda SHALL essere mostrata indipendentemente dalla disponibilità Plex, che in questa fase non viene verificata. Il testo SHALL NOT duplicare titolo, anno, genere o copertina già presentati dall'anteprima.
 
-Il pulsante di richiesta SHALL essere "✅ Richiedi" per un film e "✅ Richiedi la serie" per una serie, così da distinguere la richiesta dell'intera serie da "📺 Scegli una stagione".
+Il pulsante di richiesta SHALL essere "✅ Richiedi" per un film e "✅ Richiedi la serie" per una serie, così da distinguere la richiesta dell'intera serie da "📺 Stagione o episodi mancanti".
 
 #### Scenario: Risultato confermabile
 
@@ -14,7 +14,7 @@ Il pulsante di richiesta SHALL essere "✅ Richiedi" per un film e "✅ Richiedi
 #### Scenario: Scheda di una serie
 
 - **WHEN** la ricerca di una serie risolve un IMDb ID
-- **THEN** la scheda mostra "✅ Richiedi la serie", "📺 Scegli una stagione" e "❌ Non cerco questo"
+- **THEN** la scheda mostra "✅ Richiedi la serie", "📺 Stagione o episodi mancanti" e "❌ Non cerco questo"
 
 #### Scenario: Scheda di un film
 
@@ -43,12 +43,12 @@ Il ritiro SHALL essere best-effort e SHALL NOT modificare l'esito già comunicat
 
 #### Scenario: Episodio mancante segnalato
 
-- **WHEN** l'utente riceve "già disponibile" per una serie fino a `S01E05`, preme "🔄 Nuovi episodi S01" e poi "✅ Richiedi/aggiorna S01"
+- **WHEN** l'utente riceve "già disponibile" per una serie fino a `S01E05`, preme "🔄 Nuovi episodi S01" e poi "✅ Richiedi S01 / episodi mancanti"
 - **THEN** il bot crea o accoda la richiesta per `S01`, cancella la riga `completata` dallo Sheet e cancella il messaggio "già soddisfatta" dal canale di log
 
 #### Scenario: Stagione scelta confermata
 
-- **WHEN** l'utente preme "📺 Scegli una stagione" o "🆕 Nuova stagione S02" e conferma `S02`
+- **WHEN** l'utente preme "📺 Altra stagione o episodi" o "🆕 Nuova stagione S02" e conferma `S02`
 - **THEN** il log "già soddisfatta" viene ritirato come per "🔄 Nuovi episodi"
 
 #### Scenario: Flusso abbandonato
