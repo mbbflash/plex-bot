@@ -4,10 +4,29 @@ import type {
   PlexAvailability,
   PlexAvailabilityEntry,
   PlexContentType,
-  PlexShowDetails,
 } from '../domain/plex-availability';
+import {
+  AvailabilityPath,
+  CachedPlexAvailabilityOptions,
+  CheckTrace,
+  defaultLogger,
+  defaultPolicy,
+  defaultRefreshLogger,
+  failureReason,
+  PlexAvailabilityDiagnostic,
+  PlexAvailabilityPolicy,
+  PlexInventoryRefreshDiagnostic,
+  untilAborted,
+} from './plex-availability-policy';
 import { PlexClient, PlexMetadata, PlexSection } from './plex-client';
-import { PlexClientError } from './plex-client-error';
+import { imdbIdFromMetadata, summarizeEpisodes, toDate } from './plex-metadata';
+
+export type {
+  PlexAvailabilityDiagnostic,
+  PlexAvailabilityPolicy,
+  PlexInventoryRefreshDiagnostic,
+} from './plex-availability-policy';
+export { imdbIdFromMetadata, summarizeEpisodes } from './plex-metadata';
 
 interface InventoryItem {
   ratingKey: string;
@@ -21,96 +40,6 @@ interface Inventory {
   series: Map<string, InventoryItem[]>;
 }
 
-type AvailabilityPath = 'fast' | 'inventory' | 'recent' | 'cooldown';
-
-export interface PlexAvailabilityPolicy {
-  budgetMs: number;
-  cooldownMs: number;
-  resultTtlMs: number;
-}
-
-export interface PlexAvailabilityDiagnostic {
-  path: AvailabilityPath;
-  status: AvailabilityResult['status'];
-  durationMs: number;
-  reason?: string;
-}
-
-interface CachedPlexAvailabilityOptions {
-  ttlMs?: number;
-  now?: () => number;
-  policy?: Partial<PlexAvailabilityPolicy>;
-  log?: (event: PlexAvailabilityDiagnostic) => void;
-}
-
-const defaultPolicy: PlexAvailabilityPolicy = {
-  budgetMs: 5_000,
-  cooldownMs: 60_000,
-  resultTtlMs: 2 * 60_000,
-};
-
-const defaultLogger = (event: PlexAvailabilityDiagnostic): void => {
-  console.info('Plex availability', event);
-};
-
-const toDate = (seconds?: number): Date | undefined => {
-  if (typeof seconds !== 'number') {
-    return undefined;
-  }
-  const date = new Date(seconds * 1_000);
-  return Number.isNaN(date.valueOf()) ? undefined : date;
-};
-
-export const imdbIdFromMetadata = (metadata: PlexMetadata): string | undefined => {
-  const guids = [...(metadata.Guid ?? []).map(({ id }) => id), metadata.guid];
-  for (const guid of guids) {
-    const match = guid?.match(/(?:^imdb|com\.plexapp\.agents\.imdb):\/\/(tt\d+)/i);
-    if (match) {
-      return match[1].toLowerCase();
-    }
-  }
-  return undefined;
-};
-
-export const summarizeEpisodes = (episodes: PlexMetadata[]): PlexShowDetails => {
-  const grouped = new Map<number, PlexMetadata[]>();
-  for (const episode of episodes) {
-    if (typeof episode.parentIndex === 'number' && episode.parentIndex >= 0) {
-      grouped.set(episode.parentIndex, [...(grouped.get(episode.parentIndex) ?? []), episode]);
-    }
-  }
-  const seasonProgress = [...grouped.entries()]
-    .map(([season, candidates]) => {
-      const numbered = candidates.filter(({ index }) => typeof index === 'number' && index >= 0);
-      const latest = numbered.toSorted((left, right) => left.index! - right.index!).at(-1);
-      return {
-        season,
-        episodeCount: numbered.length,
-        episodes: [...new Set(numbered.map(({ index }) => index!))].toSorted((a, b) => a - b),
-        latestEpisode: latest
-          ? { episode: latest.index!, addedAt: toDate(latest.addedAt) }
-          : undefined,
-      };
-    })
-    .toSorted((left, right) => left.season - right.season);
-  const regular = episodes.filter(
-    ({ parentIndex, index }) =>
-      typeof parentIndex === 'number' && parentIndex > 0 && typeof index === 'number' && index >= 0
-  );
-  const latest = regular
-    .toSorted((left, right) => left.parentIndex! - right.parentIndex! || left.index! - right.index!)
-    .at(-1);
-  return {
-    kind: 'series',
-    seasons: [...new Set(regular.map(({ parentIndex }) => parentIndex!))].toSorted((a, b) => a - b),
-    specials: episodes.filter(({ parentIndex }) => parentIndex === 0).length,
-    seasonProgress,
-    latestEpisode: latest
-      ? { season: latest.parentIndex!, episode: latest.index!, addedAt: toDate(latest.addedAt) }
-      : undefined,
-  };
-};
-
 export class CachedPlexAvailability implements PlexAvailability {
   private cached?: { value: Inventory; expiresAt: number };
   private refreshPromise?: Promise<Inventory>;
@@ -120,6 +49,7 @@ export class CachedPlexAvailability implements PlexAvailability {
   private readonly ttlMs: number;
   private readonly now: () => number;
   private readonly log: (event: PlexAvailabilityDiagnostic) => void;
+  private readonly logRefresh: (event: PlexInventoryRefreshDiagnostic) => void;
 
   constructor(
     private readonly config: PlexEnvironment,
@@ -130,6 +60,7 @@ export class CachedPlexAvailability implements PlexAvailability {
     this.now = options.now ?? Date.now;
     this.policy = { ...defaultPolicy, ...options.policy };
     this.log = options.log ?? defaultLogger;
+    this.logRefresh = options.logRefresh ?? defaultRefreshLogger;
   }
 
   async find(
@@ -138,13 +69,14 @@ export class CachedPlexAvailability implements PlexAvailability {
     options?: { forceRefresh?: boolean; skipRecent?: boolean; title?: string }
   ): Promise<AvailabilityResult> {
     const startedAt = this.now();
+    const trace: CheckTrace = { awaitedRefresh: false };
     const key = `${type}:${imdbId.toLowerCase()}`;
     const recent = this.results.get(key);
     if (!options?.forceRefresh && !options?.skipRecent && recent && recent.expiresAt > startedAt) {
-      return this.report(recent.value, 'recent', startedAt);
+      return this.report(recent.value, 'recent', startedAt, trace);
     }
     if (this.unavailable && this.unavailable.until > startedAt) {
-      return this.report(this.unavailable.reason, 'cooldown', startedAt);
+      return this.report(this.unavailable.reason, 'cooldown', startedAt, trace);
     }
     const signal = AbortSignal.timeout(this.policy.budgetMs);
     let path: AvailabilityPath = options?.title ? 'fast' : 'inventory';
@@ -156,7 +88,7 @@ export class CachedPlexAvailability implements PlexAvailability {
       const matches =
         quick.length > 0
           ? quick
-          : ((await this.inventory(options?.forceRefresh === true, signal))[type].get(
+          : ((await this.inventory(options?.forceRefresh === true, signal, trace))[type].get(
               imdbId.toLowerCase()
             ) ?? []);
       const result: AvailabilityResult =
@@ -168,20 +100,29 @@ export class CachedPlexAvailability implements PlexAvailability {
             };
       this.unavailable = undefined;
       this.results.set(key, { value: result, expiresAt: this.now() + this.policy.resultTtlMs });
-      return this.report(result, path, startedAt);
+      return this.report(result, path, startedAt, trace);
     } catch (error) {
       const result: AvailabilityResult & { status: 'unknown' } = {
         status: 'unknown',
-        reason:
-          error instanceof PlexClientError
-            ? error.reason
-            : error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name)
-              ? 'timeout'
-              : 'invalid-response',
+        reason: failureReason(error),
       };
-      this.unavailable = { until: this.now() + this.policy.cooldownMs, reason: result };
-      return this.report(result, path, startedAt);
+      this.remember(result);
+      return this.report(result, path, startedAt, trace);
     }
+  }
+
+  /**
+   * Memorizza il fallimento per un intervallo che dipende dalla causa. Un timeout mentre
+   * l'inventario si sta ancora aggiornando non attiva il cooldown: i controlli successivi
+   * attendono lo stesso aggiornamento.
+   */
+  private remember(result: AvailabilityResult & { status: 'unknown' }): void {
+    if (result.reason === 'timeout' && this.refreshPromise) {
+      return;
+    }
+    const cooldownMs =
+      result.reason === 'timeout' ? this.policy.timeoutCooldownMs : this.policy.cooldownMs;
+    this.unavailable = { until: this.now() + cooldownMs, reason: result };
   }
 
   private async fastMatches(
@@ -195,7 +136,16 @@ export class CachedPlexAvailability implements PlexAvailability {
     const ids = type === 'movie' ? this.config.movieLibraryIds : this.config.showLibraryIds;
     const matches: InventoryItem[] = [];
     const jobs = ids.map((libraryId) => async () => {
-      const items = await this.client.searchSection(libraryId, title, signal);
+      let items: PlexMetadata[];
+      try {
+        items = await this.client.searchSection(libraryId, title, signal);
+      } catch (error) {
+        // Una ricerca per titolo fallita equivale a nessun match: decide l'inventario.
+        if (signal.aborted) {
+          throw error;
+        }
+        return;
+      }
       for (const metadata of items) {
         if (imdbIdFromMetadata(metadata) === imdbId.toLowerCase()) {
           const item = this.inventoryItem(metadata, libraryId, sections);
@@ -209,16 +159,52 @@ export class CachedPlexAvailability implements PlexAvailability {
     return matches;
   }
 
-  private async inventory(forceRefresh: boolean, signal: AbortSignal): Promise<Inventory> {
+  private async inventory(
+    forceRefresh: boolean,
+    signal: AbortSignal,
+    trace: CheckTrace
+  ): Promise<Inventory> {
     if (!forceRefresh && this.cached && this.cached.expiresAt > this.now()) {
       return this.cached.value;
     }
-    if (!this.refreshPromise) {
-      this.refreshPromise = this.refresh(signal).finally(() => {
+    trace.awaitedRefresh = true;
+    return untilAborted(this.refreshPromise ?? this.startRefresh(), signal);
+  }
+
+  /**
+   * Avvia l'aggiornamento con un budget proprio: la scadenza del controllo che lo attende non lo
+   * interrompe e, se termina mentre il processo è attivo, popola comunque la cache.
+   */
+  private startRefresh(): Promise<Inventory> {
+    const startedAt = this.now();
+    const promise = this.refresh(AbortSignal.timeout(this.policy.refreshBudgetMs));
+    this.refreshPromise = promise;
+    // Il gestore è sempre collegato: un fallimento senza controlli in attesa resta gestito.
+    promise.then(
+      (inventory) => {
         this.refreshPromise = undefined;
-      });
-    }
-    return this.refreshPromise;
+        this.unavailable = undefined;
+        this.logRefresh({
+          status: 'ok',
+          durationMs: Math.max(0, this.now() - startedAt),
+          movies: inventory.movie.size,
+          series: inventory.series.size,
+        });
+      },
+      (error: unknown) => {
+        this.refreshPromise = undefined;
+        const reason = failureReason(error);
+        if (reason !== 'timeout') {
+          this.remember({ status: 'unknown', reason });
+        }
+        this.logRefresh({
+          status: 'failed',
+          durationMs: Math.max(0, this.now() - startedAt),
+          reason,
+        });
+      }
+    );
+    return promise;
   }
 
   private async refresh(signal: AbortSignal): Promise<Inventory> {
@@ -296,12 +282,14 @@ export class CachedPlexAvailability implements PlexAvailability {
   private report(
     result: AvailabilityResult,
     path: AvailabilityPath,
-    startedAt: number
+    startedAt: number,
+    trace: CheckTrace
   ): AvailabilityResult {
     this.log({
       path,
       status: result.status,
       durationMs: Math.max(0, this.now() - startedAt),
+      awaitedRefresh: trace.awaitedRefresh,
       ...(result.status === 'unknown' ? { reason: result.reason } : {}),
     });
     return result;

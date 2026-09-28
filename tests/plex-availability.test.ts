@@ -1,123 +1,5 @@
-import type { PlexEnvironment } from '../src/config/environment';
-import {
-  imdbIdFromMetadata,
-  CachedPlexAvailability,
-  summarizeEpisodes,
-} from '../src/infrastructure/plex-availability';
-import type { PlexClient } from '../src/infrastructure/plex-client';
 import { PlexClientError } from '../src/infrastructure/plex-client-error';
-
-const config: PlexEnvironment = {
-  baseUrl: 'https://plex.test',
-  token: 'secret',
-  discoveryToken: 'discovery-secret',
-  allowRelay: false,
-  machineId: 'machine',
-  movieLibraryIds: ['1', '2'],
-  showLibraryIds: ['3'],
-};
-
-const fakeClient = () => ({
-  verifyServer: jest.fn().mockResolvedValue(undefined),
-  validateSections: jest.fn().mockResolvedValue(
-    new Map([
-      ['1', { key: '1', title: 'Film A', type: 'movie' }],
-      ['2', { key: '2', title: 'Film B', type: 'movie' }],
-      ['3', { key: '3', title: 'Serie', type: 'show' }],
-    ])
-  ),
-  sectionItems: jest
-    .fn()
-    .mockImplementation(async (id: string) =>
-      id === '3'
-        ? [{ ratingKey: 'show', Guid: [{ id: 'imdb://tt7654321' }] }]
-        : [{ ratingKey: `movie-${id}`, addedAt: 1_700_000_000, Guid: [{ id: 'imdb://tt1234567' }] }]
-    ),
-  searchSection: jest.fn().mockResolvedValue([]),
-  episodes: jest.fn().mockResolvedValue([
-    { parentIndex: 1, index: 2, addedAt: 1_800_000_000 },
-    { parentIndex: 3, index: 104, addedAt: 1_700_000_000 },
-    { parentIndex: 0, index: 1 },
-  ]),
-});
-
-const buildAvailability = (
-  client: ReturnType<typeof fakeClient>,
-  now: () => number = Date.now,
-  policy: { budgetMs?: number; cooldownMs?: number; resultTtlMs?: number } = {},
-  logger = jest.fn()
-) =>
-  new CachedPlexAvailability(config, client as unknown as PlexClient, {
-    ttlMs: 10 * 60 * 1_000,
-    now,
-    policy,
-    log: logger,
-  });
-
-it.each([
-  [{ Guid: [{ id: 'imdb://tt1234567' }] }, 'tt1234567'],
-  [{ guid: 'com.plexapp.agents.imdb://tt7654321?lang=it' }, 'tt7654321'],
-  [{ title: 'Same title' }, undefined],
-])('normalizes only IMDb GUIDs', (metadata, expected) => {
-  expect(imdbIdFromMetadata(metadata)).toBe(expected);
-});
-
-it('summarizes numeric episodes, special count, and numeric maximum', () => {
-  expect(
-    summarizeEpisodes([
-      { parentIndex: 1, index: 2, addedAt: 1_800_000_000 },
-      { parentIndex: 3, index: 104, addedAt: 1_700_000_000 },
-      { parentIndex: 0, index: 1 },
-      { parentIndex: undefined, index: 99 },
-    ])
-  ).toMatchObject({
-    seasons: [1, 3],
-    specials: 1,
-    seasonProgress: [
-      { season: 0, episodeCount: 1, latestEpisode: { episode: 1 } },
-      { season: 1, episodeCount: 1, latestEpisode: { episode: 2 } },
-      { season: 3, episodeCount: 1, latestEpisode: { episode: 104 } },
-    ],
-    latestEpisode: { season: 3, episode: 104, addedAt: new Date(1_700_000_000_000) },
-  });
-});
-
-it('handles special-only series and missing episode numbers', () => {
-  expect(
-    summarizeEpisodes([
-      { parentIndex: 0, index: 1 },
-      { parentIndex: 0, index: 2 },
-      { parentIndex: 4 },
-    ])
-  ).toEqual({
-    kind: 'series',
-    seasons: [],
-    specials: 2,
-    seasonProgress: [
-      {
-        season: 0,
-        episodeCount: 2,
-        episodes: [1, 2],
-        latestEpisode: { episode: 2, addedAt: undefined },
-      },
-      { season: 4, episodeCount: 0, episodes: [], latestEpisode: undefined },
-    ],
-    latestEpisode: undefined,
-  });
-});
-
-it('lists sorted and unique episode indexes per season', () => {
-  const details = summarizeEpisodes([
-    { parentIndex: 3, index: 5 },
-    { parentIndex: 3, index: 2 },
-    { parentIndex: 3, index: 1 },
-    { parentIndex: 3, index: 2 },
-    { parentIndex: 3, index: 3 },
-  ]);
-  expect(details.seasonProgress).toEqual([
-    expect.objectContaining({ season: 3, episodes: [1, 2, 3, 5] }),
-  ]);
-});
+import { buildAvailability, config, fakeClient } from './support/plex-availability';
 
 it('keeps movie copies separate and shares concurrent cache refreshes', async () => {
   const client = fakeClient();
@@ -219,35 +101,13 @@ it('searches only show libraries for a series fast path and loads episodes on de
   expect(client.searchSection.mock.calls[0][0]).toBe('3');
   expect(client.episodes).toHaveBeenCalledWith('show-fast', expect.any(AbortSignal));
 });
-
-it('enforces one overall deadline and reuses the failure during cooldown', async () => {
-  const client = fakeClient();
-  client.verifyServer.mockImplementation(
-    (signal?: AbortSignal) =>
-      new Promise((_resolve, reject) => {
-        signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
-      })
-  );
-  const availability = buildAvailability(client, Date.now, { budgetMs: 10, cooldownMs: 60_000 });
-
-  await expect(availability.find('tt1234567', 'movie')).resolves.toEqual({
-    status: 'unknown',
-    reason: 'timeout',
-  });
-  await expect(availability.find('tt7654321', 'series')).resolves.toEqual({
-    status: 'unknown',
-    reason: 'timeout',
-  });
-  expect(client.verifyServer).toHaveBeenCalledTimes(1);
-});
-
 it('retries after cooldown and clears the failure after success', async () => {
   let time = 0;
   const client = fakeClient();
   client.verifyServer
     .mockRejectedValueOnce(new PlexClientError('network'))
     .mockResolvedValue(undefined);
-  const availability = buildAvailability(client, () => time, { cooldownMs: 60 });
+  const availability = buildAvailability(client, { now: () => time, policy: { cooldownMs: 60 } });
 
   await expect(availability.find('tt1234567', 'movie')).resolves.toEqual({
     status: 'unknown',
@@ -263,7 +123,7 @@ it('retries after cooldown and clears the failure after success', async () => {
 it('reuses recent results and emits only sanitized diagnostics', async () => {
   const client = fakeClient();
   const logger = jest.fn();
-  const availability = buildAvailability(client, Date.now, {}, logger);
+  const availability = buildAvailability(client, { log: logger });
 
   await availability.find('tt9999999', 'movie');
   await availability.find('tt9999999', 'movie');
