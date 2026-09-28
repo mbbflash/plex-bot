@@ -1,5 +1,5 @@
 import type { AvailabilityResult, PlexAvailabilityEntry } from './plex-availability';
-import { formatSeason } from './request';
+import { formatEpisodeCode, formatSeason } from './episode-code';
 
 const dateFormatter = new Intl.DateTimeFormat('it-IT', {
   day: 'numeric',
@@ -8,9 +8,6 @@ const dateFormatter = new Intl.DateTimeFormat('it-IT', {
   timeZone: 'Europe/Rome',
 });
 const relativeFormatter = new Intl.RelativeTimeFormat('it-IT', { numeric: 'always' });
-
-export const formatEpisodeCode = (season: number, episode: number): string =>
-  `S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`;
 
 export const formatAddedAt = (date: Date | undefined, now = new Date()): string | undefined => {
   if (!date || Number.isNaN(date.valueOf())) {
@@ -32,9 +29,7 @@ const formatEntry = (entry: PlexAvailabilityEntry): string => {
   }
   const { latestEpisode, seasons, specials } = entry.details;
   if (seasons.length > 0) {
-    lines.push(
-      `Stagioni: ${seasons.map((season) => `S${String(season).padStart(2, '0')}`).join(', ')}`
-    );
+    lines.push(`Stagioni: ${seasons.map(formatSeason).join(', ')}`);
   } else if (specials > 0) {
     lines.push('Sono disponibili soltanto speciali.');
   }

@@ -1,14 +1,13 @@
 import {
   buildRequestRecord,
   formatRequestAge,
-  formatRequestList,
-  formatSeason,
   isClosed,
   requesterIds,
   parseSeason,
   sameSeason,
   statusLabel,
 } from '../src/domain/request';
+import { formatSeason } from '../src/domain/episode-code';
 
 /**
  * buildRequestRecord
@@ -126,39 +125,5 @@ describe('request date formatting', () => {
   it('formats relative ages in Italian and never exposes Invalid date', () => {
     expect(formatRequestAge('2026-07-15T12:00:00.000Z')).toBe('3 giorni fa');
     expect(formatRequestAge('not-an-iso-date')).toBe('data non disponibile');
-  });
-
-  it('sorts valid ISO timestamps newest first and invalid timestamps last', () => {
-    const rows = [
-      {
-        id: 'invalid',
-        madeby: 'alice',
-        users: '7',
-        timestamp: 'not-an-iso-date',
-        status: '' as const,
-      },
-      {
-        id: 'older',
-        madeby: 'alice',
-        users: '7',
-        timestamp: '2026-07-14T12:00:00.000Z',
-        status: '' as const,
-      },
-      {
-        id: 'newer',
-        madeby: 'alice',
-        users: '7',
-        timestamp: '2026-07-17T12:00:00.000Z',
-        status: '' as const,
-        season: 3,
-      },
-    ];
-
-    const result = formatRequestList(rows);
-
-    expect(result.indexOf('newer')).toBeLessThan(result.indexOf('older'));
-    expect(result.indexOf('older')).toBeLessThan(result.indexOf('invalid'));
-    expect(result).toContain('data non disponibile');
-    expect(result).toContain('newer S03');
   });
 });

@@ -9,3 +9,7 @@ export class PlexClientError extends Error {
     this.name = 'PlexClientError';
   }
 }
+
+/** Riconosce le interruzioni dovute a un `AbortSignal` scaduto o annullato. */
+export const isTimeoutError = (error: unknown): boolean =>
+  error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name);

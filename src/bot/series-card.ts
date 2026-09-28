@@ -1,28 +1,15 @@
-import type { LocalizedMetadataProvider } from '../domain/content-metadata';
-import {
-  AvailabilityResult,
-  disabledPlexAvailability,
-  PlexAvailability,
-  plexCheckOptions,
-} from '../domain/plex-availability';
+import { AvailabilityResult, plexCheckOptions } from '../domain/plex-availability';
 import { CardView, seasonCard, seasonPicker, seriesCard } from './series-card-view';
-import type { TelegramApi } from './types';
+import { isMessageNotModified } from './telegram-messages';
+import type { ResolvedDependencies, TelegramApi } from './types';
 
-interface CardDependencies {
-  api: TelegramApi;
-  plex?: PlexAvailability;
-  metadata?: LocalizedMetadataProvider;
-}
+type CardDependencies = Pick<ResolvedDependencies, 'api' | 'plex' | 'metadata'>;
 
 interface CardTarget {
   chatId: number;
   /** Messaggio da modificare; se assente, o se la modifica fallisce, la scheda è un nuovo messaggio. */
   editMessageId?: number;
 }
-
-// Telegram rifiuta una modifica identica al contenuto attuale: la scheda è già quella giusta.
-const isNotModified = (error: unknown): boolean =>
-  error instanceof Error && /message is not modified/i.test(error.message);
 
 const present = async (
   api: TelegramApi,
@@ -35,7 +22,7 @@ const present = async (
       await api.editMessageText(chatId, editMessageId, view.text, options);
       return;
     } catch (error) {
-      if (isNotModified(error)) {
+      if (isMessageNotModified(error)) {
         return;
       }
     }
@@ -44,7 +31,7 @@ const present = async (
 };
 
 const check = (dependencies: CardDependencies, imdbId: string): Promise<AvailabilityResult> =>
-  (dependencies.plex ?? disabledPlexAvailability).find(
+  dependencies.plex.find(
     imdbId,
     'series',
     plexCheckOptions(dependencies.metadata, imdbId, 'series')
