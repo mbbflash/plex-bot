@@ -19,6 +19,8 @@ export type LocalizedContentMetadata =
 
 export interface LocalizedMetadataProvider {
   find(imdbId: string, type: ContentType): Promise<LocalizedContentMetadata>;
+  /** Metadati già noti al processo, letti senza chiamate di rete. */
+  cached?(imdbId: string, type: ContentType): AvailableLocalizedContentMetadata | undefined;
 }
 
 export const metadataUnavailable = (): UnavailableLocalizedContentMetadata => ({

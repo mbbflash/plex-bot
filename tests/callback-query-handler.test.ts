@@ -264,8 +264,8 @@ describe('callback query handler Plex availability', () => {
       plex,
     });
     await handler(query({ data: 'movie:tt1234567' }));
-    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie');
-    expect(plex.find.mock.calls[0]).toHaveLength(2);
+    // Senza titolo IMDb in cache il controllo parte senza opzioni.
+    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', undefined);
     expect(store.getRow).not.toHaveBeenCalled();
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -286,6 +286,31 @@ describe('callback query handler Plex availability', () => {
     );
     const channelCall = methods.sendMessage.mock.calls.find((call) => call[0] === '-100');
     expect(channelCall?.[2]).toBeUndefined();
+  });
+
+  it('passes the cached IMDb title to the movie confirmation check', async () => {
+    const plex = plexResult('absent');
+    const metadata: jest.Mocked<LocalizedMetadataProvider> = {
+      find: jest.fn().mockResolvedValue({ status: 'unavailable' }),
+      cached: jest.fn().mockReturnValue({
+        status: 'available',
+        title: 'Avatar',
+        contentType: 'movie',
+        acquiredAt: '2026-09-29T00:00:00.000Z',
+      }),
+    };
+    const handler = createCallbackQueryHandler({
+      api: buildApi().api,
+      store: buildStore(),
+      logChannel: '-100',
+      plex,
+      metadata,
+    });
+
+    await handler(query({ data: 'movie:tt1234567' }));
+
+    expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', { title: 'Avatar' });
+    expect(metadata.cached).toHaveBeenCalledWith('tt1234567', 'movie');
   });
 
   it('records a separate completata row for each confirmation of a present title', async () => {
