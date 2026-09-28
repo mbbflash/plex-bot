@@ -6,6 +6,8 @@ import {
   latestRegularSeason,
 } from '../src/domain/plex-format';
 
+const range = (count: number): number[] => Array.from({ length: count }, (_, index) => index + 1);
+
 it('formats Italian absolute and relative dates in Europe/Rome', () => {
   expect(
     formatAddedAt(new Date('2024-12-21T23:30:00Z'), new Date('2024-12-23T00:00:00Z'))
@@ -28,7 +30,9 @@ it('formats multiple libraries, special-only shows, and missing dates', () => {
           kind: 'series',
           seasons: [],
           specials: 2,
-          seasonProgress: [{ season: 0, episodeCount: 2, latestEpisode: { episode: 2 } }],
+          seasonProgress: [
+            { season: 0, episodeCount: 2, episodes: [1, 2], latestEpisode: { episode: 2 } },
+          ],
         },
       },
       {
@@ -38,7 +42,9 @@ it('formats multiple libraries, special-only shows, and missing dates', () => {
           kind: 'series',
           seasons: [1],
           specials: 0,
-          seasonProgress: [{ season: 1, episodeCount: 21, latestEpisode: { episode: 21 } }],
+          seasonProgress: [
+            { season: 1, episodeCount: 21, episodes: range(21), latestEpisode: { episode: 21 } },
+          ],
           latestEpisode: { season: 1, episode: 21 },
         },
       },
@@ -61,7 +67,9 @@ it('formats selected season coverage without claiming completeness', () => {
           kind: 'series' as const,
           seasons: [3],
           specials: 0,
-          seasonProgress: [{ season: 3, episodeCount: 8, latestEpisode: { episode: 8 } }],
+          seasonProgress: [
+            { season: 3, episodeCount: 8, episodes: range(8), latestEpisode: { episode: 8 } },
+          ],
           latestEpisode: { season: 3, episode: 8 },
         },
       },
@@ -92,7 +100,7 @@ it('formats partial season metadata and specials', () => {
           kind: 'series' as const,
           seasons: [],
           specials: 1,
-          seasonProgress: [{ season: 0, episodeCount: 0 }],
+          seasonProgress: [{ season: 0, episodeCount: 0, episodes: [] }],
         },
       },
     ],

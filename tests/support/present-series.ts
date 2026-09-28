@@ -14,7 +14,6 @@ export const buildStore = (): jest.Mocked<RequestStore> => ({
   updateRequest: jest.fn().mockResolvedValue(undefined),
   updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
-  deleteSatisfiedRequest: jest.fn().mockResolvedValue(true),
 });
 
 export const buildApi = () => {
@@ -48,6 +47,7 @@ export const show = (
     seasonProgress: seasons.map((season) => ({
       season,
       episodeCount: latestEpisode,
+      episodes: Array.from({ length: latestEpisode }, (_, index) => index + 1),
       latestEpisode: { episode: latestEpisode },
     })),
   },
@@ -74,3 +74,29 @@ export const callbackData = (options: unknown): string[] =>
   (
     options as { reply_markup: { inline_keyboard: { callback_data: string }[][] } }
   ).reply_markup.inline_keyboard.flatMap((row) => row.map((button) => button.callback_data));
+
+/** Libreria serie con gli indici esatti degli episodi per stagione (0 = speciali). */
+export const library = (libraryId: string, seasons: Record<number, number[]>) => ({
+  libraryId,
+  libraryTitle: `Serie ${libraryId}`,
+  details: {
+    kind: 'series' as const,
+    seasons: Object.keys(seasons)
+      .map(Number)
+      .filter((season) => season > 0),
+    specials: seasons[0]?.length ?? 0,
+    seasonProgress: Object.entries(seasons).map(([season, episodes]) => ({
+      season: Number(season),
+      episodeCount: episodes.length,
+      episodes,
+      latestEpisode: episodes.length > 0 ? { episode: Math.max(...episodes) } : undefined,
+    })),
+  },
+});
+
+export const range = (from: number, to: number): number[] =>
+  Array.from({ length: to - from + 1 }, (_, index) => from + index);
+
+export const keyboardOf = (options: unknown) =>
+  (options as { reply_markup: { inline_keyboard: { text: string; callback_data: string }[][] } })
+    .reply_markup.inline_keyboard;
