@@ -94,32 +94,44 @@ Quando Plex restituisce `unknown`, il bot SHALL informare l'utente in linguaggio
 
 ### Requirement: Controllo Plex alla conferma
 
-Il bot SHALL controllare la disponibilità Plex soltanto quando l'utente conferma la richiesta, non alla ricerca. Il controllo SHALL avvenire una sola volta per conferma, entro il budget complessivo. Se il controllo restituisce `present` per una richiesta dell'intero contenuto (`season` vuota), il bot SHALL mostrare i dettagli di disponibilità e SHALL NOT creare né modificare una richiesta aperta sul Google Sheet. Se restituisce `unknown`, il bot SHALL informare l'utente e proseguire fail-open.
+Il bot SHALL NOT controllare la disponibilità Plex alla ricerca. Per un film il controllo SHALL avvenire quando l'utente preme "✅ Richiedi". Per una serie il controllo SHALL avvenire quando l'utente preme "👍 Sì, è questa", per comporre la scheda Plex della serie, e di nuovo quando conferma una richiesta. Ogni controllo SHALL avvenire una sola volta per pressione, entro il budget complessivo.
+
+Se alla conferma di una richiesta dell'intero contenuto (`season` vuota) il controllo restituisce `present`, il bot SHALL NOT creare né modificare una richiesta aperta sul Google Sheet:
+
+- per un film SHALL mostrare i dettagli di disponibilità;
+- per una serie SHALL inviare la scheda Plex della serie. Può succedere con un pulsante legacy o se la serie è stata aggiunta nel frattempo.
+
+Se il controllo restituisce `unknown`, il bot SHALL informare l'utente e proseguire fail-open.
 
 #### Scenario: Presente alla conferma
 
-- **WHEN** l'utente preme "Richiedi" e il controllo Plex alla conferma restituisce `present` per l'intero contenuto
+- **WHEN** l'utente preme "✅ Richiedi" per un film e il controllo Plex restituisce `present`
 - **THEN** il bot mostra i dettagli di disponibilità e non crea né accoda una richiesta aperta
 
 #### Scenario: Assente alla conferma
 
-- **WHEN** l'utente preme "Richiedi" e il controllo Plex alla conferma restituisce `absent`
-- **THEN** il bot procede con deduplicazione e creazione o accodamento della richiesta
+- **WHEN** l'utente preme "✅ Richiedi tutta la serie" e il controllo Plex restituisce `absent`
+- **THEN** il bot procede con deduplicazione e creazione o accodamento della richiesta dell'intera serie
+
+#### Scenario: Serie aggiunta nel frattempo
+
+- **WHEN** l'utente preme "✅ Richiedi tutta la serie" o un pulsante legacy `series:tt1234567` e il controllo restituisce `present`
+- **THEN** il bot non crea né accoda una richiesta, non scrive un log "già soddisfatta" e invia la scheda Plex della serie
 
 #### Scenario: Nessun controllo alla ricerca
 
 - **WHEN** la ricerca IMDb risolve un contenuto già presente su Plex
-- **THEN** il bot mostra comunque la scheda di conferma con i pulsanti, senza verificare Plex, e la disponibilità viene comunicata solo dopo la conferma
+- **THEN** il bot mostra comunque la scheda di conferma con i pulsanti, senza verificare Plex
 
 ### Requirement: Registrazione delle richieste già soddisfatte
 
-Alla conferma di una richiesta dell'intero contenuto (`season` vuota), se il controllo Plex restituisce `present`, il bot SHALL eseguire queste azioni:
+Alla conferma della richiesta di un film, se il controllo Plex restituisce `present`, il bot SHALL eseguire queste azioni:
 
 - informare l'utente della disponibilità;
 - pubblicare nel canale di log un messaggio SENZA tastiera inline, che identifica il richiedente e il contenuto come già soddisfatto;
 - registrare sul Google Sheet una nuova riga con `status = 'completata'`. Se la pubblicazione nel canale è riuscita, la riga SHALL contenere `chat_id` e `msg_id` di quel messaggio.
 
-Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme di utenti diversi. Le richieste di singola stagione SHALL NOT essere registrate da questo meccanismo. Un errore di scrittura sullo Sheet o di pubblicazione nel canale SHALL NOT impedire l'invio del messaggio di disponibilità all'utente.
+Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme di utenti diversi. Le serie, sia intere sia stagionali, SHALL NOT essere registrate da questo meccanismo. Un errore di scrittura sullo Sheet o di pubblicazione nel canale SHALL NOT impedire l'invio del messaggio di disponibilità all'utente.
 
 #### Scenario: Contenuto presente registrato
 
@@ -135,6 +147,11 @@ Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme
 
 - **WHEN** un utente conferma la richiesta di una singola stagione già presente su Plex
 - **THEN** il meccanismo di registrazione già-soddisfatta non scatta: non viene aggiunta alcuna riga `completata` né pubblicato un messaggio di richiesta soddisfatta
+
+#### Scenario: Serie presente esclusa
+
+- **WHEN** un utente apre la scheda Plex di una serie presente
+- **THEN** non viene aggiunta alcuna riga `completata` né pubblicato un messaggio di richiesta soddisfatta
 
 #### Scenario: Fallimento del logging non blocca l'utente
 
@@ -178,17 +195,24 @@ Il sistema SHALL richiedere uno username Telegram soltanto quando un utente conf
 
 Dopo la risoluzione del singolo risultato, il bot SHALL mostrare la domanda di conferma e il solo link IMDb italiano assoluto, mantenendo abilitata l'anteprima Telegram del link. La scheda SHALL essere mostrata indipendentemente dalla disponibilità Plex, che in questa fase non viene verificata. Il testo SHALL NOT duplicare titolo, anno, genere o copertina già presentati dall'anteprima.
 
-Il pulsante di richiesta SHALL essere "✅ Richiedi" per un film e "✅ Richiedi la serie" per una serie, così da distinguere la richiesta dell'intera serie da "📺 Stagione o episodi mancanti".
+Per un film la domanda SHALL essere "Vuoi richiedere questo film?" con i pulsanti "✅ Richiedi" e "❌ Non cerco questo".
+
+Per una serie la scheda SHALL servire soltanto a identificare il titolo: la domanda SHALL essere "È questa la serie?" con i pulsanti "👍 Sì, è questa" e "❌ No, cerca ancora". La scelta tra serie intera, stagione o episodi SHALL avvenire soltanto nella scheda Plex della serie definita dalla capability `season-requests`.
 
 #### Scenario: Risultato confermabile
 
-- **WHEN** la ricerca risolve l'IMDb ID `tt33764258`
+- **WHEN** la ricerca di un film risolve l'IMDb ID `tt33764258`
 - **THEN** il bot mostra la domanda di conferma, `https://www.imdb.com/it/title/tt33764258/`, l'anteprima Telegram e i pulsanti per richiedere o cercare di nuovo, senza controllare Plex
 
 #### Scenario: Scheda di una serie
 
 - **WHEN** la ricerca di una serie risolve un IMDb ID
-- **THEN** la scheda mostra "✅ Richiedi la serie", "📺 Stagione o episodi mancanti" e "❌ Non cerco questo"
+- **THEN** la scheda mostra "È questa la serie?", il link IMDb italiano, "👍 Sì, è questa" e "❌ No, cerca ancora", senza controllare Plex
+
+#### Scenario: Serie non corretta
+
+- **WHEN** l'utente preme "❌ No, cerca ancora" sulla scheda di una serie
+- **THEN** il bot rimuove la tastiera e chiede di correggere il nome della serie, come per "❌ Non cerco questo"
 
 #### Scenario: Scheda di un film
 
@@ -223,13 +247,13 @@ Quando crea una nuova richiesta, il sistema SHALL salvare titolo, anno e tipo se
 
 Ogni messaggio che rappresenta un esito terminale del flusso di conferma SHALL includere nella tastiera inline il pulsante "🔎 Fai una nuova richiesta", con `callback_data` `start:new`. Gli esiti terminali sono:
 
-- contenuto già disponibile su Plex (richiesta non inoltrata);
+- film già disponibile su Plex (richiesta non inoltrata);
 - richiesta dell'intero contenuto inoltrata;
 - richiesta di stagione inoltrata;
 - accodamento a una richiesta aperta come nuovo utente;
 - utente già presente nella lista di attesa.
 
-Il pulsante SHALL essere l'unico della tastiera in tutti gli esiti terminali tranne uno: l'esito "già disponibile" di una serie SHALL includere anche i pulsanti stagionali definiti dalla capability `season-requests`.
+In tutti gli esiti terminali il pulsante SHALL essere l'unico della tastiera. La scheda Plex di una serie presente, che non è un esito terminale, SHALL includere il pulsante come ultima riga, dopo i pulsanti definiti dalla capability `season-requests`.
 
 Quando l'utente preme il pulsante, il bot SHALL riprodurre il comportamento del comando `/start`, inviando il messaggio iniziale e il menù di scelta del tipo di contenuto. Il bot SHALL NOT introdurre alcun comando `/richiesta`. Il bot SHALL NOT rimuovere né disattivare il pulsante dopo la pressione, così che resti utilizzabile anche sui messaggi storici.
 
@@ -245,8 +269,13 @@ Quando l'utente preme il pulsante, il bot SHALL riprodurre il comportamento del 
 
 #### Scenario: Pulsante su contenuto già disponibile
 
-- **WHEN** l'utente conferma una richiesta dell'intero contenuto già presente su Plex e la richiesta non viene inoltrata
-- **THEN** il messaggio che comunica la disponibilità include il pulsante "🔎 Fai una nuova richiesta"; i pulsanti stagionali compaiono accanto solo se il contenuto è una serie
+- **WHEN** l'utente conferma un film già presente su Plex e la richiesta non viene inoltrata
+- **THEN** il messaggio che comunica la disponibilità include soltanto il pulsante "🔎 Fai una nuova richiesta"
+
+#### Scenario: Pulsante sulla scheda di una serie presente
+
+- **WHEN** il bot mostra la scheda Plex di una serie presente
+- **THEN** l'ultima riga della tastiera è "🔎 Fai una nuova richiesta"
 
 #### Scenario: Pulsante su accodamento a richiesta esistente
 
@@ -271,53 +300,3 @@ Quando l'admin completa una richiesta dal canale di log, la notifica inviata agl
 
 - **WHEN** l'admin mette in pausa o rifiuta una richiesta e gli utenti in attesa ricevono la relativa notifica
 - **THEN** il messaggio non include il pulsante "🔎 Fai una nuova richiesta"
-
-### Requirement: Ritiro del log già soddisfatto
-
-Quando l'utente conferma una richiesta stagionale che porta il riferimento a un log "già soddisfatta", il bot SHALL ritirare quel log. Il ritiro avviene dopo aver comunicato l'esito stagionale, qualunque esso sia: creazione, accodamento come nuovo utente o utente già in lista. Ritirare il log significa cancellare la riga corrispondente dal Google Sheet e il relativo messaggio dal canale di log.
-
-Il bot SHALL cancellare la riga soltanto se soddisfa tutte queste condizioni:
-
-- `status = 'completata'` e `season` vuota;
-- `chat_id` uguale al canale di log e `msg_id` uguale al riferimento;
-- stesso IMDb ID della richiesta stagionale;
-- l'utente che conferma è tra i richiedenti.
-
-Il bot SHALL agire sul messaggio del canale soltanto dopo aver cancellato una riga valida. Se Telegram non consente di cancellare il messaggio, il bot SHALL modificarlo mantenendo il creatore e il link IMDb e indicando che la richiesta è stata ritirata e convertita nella richiesta stagionale.
-
-Il ritiro SHALL essere best-effort e SHALL NOT modificare l'esito già comunicato all'utente. La sola pressione di un pulsante stagionale, senza conferma, SHALL NOT ritirare il log.
-
-#### Scenario: Episodio mancante segnalato
-
-- **WHEN** l'utente riceve "già disponibile" per una serie fino a `S01E05`, preme "🔄 Nuovi episodi S01" e poi "✅ Richiedi S01 / episodi mancanti"
-- **THEN** il bot crea o accoda la richiesta per `S01`, cancella la riga `completata` dallo Sheet e cancella il messaggio "già soddisfatta" dal canale di log
-
-#### Scenario: Altra stagione confermata
-
-- **WHEN** l'utente preme "📺 Altra stagione o episodi" o "🆕 Nuova stagione S02" e conferma `S02`
-- **THEN** il log "già soddisfatta" viene ritirato come per "🔄 Nuovi episodi"
-
-#### Scenario: Flusso abbandonato
-
-- **WHEN** l'utente preme "🔄 Nuovi episodi S01" ma non conferma la richiesta stagionale
-- **THEN** la riga `completata` e il messaggio "già soddisfatta" restano invariati
-
-#### Scenario: Riferimento non corrispondente
-
-- **WHEN** una conferma stagionale porta un riferimento che non identifica una riga `completata` dello stesso utente e dello stesso IMDb ID
-- **THEN** il bot non cancella alcuna riga e non modifica alcun messaggio del canale di log
-
-#### Scenario: Seconda conferma dallo stesso esito
-
-- **WHEN** l'utente conferma `S01` e poi `S02` partendo dallo stesso esito "già disponibile"
-- **THEN** il primo ritiro cancella riga e messaggio; il secondo non trova corrispondenze e non produce effetti
-
-#### Scenario: Messaggio non più cancellabile
-
-- **WHEN** Telegram rifiuta la cancellazione del messaggio di log confermato da `@alice` per `S01`
-- **THEN** il bot modifica il messaggio in `Creatore: @alice`, il link IMDb italiano e `Stato: ↪️ Ritirata (convertita in richiesta S01)`, e la riga resta cancellata dallo Sheet
-
-#### Scenario: Errore durante il ritiro
-
-- **WHEN** la cancellazione della riga sullo Sheet fallisce
-- **THEN** l'utente ha già ricevuto l'esito della richiesta stagionale e il messaggio del canale resta invariato

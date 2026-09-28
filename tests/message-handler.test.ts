@@ -13,7 +13,6 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
   updateRequest: jest.fn().mockResolvedValue(undefined),
   updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
-  deleteSatisfiedRequest: jest.fn().mockResolvedValue(true),
 });
 
 const buildApi = () => {
@@ -53,7 +52,12 @@ const seriesPlex = (latestEpisode = 8): jest.Mocked<PlexAvailability> => ({
           seasons: [3],
           specials: 0,
           seasonProgress: [
-            { season: 3, episodeCount: latestEpisode, latestEpisode: { episode: latestEpisode } },
+            {
+              season: 3,
+              episodeCount: latestEpisode,
+              episodes: Array.from({ length: latestEpisode }, (_, index) => index + 1),
+              latestEpisode: { episode: latestEpisode },
+            },
           ],
           latestEpisode: { season: 3, episode: latestEpisode },
         },
@@ -391,35 +395,17 @@ describe('message handler progress history', () => {
 });
 
 describe('message handler season requests', () => {
-  it('offers whole-series and season choices even for a present series', async () => {
-    const { api, sendMessage } = buildApi();
-    const handler = createMessageHandler({
-      api,
-      store: buildStore(),
-      logChannel: '-100',
-      findContent: jest.fn().mockResolvedValue('tt7654321'),
-      plex: seriesPlex(),
-    });
-    await handler(
-      message('Example', {
-        reply_to_message: { text: 'Ok, qual è il titolo della serie TV?', from: { is_bot: true } },
-      } as Partial<Message>)
-    );
-    const options = JSON.stringify(sendMessage.mock.calls[1][2]);
-    expect(options).toContain('season:start:tt7654321');
-    expect(options).toContain('series:tt7654321');
-  });
-
-  it.each(['absent', 'unknown'] as const)(
-    'offers whole-series and season choices when Plex is %s',
+  it.each(['present', 'absent', 'unknown'] as const)(
+    'asks only to identify the series without querying Plex when it is %s',
     async (status) => {
+      const plex = status === 'present' ? seriesPlex() : buildPlex(status);
       const { api, sendMessage } = buildApi();
       const handler = createMessageHandler({
         api,
         store: buildStore(),
         logChannel: '-100',
         findContent: jest.fn().mockResolvedValue('tt7654321'),
-        plex: buildPlex(status),
+        plex,
       });
       await handler(
         message('Example', {
@@ -429,9 +415,18 @@ describe('message handler season requests', () => {
           },
         } as Partial<Message>)
       );
-      const options = JSON.stringify(sendMessage.mock.calls[1][2]);
-      expect(options).toContain('series:tt7654321');
-      expect(options).toContain('season:start:tt7654321');
+      expect(plex.find).not.toHaveBeenCalled();
+      expect(sendMessage.mock.calls[1][1]).toBe(
+        'È questa la serie?\nhttps://www.imdb.com/it/title/tt7654321/'
+      );
+      expect(sendMessage.mock.calls[1][2]).toEqual({
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '👍 Sì, è questa', callback_data: 'sc:tt7654321' }],
+            [{ text: '❌ No, cerca ancora', callback_data: 'retry series' }],
+          ],
+        },
+      });
     }
   );
 });
@@ -449,10 +444,13 @@ describe('message handler season selection and administration', () => {
         },
       } as Partial<Message>)
     );
-    expect(sendMessage).toHaveBeenCalledWith(10, expect.stringContaining('S03E08'), {
-      reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }),
-    });
+    expect(sendMessage).toHaveBeenCalledWith(
+      10,
+      expect.stringContaining('S03 su Plex: episodi da E01 a E08, nessuno mancante.'),
+      { reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }) }
+    );
     expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:3');
+    expect(JSON.stringify(sendMessage.mock.calls)).toContain('sc:tt7654321:back');
   });
 
   it('accepts S00 and rejects invalid season input without querying Plex', async () => {
