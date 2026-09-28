@@ -38,10 +38,15 @@ Ogni `callback_data` SHALL restare entro i 64 byte ammessi da Telegram. I pulsan
 - **WHEN** l'utente cerca "lanterns", preme "👍 Sì, è questa" e Plex contiene la stagione 1 da `E01` a `E07` senza buchi
 - **THEN** la scheda Plex della serie mostra, in quest'ordine, "🔄 È uscito un nuovo episodio di S01", la griglia con "S01 · 7 ep" e "S02 🆕", "✏️ Altra stagione" e "🔎 Fai una nuova richiesta"
 
-#### Scenario: Serie assente
+#### Scenario: Serie già presente
+
+- **WHEN** l'utente preme "👍 Sì, è questa" e Plex trova la serie con stagioni regolari fino a `S01`
+- **THEN** la scheda indica fin dove arriva Plex, non inoltra alcuna richiesta e include la scorciatoia su `S01`, la griglia fino a "S02 🆕", "✏️ Altra stagione" e "🔎 Fai una nuova richiesta"
+
+#### Scenario: Serie completamente assente
 
 - **WHEN** l'utente preme "👍 Sì, è questa" e Plex non trova la serie
-- **THEN** la scheda indica che la serie non è ancora su Plex e mostra "✅ Richiedi tutta la serie" e "📺 Solo una stagione", senza creare alcuna richiesta
+- **THEN** la scheda indica che la serie non è ancora su Plex e consente di scegliere tra "✅ Richiedi tutta la serie" e "📺 Solo una stagione", senza creare alcuna richiesta
 
 #### Scenario: Plex non verificabile
 
@@ -58,10 +63,35 @@ Ogni `callback_data` SHALL restare entro i 64 byte ammessi da Telegram. I pulsan
 - **WHEN** una libreria contiene `S03E01`–`S03E05` e un'altra `S03E06`–`S03E08`
 - **THEN** la griglia mostra "S03 · 8 ep", perché gli episodi delle librerie vengono uniti
 
+#### Scenario: Ultima stagione su più librerie
+
+- **WHEN** la serie è presente in una libreria fino a `S02` e in un'altra fino a `S03`
+- **THEN** la scorciatoia riguarda `S03` e la griglia arriva fino a "S04 🆕"
+
 #### Scenario: Serie presente con soli speciali
 
 - **WHEN** Plex contiene soltanto episodi con `parentIndex = 0`
 - **THEN** la scheda non mostra scorciatoie e la griglia contiene soltanto "S01 🆕", seguita da "✏️ Altra stagione" e "🔎 Fai una nuova richiesta"
+
+#### Scenario: Scorciatoia sull'ultima stagione
+
+- **WHEN** l'utente preme "🔄 È uscito un nuovo episodio di S01" e Plex contiene la stagione 1 fino a `S01E05`
+- **THEN** il bot inoltra direttamente la richiesta per `S01`, senza mostrare la scheda della stagione e senza chiedere il numero di stagione
+
+#### Scenario: Scorciatoia sulla nuova stagione
+
+- **WHEN** l'utente tocca "S02 🆕" e Plex non contiene episodi della stagione 2
+- **THEN** il bot mostra nello stesso messaggio la scheda della stagione che indica che `S02` non è ancora su Plex, con "✅ Richiedi S02"
+
+#### Scenario: Stagione o episodi mancanti dalla scheda
+
+- **WHEN** l'utente tocca "S03 ⚠️" nella griglia
+- **THEN** il bot mostra nello stesso messaggio la scheda della stagione con l'elenco degli episodi mancanti
+
+#### Scenario: Film già presente
+
+- **WHEN** l'utente conferma un film già presente su Plex
+- **THEN** l'esito include soltanto il pulsante "🔎 Fai una nuova richiesta"
 
 #### Scenario: Serie con molte stagioni
 
@@ -83,6 +113,11 @@ Ogni `callback_data` SHALL restare entro i 64 byte ammessi da Telegram. I pulsan
 - **WHEN** l'utente preme "✏️ Altra stagione"
 - **THEN** il bot rimuove la tastiera dal messaggio e mostra il prompt stagionale con il link IMDb italiano del titolo
 
+#### Scenario: Prompt con indicazione per gli episodi mancanti
+
+- **WHEN** il bot mostra il prompt stagionale
+- **THEN** il prompt spiega i formati accettati, per esempio `3`, `S03` o `stagione 3`, e l'uso di `S00` per gli speciali; gli episodi mancanti vengono invece calcolati dal bot nella scheda della stagione
+
 #### Scenario: Prompt di selezione localizzato
 
 - **WHEN** l'utente avvia la selezione a testo libero di una stagione per `tt1234567`
@@ -97,6 +132,11 @@ Ogni `callback_data` SHALL restare entro i 64 byte ammessi da Telegram. I pulsan
 
 - **WHEN** l'utente risponde con un valore negativo, decimale o che non identifica senza ambiguità una stagione
 - **THEN** il bot non crea richieste e ripropone un prompt che mantiene il link IMDb italiano
+
+#### Scenario: Risposta a un prompt precedente al rilascio
+
+- **WHEN** l'utente risponde a un prompt stagionale legacy ancora presente nella chat, contenente un IMDb ID valido ed eventualmente una riga `Rif. #…`
+- **THEN** il bot ricava lo stesso IMDb ID, ignora il riferimento e mostra la scheda della stagione senza richiedere una nuova ricerca
 
 #### Scenario: Pulsante legacy con riferimento al log
 
@@ -120,7 +160,7 @@ La scheda della stagione SHALL mostrare il link IMDb italiano assoluto, ciò che
 
 La presenza di episodi SHALL NOT essere interpretata come prova che la stagione sia completa: il bot SHALL NOT affermare che una stagione è completa.
 
-#### Scenario: Nuovo episodio uscito
+#### Scenario: Stagione presente con episodi
 
 - **WHEN** l'utente apre la scheda di `S01` e Plex contiene `S01E01`–`S01E07` senza buchi
 - **THEN** il bot indica che Plex ha gli episodi da `E01` a `E07` senza episodi mancanti, chiede se è uscito un nuovo episodio e mostra "✅ Sì, richiedi i nuovi episodi di S01" e "⬅️ Indietro"
@@ -158,7 +198,7 @@ Quando un utente si accoda, il bot SHALL aggiornare il messaggio amministrativo 
 - **WHEN** il controllo finale non trova episodi della stagione selezionata
 - **THEN** il bot crea o accoda la richiesta stagionale e il log contiene `Tipo: 🆕 stagione non presente`
 
-#### Scenario: Nuovi episodi alla conferma
+#### Scenario: Stagione già presente alla conferma
 
 - **WHEN** il controllo finale trova `S01E01`–`S01E07` senza buchi
 - **THEN** il bot crea o accoda comunque la richiesta e il log contiene la copertura `S01E07` e `Tipo: 🔄 nuovi episodi dopo E07`
