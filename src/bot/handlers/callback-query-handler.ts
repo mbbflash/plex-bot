@@ -16,12 +16,12 @@ import {
   formatItalianImdbUrl,
   formatLegacyRequestId,
 } from '../../domain/imdb-identity';
+import { disabledPlexAvailability, PlexContentType } from '../../domain/plex-availability';
 import {
-  AvailabilityResult,
-  disabledPlexAvailability,
-  PlexContentType,
-} from '../../domain/plex-availability';
-import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
+  formatAvailability,
+  formatSeasonCoverage,
+  latestRegularSeason,
+} from '../../domain/plex-format';
 import {
   availableMetadata,
   hasCompleteMetadata,
@@ -29,6 +29,8 @@ import {
   metadataToRequestUpdate,
 } from '../../domain/request-metadata';
 import { imdbMetadataProvider } from '../../infrastructure/imdb';
+import { logSatisfiedRequest, retractSatisfiedLog } from '../satisfied-log';
+import { sendSeasonConfirmation } from '../season-confirmation';
 import * as template from '../templates';
 import { searchQuestion, startMenuOptions, startSelection } from '../start-menu';
 import type { HandlerDependencies } from '../types';
@@ -62,6 +64,17 @@ const requestKeyFromLog = (text: string): Pick<RequestRecord, 'id' | 'season'> |
     ...(season === undefined ? {} : { season: Number(season) }),
   };
 };
+
+interface RequestData {
+  imdbId: string;
+  type: PlexContentType;
+  season?: number;
+  /** Log "già soddisfatta" da ritirare quando la richiesta stagionale viene confermata. */
+  logMsgId?: number;
+}
+
+const optionalId = (value: string | undefined): number | undefined =>
+  value === undefined ? undefined : Number(value);
 
 interface SubmissionContext {
   chatId: number;
@@ -106,11 +119,24 @@ export class CallbackQueryHandler {
       await this.sendRetryPrompt(message.chat.id, retrySubject);
       return;
     }
-    const seasonStart = action.match(/^season:start:(tt\d+)$/);
+    const seasonStart = action.match(/^season:start:(tt\d+)(?::(\d+))?$/);
     if (seasonStart) {
       await this.clearCallbackKeyboard(message.chat.id, message.message_id);
-      await api.sendMessage(message.chat.id, template.seasonPrompt(seasonStart[1]), {
-        reply_markup: { force_reply: true },
+      await api.sendMessage(
+        message.chat.id,
+        template.seasonPrompt(seasonStart[1], optionalId(seasonStart[2])),
+        { reply_markup: { force_reply: true } }
+      );
+      return;
+    }
+    const seasonUpdate = action.match(/^season:update:(tt\d+):(\d+)(?::(\d+))?$/);
+    if (seasonUpdate) {
+      await this.clearCallbackKeyboard(message.chat.id, message.message_id);
+      await sendSeasonConfirmation(this.dependencies, {
+        chatId: message.chat.id,
+        imdbId: seasonUpdate[1],
+        season: Number(seasonUpdate[2]),
+        logMsgId: optionalId(seasonUpdate[3]),
       });
       return;
     }
@@ -122,10 +148,7 @@ export class CallbackQueryHandler {
     await this.submitRequest(query, requestData);
   }
 
-  private async submitRequest(
-    query: CallbackQuery,
-    requestData: { imdbId: string; type: PlexContentType; season?: number }
-  ): Promise<void> {
+  private async submitRequest(query: CallbackQuery, requestData: RequestData): Promise<void> {
     const { api, logChannel, store } = this.dependencies;
     const message = query.message;
     if (!message) {
@@ -142,13 +165,25 @@ export class CallbackQueryHandler {
       requestData.type
     );
     if (requestData.season === undefined && availability.status === 'present') {
+      // Il log precede la risposta: il suo id viaggia nei pulsanti stagionali per il ritiro.
+      const logMsgId = await logSatisfiedRequest(
+        this.dependencies,
+        query,
+        requestData.imdbId,
+        availability
+      );
       const details = formatAvailability(availability);
       await api.sendMessage(
         message.chat.id,
         `${template.requestNotForwarded} ${details.charAt(0).toLowerCase()}${details.slice(1)}`,
-        template.newRequestKeyboard
+        requestData.type === 'series'
+          ? template.presentSeriesKeyboard(
+              requestData.imdbId,
+              latestRegularSeason(availability),
+              logMsgId
+            )
+          : template.newRequestKeyboard
       );
-      await this.logSatisfiedRequest(query, requestData.imdbId, availability);
       return;
     }
     const context: SubmissionContext = {
@@ -171,52 +206,22 @@ export class CallbackQueryHandler {
     const existing = await store.getRow(request);
     if (existing) {
       await this.joinExistingRequest(query, existing, context, requestData.type);
-      return;
+    } else {
+      const metadata = await this.findMetadata(requestData.imdbId, requestData.type);
+      const enrichedRequest = availableMetadata(metadata)
+        ? { ...request, ...metadataToRequestUpdate(metadata) }
+        : request;
+      await this.createRequest(query, enrichedRequest, context);
     }
-    const metadata = await this.findMetadata(requestData.imdbId, requestData.type);
-    const enrichedRequest = availableMetadata(metadata)
-      ? { ...request, ...metadataToRequestUpdate(metadata) }
-      : request;
-    await this.createRequest(query, enrichedRequest, context);
-  }
-
-  /**
-   * Registra come completata una richiesta di contenuto già presente e la annuncia nel canale
-   * di log senza pulsanti. È best-effort: un errore non deve impedire il messaggio all'utente.
-   */
-  private async logSatisfiedRequest(
-    query: CallbackQuery,
-    imdbId: string,
-    availability: AvailabilityResult
-  ): Promise<void> {
-    const message = query.message;
-    if (!message || !query.from.username) {
-      return;
+    // Il ritiro segue l'esito: una richiesta stagionale smentisce il log "già soddisfatta".
+    if (requestData.season !== undefined && requestData.logMsgId !== undefined) {
+      await retractSatisfiedLog(this.dependencies, {
+        imdbId: requestData.imdbId,
+        season: requestData.season,
+        userId: query.from.id,
+        logMsgId: requestData.logMsgId,
+      });
     }
-    try {
-      const record: RequestRecord = {
-        ...buildRequestRecord(
-          {
-            data: imdbId,
-            from: { id: query.from.id, username: query.from.username },
-            message: { date: message.date },
-          },
-          this.dependencies.logChannel
-        ),
-        status: 'completata',
-      };
-      await this.dependencies.store.saveRequest(record);
-      await this.dependencies.api.sendMessage(
-        this.dependencies.logChannel,
-        this.satisfiedLogText(record, availability)
-      );
-    } catch {
-      // Registrazione non riuscita: la disponibilità è comunque già stata comunicata all'utente.
-    }
-  }
-
-  private satisfiedLogText(request: RequestRecord, availability: AvailabilityResult): string {
-    return `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${template.satisfiedLogStatus}\n\n${formatAvailability(availability)}`;
   }
 
   private isLogChannel(chatId: number): boolean {
@@ -231,14 +236,17 @@ export class CallbackQueryHandler {
     );
   }
 
-  private requestData(
-    query: CallbackQuery
-  ): { imdbId: string; type: PlexContentType; season?: number } | undefined {
-    const seasonMatch = query.data?.match(/^series-season:(tt\d+):(\d+)$/);
+  private requestData(query: CallbackQuery): RequestData | undefined {
+    const seasonMatch = query.data?.match(/^series-season:(tt\d+):(\d+)(?::(\d+))?$/);
     if (seasonMatch) {
       const season = Number(seasonMatch[2]);
       return Number.isSafeInteger(season)
-        ? { type: 'series', imdbId: seasonMatch[1], season }
+        ? {
+            type: 'series',
+            imdbId: seasonMatch[1],
+            season,
+            logMsgId: optionalId(seasonMatch[3]),
+          }
         : undefined;
     }
     const match = query.data?.match(/^(movie|series):(tt\d+)$/);

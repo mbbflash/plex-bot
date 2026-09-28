@@ -18,6 +18,7 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
   updateRequest: jest.fn().mockResolvedValue(undefined),
   updateMetadata: jest.fn().mockResolvedValue(undefined),
   addUser: jest.fn().mockResolvedValue(undefined),
+  deleteSatisfiedRequest: jest.fn().mockResolvedValue(true),
 });
 
 const buildApi = () => {
