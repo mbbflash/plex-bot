@@ -46,7 +46,7 @@ Il ritiro SHALL essere best-effort e SHALL NOT modificare l'esito già comunicat
 - **WHEN** l'utente riceve "già disponibile" per una serie fino a `S01E05`, preme "🔄 Nuovi episodi S01" e poi "✅ Richiedi S01 / episodi mancanti"
 - **THEN** il bot crea o accoda la richiesta per `S01`, cancella la riga `completata` dallo Sheet e cancella il messaggio "già soddisfatta" dal canale di log
 
-#### Scenario: Stagione scelta confermata
+#### Scenario: Altra stagione confermata
 
 - **WHEN** l'utente preme "📺 Altra stagione o episodi" o "🆕 Nuova stagione S02" e conferma `S02`
 - **THEN** il log "già soddisfatta" viene ritirato come per "🔄 Nuovi episodi"

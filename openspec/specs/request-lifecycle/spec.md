@@ -176,12 +176,24 @@ Il sistema SHALL richiedere uno username Telegram soltanto quando un utente conf
 
 ### Requirement: Conferma mediante anteprima IMDb italiana
 
-Dopo la risoluzione del singolo risultato, il bot SHALL mostrare la domanda di conferma e il solo link IMDb italiano assoluto, mantenendo abilitata l'anteprima Telegram del link, indipendentemente dalla disponibilità Plex (non verificata in questa fase). Il testo SHALL NOT duplicare titolo, anno, genere o copertina già presentati dall'anteprima.
+Dopo la risoluzione del singolo risultato, il bot SHALL mostrare la domanda di conferma e il solo link IMDb italiano assoluto, mantenendo abilitata l'anteprima Telegram del link. La scheda SHALL essere mostrata indipendentemente dalla disponibilità Plex, che in questa fase non viene verificata. Il testo SHALL NOT duplicare titolo, anno, genere o copertina già presentati dall'anteprima.
+
+Il pulsante di richiesta SHALL essere "✅ Richiedi" per un film e "✅ Richiedi la serie" per una serie, così da distinguere la richiesta dell'intera serie da "📺 Stagione o episodi mancanti".
 
 #### Scenario: Risultato confermabile
 
 - **WHEN** la ricerca risolve l'IMDb ID `tt33764258`
 - **THEN** il bot mostra la domanda di conferma, `https://www.imdb.com/it/title/tt33764258/`, l'anteprima Telegram e i pulsanti per richiedere o cercare di nuovo, senza controllare Plex
+
+#### Scenario: Scheda di una serie
+
+- **WHEN** la ricerca di una serie risolve un IMDb ID
+- **THEN** la scheda mostra "✅ Richiedi la serie", "📺 Stagione o episodi mancanti" e "❌ Non cerco questo"
+
+#### Scenario: Scheda di un film
+
+- **WHEN** la ricerca di un film risolve un IMDb ID
+- **THEN** la scheda mostra "✅ Richiedi" e "❌ Non cerco questo"
 
 #### Scenario: Anteprima non disponibile
 
@@ -271,19 +283,19 @@ Il bot SHALL cancellare la riga soltanto se soddisfa tutte queste condizioni:
 - stesso IMDb ID della richiesta stagionale;
 - l'utente che conferma è tra i richiedenti.
 
-Il bot SHALL agire sul messaggio del canale soltanto dopo aver cancellato una riga valida. Se Telegram non consente di cancellare il messaggio, il bot SHALL modificarlo per indicare che la richiesta è stata ritirata e convertita nella richiesta stagionale.
+Il bot SHALL agire sul messaggio del canale soltanto dopo aver cancellato una riga valida. Se Telegram non consente di cancellare il messaggio, il bot SHALL modificarlo mantenendo il creatore e il link IMDb e indicando che la richiesta è stata ritirata e convertita nella richiesta stagionale.
 
 Il ritiro SHALL essere best-effort e SHALL NOT modificare l'esito già comunicato all'utente. La sola pressione di un pulsante stagionale, senza conferma, SHALL NOT ritirare il log.
 
 #### Scenario: Episodio mancante segnalato
 
-- **WHEN** l'utente riceve "già disponibile" per una serie fino a `S01E05`, preme "🔄 Nuovi episodi S01" e poi "✅ Richiedi/aggiorna S01"
+- **WHEN** l'utente riceve "già disponibile" per una serie fino a `S01E05`, preme "🔄 Nuovi episodi S01" e poi "✅ Richiedi S01 / episodi mancanti"
 - **THEN** il bot crea o accoda la richiesta per `S01`, cancella la riga `completata` dallo Sheet e cancella il messaggio "già soddisfatta" dal canale di log
 
 #### Scenario: Altra stagione confermata
 
-- **WHEN** l'utente preme "📺 Altra stagione", risponde `2` e conferma `S02`
-- **THEN** il log "già soddisfatta" viene ritirato come per la scorciatoia
+- **WHEN** l'utente preme "📺 Altra stagione o episodi" o "🆕 Nuova stagione S02" e conferma `S02`
+- **THEN** il log "già soddisfatta" viene ritirato come per "🔄 Nuovi episodi"
 
 #### Scenario: Flusso abbandonato
 
@@ -302,8 +314,8 @@ Il ritiro SHALL essere best-effort e SHALL NOT modificare l'esito già comunicat
 
 #### Scenario: Messaggio non più cancellabile
 
-- **WHEN** Telegram rifiuta la cancellazione del messaggio di log
-- **THEN** il bot modifica il messaggio per indicare che è stato ritirato e convertito nella richiesta stagionale, e la riga resta cancellata dallo Sheet
+- **WHEN** Telegram rifiuta la cancellazione del messaggio di log confermato da `@alice` per `S01`
+- **THEN** il bot modifica il messaggio in `Creatore: @alice`, il link IMDb italiano e `Stato: ↪️ Ritirata (convertita in richiesta S01)`, e la riga resta cancellata dallo Sheet
 
 #### Scenario: Errore durante il ritiro
 
