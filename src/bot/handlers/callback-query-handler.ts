@@ -121,7 +121,7 @@ export class CallbackQueryHandler {
     }
     const seasonStart = action.match(/^season:start:(tt\d+)(?::(\d+))?$/);
     if (seasonStart) {
-      await this.clearCallbackKeyboard(message.chat.id, message.message_id);
+      await this.releaseSeasonKeyboard(message);
       await api.sendMessage(
         message.chat.id,
         template.seasonPrompt(seasonStart[1], optionalId(seasonStart[2])),
@@ -131,7 +131,7 @@ export class CallbackQueryHandler {
     }
     const seasonUpdate = action.match(/^season:update:(tt\d+):(\d+)(?::(\d+))?$/);
     if (seasonUpdate) {
-      await this.clearCallbackKeyboard(message.chat.id, message.message_id);
+      await this.releaseSeasonKeyboard(message);
       await sendSeasonConfirmation(this.dependencies, {
         chatId: message.chat.id,
         imdbId: seasonUpdate[1],
@@ -160,10 +160,13 @@ export class CallbackQueryHandler {
     }
     await this.clearCallbackKeyboard(message.chat.id, message.message_id);
     await api.sendMessage(message.chat.id, template.submitProgress);
-    const availability = await (this.dependencies.plex ?? disabledPlexAvailability).find(
-      requestData.imdbId,
-      requestData.type
-    );
+    // La conferma stagionale segue da vicino il controllo mostrato all'utente: la cache degli
+    // esiti viene ignorata per rileggere gli episodi, senza ricaricare l'inventario.
+    const plex = this.dependencies.plex ?? disabledPlexAvailability;
+    const availability =
+      requestData.season === undefined
+        ? await plex.find(requestData.imdbId, requestData.type)
+        : await plex.find(requestData.imdbId, requestData.type, { skipRecent: true });
     if (requestData.season === undefined && availability.status === 'present') {
       // Il log precede la risposta: il suo id viaggia nei pulsanti stagionali per il ritiro.
       const logMsgId = await logSatisfiedRequest(
@@ -219,6 +222,7 @@ export class CallbackQueryHandler {
         imdbId: requestData.imdbId,
         season: requestData.season,
         userId: query.from.id,
+        username: query.from.username,
         logMsgId: requestData.logMsgId,
       });
     }
@@ -280,6 +284,33 @@ export class CallbackQueryHandler {
       });
     } catch {
       // Keep the message as history even if Telegram cannot clear its keyboard.
+    }
+  }
+
+  /**
+   * Dopo una scelta stagionale conserva "Fai una nuova richiesta" quando il messaggio d'origine
+   * lo contiene (esito "già disponibile"); negli altri casi, come la scheda, rimuove i pulsanti.
+   */
+  private async releaseSeasonKeyboard(
+    message: NonNullable<CallbackQuery['message']>
+  ): Promise<void> {
+    const keepsNewRequest =
+      'reply_markup' in message &&
+      message.reply_markup?.inline_keyboard.some((row) =>
+        row.some((button) => 'callback_data' in button && button.callback_data === 'start:new')
+      );
+    if (!keepsNewRequest) {
+      await this.clearCallbackKeyboard(message.chat.id, message.message_id);
+      return;
+    }
+    try {
+      await this.dependencies.api.editMessageReplyMarkup(
+        message.chat.id,
+        message.message_id,
+        template.newRequestKeyboard
+      );
+    } catch {
+      // Best effort, come la rimozione dei pulsanti.
     }
   }
 

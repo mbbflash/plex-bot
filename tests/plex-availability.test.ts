@@ -259,3 +259,18 @@ it('reuses recent results and emits only sanitized diagnostics', async () => {
   expect(diagnostic).not.toContain(config.machineId);
   expect(diagnostic).not.toContain('tt9999999');
 });
+
+it('skips recent results without reloading a valid inventory', async () => {
+  const client = fakeClient();
+  const availability = buildAvailability(client);
+
+  await availability.find('tt7654321', 'series');
+  await availability.find('tt7654321', 'series');
+  expect(client.episodes).toHaveBeenCalledTimes(1);
+  const inventoryLoads = client.sectionItems.mock.calls.length;
+
+  await availability.find('tt7654321', 'series', { skipRecent: true });
+
+  expect(client.episodes).toHaveBeenCalledTimes(2);
+  expect(client.sectionItems).toHaveBeenCalledTimes(inventoryLoads);
+});
