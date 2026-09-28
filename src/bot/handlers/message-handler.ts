@@ -5,11 +5,10 @@ import {
   formatItalianImdbUrl,
   formatLegacyRequestId,
 } from '../../domain/imdb-identity';
-import { disabledPlexAvailability } from '../../domain/plex-availability';
 import { disabledPlexServerStatus } from '../../domain/plex-server-status';
-import { formatSeasonCoverage } from '../../domain/plex-format';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { buildRequestHistoryView } from '../request-history';
+import { sendSeasonConfirmation } from '../season-confirmation';
 import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
@@ -180,47 +179,43 @@ const contentTypeFromReply = (message: Message): ContentType | undefined => {
   return /film/i.test(prompt) ? 'movie' : undefined;
 };
 
-const seasonImdbIdFromReply = (message: Message): string | undefined => {
+interface SeasonReply {
+  imdbId: string;
+  logMsgId?: number;
+}
+
+const seasonReply = (message: Message): SeasonReply | undefined => {
   const prompt = message.reply_to_message?.text;
   if (!prompt || message.reply_to_message?.from?.is_bot === false) {
     return undefined;
   }
-  return /^Quale stagione vuoi richiedere per\s/i.test(prompt) ? extractImdbId(prompt) : undefined;
+  // Multilinea: il prompt riproposto dopo un input invalido è preceduto dall'avviso di errore.
+  const imdbId = /^Quale stagione vuoi richiedere per\s/im.test(prompt)
+    ? extractImdbId(prompt)
+    : undefined;
+  return imdbId ? { imdbId, logMsgId: template.seasonPromptLogReference(prompt) } : undefined;
 };
 
-const sendSeasonConfirmation = async (
+const confirmSeasonReply = async (
   message: Message,
-  imdbId: string,
+  { imdbId, logMsgId }: SeasonReply,
   dependencies: MessageHandlerDependencies
 ): Promise<void> => {
   const season = parseSeason(message.text ?? '');
   if (season === undefined) {
     await dependencies.api.sendMessage(
       message.chat.id,
-      `${template.invalidSeason}\n\n${template.seasonPrompt(imdbId)}`,
+      `${template.invalidSeason}\n\n${template.seasonPrompt(imdbId, logMsgId)}`,
       { reply_markup: { force_reply: true } }
     );
     return;
   }
-  const availability = await (dependencies.plex ?? disabledPlexAvailability).find(imdbId, 'series');
-  const seasonCode = formatSeason(season);
-  await dependencies.api.sendMessage(
-    message.chat.id,
-    `${formatSeasonCoverage(availability, season)}\n\nVuoi inoltrare la richiesta per ${seasonCode}?\n${formatItalianImdbUrl(imdbId)}`,
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: `✅ Richiedi/aggiorna ${seasonCode}`,
-              callback_data: `series-season:${imdbId}:${season}`,
-            },
-          ],
-          [{ text: '✏️ Cambia stagione', callback_data: `season:start:${imdbId}` }],
-        ],
-      },
-    }
-  );
+  await sendSeasonConfirmation(dependencies, {
+    chatId: message.chat.id,
+    imdbId,
+    season,
+    logMsgId,
+  });
 };
 
 /** Compone l'handler mantenendo iniettate tutte le dipendenze esterne. */
@@ -252,9 +247,9 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
       );
       return;
     }
-    const seasonImdbId = seasonImdbIdFromReply(message);
-    if (seasonImdbId) {
-      await sendSeasonConfirmation(message, seasonImdbId, dependencies);
+    const season = seasonReply(message);
+    if (season) {
+      await confirmSeasonReply(message, season, dependencies);
       return;
     }
     const replyContentType = contentTypeFromReply(message);
