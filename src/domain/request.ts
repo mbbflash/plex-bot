@@ -1,7 +1,7 @@
 import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
 import { it } from 'date-fns/locale';
 import type { ContentType } from './content-type';
-import { extractImdbId, formatItalianImdbUrl, formatLegacyRequestId } from './imdb-identity';
+import { formatLegacyRequestId } from './imdb-identity';
 
 /** Stati persistiti nel foglio Google per ogni richiesta Plex. */
 export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
@@ -79,9 +79,6 @@ export const sameSeason = (left: unknown, right: unknown): boolean => {
   return normalizedLeft !== undefined && normalizedLeft === normalizedRight;
 };
 
-/** Formatta una stagione come codice Plex, senza troncare numeri oltre due cifre. */
-export const formatSeason = (season: number): string => `S${String(season).padStart(2, '0')}`;
-
 /** Restituisce l'etichetta leggibile di uno stato, usando "Nuova" come fallback. */
 export const statusLabel = (status?: string): string =>
   status && status in statusLabels ? statusLabels[status as RequestStatus] : statusLabels[''];
@@ -98,39 +95,9 @@ const parseTimestamp = (timestamp: string): Date | undefined => {
   return isValid(parsed) ? parsed : undefined;
 };
 
-const requestUrl = (id: string): string => {
-  const imdbId = extractImdbId(id);
-  return imdbId ? formatItalianImdbUrl(imdbId) : id;
-};
-
 export const formatRequestAge = (timestamp: string): string => {
   const parsed = parseTimestamp(timestamp);
   return parsed
     ? formatDistanceToNow(parsed, { addSuffix: true, locale: it })
     : 'data non disponibile';
-};
-
-export const formatRequestList = (rows: RequestRecord[]): string => {
-  const sorted = rows.toSorted((a, b) => {
-    if (isClosed(a) !== isClosed(b)) {
-      return isClosed(a) ? 1 : -1;
-    }
-    const aTimestamp = parseTimestamp(a.timestamp)?.getTime();
-    const bTimestamp = parseTimestamp(b.timestamp)?.getTime();
-    if (aTimestamp === undefined) {
-      return bTimestamp === undefined ? 0 : 1;
-    }
-    if (bTimestamp === undefined) {
-      return -1;
-    }
-    return bTimestamp - aTimestamp;
-  });
-
-  return sorted
-    .map((row) => {
-      const season = normalizeSeason(row.season);
-      const scope = season === undefined ? '' : ` ${formatSeason(season)}`;
-      return `${statusLabel(row.status)} ${requestUrl(row.id)}${scope} - ${formatRequestAge(row.timestamp)}`;
-    })
-    .join('\n');
 };

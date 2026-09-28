@@ -1,10 +1,9 @@
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'grammy/types';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import type { AvailabilityResult } from '../domain/plex-availability';
+import { formatEpisodeNumber, formatSeason } from '../domain/episode-code';
 import { latestRegularSeason } from '../domain/plex-format';
-import { formatSeason } from '../domain/request';
 import {
-  formatEpisodeNumber,
   formatMissingEpisodes,
   formatSeasonLine,
   neutralSeasonGrid,

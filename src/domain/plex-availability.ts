@@ -1,6 +1,5 @@
 import type { LocalizedMetadataProvider } from './content-metadata';
-
-export type PlexContentType = 'movie' | 'series';
+import type { ContentType } from './content-type';
 
 export type PlexFailureReason =
   | 'disabled'
@@ -51,11 +50,7 @@ export interface PlexCheckOptions {
 }
 
 export interface PlexAvailability {
-  find(
-    imdbId: string,
-    type: PlexContentType,
-    options?: PlexCheckOptions
-  ): Promise<AvailabilityResult>;
+  find(imdbId: string, type: ContentType, options?: PlexCheckOptions): Promise<AvailabilityResult>;
 }
 
 export const disabledPlexAvailability: PlexAvailability = {
@@ -69,7 +64,7 @@ export const disabledPlexAvailability: PlexAvailability = {
 export const plexCheckOptions = (
   metadata: LocalizedMetadataProvider | undefined,
   imdbId: string,
-  type: PlexContentType,
+  type: ContentType,
   options: PlexCheckOptions = {}
 ): PlexCheckOptions | undefined => {
   const title = metadata?.cached?.(imdbId, type)?.title;

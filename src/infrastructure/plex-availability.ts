@@ -1,9 +1,10 @@
 import type { PlexEnvironment } from '../config/environment';
+import type { ContentType } from '../domain/content-type';
 import type {
   AvailabilityResult,
   PlexAvailability,
   PlexAvailabilityEntry,
-  PlexContentType,
+  PlexCheckOptions,
 } from '../domain/plex-availability';
 import {
   AvailabilityPath,
@@ -65,8 +66,8 @@ export class CachedPlexAvailability implements PlexAvailability {
 
   async find(
     imdbId: string,
-    type: PlexContentType,
-    options?: { forceRefresh?: boolean; skipRecent?: boolean; title?: string }
+    type: ContentType,
+    options?: PlexCheckOptions
   ): Promise<AvailabilityResult> {
     const startedAt = this.now();
     const trace: CheckTrace = { awaitedRefresh: false };
@@ -128,7 +129,7 @@ export class CachedPlexAvailability implements PlexAvailability {
   private async fastMatches(
     imdbId: string,
     title: string,
-    type: PlexContentType,
+    type: ContentType,
     signal: AbortSignal
   ): Promise<InventoryItem[]> {
     await this.client.verifyServer(signal);
@@ -211,7 +212,7 @@ export class CachedPlexAvailability implements PlexAvailability {
     await this.client.verifyServer(signal);
     const sections = await this.client.validateSections(signal);
     const inventory: Inventory = { movie: new Map(), series: new Map() };
-    const groups: [PlexContentType, string[]][] = [
+    const groups: [ContentType, string[]][] = [
       ['movie', this.config.movieLibraryIds],
       ['series', this.config.showLibraryIds],
     ];
@@ -227,7 +228,7 @@ export class CachedPlexAvailability implements PlexAvailability {
     context: {
       inventory: Inventory;
       sections: Map<string, PlexSection>;
-      type: PlexContentType;
+      type: ContentType;
       signal: AbortSignal;
     },
     libraryId: string
@@ -262,7 +263,7 @@ export class CachedPlexAvailability implements PlexAvailability {
 
   private async entry(
     item: InventoryItem,
-    type: PlexContentType,
+    type: ContentType,
     signal: AbortSignal
   ): Promise<PlexAvailabilityEntry> {
     if (type === 'movie') {

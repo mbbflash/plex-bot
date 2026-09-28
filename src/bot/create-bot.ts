@@ -4,32 +4,19 @@ import { SheetRequestStore, RequestStore } from '../infrastructure/sheet-request
 import { registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
-import type { PlexAvailability } from '../domain/plex-availability';
-import type { LocalizedMetadataProvider } from '../domain/content-metadata';
-import type { PlexServerStatus } from '../domain/plex-server-status';
+import type { HandlerDependencies } from './types';
 
-interface BotOptions {
+interface BotOptions extends Omit<HandlerDependencies, 'api' | 'store'> {
   token: string;
   botInfo?: UserFromGetMe;
-  logChannel: string;
   store?: RequestStore;
-  plex?: PlexAvailability;
-  plexStatus?: PlexServerStatus;
-  metadata?: LocalizedMetadataProvider;
 }
 
 /** Costruisce il bot e collega gli adapter esterni ai due handler applicativi. */
-export const createPlexBot = (options: BotOptions): Bot => {
-  const bot = new Bot(options.token, { botInfo: options.botInfo });
+export const createPlexBot = ({ token, botInfo, store, ...options }: BotOptions): Bot => {
+  const bot = new Bot(token, { botInfo });
   // Lo store può essere sostituito dai test senza inizializzare Google Sheets.
-  const dependencies = {
-    api: bot.api,
-    store: options.store ?? new SheetRequestStore(),
-    logChannel: options.logChannel,
-    plex: options.plex,
-    plexStatus: options.plexStatus,
-    metadata: options.metadata,
-  };
+  const dependencies = { ...options, api: bot.api, store: store ?? new SheetRequestStore() };
 
   const handleMessage = createMessageHandler(dependencies);
   const handleCallbackQuery = createCallbackQueryHandler(dependencies);
