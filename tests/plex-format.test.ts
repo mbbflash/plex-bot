@@ -3,6 +3,7 @@ import {
   formatAvailability,
   formatEpisodeCode,
   formatSeasonCoverage,
+  latestRegularSeason,
 } from '../src/domain/plex-format';
 
 it('formats Italian absolute and relative dates in Europe/Rome', () => {
@@ -98,4 +99,26 @@ it('formats partial season metadata and specials', () => {
   };
   expect(formatSeasonCoverage(result, 0)).toContain('S00 è presente');
   expect(formatSeasonCoverage(result, 0)).toContain('numerazione');
+});
+
+const show = (libraryId: string, seasons: number[], specials = 0) => ({
+  libraryId,
+  libraryTitle: `Libreria ${libraryId}`,
+  details: { kind: 'series' as const, seasons, specials, seasonProgress: [] },
+});
+
+it('finds the latest regular season across libraries, ignoring specials', () => {
+  expect(latestRegularSeason({ status: 'present', entries: [show('1', [1])] })).toBe(1);
+  expect(
+    latestRegularSeason({ status: 'present', entries: [show('1', [1, 2]), show('2', [3])] })
+  ).toBe(3);
+  expect(latestRegularSeason({ status: 'present', entries: [show('1', [0], 2)] })).toBeUndefined();
+  expect(
+    latestRegularSeason({
+      status: 'present',
+      entries: [{ libraryId: '1', libraryTitle: 'Film', details: { kind: 'movie' } }],
+    })
+  ).toBeUndefined();
+  expect(latestRegularSeason({ status: 'absent' })).toBeUndefined();
+  expect(latestRegularSeason({ status: 'unknown', reason: 'timeout' })).toBeUndefined();
 });
