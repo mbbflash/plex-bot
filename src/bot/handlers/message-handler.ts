@@ -84,9 +84,14 @@ const sendMatflixStatus = async (
 const confirmationOptions = (type: ContentType, imdbId: string) => ({
   reply_markup: {
     inline_keyboard: [
-      [{ text: '✅ Richiedi', callback_data: `${type}:${imdbId}` }],
+      [
+        {
+          text: type === 'series' ? '✅ Richiedi la serie' : '✅ Richiedi',
+          callback_data: `${type}:${imdbId}`,
+        },
+      ],
       ...(type === 'series'
-        ? [[{ text: '📺 Richiedi una stagione', callback_data: `season:start:${imdbId}` }]]
+        ? [[{ text: '📺 Scegli una stagione', callback_data: `season:start:${imdbId}` }]]
         : []),
       [{ text: '❌ Non cerco questo', callback_data: `retry ${type}` }],
     ],

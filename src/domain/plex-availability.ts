@@ -43,7 +43,7 @@ export interface PlexAvailability {
   find(
     imdbId: string,
     type: PlexContentType,
-    options?: { forceRefresh?: boolean; title?: string }
+    options?: { forceRefresh?: boolean; skipRecent?: boolean; title?: string }
   ): Promise<AvailabilityResult>;
 }
 

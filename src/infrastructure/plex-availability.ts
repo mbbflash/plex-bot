@@ -134,12 +134,12 @@ export class CachedPlexAvailability implements PlexAvailability {
   async find(
     imdbId: string,
     type: PlexContentType,
-    options?: { forceRefresh?: boolean; title?: string }
+    options?: { forceRefresh?: boolean; skipRecent?: boolean; title?: string }
   ): Promise<AvailabilityResult> {
     const startedAt = this.now();
     const key = `${type}:${imdbId.toLowerCase()}`;
     const recent = this.results.get(key);
-    if (!options?.forceRefresh && recent && recent.expiresAt > startedAt) {
+    if (!options?.forceRefresh && !options?.skipRecent && recent && recent.expiresAt > startedAt) {
       return this.report(recent.value, 'recent', startedAt);
     }
     if (this.unavailable && this.unavailable.until > startedAt) {
