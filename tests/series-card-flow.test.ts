@@ -1,115 +1,21 @@
 import type { CallbackQuery } from 'grammy/types';
-import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import { seasonCard, seasonPicker, seriesCard } from '../src/bot/series-card-view';
-import type { AvailabilityResult, PlexAvailability } from '../src/domain/plex-availability';
+import type { AvailabilityResult } from '../src/domain/plex-availability';
 import {
-  buildApi,
-  buildStore,
   callbackData,
+  handlerWith,
+  IMDB,
   keyboardOf,
+  labels,
   library,
   LOG_CHANNEL,
+  logMessage,
+  plexResult,
   plexWith,
   query,
   range,
   userMessage,
 } from './support/present-series';
-
-const IMDB = 'tt1234567';
-
-const handlerWith = (plex: PlexAvailability) => {
-  const store = buildStore();
-  const { api, methods } = buildApi();
-  const handler = createCallbackQueryHandler({ api, store, logChannel: LOG_CHANNEL, plex });
-  return { handler, store, methods };
-};
-
-const plexResult = (result: AvailabilityResult): jest.Mocked<PlexAvailability> => ({
-  find: jest.fn().mockResolvedValue(result),
-});
-
-const labels = (options: unknown): string[] =>
-  keyboardOf(options).flatMap((row) => row.map((button) => button.text));
-
-const logMessage = (methods: ReturnType<typeof buildApi>['methods']) =>
-  methods.sendMessage.mock.calls.find((call) => call[0] === LOG_CHANNEL)?.[1] as string | undefined;
-
-describe('series card', () => {
-  it('shows Lanterns with the new-episode shortcut first', async () => {
-    const { handler, methods } = handlerWith(plexWith(library('1', { 1: range(1, 7) })));
-
-    await handler(query(`sc:${IMDB}`));
-
-    expect(methods.editMessageReplyMarkup).toHaveBeenCalledWith(10, 10, {
-      reply_markup: { inline_keyboard: [] },
-    });
-    const card = userMessage(methods, 'già su Plex');
-    expect(card?.[1]).toBe(
-      `📺 Questa serie è già su Plex: arriva fino a S01E07.\n\nhttps://www.imdb.com/it/title/${IMDB}/\n\nCosa ti serve?`
-    );
-    expect(keyboardOf(card?.[2])).toEqual([
-      [{ text: '🔄 È uscito un nuovo episodio di S01', callback_data: `series-season:${IMDB}:1` }],
-      [
-        { text: 'S01 · 7 ep', callback_data: `ss:${IMDB}:1` },
-        { text: 'S02 🆕', callback_data: `ss:${IMDB}:2` },
-      ],
-      [{ text: '✏️ Altra stagione', callback_data: `season:start:${IMDB}` }],
-      [{ text: '🔎 Fai una nuova richiesta', callback_data: 'start:new' }],
-    ]);
-  });
-
-  it('labels every season state and flags holes in the latest season', async () => {
-    const { handler, methods } = handlerWith(
-      plexWith(library('1', { 1: range(1, 10), 3: [1, 2, 3, 5, 6, 7, 8, 9] }))
-    );
-
-    await handler(query(`sc:${IMDB}`));
-
-    expect(labels(userMessage(methods, 'già su Plex')?.[2])).toEqual([
-      '⚠️ Mancano episodi di S03',
-      'S01 · 10 ep',
-      'S02 ❌',
-      'S03 ⚠️',
-      'S04 🆕',
-      '✏️ Altra stagione',
-      '🔎 Fai una nuova richiesta',
-    ]);
-  });
-
-  it('merges libraries and offers only S01 for a specials-only series', () => {
-    const merged = seriesCard(IMDB, {
-      status: 'present',
-      entries: [library('1', { 3: range(1, 5) }), library('2', { 3: range(6, 8) })],
-    });
-    expect(labels({ reply_markup: merged.replyMarkup })).toContain('S03 · 8 ep');
-
-    const specials = seriesCard(IMDB, { status: 'present', entries: [library('1', { 0: [1] })] });
-    expect(specials.text).toContain('soltanto speciali');
-    expect(labels({ reply_markup: specials.replyMarkup })).toEqual([
-      'S01 🆕',
-      '✏️ Altra stagione',
-      '🔎 Fai una nuova richiesta',
-    ]);
-  });
-
-  it.each([
-    ['absent', { status: 'absent' } as const, '📭 Questa serie non è ancora su Plex.'],
-    [
-      'unknown',
-      { status: 'unknown', reason: 'timeout' } as const,
-      "🟠 In questo momento non riesco a verificare cosa c'è su Plex",
-    ],
-  ])('offers the whole series or a single season when Plex is %s', async (_label, result, text) => {
-    const { handler, methods, store } = handlerWith(plexResult(result));
-
-    await handler(query(`sc:${IMDB}`));
-
-    const card = userMessage(methods, IMDB);
-    expect(card?.[1]).toContain(text);
-    expect(callbackData(card?.[2])).toEqual([`series:${IMDB}`, `sc:${IMDB}:pick`]);
-    expect(store.saveRequest).not.toHaveBeenCalled();
-  });
-});
 
 describe('navigation within the same message', () => {
   it('shows the neutral season picker without querying Plex', async () => {
@@ -130,7 +36,21 @@ describe('navigation within the same message', () => {
     expect(methods.sendMessage).not.toHaveBeenCalled();
   });
 
-  it('opens a season card with missing episodes and goes back to the series card', async () => {
+  it('navigates the neutral grid of an absent series and goes back', async () => {
+    const { handler, methods } = handlerWith(plexResult({ status: 'absent' }));
+
+    await handler(query(`sc:${IMDB}:pick`));
+    await handler(query(`ss:${IMDB}:3`));
+    await handler(query(`sc:${IMDB}:back`));
+
+    const texts = methods.editMessageText.mock.calls.map((call) => call[2]);
+    expect(texts[0]).toContain('Quale stagione vuoi richiedere?');
+    expect(texts[1]).toContain('S03 non è ancora su Plex.');
+    expect(texts[2]).toContain('📭 Questa serie non è ancora su Plex.');
+    expect(methods.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps legacy grid buttons working with missing episodes and back', async () => {
     const { handler, methods } = handlerWith(
       plexWith(library('1', { 3: [1, 2, 3, 5, 6, 7, 8, 9] }))
     );
@@ -154,7 +74,9 @@ describe('navigation within the same message', () => {
     expect(back[2]).toContain('già su Plex');
     expect(methods.sendMessage).not.toHaveBeenCalled();
   });
+});
 
+describe('season card', () => {
   it('describes new episodes, absent seasons, missing numbering and unknown coverage', () => {
     const result: AvailabilityResult = {
       status: 'present',
@@ -219,6 +141,34 @@ describe('season submissions', () => {
     expect(logMessage(methods)).toContain(kind);
   });
 
+  it.each([
+    ['📥 Richiedi la S02', { 1: range(1, 5), 3: range(1, 4) }, 2, 'Tipo: 🆕 stagione non presente'],
+    ['🆕 Richiedi la S04', { 3: range(1, 4) }, 4, 'Tipo: 🆕 stagione non presente'],
+    [
+      '⚠️ Mancano episodi di S01',
+      { 1: [1, 3], 2: range(1, 4) },
+      1,
+      'Tipo: ⚠️ episodi mancanti: E02',
+    ],
+  ])('forwards "%s" with a single tap', async (label, seasons, season, kind) => {
+    const plex = plexWith(library('1', seasons));
+    const { handler, methods, store } = handlerWith(plex);
+
+    await handler(query(`sc:${IMDB}`));
+    const card = userMessage(methods, 'già su Plex');
+    const action = keyboardOf(card?.[2])
+      .flat()
+      .find((button) => button.text === label);
+    expect(action?.callback_data).toBe(`series-season:${IMDB}:${season}`);
+
+    await handler(query(action?.callback_data ?? ''));
+
+    expect(store.saveRequest).toHaveBeenCalledWith(expect.objectContaining({ season }));
+    expect(logMessage(methods)).toContain(kind);
+  });
+});
+
+describe('whole-title submissions and joins', () => {
   it('refreshes the kind in the admin message when a user joins', async () => {
     const { handler, methods, store } = handlerWith(plexWith(library('1', { 1: range(1, 8) })));
     store.getRow.mockResolvedValue({
