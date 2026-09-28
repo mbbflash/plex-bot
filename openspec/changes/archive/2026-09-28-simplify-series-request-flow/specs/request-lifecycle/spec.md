@@ -44,12 +44,12 @@ Se alla conferma di una richiesta dell'intero contenuto (`season` vuota) il cont
 
 Se il controllo restituisce `unknown`, il bot SHALL informare l'utente e proseguire fail-open.
 
-#### Scenario: Film presente alla conferma
+#### Scenario: Presente alla conferma
 
 - **WHEN** l'utente preme "✅ Richiedi" per un film e il controllo Plex restituisce `present`
 - **THEN** il bot mostra i dettagli di disponibilità e non crea né accoda una richiesta aperta
 
-#### Scenario: Serie intera assente alla conferma
+#### Scenario: Assente alla conferma
 
 - **WHEN** l'utente preme "✅ Richiedi tutta la serie" e il controllo Plex restituisce `absent`
 - **THEN** il bot procede con deduplicazione e creazione o accodamento della richiesta dell'intera serie
@@ -84,9 +84,14 @@ Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme
 - **WHEN** due utenti diversi confermano lo stesso film già presente su Plex
 - **THEN** vengono registrate due righe `completata` distinte e pubblicati due messaggi nel canale di log, senza aggregazione
 
-#### Scenario: Serie escluse
+#### Scenario: Singola stagione esclusa
 
-- **WHEN** un utente apre la scheda Plex di una serie presente o conferma una stagione già presente su Plex
+- **WHEN** un utente conferma la richiesta di una singola stagione già presente su Plex
+- **THEN** il meccanismo di registrazione già-soddisfatta non scatta: non viene aggiunta alcuna riga `completata` né pubblicato un messaggio di richiesta soddisfatta
+
+#### Scenario: Serie presente esclusa
+
+- **WHEN** un utente apre la scheda Plex di una serie presente
 - **THEN** non viene aggiunta alcuna riga `completata` né pubblicato un messaggio di richiesta soddisfatta
 
 #### Scenario: Fallimento del logging non blocca l'utente
@@ -118,7 +123,7 @@ Quando l'utente preme il pulsante, il bot SHALL riprodurre il comportamento del 
 - **WHEN** l'utente conferma una richiesta di stagione e la richiesta viene inoltrata
 - **THEN** il messaggio di conferma dell'inoltro include il pulsante "🔎 Fai una nuova richiesta"
 
-#### Scenario: Pulsante su film già disponibile
+#### Scenario: Pulsante su contenuto già disponibile
 
 - **WHEN** l'utente conferma un film già presente su Plex e la richiesta non viene inoltrata
 - **THEN** il messaggio che comunica la disponibilità include soltanto il pulsante "🔎 Fai una nuova richiesta"
