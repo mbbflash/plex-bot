@@ -7,18 +7,63 @@ const dateFormatter = new Intl.DateTimeFormat('it-IT', {
   year: 'numeric',
   timeZone: 'Europe/Rome',
 });
-const relativeFormatter = new Intl.RelativeTimeFormat('it-IT', { numeric: 'always' });
+const timeFormatter = new Intl.DateTimeFormat('it-IT', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Europe/Rome',
+});
 
-export const formatAddedAt = (date: Date | undefined, now = new Date()): string | undefined => {
-  if (!date || Number.isNaN(date.valueOf())) {
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
+
+const unit = (value: number, singular: string, plural: string): string =>
+  `${value} ${value === 1 ? singular : plural}`;
+
+const isValidDate = (date: Date | undefined): date is Date =>
+  date !== undefined && !Number.isNaN(date.valueOf());
+
+/** Età troncata con al massimo due unità: giorni e ore soltanto nella prima settimana. */
+export const formatElapsed = (date: Date, now = new Date()): string => {
+  const elapsed = now.valueOf() - date.valueOf();
+  if (elapsed < MINUTE) {
+    return 'pochi istanti fa';
+  }
+  if (elapsed < HOUR) {
+    return `${unit(Math.floor(elapsed / MINUTE), 'minuto', 'minuti')} fa`;
+  }
+  if (elapsed < DAY) {
+    return `${unit(Math.floor(elapsed / HOUR), 'ora', 'ore')} fa`;
+  }
+  const days = Math.floor(elapsed / DAY);
+  if (elapsed < WEEK) {
+    const hours = Math.floor((elapsed % DAY) / HOUR);
+    const dayText = unit(days, 'giorno', 'giorni');
+    return hours > 0 ? `${dayText} e ${unit(hours, 'ora', 'ore')} fa` : `${dayText} fa`;
+  }
+  if (days < 60) {
+    return `${days} giorni fa`;
+  }
+  const months = Math.floor(days / 30.44);
+  return months < 12
+    ? `${unit(months, 'mese', 'mesi')} fa`
+    : `${unit(Math.floor(months / 12), 'anno', 'anni')} fa`;
+};
+
+/** Data italiana del caricamento con l'orario nella prima settimana, seguita dall'età. */
+export const formatUploadDate = (date: Date | undefined, now = new Date()): string | undefined => {
+  if (!isValidDate(date)) {
     return undefined;
   }
-  const days = Math.round((date.valueOf() - now.valueOf()) / 86_400_000);
-  const relative =
-    Math.abs(days) < 60
-      ? relativeFormatter.format(days, 'day')
-      : relativeFormatter.format(Math.round(days / 30.44), 'month');
-  return `Aggiunto il ${dateFormatter.format(date)} (${relative})`;
+  const time = now.valueOf() - date.valueOf() < WEEK ? ` alle ${timeFormatter.format(date)}` : '';
+  return `il ${dateFormatter.format(date)}${time} (${formatElapsed(date, now)})`;
+};
+
+export const formatAddedAt = (date: Date | undefined, now = new Date()): string | undefined => {
+  const upload = formatUploadDate(date, now);
+  return upload ? `Aggiunto ${upload}` : undefined;
 };
 
 const formatEntry = (entry: PlexAvailabilityEntry): string => {

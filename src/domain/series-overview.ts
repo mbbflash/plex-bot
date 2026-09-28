@@ -1,6 +1,6 @@
 import type { AvailabilityResult } from './plex-availability';
 import { formatEpisodeNumber, formatSeason } from './episode-code';
-import { latestRegularSeason } from './plex-format';
+import { formatElapsed, latestRegularSeason } from './plex-format';
 
 /** Stato di una stagione ricavato da ciò che Plex contiene, unendo tutte le librerie. */
 export type SeasonState =
@@ -63,8 +63,71 @@ export const formatMissingEpisodes = (missing: number[]): string => {
   return others > 0 ? `${listed} e altri ${others}` : listed;
 };
 
+/** Data valida più vecchia: indica quando un episodio è diventato disponibile la prima volta. */
+const earliest = (dates: (Date | undefined)[]): Date | undefined =>
+  dates
+    .filter((date): date is Date => date !== undefined && !Number.isNaN(date.valueOf()))
+    .toSorted((left, right) => left.valueOf() - right.valueOf())
+    .at(0);
+
+/**
+ * Episodio regolare numericamente più avanzato tra tutte le librerie, con la sua data di
+ * caricamento. Un episodio precedente aggiunto più di recente non lo sostituisce.
+ */
+export const latestUpload = (
+  result: AvailabilityResult
+): { season: number; episode: number; addedAt: Date } | undefined => {
+  if (result.status !== 'present') {
+    return undefined;
+  }
+  const candidates = result.entries.flatMap((entry) =>
+    entry.details.kind === 'series' && entry.details.latestEpisode
+      ? [entry.details.latestEpisode]
+      : []
+  );
+  const frontier = candidates
+    .toSorted((left, right) => left.season - right.season || left.episode - right.episode)
+    .at(-1);
+  if (!frontier) {
+    return undefined;
+  }
+  const addedAt = earliest(
+    candidates
+      .filter(({ season, episode }) => season === frontier.season && episode === frontier.episode)
+      .map((candidate) => candidate.addedAt)
+  );
+  return addedAt ? { season: frontier.season, episode: frontier.episode, addedAt } : undefined;
+};
+
+/** Ultimo episodio presente di una stagione, unendo le librerie, con la sua data di caricamento. */
+export const seasonLatestUpload = (
+  result: AvailabilityResult,
+  season: number
+): { episode: number; addedAt: Date } | undefined => {
+  const state = seasonState(result, season);
+  if (state.kind !== 'present' || result.status !== 'present') {
+    return undefined;
+  }
+  const addedAt = earliest(
+    result.entries.flatMap((entry) =>
+      entry.details.kind === 'series'
+        ? entry.details.seasonProgress
+            .filter(
+              (item) => item.season === season && item.latestEpisode?.episode === state.latest
+            )
+            .map((item) => item.latestEpisode?.addedAt)
+        : []
+    )
+  );
+  return addedAt ? { episode: state.latest, addedAt } : undefined;
+};
+
 /** Tipo della richiesta stagionale riportato all'admin, calcolato dal controllo finale. */
-export const seasonRequestKind = (result: AvailabilityResult, season: number): string => {
+export const seasonRequestKind = (
+  result: AvailabilityResult,
+  season: number,
+  now = new Date()
+): string => {
   if (result.status === 'unknown') {
     return '❔ copertura non verificabile';
   }
@@ -75,9 +138,12 @@ export const seasonRequestKind = (result: AvailabilityResult, season: number): s
   if (state.kind === 'unnumbered') {
     return '❔ copertura non verificabile';
   }
-  return state.missing.length > 0
-    ? `⚠️ episodi mancanti: ${formatMissingEpisodes(state.missing)}`
-    : `🔄 nuovi episodi dopo ${formatEpisodeNumber(state.latest)}`;
+  if (state.missing.length > 0) {
+    return `⚠️ episodi mancanti: ${formatMissingEpisodes(state.missing)}`;
+  }
+  const upload = seasonLatestUpload(result, season);
+  const age = upload ? ` (caricato ${formatElapsed(upload.addedAt, now)})` : '';
+  return `🔄 nuovi episodi dopo ${formatEpisodeNumber(state.latest)}${age}`;
 };
 
 /** Riga di stato di una stagione nel testo della scheda di una serie presente. */
