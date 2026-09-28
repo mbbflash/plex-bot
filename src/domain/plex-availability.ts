@@ -1,4 +1,5 @@
-export type PlexContentType = 'movie' | 'series';
+import type { LocalizedMetadataProvider } from './content-metadata';
+import type { ContentType } from './content-type';
 
 export type PlexFailureReason =
   | 'disabled'
@@ -41,14 +42,32 @@ export type AvailabilityResult =
   | { status: 'absent' }
   | { status: 'unknown'; reason: PlexFailureReason };
 
+export interface PlexCheckOptions {
+  forceRefresh?: boolean;
+  skipRecent?: boolean;
+  /** Titolo per la ricerca rapida; l'inventario resta il fallback autorevole. */
+  title?: string;
+}
+
 export interface PlexAvailability {
-  find(
-    imdbId: string,
-    type: PlexContentType,
-    options?: { forceRefresh?: boolean; skipRecent?: boolean; title?: string }
-  ): Promise<AvailabilityResult>;
+  find(imdbId: string, type: ContentType, options?: PlexCheckOptions): Promise<AvailabilityResult>;
 }
 
 export const disabledPlexAvailability: PlexAvailability = {
   find: async () => ({ status: 'unknown', reason: 'disabled' }),
+};
+
+/**
+ * Opzioni di un controllo interattivo: aggiunge il titolo IMDb solo se il processo lo conosce già,
+ * senza mai interrogare IMDb sul percorso critico.
+ */
+export const plexCheckOptions = (
+  metadata: LocalizedMetadataProvider | undefined,
+  imdbId: string,
+  type: ContentType,
+  options: PlexCheckOptions = {}
+): PlexCheckOptions | undefined => {
+  const title = metadata?.cached?.(imdbId, type)?.title;
+  const result = title ? { ...options, title } : options;
+  return Object.keys(result).length > 0 ? result : undefined;
 };

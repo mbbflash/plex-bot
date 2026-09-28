@@ -45,6 +45,19 @@ describe('request history filters and canonical ordering', () => {
       'imdb.com/title/tt0000003',
     ]);
   });
+
+  it('sorts valid timestamps newest first and invalid timestamps last', () => {
+    const mixed = [
+      row('tt0000011', '', 'not-an-iso-date'),
+      row('tt0000012', '', '2026-07-14T12:00:00.000Z'),
+      row('tt0000013', '', '2026-07-17T12:00:00.000Z'),
+    ];
+    expect(buildRequestHistoryPage(mixed, 'active', 0).rows.map(({ id }) => id)).toEqual([
+      'imdb.com/title/tt0000013',
+      'imdb.com/title/tt0000012',
+      'imdb.com/title/tt0000011',
+    ]);
+  });
 });
 
 describe('request history pagination', () => {

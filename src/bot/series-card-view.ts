@@ -1,14 +1,17 @@
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'grammy/types';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import type { AvailabilityResult } from '../domain/plex-availability';
-import { formatEpisodeCode, latestRegularSeason } from '../domain/plex-format';
-import { formatSeason } from '../domain/request';
+import { formatEpisodeCode, formatEpisodeNumber, formatSeason } from '../domain/episode-code';
+import { formatUploadDate, latestRegularSeason } from '../domain/plex-format';
 import {
-  formatEpisodeNumber,
   formatMissingEpisodes,
+  formatSeasonLine,
+  latestUpload,
+  seasonLatestUpload,
   neutralSeasonGrid,
   seasonGrid,
-  SeasonState,
+  SeriesAction,
+  seriesActions,
   seasonState,
 } from '../domain/series-overview';
 import { newRequestKeyboard } from './templates';
@@ -42,54 +45,59 @@ const rows = (buttons: InlineKeyboardButton[]): InlineKeyboardButton[][] =>
     buttons.slice(index * GRID_COLUMNS, (index + 1) * GRID_COLUMNS)
   );
 
-const gridLabel = (state: SeasonState, latest: number | undefined): string => {
-  const code = formatSeason(state.season);
-  if (state.kind === 'present') {
-    return state.missing.length > 0 ? `${code} ⚠️` : `${code} · ${state.episodes.length} ep`;
-  }
-  if (state.kind === 'unnumbered') {
-    return `${code} · presente`;
-  }
-  return state.season > (latest ?? 0) ? `${code} 🆕` : `${code} ❌`;
-};
-
-const shortcut = (imdbId: string, state: SeasonState): InlineKeyboardButton => {
-  const code = formatSeason(state.season);
-  const text =
-    state.kind === 'present' && state.missing.length > 0
+const actionLabel = (action: SeriesAction): string => {
+  if (action.kind === 'latest') {
+    const code = formatSeason(action.state.season);
+    return action.state.kind === 'present' && action.state.missing.length > 0
       ? `⚠️ Mancano episodi di ${code}`
       : `🔄 È uscito un nuovo episodio di ${code}`;
-  return button(text, callbacks.seasonRequest(imdbId, state.season));
+  }
+  const code = formatSeason(action.season);
+  if (action.kind === 'missing') {
+    return `⚠️ Mancano episodi di ${code}`;
+  }
+  return action.kind === 'absent' ? `📥 Richiedi la ${code}` : `🆕 Richiedi la ${code}`;
 };
 
-const presentSummary = (result: AvailabilityResult, latest: number | undefined): string => {
+const actionSeason = (action: SeriesAction): number =>
+  action.kind === 'latest' ? action.state.season : action.season;
+
+/** Righe di stato delle stagioni della finestra, fino all'ultima presente. */
+const presentSummary = (result: AvailabilityResult): string => {
+  const latest = latestRegularSeason(result);
   if (latest === undefined) {
     return '📺 Questa serie è già su Plex, ma contiene soltanto speciali.';
   }
-  const state = seasonState(result, latest);
-  const reach =
-    state.kind === 'present' ? formatEpisodeCode(latest, state.latest) : formatSeason(latest);
-  return `📺 Questa serie è già su Plex: arriva fino a ${reach}.`;
+  const seasons = seasonGrid(result).filter((season) => season <= latest);
+  const lines = seasons.map((season) => `   ${formatSeasonLine(seasonState(result, season))}`);
+  const older = seasons[0] - 1;
+  const upload = latestUpload(result);
+  return [
+    '📺 Questa serie è già su Plex:',
+    ...lines,
+    ...(older > 0 ? [`   …e altre ${older} stagioni`] : []),
+    ...(upload
+      ? [
+          '',
+          `🕒 Ultimo episodio caricato: ${formatEpisodeCode(upload.season, upload.episode)}, ${formatUploadDate(upload.addedAt)}`,
+        ]
+      : []),
+  ].join('\n');
 };
 
-const presentSeriesCard = (imdbId: string, result: AvailabilityResult): CardView => {
-  const latest = latestRegularSeason(result);
-  const grid = seasonGrid(result).map((season) => {
-    const state = seasonState(result, season);
-    return button(gridLabel(state, latest), callbacks.seasonCard(imdbId, season));
-  });
-  return {
-    text: `${presentSummary(result, latest)}\n\n${formatItalianImdbUrl(imdbId)}\n\nCosa ti serve?`,
-    replyMarkup: {
-      inline_keyboard: [
-        ...(latest === undefined ? [] : [[shortcut(imdbId, seasonState(result, latest))]]),
-        ...rows(grid),
-        [button('✏️ Altra stagione', callbacks.otherSeason(imdbId))],
-        ...newRequestKeyboard.reply_markup.inline_keyboard,
-      ],
-    },
-  };
-};
+// Nel testo cosa c'è, nei pulsanti solo cosa si può fare: ogni azione inoltra una stagione.
+const presentSeriesCard = (imdbId: string, result: AvailabilityResult): CardView => ({
+  text: `${presentSummary(result)}\n\n${formatItalianImdbUrl(imdbId)}\n\nCosa ti serve?`,
+  replyMarkup: {
+    inline_keyboard: [
+      ...seriesActions(result).map((action) => [
+        button(actionLabel(action), callbacks.seasonRequest(imdbId, actionSeason(action))),
+      ]),
+      [button('✏️ Altra stagione', callbacks.otherSeason(imdbId))],
+      ...newRequestKeyboard.reply_markup.inline_keyboard,
+    ],
+  },
+});
 
 /** Scheda Plex della serie: cosa c'è su Plex e cosa si può chiedere. */
 export const seriesCard = (imdbId: string, result: AvailabilityResult): CardView => {
@@ -149,15 +157,19 @@ const seasonDetails = (
       action: plain,
     };
   }
+  const upload = seasonLatestUpload(result, season);
+  const uploaded = upload
+    ? `\n${formatEpisodeNumber(upload.episode)} caricato ${formatUploadDate(upload.addedAt)}.`
+    : '';
   if (state.missing.length > 0) {
     const verb = state.missing.length === 1 ? 'manca' : 'mancano';
     return {
-      line: `${code} su Plex arriva fino a ${formatEpisodeNumber(state.latest)}, ma ${verb}: ${formatMissingEpisodes(state.missing)}.`,
+      line: `${code} su Plex arriva fino a ${formatEpisodeNumber(state.latest)}, ma ${verb}: ${formatMissingEpisodes(state.missing)}.${uploaded}`,
       action: `✅ Richiedi gli episodi mancanti di ${code}`,
     };
   }
   return {
-    line: `${code} su Plex: episodi da E01 a ${formatEpisodeNumber(state.latest)}, nessuno mancante.\nÈ uscito un nuovo episodio?`,
+    line: `${code} su Plex: episodi da E01 a ${formatEpisodeNumber(state.latest)}, nessuno mancante.${uploaded}\nÈ uscito un nuovo episodio?`,
     action: `✅ Sì, richiedi i nuovi episodi di ${code}`,
   };
 };
