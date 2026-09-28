@@ -42,7 +42,7 @@
 ## 6. Validazione
 
 - [x] 6.1 Eseguire `npm run check`
-- [ ] 6.2 Verifica manuale sul bot:
+- [x] 6.2 Verifica manuale sul bot:
   - la scheda di una serie mostra "✅ Richiedi la serie" / "📺 Stagione o episodi mancanti";
   - l'esito "già disponibile" mostra "🔄 Nuovi episodi", "🆕 Nuova stagione", "📺 Altra stagione o episodi" e "🔎";
   - il prompt spiega come segnalare gli episodi mancanti e la conferma mostra "✅ Richiedi Sxx / episodi mancanti";
