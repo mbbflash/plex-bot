@@ -44,4 +44,4 @@
 ## 6. Validazione
 
 - [x] 6.1 Eseguire `npm run check` e correggere eventuali violazioni di lint (incluso `max-lines`) o di tipo
-- [ ] 6.2 Verificare a mano in un ambiente di test lo scenario dello screenshot: serie presente fino a `S01E05` → "🔄 Nuovi episodi S01" → conferma → richiesta `S01` inoltrata e log "già soddisfatta" rimosso dal canale e dallo Sheet
+- [x] 6.2 Verificare a mano in un ambiente di test lo scenario dello screenshot: serie presente fino a `S01E05` → "🔄 Nuovi episodi S01" → conferma → richiesta `S01` inoltrata e log "già soddisfatta" rimosso dal canale e dallo Sheet
