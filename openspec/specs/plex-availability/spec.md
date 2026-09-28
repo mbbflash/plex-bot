@@ -97,7 +97,12 @@ Quando un film risulta presente, il sistema SHALL restituire per ogni copia auto
 
 ### Requirement: Avanzamento di una serie presente
 
-Quando una serie risulta presente, il sistema SHALL leggere con paginazione completa i suoi episodi e SHALL restituire separatamente per ogni libreria: stagioni regolari disponibili, episodio regolare numericamente più avanzato ordinato per coppia `(parentIndex, index)`, data `addedAt` di quell'episodio ed eventuale numero di episodi speciali con `parentIndex = 0`.
+Quando una serie risulta presente, il sistema SHALL leggere con paginazione completa i suoi episodi e SHALL restituire separatamente per ogni libreria:
+
+- stagioni regolari disponibili;
+- episodio regolare numericamente più avanzato, ordinato per coppia `(parentIndex, index)`, e la sua data `addedAt`;
+- eventuale numero di episodi speciali con `parentIndex = 0`;
+- per ogni stagione, l'elenco ordinato e senza duplicati degli indici degli episodi numerati.
 
 #### Scenario: Serie con più stagioni e speciali
 
@@ -112,12 +117,17 @@ Quando una serie risulta presente, il sistema SHALL leggere con paginazione comp
 #### Scenario: Serie presente in più librerie
 
 - **WHEN** lo stesso ID IMDb compare in due librerie serie autorizzate con coperture diverse
-- **THEN** il messaggio mostra due blocchi separati senza fondere stagioni o episodi tra le librerie
+- **THEN** il risultato contiene due voci separate senza fondere stagioni o episodi tra le librerie
 
 #### Scenario: Serie con soli speciali
 
 - **WHEN** una serie presente contiene soltanto episodi con `parentIndex = 0`
 - **THEN** il messaggio indica che sono disponibili soltanto speciali e non inventa un episodio regolare più avanzato
+
+#### Scenario: Indici degli episodi di una stagione
+
+- **WHEN** la stagione 3 contiene episodi con `index` 1, 2, 3, 5 e un duplicato di 2
+- **THEN** l'avanzamento della stagione 3 riporta gli indici `[1, 2, 3, 5]`
 
 ### Requirement: Paginazione e cache dell'inventario
 
