@@ -1,8 +1,9 @@
 import nameToImdb from 'name-to-imdb';
-import type {
+import {
   AvailableLocalizedContentMetadata,
   LocalizedContentMetadata,
   LocalizedMetadataProvider,
+  metadataUnavailable,
 } from '../domain/content-metadata';
 import type { ContentType } from '../domain/content-type';
 
@@ -73,7 +74,7 @@ const metadataFrom = (
   const meta = info?.meta;
   const title = typeof meta?.name === 'string' ? meta.name.trim() : '';
   if (!meta || meta.id !== id || !title || !expectedImdbType(meta.type, type)) {
-    return { status: 'unavailable' };
+    return metadataUnavailable();
   }
   const year = normalizedYear(meta.year);
   return {
@@ -114,7 +115,7 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
   async find(value: string, type: ContentType): Promise<LocalizedContentMetadata> {
     const id = value.match(/tt\d{7,8}/)?.[0];
     if (!id || !IMDB_ID.test(id)) {
-      return { status: 'unavailable' };
+      return metadataUnavailable();
     }
     const cached = this.cached(id, type);
     if (cached) {
@@ -122,7 +123,7 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
     }
     const result = await callNameToImdb(this.client, id, type, this.timeoutMs);
     if (result.id !== id) {
-      return { status: 'unavailable' };
+      return metadataUnavailable();
     }
     const metadata = metadataFrom(id, result.info, type, this.now);
     if (metadata.status === 'available') {

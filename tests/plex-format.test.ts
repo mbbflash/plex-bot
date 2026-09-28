@@ -1,10 +1,10 @@
 import {
   formatAddedAt,
   formatAvailability,
-  formatEpisodeCode,
   formatSeasonCoverage,
   latestRegularSeason,
 } from '../src/domain/plex-format';
+import { formatEpisodeCode } from '../src/domain/episode-code';
 
 const range = (count: number): number[] => Array.from({ length: count }, (_, index) => index + 1);
 

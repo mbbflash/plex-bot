@@ -1,5 +1,5 @@
 import type { AvailabilityResult, PlexFailureReason } from '../domain/plex-availability';
-import { PlexClientError } from './plex-client-error';
+import { isTimeoutError, PlexClientError } from './plex-client-error';
 
 export type AvailabilityPath = 'fast' | 'inventory' | 'recent' | 'cooldown';
 
@@ -63,7 +63,7 @@ export const defaultRefreshLogger = (event: PlexInventoryRefreshDiagnostic): voi
 export const failureReason = (error: unknown): PlexFailureReason =>
   error instanceof PlexClientError
     ? error.reason
-    : error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name)
+    : isTimeoutError(error)
       ? 'timeout'
       : 'invalid-response';
 

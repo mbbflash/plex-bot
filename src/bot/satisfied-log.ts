@@ -1,13 +1,10 @@
 import type { CallbackQuery } from 'grammy/types';
-import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import type { AvailabilityResult } from '../domain/plex-availability';
 import { formatAvailability } from '../domain/plex-format';
 import { buildRequestRecord, RequestRecord } from '../domain/request';
+import { formatSatisfiedLogMessage } from './log-message';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
-
-const satisfiedLogText = (request: RequestRecord, availability: AvailabilityResult): string =>
-  `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${template.satisfiedLogStatus}\n\n${formatAvailability(availability)}`;
 
 /**
  * Registra come completata la richiesta di un film già presente e la annuncia nel canale di log
@@ -38,7 +35,14 @@ export const logSatisfiedRequest = async (
   };
   let logMessage: { chat: { id: number }; message_id: number } | undefined;
   try {
-    logMessage = await api.sendMessage(logChannel, satisfiedLogText(record, availability));
+    logMessage = await api.sendMessage(
+      logChannel,
+      formatSatisfiedLogMessage(
+        record,
+        template.satisfiedLogStatus,
+        formatAvailability(availability)
+      )
+    );
   } catch {
     // Senza messaggio di log la riga viene comunque salvata, priva di riferimento.
   }

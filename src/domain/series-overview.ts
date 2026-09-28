@@ -1,4 +1,5 @@
 import type { AvailabilityResult } from './plex-availability';
+import { formatEpisodeNumber, formatSeason } from './episode-code';
 import { latestRegularSeason } from './plex-format';
 
 /** Stato di una stagione ricavato da ciò che Plex contiene, unendo tutte le librerie. */
@@ -55,9 +56,6 @@ export const seasonGrid = (result: AvailabilityResult): number[] => {
 export const neutralSeasonGrid = (): number[] =>
   Array.from({ length: NEUTRAL_GRID_SEASONS }, (_, index) => index + 1);
 
-export const formatEpisodeNumber = (episode: number): string =>
-  `E${String(episode).padStart(2, '0')}`;
-
 /** Elenca gli episodi mancanti fino a un massimo leggibile. */
 export const formatMissingEpisodes = (missing: number[]): string => {
   const listed = missing.slice(0, MAX_LISTED_EPISODES).map(formatEpisodeNumber).join(', ');
@@ -84,7 +82,7 @@ export const seasonRequestKind = (result: AvailabilityResult, season: number): s
 
 /** Riga di stato di una stagione nel testo della scheda di una serie presente. */
 export const formatSeasonLine = (state: SeasonState): string => {
-  const code = `S${String(state.season).padStart(2, '0')}`;
+  const code = formatSeason(state.season);
   if (state.kind === 'absent') {
     return `${code} · non presente`;
   }
