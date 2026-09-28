@@ -17,7 +17,7 @@ const seasonPromptReference = /^Rif\. #(\d+)$/m;
 
 export const seasonPrompt = (imdbId: string, logMsgId?: number) => {
   const reference = logMsgId === undefined ? '' : `\n\nRif. #${logMsgId}`;
-  return `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.${reference}`;
+  return `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.\n\nSe mancano degli episodi, indica la stagione a cui appartengono: segnalerò all'admin fin dove arriva Plex.${reference}`;
 };
 
 /** Ricava dal testo di un prompt stagionale l'eventuale riferimento al log "già soddisfatta". */
@@ -133,9 +133,16 @@ export const newRequestKeyboard: { reply_markup: InlineKeyboardMarkup } = {
 export const withLogReference = (callbackData: string, logMsgId?: number): string =>
   logMsgId === undefined ? callbackData : `${callbackData}:${logMsgId}`;
 
+const seasonShortcut = (text: string, imdbId: string, season: number, logMsgId?: number) => [
+  {
+    text: `${text} ${formatSeason(season)}`,
+    callback_data: withLogReference(`season:update:${imdbId}:${season}`, logMsgId),
+  },
+];
+
 /**
- * Tastiera dell'esito "già disponibile" di una serie: scorciatoia sull'ultima stagione regolare,
- * scelta di un'altra stagione e nuova richiesta.
+ * Tastiera dell'esito "già disponibile" di una serie: scorciatoie sull'ultima stagione regolare
+ * e sulla successiva, scelta libera di una stagione e nuova richiesta.
  */
 export const presentSeriesKeyboard = (
   imdbId: string,
@@ -147,19 +154,12 @@ export const presentSeriesKeyboard = (
       ...(latestSeason === undefined
         ? []
         : [
-            [
-              {
-                text: `🔄 Nuovi episodi ${formatSeason(latestSeason)}`,
-                callback_data: withLogReference(
-                  `season:update:${imdbId}:${latestSeason}`,
-                  logMsgId
-                ),
-              },
-            ],
+            seasonShortcut('🔄 Nuovi episodi', imdbId, latestSeason, logMsgId),
+            seasonShortcut('🆕 Nuova stagione', imdbId, latestSeason + 1, logMsgId),
           ]),
       [
         {
-          text: '📺 Altra stagione',
+          text: '📺 Altra stagione o episodi',
           callback_data: withLogReference(`season:start:${imdbId}`, logMsgId),
         },
       ],

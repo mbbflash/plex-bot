@@ -36,6 +36,7 @@ describe('present series outcome keyboard', () => {
     expect(outcome?.[2]).toEqual(presentSeriesKeyboard('tt1234567', 1, LOG_MSG_ID));
     expect(callbackData(outcome?.[2])).toEqual([
       `season:update:tt1234567:1:${LOG_MSG_ID}`,
+      `season:update:tt1234567:2:${LOG_MSG_ID}`,
       `season:start:tt1234567:${LOG_MSG_ID}`,
       'start:new',
     ]);
@@ -54,6 +55,9 @@ describe('present series outcome keyboard', () => {
 
     expect(JSON.stringify(userMessage(methods, 'non è stata inoltrata'))).toContain(
       'Nuovi episodi S03'
+    );
+    expect(JSON.stringify(userMessage(methods, 'non è stata inoltrata'))).toContain(
+      'Nuova stagione S04'
     );
   });
 
@@ -115,6 +119,7 @@ describe('present series outcome logging fallbacks', () => {
     expect(store.saveRequest.mock.calls[0][0].msg_id).toBeUndefined();
     expect(callbackData(userMessage(methods, 'non è stata inoltrata')?.[2])).toEqual([
       'season:update:tt1234567:1',
+      'season:update:tt1234567:2',
       'season:start:tt1234567',
       'start:new',
     ]);
