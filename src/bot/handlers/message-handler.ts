@@ -91,7 +91,14 @@ const confirmationOptions = (type: ContentType, imdbId: string) => ({
         },
       ],
       ...(type === 'series'
-        ? [[{ text: '📺 Scegli una stagione', callback_data: `season:start:${imdbId}` }]]
+        ? [
+            [
+              {
+                text: '📺 Stagione o episodi mancanti',
+                callback_data: `season:start:${imdbId}`,
+              },
+            ],
+          ]
         : []),
       [{ text: '❌ Non cerco questo', callback_data: `retry ${type}` }],
     ],

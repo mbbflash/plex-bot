@@ -55,7 +55,7 @@ describe('confirmation card labels', () => {
   it('names the whole-series request and the season choice on series cards', async () => {
     await expect(searchCard('series')).resolves.toEqual([
       '✅ Richiedi la serie',
-      '📺 Scegli una stagione',
+      '📺 Stagione o episodi mancanti',
       '❌ Non cerco questo',
     ]);
   });
@@ -74,7 +74,7 @@ describe('new season shortcut', () => {
     expect(texts).toEqual([
       '🔄 Nuovi episodi S01',
       '🆕 Nuova stagione S02',
-      '📺 Scegli una stagione',
+      '📺 Altra stagione o episodi',
       '🔎 Fai una nuova richiesta',
     ]);
   });
@@ -123,7 +123,7 @@ describe('keyboard after a season choice', () => {
       reply_markup: {
         inline_keyboard: [
           [{ text: '✅ Richiedi la serie', callback_data: 'series:tt1234567' }],
-          [{ text: '📺 Scegli una stagione', callback_data: 'season:start:tt1234567' }],
+          [{ text: '📺 Stagione o episodi mancanti', callback_data: 'season:start:tt1234567' }],
         ],
       },
     };
