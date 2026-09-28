@@ -64,6 +64,7 @@ interface RetractionRequest {
   imdbId: string;
   season: number;
   userId: number;
+  username: string;
   logMsgId: number;
 }
 
@@ -73,7 +74,7 @@ interface RetractionRequest {
  */
 export const retractSatisfiedLog = async (
   dependencies: HandlerDependencies,
-  { imdbId, season, userId, logMsgId }: RetractionRequest
+  { imdbId, season, userId, username, logMsgId }: RetractionRequest
 ): Promise<void> => {
   const { api, logChannel, store } = dependencies;
   try {
@@ -96,7 +97,7 @@ export const retractSatisfiedLog = async (
       await api.editMessageText(
         logChannel,
         logMsgId,
-        `Richiede: ${formatItalianImdbUrl(imdbId)}\nStato: ${template.retractedLogStatus(formatSeason(season))}`
+        `Creatore: @${username}\nRichiede: ${formatItalianImdbUrl(imdbId)}\nStato: ${template.retractedLogStatus(formatSeason(season))}`
       );
     } catch {
       // Il ritiro è best-effort: l'esito della richiesta stagionale è già stato comunicato.

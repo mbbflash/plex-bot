@@ -31,7 +31,7 @@ export const sendSeasonConfirmation = async (
         inline_keyboard: [
           [
             {
-              text: `✅ Richiedi/aggiorna ${seasonCode}`,
+              text: `✅ Richiedi ${seasonCode} / episodi mancanti`,
               callback_data: withLogReference(`series-season:${imdbId}:${season}`, logMsgId),
             },
           ],
