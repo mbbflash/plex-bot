@@ -100,7 +100,7 @@ describe('satisfied log retraction', () => {
     expect(methods.editMessageText).toHaveBeenCalledWith(
       LOG_CHANNEL,
       LOG_MSG_ID,
-      expect.stringContaining('Ritirata (convertita in richiesta S01)')
+      'Creatore: @alice\nRichiede: https://www.imdb.com/it/title/tt1234567/\nStato: ↪️ Ritirata (convertita in richiesta S01)'
     );
   });
 
