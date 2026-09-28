@@ -2,7 +2,9 @@ import type { AvailabilityResult, PlexAvailabilityEntry } from '../src/domain/pl
 import {
   formatMissingEpisodes,
   formatSeasonLine,
+  latestUpload,
   neutralSeasonGrid,
+  seasonLatestUpload,
   seasonGrid,
   seasonRequestKind,
   seasonState,
@@ -161,5 +163,116 @@ describe('seriesActions', () => {
       ...range(25, 34).map((season) => `missing:${season}`),
       'next:36',
     ]);
+  });
+});
+
+/** Libreria che arriva a `SxxEyy` in ogni stagione indicata, con la data dell'ultimo episodio. */
+const dated = (
+  libraryId: string,
+  seasons: Record<number, { latest: number; addedAt?: Date }>
+): PlexAvailabilityEntry => {
+  const entries = Object.entries(seasons).map(([season, value]) => ({
+    season: Number(season),
+    ...value,
+  }));
+  const regular = entries.filter(({ season }) => season > 0).at(-1);
+  return {
+    libraryId,
+    libraryTitle: libraryId,
+    details: {
+      kind: 'series',
+      seasons: entries.map(({ season }) => season).filter((season) => season > 0),
+      specials: seasons[0]?.latest ?? 0,
+      seasonProgress: entries.map(({ season, latest, addedAt }) => ({
+        season,
+        episodeCount: latest,
+        episodes: range(1, latest),
+        latestEpisode: { episode: latest, addedAt },
+      })),
+      ...(regular
+        ? {
+            latestEpisode: {
+              season: regular.season,
+              episode: regular.latest,
+              addedAt: regular.addedAt,
+            },
+          }
+        : {}),
+    },
+  };
+};
+
+const sep10 = new Date('2026-09-10T20:00:00Z');
+const sep12 = new Date('2026-09-12T20:00:00Z');
+
+describe('latestUpload', () => {
+  it('picks the numerically latest episode, not the most recently added one', () => {
+    const result = present(
+      dated('a', { 1: { latest: 10, addedAt: sep12 }, 2: { latest: 7, addedAt: sep10 } })
+    );
+    expect(latestUpload(result)).toEqual({ season: 2, episode: 7, addedAt: sep10 });
+  });
+
+  it('uses the library with the most advanced episode', () => {
+    const result = present(
+      dated('a', { 2: { latest: 5, addedAt: sep10 } }),
+      dated('b', { 2: { latest: 7, addedAt: sep12 } })
+    );
+    expect(latestUpload(result)).toEqual({ season: 2, episode: 7, addedAt: sep12 });
+  });
+
+  it('uses the earliest date when libraries share the same episode', () => {
+    const result = present(
+      dated('a', { 2: { latest: 7, addedAt: sep12 } }),
+      dated('b', { 2: { latest: 7, addedAt: sep10 } }),
+      dated('c', { 2: { latest: 7 } })
+    );
+    expect(latestUpload(result)?.addedAt).toBe(sep10);
+  });
+
+  it('returns nothing without a valid date, for specials only, or when not present', () => {
+    expect(latestUpload(present(dated('a', { 1: { latest: 7 } })))).toBeUndefined();
+    expect(
+      latestUpload(present(dated('a', { 1: { latest: 7, addedAt: new Date(Number.NaN) } })))
+    ).toBeUndefined();
+    expect(latestUpload(present(dated('a', { 0: { latest: 2, addedAt: sep10 } })))).toBeUndefined();
+    expect(latestUpload({ status: 'absent' })).toBeUndefined();
+  });
+});
+
+describe('seasonLatestUpload', () => {
+  it('dates the latest episode of the season across libraries', () => {
+    const result = present(
+      dated('a', { 1: { latest: 7, addedAt: sep12 } }),
+      dated('b', { 1: { latest: 7, addedAt: sep10 } }),
+      dated('c', { 1: { latest: 5, addedAt: new Date('2020-01-01T00:00:00Z') } })
+    );
+    expect(seasonLatestUpload(result, 1)).toEqual({ episode: 7, addedAt: sep10 });
+  });
+
+  it('returns nothing for absent seasons or missing dates', () => {
+    const result = present(dated('a', { 1: { latest: 7 } }));
+    expect(seasonLatestUpload(result, 1)).toBeUndefined();
+    expect(seasonLatestUpload(result, 2)).toBeUndefined();
+    expect(seasonLatestUpload({ status: 'unknown', reason: 'timeout' }, 1)).toBeUndefined();
+  });
+});
+
+describe('seasonRequestKind with upload dates', () => {
+  const now = new Date('2026-09-13T02:30:00Z');
+
+  it('adds the age of the latest episode to new-episode requests', () => {
+    const result = present(dated('a', { 1: { latest: 7, addedAt: sep10 } }));
+    expect(seasonRequestKind(result, 1, now)).toBe(
+      '🔄 nuovi episodi dopo E07 (caricato 2 giorni e 6 ore fa)'
+    );
+  });
+
+  it('leaves missing-episode requests unchanged', () => {
+    const entry = dated('a', { 3: { latest: 9, addedAt: sep10 } });
+    if (entry.details.kind === 'series') {
+      entry.details.seasonProgress[0].episodes = [1, 2, 3, 5, 6, 7, 8, 9];
+    }
+    expect(seasonRequestKind(present(entry), 3, now)).toBe('⚠️ episodi mancanti: E04');
   });
 });

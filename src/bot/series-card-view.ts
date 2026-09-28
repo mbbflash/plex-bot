@@ -1,11 +1,13 @@
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'grammy/types';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import type { AvailabilityResult } from '../domain/plex-availability';
-import { formatEpisodeNumber, formatSeason } from '../domain/episode-code';
-import { latestRegularSeason } from '../domain/plex-format';
+import { formatEpisodeCode, formatEpisodeNumber, formatSeason } from '../domain/episode-code';
+import { formatUploadDate, latestRegularSeason } from '../domain/plex-format';
 import {
   formatMissingEpisodes,
   formatSeasonLine,
+  latestUpload,
+  seasonLatestUpload,
   neutralSeasonGrid,
   seasonGrid,
   SeriesAction,
@@ -69,10 +71,17 @@ const presentSummary = (result: AvailabilityResult): string => {
   const seasons = seasonGrid(result).filter((season) => season <= latest);
   const lines = seasons.map((season) => `   ${formatSeasonLine(seasonState(result, season))}`);
   const older = seasons[0] - 1;
+  const upload = latestUpload(result);
   return [
     '📺 Questa serie è già su Plex:',
     ...lines,
     ...(older > 0 ? [`   …e altre ${older} stagioni`] : []),
+    ...(upload
+      ? [
+          '',
+          `🕒 Ultimo episodio caricato: ${formatEpisodeCode(upload.season, upload.episode)}, ${formatUploadDate(upload.addedAt)}`,
+        ]
+      : []),
   ].join('\n');
 };
 
@@ -148,15 +157,19 @@ const seasonDetails = (
       action: plain,
     };
   }
+  const upload = seasonLatestUpload(result, season);
+  const uploaded = upload
+    ? `\n${formatEpisodeNumber(upload.episode)} caricato ${formatUploadDate(upload.addedAt)}.`
+    : '';
   if (state.missing.length > 0) {
     const verb = state.missing.length === 1 ? 'manca' : 'mancano';
     return {
-      line: `${code} su Plex arriva fino a ${formatEpisodeNumber(state.latest)}, ma ${verb}: ${formatMissingEpisodes(state.missing)}.`,
+      line: `${code} su Plex arriva fino a ${formatEpisodeNumber(state.latest)}, ma ${verb}: ${formatMissingEpisodes(state.missing)}.${uploaded}`,
       action: `✅ Richiedi gli episodi mancanti di ${code}`,
     };
   }
   return {
-    line: `${code} su Plex: episodi da E01 a ${formatEpisodeNumber(state.latest)}, nessuno mancante.\nÈ uscito un nuovo episodio?`,
+    line: `${code} su Plex: episodi da E01 a ${formatEpisodeNumber(state.latest)}, nessuno mancante.${uploaded}\nÈ uscito un nuovo episodio?`,
     action: `✅ Sì, richiedi i nuovi episodi di ${code}`,
   };
 };
