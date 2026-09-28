@@ -300,3 +300,50 @@ Quando l'admin completa una richiesta dal canale di log, la notifica inviata agl
 
 - **WHEN** l'admin mette in pausa o rifiuta una richiesta e gli utenti in attesa ricevono la relativa notifica
 - **THEN** il messaggio non include il pulsante "🔎 Fai una nuova richiesta"
+
+### Requirement: Formato unico del messaggio nel canale di log
+
+Il sistema SHALL comporre il messaggio di una richiesta nel canale di log con un unico formato, sia alla creazione, sia quando un utente si aggiunge a una richiesta esistente, sia con `/resend`. Il messaggio SHALL contenere, in quest'ordine:
+
+- `Creatore: @<username>`;
+- `Richiede: <URL IMDb italiano>`;
+- `Stagione: Sxx`, solo per le richieste stagionali;
+- `Tipo: …` e `Copertura Plex: …`, solo quando il controllo Plex della richiesta li ha prodotti;
+- `Utenti in attesa: <n>`;
+- `Stato: <etichetta>`.
+
+Il pannello amministrativo SHALL ricavare da questo testo l'ID IMDb e la stagione della richiesta da chiudere.
+
+#### Scenario: Reinvio di una richiesta stagionale
+
+- **WHEN** un admin usa `/resend tt0903747 S03` per una richiesta aperta
+- **THEN** il messaggio nel log contiene le righe `Creatore`, `Richiede`, `Stagione: S03`, `Utenti in attesa` e `Stato`, nello stesso ordine usato alla creazione
+
+#### Scenario: Chiusura da un messaggio reinviato
+
+- **WHEN** un admin preme un pulsante di stato sotto un messaggio prodotto da `/resend`
+- **THEN** il sistema individua la stessa richiesta aperta che individuerebbe dal messaggio originale
+
+### Requirement: Instradamento delle callback
+
+Il sistema SHALL rispondere a ogni callback Telegram prima di elaborarla. Poi SHALL instradarla con questa precedenza:
+
+1. una callback proveniente dal canale di log è solo un'azione amministrativa sullo stato della richiesta;
+2. le azioni della cronologia (`requests:*`);
+3. l'apertura del menu di una nuova richiesta;
+4. la scelta del tipo di contenuto;
+5. la richiesta di cercare di nuovo il titolo;
+6. la navigazione tra le schede della serie;
+7. l'invio della richiesta.
+
+Una callback non riconosciuta da nessuno di questi flussi SHALL essere ignorata.
+
+#### Scenario: Callback utente premuta nel canale di log
+
+- **WHEN** nel canale di log arriva una callback che non corrisponde a un cambio di stato
+- **THEN** il sistema non avvia né la navigazione né l'invio di una richiesta
+
+#### Scenario: Callback sconosciuta in chat privata
+
+- **WHEN** un utente invia una callback che nessun flusso riconosce
+- **THEN** il sistema risponde alla callback e non invia altri messaggi

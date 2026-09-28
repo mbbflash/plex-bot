@@ -16,3 +16,7 @@ export interface HandlerDependencies {
   plexStatus?: PlexServerStatus;
   metadata?: LocalizedMetadataProvider;
 }
+
+/** Dipendenze con i default già applicati, consumate dai flussi interni. */
+export type ResolvedDependencies = HandlerDependencies &
+  Required<Pick<HandlerDependencies, 'plex' | 'plexStatus' | 'metadata'>>;

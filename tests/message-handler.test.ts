@@ -490,7 +490,7 @@ describe('message handler season selection and administration', () => {
       } as Partial<Message>)
     );
 
-    expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series');
+    expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series', undefined);
     expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:3');
   });
 

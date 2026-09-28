@@ -1,4 +1,5 @@
 import type { InlineKeyboardMarkup } from 'grammy/types';
+import type { ContentType } from '../domain/content-type';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 
 // I testi MarkdownV2 restano centralizzati qui per non mescolare copy e flussi applicativi.
@@ -6,10 +7,18 @@ export const start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, 
 
 Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`;
 
-export const searchFail = `Spiacente, non riesco a trovare risultati con questo titolo.`;
-
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
+
+/** Soggetto grammaticale del contenuto, usato negli inviti a correggere il titolo. */
+export const contentSubject: Record<ContentType, string> = {
+  movie: 'del film',
+  series: 'della serie',
+};
+
+/** Invito a correggere il titolo cercato; `lead` comprende già il separatore finale. */
+export const retryPrompt = (lead: string, subject?: string): string =>
+  `${lead}Puoi provare a correggere il nome${subject ? ` ${subject}` : ''} o specificarne l'anno? (scrivimi ora il nome corretto)`;
 
 export const seasonPrompt = (imdbId: string) =>
   `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?
@@ -80,11 +89,6 @@ Solitamente la causa rientra tra una di queste possibilità\\:
 Per maggiori informazioni contatta [Matteo](t\\.me/CptCarisma)\\.
 
 ❌`;
-
-export const myRequests = {
-  header: 'Le tue richieste:',
-  empty: 'Non hai ancora nessuna richiesta.\n\nPer crearne una premi qui:\n\n👉🏻 /start',
-};
 
 // L'avviso viene inviato prima di qualsiasi scrittura persistente.
 export const missingName = `Un momento, *non hai ancora impostato il tuo username* su telegram\\!
