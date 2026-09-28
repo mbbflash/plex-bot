@@ -159,7 +159,7 @@ export const presentSeriesKeyboard = (
           ]),
       [
         {
-          text: '📺 Scegli una stagione',
+          text: '📺 Altra stagione o episodi',
           callback_data: withLogReference(`season:start:${imdbId}`, logMsgId),
         },
       ],
