@@ -81,3 +81,51 @@ export const seasonRequestKind = (result: AvailabilityResult, season: number): s
     ? `⚠️ episodi mancanti: ${formatMissingEpisodes(state.missing)}`
     : `🔄 nuovi episodi dopo ${formatEpisodeNumber(state.latest)}`;
 };
+
+/** Riga di stato di una stagione nel testo della scheda di una serie presente. */
+export const formatSeasonLine = (state: SeasonState): string => {
+  const code = `S${String(state.season).padStart(2, '0')}`;
+  if (state.kind === 'absent') {
+    return `${code} · non presente`;
+  }
+  if (state.kind === 'unnumbered') {
+    return `${code} · presente`;
+  }
+  if (state.missing.length === 0) {
+    return `${code} · E01–${formatEpisodeNumber(state.latest)}`;
+  }
+  const verb = state.missing.length === 1 ? 'manca' : 'mancano';
+  return `${code} · fino a ${formatEpisodeNumber(state.latest)}, ${verb} ${formatMissingEpisodes(state.missing)}`;
+};
+
+/** Azione proposta sulla scheda di una serie presente; ogni azione inoltra una stagione. */
+export type SeriesAction =
+  | { kind: 'latest'; state: SeasonState }
+  | { kind: 'missing'; season: number }
+  | { kind: 'absent'; season: number }
+  | { kind: 'next'; season: number };
+
+/**
+ * Azioni della scheda di una serie presente, nell'ordine mostrato: prima la scorciatoia
+ * sull'ultima stagione, poi i buchi e le stagioni assenti, infine la stagione successiva.
+ * Le stagioni senza buchi non generano azioni: il loro stato compare soltanto nel testo.
+ */
+export const seriesActions = (result: AvailabilityResult): SeriesAction[] => {
+  const latest = latestRegularSeason(result);
+  const states = seasonGrid(result)
+    .filter((season) => latest !== undefined && season < latest)
+    .map((season) => seasonState(result, season));
+  const next = (latest ?? 0) + 1;
+  return [
+    ...(latest === undefined
+      ? []
+      : [{ kind: 'latest' as const, state: seasonState(result, latest) }]),
+    ...states
+      .filter((state) => state.kind === 'present' && state.missing.length > 0)
+      .map((state) => ({ kind: 'missing' as const, season: state.season })),
+    ...states
+      .filter((state) => state.kind === 'absent')
+      .map((state) => ({ kind: 'absent' as const, season: state.season })),
+    { kind: 'next', season: next },
+  ];
+};
