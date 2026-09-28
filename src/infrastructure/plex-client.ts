@@ -1,5 +1,5 @@
 import type { PlexEnvironment } from '../config/environment';
-import { PlexClientError } from './plex-client-error';
+import { isTimeoutError, PlexClientError } from './plex-client-error';
 import { CachedPlexEndpointResolver } from './plex-endpoint-resolver';
 import type { PlexEndpointResolver, ResolvedPlexEndpoint } from './plex-endpoint';
 import { PlexResourceClient } from './plex-resource-client';
@@ -269,11 +269,7 @@ export class PlexClient {
       if (error instanceof PlexClientError) {
         throw error;
       }
-      const reason =
-        error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name)
-          ? 'timeout'
-          : 'network';
-      throw new PlexClientError(reason, true);
+      throw new PlexClientError(isTimeoutError(error) ? 'timeout' : 'network', true);
     }
   }
 }

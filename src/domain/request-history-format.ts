@@ -1,6 +1,11 @@
 import { extractImdbId, formatItalianImdbUrl } from './imdb-identity';
-import { formatRequestAge, formatSeason, normalizeSeason, statusLabel } from './request';
-import type { RequestHistoryFilter, RequestHistoryPage } from './request-history';
+import { formatSeason } from './episode-code';
+import { formatRequestAge, normalizeSeason, statusLabel } from './request';
+import {
+  REQUEST_HISTORY_PAGE_SIZE,
+  RequestHistoryFilter,
+  RequestHistoryPage,
+} from './request-history';
 
 const TELEGRAM_TEXT_LIMIT = 4_096;
 const TITLE_LIMIT = 180;
@@ -43,7 +48,7 @@ export const formatRequestHistoryPage = (page: RequestHistoryPage): string => {
   if (page.rows.length === 0) {
     return `${header}\n\n${emptyFilters[page.filter]}`;
   }
-  const offset = page.pageIndex * 5;
+  const offset = page.pageIndex * REQUEST_HISTORY_PAGE_SIZE;
   const items = page.rows.map((row, index) => {
     const season = normalizeSeason(row.season);
     const scope = season === undefined ? '' : ` · ${formatSeason(season)}`;

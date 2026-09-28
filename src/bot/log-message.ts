@@ -1,0 +1,57 @@
+import { formatSeason } from '../domain/episode-code';
+import {
+  extractImdbId,
+  formatItalianImdbUrl,
+  formatLegacyRequestId,
+} from '../domain/imdb-identity';
+import { RequestRecord, statusLabel } from '../domain/request';
+
+// Formati dei messaggi nel canale di log: il pannello admin rilegge ID e stagione da questo testo.
+
+type LoggedRequest = Pick<RequestRecord, 'id' | 'season' | 'madeby' | 'status'>;
+
+export interface LogMessageDetails {
+  users: number;
+  /** Tipo della richiesta stagionale calcolato dal controllo Plex finale. */
+  kind?: string;
+  /** Copertura Plex della stagione al momento della richiesta. */
+  coverage?: string;
+}
+
+/** Messaggio di una richiesta aperta, usato da creazione, join e `/resend`. */
+export const formatLogMessage = (
+  request: LoggedRequest,
+  { users, kind, coverage }: LogMessageDetails
+): string =>
+  [
+    `Creatore: @${request.madeby}`,
+    `Richiede: ${formatItalianImdbUrl(request.id)}`,
+    ...(request.season === undefined ? [] : [`Stagione: ${formatSeason(request.season)}`]),
+    ...(kind ? [`Tipo: ${kind}`] : []),
+    ...(coverage ? [`Copertura Plex:\n${coverage}`] : []),
+    `Utenti in attesa: ${users}`,
+    `Stato: ${statusLabel(request.status)}`,
+  ].join('\n');
+
+/** Messaggio senza pulsanti per un film già presente su Plex. */
+export const formatSatisfiedLogMessage = (
+  request: LoggedRequest,
+  status: string,
+  availability: string
+): string =>
+  `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${status}\n\n${availability}`;
+
+/** Ricava la chiave della richiesta dal testo di un messaggio del canale di log. */
+export const requestKeyFromLog = (
+  text: string
+): Pick<RequestRecord, 'id' | 'season'> | undefined => {
+  const imdbId = extractImdbId(text);
+  if (!imdbId) {
+    return undefined;
+  }
+  const season = text.match(/Stagione:\s*S(\d+)/i)?.[1];
+  return {
+    id: formatLegacyRequestId(imdbId),
+    ...(season === undefined ? {} : { season: Number(season) }),
+  };
+};

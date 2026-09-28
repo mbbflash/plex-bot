@@ -1,18 +1,19 @@
 import type { Message } from 'grammy/types';
-import { formatSeason, parseSeason, requesterIds, statusLabel } from '../../domain/request';
+import { parseSeason, requesterIds } from '../../domain/request';
 import {
   extractImdbId,
   formatItalianImdbUrl,
   formatLegacyRequestId,
 } from '../../domain/imdb-identity';
-import { disabledPlexServerStatus } from '../../domain/plex-server-status';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
+import { withDefaultDependencies } from '../dependencies';
+import { formatLogMessage } from '../log-message';
 import { buildRequestHistoryView } from '../request-history';
 import { showSeasonCard } from '../series-card';
 import { callbacks } from '../series-card-view';
 import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
-import type { HandlerDependencies } from '../types';
+import type { HandlerDependencies, ResolvedDependencies } from '../types';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
   /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
@@ -20,18 +21,18 @@ interface MessageHandlerDependencies extends HandlerDependencies {
   statusProgressDelayMs?: number;
 }
 
+type Dependencies = MessageHandlerDependencies & ResolvedDependencies;
+
 const STATUS_PROGRESS_DELAY_MS = 1_500;
 
 const retryPrompts: Record<ContentType, { confirm: string; retry: string }> = {
   movie: {
     confirm: 'Vuoi richiedere questo film?',
-    retry:
-      "Non mi viene in mente nessun film con questo titolo 🤔. Puoi provare a correggere il nome o specificarne l'anno? (scrivimi ora il nome corretto)",
+    retry: template.retryPrompt('Non mi viene in mente nessun film con questo titolo 🤔. '),
   },
   series: {
     confirm: 'È questa la serie?',
-    retry:
-      "Non mi viene in mente nessuna serie con questo titolo 🤔. Puoi provare a correggere il nome o specificarne l'anno? (scrivimi ora il nome corretto)",
+    retry: template.retryPrompt('Non mi viene in mente nessuna serie con questo titolo 🤔. '),
   },
 };
 
@@ -49,11 +50,8 @@ const progressDelay = (delayMs: number) => {
   };
 };
 
-const sendMatflixStatus = async (
-  message: Message,
-  dependencies: MessageHandlerDependencies
-): Promise<void> => {
-  const status = (dependencies.plexStatus ?? disabledPlexServerStatus).check();
+const sendMatflixStatus = async (message: Message, dependencies: Dependencies): Promise<void> => {
+  const status = dependencies.plexStatus.check();
   const delay = progressDelay(dependencies.statusProgressDelayMs ?? STATUS_PROGRESS_DELAY_MS);
   try {
     const fastResult = await Promise.race([
@@ -102,7 +100,7 @@ const confirmationOptions = (type: ContentType, imdbId: string) => ({
 const sendSearchResult = async (
   message: Message,
   type: ContentType,
-  dependencies: MessageHandlerDependencies
+  dependencies: Dependencies
 ): Promise<void> => {
   await dependencies.api.sendMessage(message.chat.id, template.searchProgress);
   const lookup = dependencies.findContent ?? findContent;
@@ -123,10 +121,7 @@ const sendSearchResult = async (
   );
 };
 
-const resendToLogChannel = async (
-  text: string,
-  dependencies: MessageHandlerDependencies
-): Promise<void> => {
+const resendToLogChannel = async (text: string, dependencies: Dependencies): Promise<void> => {
   const match = text.match(/^\/resend(?:@\w+)?\s+(tt\d+)(?:\s+(.+?))?\s*$/i);
   if (!match) {
     return;
@@ -141,10 +136,9 @@ const resendToLogChannel = async (
   if (!found) {
     return;
   }
-  const seasonLine = season === undefined ? '' : `\nStagione: ${formatSeason(season)}`;
   const logMessage = await dependencies.api.sendMessage(
     dependencies.logChannel,
-    `Creatore: @${found.madeby}\nRichiede: ${formatItalianImdbUrl(found.id)}${seasonLine}\nUtenti in attesa: ${requesterIds(found.users).length}\nStato: ${statusLabel(found.status)}`,
+    formatLogMessage(found, { users: requesterIds(found.users).length }),
     template.keyboards.log
   );
   await dependencies.store.updateRequest(
@@ -154,10 +148,7 @@ const resendToLogChannel = async (
 };
 
 /** Invia la cronologia dell'utente senza esporre dettagli dello storage. */
-const listRequests = async (
-  message: Message,
-  dependencies: MessageHandlerDependencies
-): Promise<void> => {
+const listRequests = async (message: Message, dependencies: Dependencies): Promise<void> => {
   if (!message.from) {
     return;
   }
@@ -197,7 +188,7 @@ const seasonReply = (message: Message): string | undefined => {
 const confirmSeasonReply = async (
   message: Message,
   imdbId: string,
-  dependencies: MessageHandlerDependencies
+  dependencies: Dependencies
 ): Promise<void> => {
   const season = parseSeason(message.text ?? '');
   if (season === undefined) {
@@ -212,7 +203,8 @@ const confirmSeasonReply = async (
 };
 
 /** Compone l'handler mantenendo iniettate tutte le dipendenze esterne. */
-export const createMessageHandler = (dependencies: MessageHandlerDependencies) => {
+export const createMessageHandler = (handlerDependencies: MessageHandlerDependencies) => {
+  const dependencies = withDefaultDependencies(handlerDependencies);
   const { api } = dependencies;
 
   return async (message: Message): Promise<void> => {
@@ -232,10 +224,10 @@ export const createMessageHandler = (dependencies: MessageHandlerDependencies) =
       return;
     }
     if (text === 'Non è questo film' || text === 'Non è questa serie') {
-      const subject = text === 'Non è questo film' ? 'del film' : 'della serie';
+      const subject = template.contentSubject[text === 'Non è questo film' ? 'movie' : 'series'];
       await api.sendMessage(
         message.chat.id,
-        `Forse ho sbagliato 🤔. Puoi provare a correggere il nome ${subject} o specificarne l'anno? (scrivimi ora il nome corretto)`,
+        template.retryPrompt('Forse ho sbagliato 🤔. ', subject),
         { reply_markup: { force_reply: true } }
       );
       return;

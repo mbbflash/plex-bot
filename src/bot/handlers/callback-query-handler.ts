@@ -3,45 +3,31 @@ import type { CallbackQuery } from 'grammy/types';
 import {
   buildRequestRecord,
   formatRequestAge,
-  formatSeason,
   requesterIds,
-  statusLabel,
   RequestRecord,
   RequestStatus,
 } from '../../domain/request';
-import type { LocalizedContentMetadata } from '../../domain/content-metadata';
 import type { ContentType } from '../../domain/content-type';
-import {
-  extractImdbId,
-  formatItalianImdbUrl,
-  formatLegacyRequestId,
-} from '../../domain/imdb-identity';
-import {
-  AvailabilityResult,
-  disabledPlexAvailability,
-  PlexContentType,
-  plexCheckOptions,
-} from '../../domain/plex-availability';
+import { formatSeason } from '../../domain/episode-code';
+import { AvailabilityResult, plexCheckOptions } from '../../domain/plex-availability';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
 import { seasonRequestKind } from '../../domain/series-overview';
-import {
-  availableMetadata,
-  hasCompleteMetadata,
-  mergeMissingMetadata,
-  metadataToRequestUpdate,
-} from '../../domain/request-metadata';
-import { imdbMetadataProvider } from '../../infrastructure/imdb';
+import { availableMetadata, metadataToRequestUpdate } from '../../domain/request-metadata';
+import { withDefaultDependencies } from '../dependencies';
+import { formatLogMessage, LogMessageDetails, requestKeyFromLog } from '../log-message';
+import { completeMissingMetadata, findMetadata } from '../metadata-lookup';
 import { logSatisfiedRequest } from '../satisfied-log';
 import { showSeasonCard, showSeasonPicker, showSeriesCard } from '../series-card';
 import * as template from '../templates';
 import { searchQuestion, startMenuOptions, startSelection } from '../start-menu';
-import type { HandlerDependencies } from '../types';
+import { clearInlineKeyboard } from '../telegram-messages';
+import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import { handleRequestHistoryCallback } from './request-history-handler';
 
-/** Testo grammaticale usato quando l'utente rifiuta il primo risultato IMDb. */
-const retrySubjects: Record<string, string> = {
-  'retry series': 'della serie',
-  'retry movie': 'del film',
+/** Tipo del contenuto che l'utente ha rifiutato come primo risultato IMDb. */
+const retryTypes: Record<string, ContentType> = {
+  'retry series': 'series',
+  'retry movie': 'movie',
 };
 
 interface StatusTransition {
@@ -55,35 +41,20 @@ const statusTransitions: Record<string, StatusTransition> = {
   deny: { status: 'declinata', label: '❌ declinata' },
 };
 
-const requestKeyFromLog = (text: string): Pick<RequestRecord, 'id' | 'season'> | undefined => {
-  const imdbId = extractImdbId(text);
-  if (!imdbId) {
-    return undefined;
-  }
-  const season = text.match(/Stagione:\s*S(\d+)/i)?.[1];
-  return {
-    id: formatLegacyRequestId(imdbId),
-    ...(season === undefined ? {} : { season: Number(season) }),
-  };
-};
-
 interface RequestData {
   imdbId: string;
-  type: PlexContentType;
+  type: ContentType;
   season?: number;
 }
 
-interface SubmissionContext {
+interface SubmissionContext extends Pick<LogMessageDetails, 'coverage' | 'kind'> {
   chatId: number;
   unverified: boolean;
-  coverage?: string;
-  /** Tipo della richiesta stagionale riportato all'admin. */
-  kind?: string;
 }
 
 /** Coordina le callback dei pulsanti utente e del pannello amministrativo. */
 export class CallbackQueryHandler {
-  constructor(private readonly dependencies: HandlerDependencies) {}
+  constructor(private readonly dependencies: ResolvedDependencies) {}
 
   async handle(query: CallbackQuery): Promise<void> {
     const { api } = this.dependencies;
@@ -106,16 +77,23 @@ export class CallbackQueryHandler {
     }
     const selectedType = startSelection(action);
     if (selectedType) {
-      await this.deleteCallbackMessage(message.chat.id, message.message_id);
+      await this.clearKeyboard(message.chat.id, message.message_id);
       await api.sendMessage(message.chat.id, searchQuestion(selectedType), {
         reply_markup: { force_reply: true },
       });
       return;
     }
-    const retrySubject = retrySubjects[action];
-    if (retrySubject) {
-      await this.deleteCallbackMessage(message.chat.id, message.message_id);
-      await this.sendRetryPrompt(message.chat.id, retrySubject);
+    const retryType = retryTypes[action];
+    if (retryType) {
+      await this.clearKeyboard(message.chat.id, message.message_id);
+      await api.sendMessage(
+        message.chat.id,
+        template.retryPrompt(
+          'Oops! Devo essermi sbagliato 🤔.\n\n',
+          template.contentSubject[retryType]
+        ),
+        { reply_markup: { force_reply: true } }
+      );
       return;
     }
     if (await this.navigate(message, action)) {
@@ -130,7 +108,7 @@ export class CallbackQueryHandler {
   }
 
   private async submitRequest(query: CallbackQuery, requestData: RequestData): Promise<void> {
-    const { api, logChannel, store } = this.dependencies;
+    const { api, logChannel, store, plex, metadata } = this.dependencies;
     const message = query.message;
     if (!message) {
       return;
@@ -139,16 +117,15 @@ export class CallbackQueryHandler {
       await api.sendMessage(query.from.id, template.missingName, { parse_mode: 'MarkdownV2' });
       return;
     }
-    await this.clearCallbackKeyboard(message.chat.id, message.message_id);
+    await this.clearKeyboard(message.chat.id, message.message_id);
     await api.sendMessage(message.chat.id, template.submitProgress);
     // La conferma stagionale segue da vicino il controllo mostrato all'utente: la cache degli
     // esiti viene ignorata per rileggere gli episodi, senza ricaricare l'inventario.
-    const plex = this.dependencies.plex ?? disabledPlexAvailability;
     const availability = await plex.find(
       requestData.imdbId,
       requestData.type,
       plexCheckOptions(
-        this.dependencies.metadata ?? imdbMetadataProvider,
+        metadata,
         requestData.imdbId,
         requestData.type,
         requestData.season === undefined ? {} : { skipRecent: true }
@@ -181,11 +158,11 @@ export class CallbackQueryHandler {
     if (existing) {
       await this.joinExistingRequest(query, existing, context, requestData.type);
     } else {
-      const metadata = await this.findMetadata(requestData.imdbId, requestData.type);
-      const enrichedRequest = availableMetadata(metadata)
-        ? { ...request, ...metadataToRequestUpdate(metadata) }
+      const found = await findMetadata(metadata, requestData.imdbId, [requestData.type]);
+      const enrichedRequest = availableMetadata(found)
+        ? { ...request, ...metadataToRequestUpdate(found) }
         : request;
-      await this.createRequest(query, enrichedRequest, context);
+      await this.createRequest(enrichedRequest, context);
     }
   }
 
@@ -208,7 +185,7 @@ export class CallbackQueryHandler {
         await showSeriesCard(this.dependencies, { chatId, imdbId, editMessageId });
       } else {
         // La scheda IMDb resta nello storico; la scheda Plex parte come nuovo messaggio.
-        await this.clearCallbackKeyboard(chatId, editMessageId);
+        await this.clearKeyboard(chatId, editMessageId);
         await showSeriesCard(this.dependencies, { chatId, imdbId });
       }
       return true;
@@ -226,7 +203,7 @@ export class CallbackQueryHandler {
     // Pulsanti legacy "Nuovi episodi" e "Nuova stagione": il riferimento al log viene ignorato.
     const legacySeason = action.match(/^season:update:(tt\d+):(\d+)(?::\d+)?$/);
     if (legacySeason) {
-      await this.clearCallbackKeyboard(chatId, editMessageId);
+      await this.clearKeyboard(chatId, editMessageId);
       await showSeasonCard(this.dependencies, {
         chatId,
         imdbId: legacySeason[1],
@@ -236,7 +213,7 @@ export class CallbackQueryHandler {
     }
     const otherSeason = action.match(/^season:start:(tt\d+)(?::\d+)?$/);
     if (otherSeason) {
-      await this.clearCallbackKeyboard(chatId, editMessageId);
+      await this.clearKeyboard(chatId, editMessageId);
       await this.dependencies.api.sendMessage(chatId, template.seasonPrompt(otherSeason[1]), {
         reply_markup: { force_reply: true },
       });
@@ -273,14 +250,6 @@ export class CallbackQueryHandler {
     return chatId === Number(this.dependencies.logChannel);
   }
 
-  private async sendRetryPrompt(chatId: number, subject: string): Promise<void> {
-    await this.dependencies.api.sendMessage(
-      chatId,
-      `Oops! Devo essermi sbagliato 🤔.\n\nPuoi provare a correggere il nome ${subject} o specificarne l'anno? (scrivimi ora il nome corretto)`,
-      { reply_markup: { force_reply: true } }
-    );
-  }
-
   private requestData(query: CallbackQuery): RequestData | undefined {
     // Il terzo segmento opzionale è il riferimento al log dei pulsanti legacy: viene ignorato.
     const seasonMatch = query.data?.match(/^series-season:(tt\d+):(\d+)(?::\d+)?$/);
@@ -292,7 +261,7 @@ export class CallbackQueryHandler {
     }
     const match = query.data?.match(/^(movie|series):(tt\d+)$/);
     if (match) {
-      return { type: match[1] as PlexContentType, imdbId: match[2] };
+      return { type: match[1] as ContentType, imdbId: match[2] };
     }
     const legacy = query.data?.match(/^tt\d+$/)?.[0];
     if (!legacy) {
@@ -302,33 +271,11 @@ export class CallbackQueryHandler {
     return { imdbId: legacy, type: /serie/i.test(text) ? 'series' : 'movie' };
   }
 
-  /** La rimozione della tastiera è best effort: Telegram può aver già modificato il messaggio. */
-  private async deleteCallbackMessage(chatId: number, messageId: number): Promise<void> {
-    try {
-      await this.dependencies.api.editMessageReplyMarkup(chatId, messageId, {
-        reply_markup: { inline_keyboard: [] },
-      });
-    } catch {
-      // Nessuna azione necessaria: l'interfaccia utente è già nello stato desiderato.
-    }
+  private clearKeyboard(chatId: number, messageId: number): Promise<void> {
+    return clearInlineKeyboard(this.dependencies.api, chatId, messageId);
   }
 
-  /** Conserva la conferma come cronologia, rimuovendo soltanto i pulsanti non più validi. */
-  private async clearCallbackKeyboard(chatId: number, messageId: number): Promise<void> {
-    try {
-      await this.dependencies.api.editMessageReplyMarkup(chatId, messageId, {
-        reply_markup: { inline_keyboard: [] },
-      });
-    } catch {
-      // Keep the message as history even if Telegram cannot clear its keyboard.
-    }
-  }
-
-  private async createRequest(
-    query: CallbackQuery,
-    request: RequestRecord,
-    context: SubmissionContext
-  ): Promise<void> {
+  private async createRequest(request: RequestRecord, context: SubmissionContext): Promise<void> {
     const { api, logChannel, store } = this.dependencies;
     const { chatId, unverified } = context;
     await store.saveRequest(request);
@@ -343,7 +290,7 @@ export class CallbackQueryHandler {
     );
     const logMessage = await api.sendMessage(
       logChannel,
-      this.logText(request, 1, context),
+      formatLogMessage(request, { ...context, users: 1 }),
       template.keyboards.log
     );
     await store.updateRequest(request, {
@@ -375,7 +322,8 @@ export class CallbackQueryHandler {
       return;
     }
     await store.addUser(existing, userId);
-    await this.completeMissingMetadata(existing, type);
+    // Il completamento dei metadati non deve mai bloccare l'aggiunta a una richiesta esistente.
+    await completeMissingMetadata(existing, [type], this.dependencies);
     await api.sendMessage(
       chatId,
       this.withPlexWarning(this.joinedUserMessage(existing, requestedAgo), unverified),
@@ -385,7 +333,7 @@ export class CallbackQueryHandler {
       await api.editMessageText(
         existing.chat_id,
         Number(existing.msg_id),
-        this.logText(existing, users.length + 1, context),
+        formatLogMessage(existing, { ...context, users: users.length + 1 }),
         template.keyboards.log
       );
     }
@@ -404,46 +352,8 @@ export class CallbackQueryHandler {
       : `La stagione ${formatSeason(request.season)}`;
   }
 
-  private logText(
-    request: RequestRecord,
-    users: number,
-    { coverage, kind }: Pick<SubmissionContext, 'coverage' | 'kind'>
-  ): string {
-    const season =
-      request.season === undefined ? '' : `\nStagione: ${formatSeason(request.season)}`;
-    const type = kind ? `\nTipo: ${kind}` : '';
-    const snapshot = coverage ? `\nCopertura Plex:\n${coverage}` : '';
-    return `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}${season}${type}${snapshot}\nUtenti in attesa: ${users}\nStato: ${statusLabel(request.status)}`;
-  }
-
   private withPlexWarning(message: string, unverified: boolean): string {
     return unverified ? `${message}${template.plexUnverifiedSuffix}` : message;
-  }
-
-  private async completeMissingMetadata(existing: RequestRecord, type: ContentType): Promise<void> {
-    if (hasCompleteMetadata(existing)) {
-      return;
-    }
-    const metadata = await this.findMetadata(existing.id, type);
-    if (!availableMetadata(metadata)) {
-      return;
-    }
-    try {
-      await this.dependencies.store.updateMetadata(
-        existing,
-        mergeMissingMetadata(existing, metadata)
-      );
-    } catch {
-      // Metadata enrichment must never block joining an existing request.
-    }
-  }
-
-  private async findMetadata(imdbId: string, type: ContentType): Promise<LocalizedContentMetadata> {
-    try {
-      return await (this.dependencies.metadata ?? imdbMetadataProvider).find(imdbId, type);
-    } catch {
-      return { status: 'unavailable' };
-    }
   }
 
   private async closeRequest(query: CallbackQuery): Promise<void> {
@@ -512,6 +422,6 @@ export class CallbackQueryHandler {
 
 /** Espone una funzione semplice, mantenendo incapsulati i metodi di supporto della classe. */
 export const createCallbackQueryHandler = (dependencies: HandlerDependencies) => {
-  const handler = new CallbackQueryHandler(dependencies);
+  const handler = new CallbackQueryHandler(withDefaultDependencies(dependencies));
   return handler.handle.bind(handler);
 };

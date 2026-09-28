@@ -1,6 +1,6 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type { PlexFailureReason } from '../domain/plex-availability';
-import { PlexClientError } from './plex-client-error';
+import { isTimeoutError, PlexClientError } from './plex-client-error';
 
 export interface PlexResourceConnection {
   uri?: string;
@@ -35,9 +35,7 @@ const asArray = <Value>(value?: Value | Value[]): Value[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
 
 const failureReason = (error: unknown): PlexFailureReason =>
-  error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name)
-    ? 'timeout'
-    : 'network';
+  isTimeoutError(error) ? 'timeout' : 'network';
 
 export interface PlexResourceSource {
   connections(machineId: string, signal?: AbortSignal): Promise<PlexResourceConnection[]>;
