@@ -94,11 +94,29 @@ it('handles special-only series and missing episode numbers', () => {
     seasons: [],
     specials: 2,
     seasonProgress: [
-      { season: 0, episodeCount: 2, latestEpisode: { episode: 2, addedAt: undefined } },
-      { season: 4, episodeCount: 0, latestEpisode: undefined },
+      {
+        season: 0,
+        episodeCount: 2,
+        episodes: [1, 2],
+        latestEpisode: { episode: 2, addedAt: undefined },
+      },
+      { season: 4, episodeCount: 0, episodes: [], latestEpisode: undefined },
     ],
     latestEpisode: undefined,
   });
+});
+
+it('lists sorted and unique episode indexes per season', () => {
+  const details = summarizeEpisodes([
+    { parentIndex: 3, index: 5 },
+    { parentIndex: 3, index: 2 },
+    { parentIndex: 3, index: 1 },
+    { parentIndex: 3, index: 2 },
+    { parentIndex: 3, index: 3 },
+  ]);
+  expect(details.seasonProgress).toEqual([
+    expect.objectContaining({ season: 3, episodes: [1, 2, 3, 5] }),
+  ]);
 });
 
 it('keeps movie copies separate and shares concurrent cache refreshes', async () => {

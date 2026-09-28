@@ -25,6 +25,8 @@ export interface PlexShowDetails {
 export interface PlexSeasonProgress {
   season: number;
   episodeCount: number;
+  /** Indici degli episodi numerati, ordinati e senza duplicati. */
+  episodes: number[];
   latestEpisode?: { episode: number; addedAt?: Date };
 }
 
