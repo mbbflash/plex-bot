@@ -43,7 +43,7 @@ Il prompt iniziale e ogni prompt riproposto dopo un input invalido SHALL mostrar
 - **WHEN** l'utente preme "🆕 Nuova stagione S02" e Plex non contiene episodi della stagione 2
 - **THEN** il bot mostra la conferma stagionale che indica che `S02` non è attualmente presente, con "✅ Richiedi S02 / episodi mancanti"
 
-#### Scenario: Altra stagione o episodi dall'esito
+#### Scenario: Altra stagione
 
 - **WHEN** l'utente preme "📺 Altra stagione o episodi" sull'esito "già disponibile"
 - **THEN** il bot lascia sul messaggio il solo pulsante "🔎 Fai una nuova richiesta" e mostra il prompt stagionale con il link IMDb italiano del titolo
@@ -125,7 +125,7 @@ Il bot SHALL propagare quel riferimento lungo tutto il flusso stagionale:
 
 Ogni `callback_data` SHALL restare entro i 64 byte ammessi da Telegram. Pulsanti e prompt privi di riferimento SHALL continuare a funzionare; in quel caso il bot non ritira alcun log.
 
-#### Scenario: Riferimento propagato tramite Altra stagione o episodi
+#### Scenario: Riferimento propagato tramite Altra stagione
 
 - **WHEN** l'utente preme "📺 Altra stagione o episodi" su un esito il cui log ha id `4321`, risponde `2` al prompt, poi preme "✏️ Cambia stagione" e risponde `3`
 - **THEN** la conferma finale per `S03` porta ancora il riferimento `4321`
