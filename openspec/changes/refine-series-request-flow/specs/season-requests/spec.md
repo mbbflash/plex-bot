@@ -2,26 +2,26 @@
 
 ### Requirement: Selezione di una stagione per una serie
 
-Dopo aver risolto una serie tramite IMDb, il bot SHALL offrire un'opzione per richiedere una stagione specifica, con l'etichetta "📺 Scegli una stagione". L'opzione SHALL essere disponibile in due punti:
+Dopo aver risolto una serie tramite IMDb, il bot SHALL offrire un'opzione per richiedere una stagione specifica, con l'etichetta "📺 Stagione o episodi mancanti" sulla scheda di conferma e "📺 Altra stagione o episodi" sull'esito "già disponibile". Le richieste restano per stagione: chi segnala episodi mancanti indica la stagione a cui appartengono. L'opzione SHALL essere disponibile in due punti:
 
 - sulla scheda di conferma della serie;
 - sull'esito "già disponibile", mostrato quando la conferma dell'intera serie trova la serie presente su Plex.
 
 Sull'esito "già disponibile" il bot SHALL offrire, oltre a "🔎 Fai una nuova richiesta":
 
-- il pulsante "📺 Scegli una stagione";
+- il pulsante "📺 Altra stagione o episodi";
 - quando Plex contiene almeno una stagione regolare, il pulsante "🔄 Nuovi episodi Sxx" e il pulsante "🆕 Nuova stagione Syy". `Sxx` è la stagione regolare numericamente più alta presente in qualsiasi libreria e `Syy` è la stagione immediatamente successiva.
 
 "🔄 Nuovi episodi Sxx" e "🆕 Nuova stagione Syy" SHALL portare direttamente alla conferma stagionale per la rispettiva stagione, senza richiedere l'inserimento del numero.
 
 Quando l'utente preme un pulsante stagionale su un messaggio che contiene "🔎 Fai una nuova richiesta", il bot SHALL sostituire la tastiera di quel messaggio con il solo pulsante "🔎 Fai una nuova richiesta". Sugli altri messaggi il bot SHALL rimuovere i pulsanti.
 
-Il prompt iniziale e ogni prompt riproposto dopo un input invalido SHALL mostrare il link IMDb italiano assoluto del titolo. Il sistema SHALL accettare una stagione espressa come intero non negativo, inclusa `0` per gli speciali, e SHALL normalizzarla prima della conferma. Il sistema SHALL ricavare l'IMDb ID dalla risposta al prompt senza dipendere dalla variante testuale dell'URL.
+Il prompt iniziale e ogni prompt riproposto dopo un input invalido SHALL mostrare il link IMDb italiano assoluto del titolo e SHALL spiegare che, se mancano degli episodi, l'utente deve indicare la stagione a cui appartengono e che il bot segnalerà all'admin fin dove arriva Plex. Il sistema SHALL accettare una stagione espressa come intero non negativo, inclusa `0` per gli speciali, e SHALL normalizzarla prima della conferma. Il sistema SHALL ricavare l'IMDb ID dalla risposta al prompt senza dipendere dalla variante testuale dell'URL.
 
 #### Scenario: Serie già presente
 
 - **WHEN** l'utente conferma l'intera serie e Plex la trova con stagioni regolari fino a `S01`
-- **THEN** il messaggio "già disponibile" include, in quest'ordine, i pulsanti "🔄 Nuovi episodi S01", "🆕 Nuova stagione S02", "📺 Scegli una stagione" e "🔎 Fai una nuova richiesta" e non inoltra una richiesta dell'intera serie
+- **THEN** il messaggio "già disponibile" include, in quest'ordine, i pulsanti "🔄 Nuovi episodi S01", "🆕 Nuova stagione S02", "📺 Altra stagione o episodi" e "🔎 Fai una nuova richiesta" e non inoltra una richiesta dell'intera serie
 
 #### Scenario: Ultima stagione su più librerie
 
@@ -31,26 +31,26 @@ Il prompt iniziale e ogni prompt riproposto dopo un input invalido SHALL mostrar
 #### Scenario: Serie presente con soli speciali
 
 - **WHEN** la serie è presente su Plex ma contiene soltanto episodi con `parentIndex = 0`
-- **THEN** l'esito non include né "🔄 Nuovi episodi" né "🆕 Nuova stagione" e include "📺 Scegli una stagione" e "🔎 Fai una nuova richiesta"
+- **THEN** l'esito non include né "🔄 Nuovi episodi" né "🆕 Nuova stagione" e include "📺 Altra stagione o episodi" e "🔎 Fai una nuova richiesta"
 
 #### Scenario: Scorciatoia sull'ultima stagione
 
 - **WHEN** l'utente preme "🔄 Nuovi episodi S01" e Plex contiene la stagione 1 fino a `S01E05`
-- **THEN** il bot lascia sul messaggio d'origine il solo pulsante "🔎 Fai una nuova richiesta" e mostra la conferma stagionale con la copertura `S01E05`, "✅ Richiedi/aggiorna S01" e "✏️ Cambia stagione", senza chiedere il numero di stagione
+- **THEN** il bot lascia sul messaggio d'origine il solo pulsante "🔎 Fai una nuova richiesta" e mostra la conferma stagionale con la copertura `S01E05`, "✅ Richiedi S01 / episodi mancanti" e "✏️ Cambia stagione", senza chiedere il numero di stagione
 
 #### Scenario: Scorciatoia sulla nuova stagione
 
 - **WHEN** l'utente preme "🆕 Nuova stagione S02" e Plex non contiene episodi della stagione 2
-- **THEN** il bot mostra la conferma stagionale che indica che `S02` non è attualmente presente, con "✅ Richiedi/aggiorna S02"
+- **THEN** il bot mostra la conferma stagionale che indica che `S02` non è attualmente presente, con "✅ Richiedi S02 / episodi mancanti"
 
-#### Scenario: Scegli una stagione dall'esito
+#### Scenario: Altra stagione o episodi dall'esito
 
-- **WHEN** l'utente preme "📺 Scegli una stagione" sull'esito "già disponibile"
+- **WHEN** l'utente preme "📺 Altra stagione o episodi" sull'esito "già disponibile"
 - **THEN** il bot lascia sul messaggio il solo pulsante "🔎 Fai una nuova richiesta" e mostra il prompt stagionale con il link IMDb italiano del titolo
 
-#### Scenario: Scegli una stagione dalla scheda
+#### Scenario: Stagione o episodi mancanti dalla scheda
 
-- **WHEN** l'utente preme "📺 Scegli una stagione" sulla scheda di conferma di una serie
+- **WHEN** l'utente preme "📺 Stagione o episodi mancanti" sulla scheda di conferma di una serie
 - **THEN** il bot rimuove i pulsanti della scheda e mostra il prompt stagionale
 
 #### Scenario: Film già presente
@@ -62,6 +62,11 @@ Il prompt iniziale e ogni prompt riproposto dopo un input invalido SHALL mostrar
 
 - **WHEN** Plex non trova la serie
 - **THEN** il bot consente all'utente di scegliere tra la richiesta dell'intera serie e quella di una stagione specifica
+
+#### Scenario: Prompt con indicazione per gli episodi mancanti
+
+- **WHEN** il bot mostra il prompt stagionale
+- **THEN** il prompt include "Se mancano degli episodi, indica la stagione a cui appartengono: segnalerò all'admin fin dove arriva Plex."
 
 #### Scenario: Prompt di selezione localizzato
 
@@ -109,20 +114,20 @@ Quando l'utente conferma una richiesta stagionale, il bot SHALL ripetere il cont
 
 ### Requirement: Riferimento al log già soddisfatto nel flusso stagionale
 
-Quando l'esito "già disponibile" di una serie è stato registrato nel canale di log, il bot SHALL associare l'id del messaggio di log ai pulsanti "🔄 Nuovi episodi", "🆕 Nuova stagione" e "📺 Scegli una stagione".
+Quando l'esito "già disponibile" di una serie è stato registrato nel canale di log, il bot SHALL associare l'id del messaggio di log ai pulsanti "🔄 Nuovi episodi", "🆕 Nuova stagione" e "📺 Altra stagione o episodi".
 
 Il bot SHALL propagare quel riferimento lungo tutto il flusso stagionale:
 
 - nel testo del prompt stagionale;
-- nella conferma "✅ Richiedi/aggiorna Sxx";
+- nella conferma "✅ Richiedi Sxx / episodi mancanti";
 - in "✏️ Cambia stagione";
 - nel prompt riproposto dopo un input invalido.
 
 Ogni `callback_data` SHALL restare entro i 64 byte ammessi da Telegram. Pulsanti e prompt privi di riferimento SHALL continuare a funzionare; in quel caso il bot non ritira alcun log.
 
-#### Scenario: Riferimento propagato tramite Scegli una stagione
+#### Scenario: Riferimento propagato tramite Altra stagione o episodi
 
-- **WHEN** l'utente preme "📺 Scegli una stagione" su un esito il cui log ha id `4321`, risponde `2` al prompt, poi preme "✏️ Cambia stagione" e risponde `3`
+- **WHEN** l'utente preme "📺 Altra stagione o episodi" su un esito il cui log ha id `4321`, risponde `2` al prompt, poi preme "✏️ Cambia stagione" e risponde `3`
 - **THEN** la conferma finale per `S03` porta ancora il riferimento `4321`
 
 #### Scenario: Riferimento sulla nuova stagione

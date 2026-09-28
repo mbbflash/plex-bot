@@ -29,17 +29,23 @@ La change `restore-season-request-on-present-series` ha aggiunto il secondo punt
 - Eliminare la scrittura e il ritiro del log "già soddisfatta": senza stato di conversazione il bot non può sapere in anticipo se l'utente sceglierà una stagione.
 - Controllare Plex già sulla scheda di conferma: resta valida la decisione di `defer-plex-check-and-log-satisfied`.
 - Cambiare la presentazione delle righe già soddisfatte in `/richieste`.
+- Richieste per singolo episodio.
 
 ## Decisions
 
 ### 1. Etichette
 
-| Punto                          | Prima                      | Dopo                     |
-| ------------------------------ | -------------------------- | ------------------------ |
-| Scheda di conferma, serie      | `✅ Richiedi`              | `✅ Richiedi la serie`   |
-| Scheda di conferma, serie      | `📺 Richiedi una stagione` | `📺 Scegli una stagione` |
-| Esito "già disponibile", serie | `📺 Altra stagione`        | `📺 Scegli una stagione` |
-| Scheda di conferma, film       | `✅ Richiedi`              | invariata                |
+| Punto                          | Prima                      | Dopo                                 |
+| ------------------------------ | -------------------------- | ------------------------------------ |
+| Scheda di conferma, serie      | `✅ Richiedi`              | `✅ Richiedi la serie`               |
+| Scheda di conferma, serie      | `📺 Richiedi una stagione` | `📺 Stagione o episodi mancanti`     |
+| Esito "già disponibile", serie | `📺 Altra stagione`        | `📺 Altra stagione o episodi`        |
+| Conferma stagionale            | `✅ Richiedi/aggiorna Sxx` | `✅ Richiedi Sxx / episodi mancanti` |
+| Scheda di conferma, film       | `✅ Richiedi`              | invariata                            |
+
+Le etichette nominano gli episodi mancanti senza promettere la scelta di un singolo episodio: le richieste restano per stagione e la conferma mostra fin dove arriva Plex (es. `S01E05`), che è l'informazione utile all'admin. Il prompt della stagione aggiunge: "Se mancano degli episodi, indica la stagione a cui appartengono: segnalerò all'admin fin dove arriva Plex." Le etichette restano corte per non essere troncate su mobile.
+
+- _Alternativa scartata_: "Richiedi un episodio". Promette una scelta per episodio che il modello dati (colonna `season`) non supporta, e produce un'etichetta troppo lunga per Telegram mobile.
 
 I `callback_data` non cambiano, quindi i messaggi già presenti nelle chat continuano a funzionare.
 

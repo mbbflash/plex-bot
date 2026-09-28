@@ -139,3 +139,40 @@ describe('keyboard after a season choice', () => {
     expect(call).toEqual([10, 10, { reply_markup: { inline_keyboard: [] } }]);
   });
 });
+
+describe('season prompt for missing episodes', () => {
+  it('explains how to report missing episodes and keeps the reference last', async () => {
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store: buildStore(),
+      logChannel: LOG_CHANNEL,
+      plex: plexWith(show('1', [1])),
+    });
+
+    await handler(query(`season:start:tt1234567:${LOG_MSG_ID}`));
+
+    const prompt = String(methods.sendMessage.mock.calls.at(-1)?.[1]);
+    expect(prompt).toMatch(/^Quale stagione vuoi richiedere per /);
+    expect(prompt).toContain(
+      "Se mancano degli episodi, indica la stagione a cui appartengono: segnalerò all'admin fin dove arriva Plex."
+    );
+    expect(prompt.endsWith(`Rif. #${LOG_MSG_ID}`)).toBe(true);
+  });
+
+  it('labels the season confirmation for missing episodes', async () => {
+    const { api, methods } = buildApi();
+    const handler = createCallbackQueryHandler({
+      api,
+      store: buildStore(),
+      logChannel: LOG_CHANNEL,
+      plex: plexWith(show('1', [1])),
+    });
+
+    await handler(query(`season:update:tt1234567:1:${LOG_MSG_ID}`));
+
+    expect(JSON.stringify(userMessage(methods, 'S01E05')?.[2])).toContain(
+      '✅ Richiedi S01 / episodi mancanti'
+    );
+  });
+});

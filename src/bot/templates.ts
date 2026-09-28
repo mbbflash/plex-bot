@@ -17,7 +17,7 @@ const seasonPromptReference = /^Rif\. #(\d+)$/m;
 
 export const seasonPrompt = (imdbId: string, logMsgId?: number) => {
   const reference = logMsgId === undefined ? '' : `\n\nRif. #${logMsgId}`;
-  return `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.${reference}`;
+  return `Quale stagione vuoi richiedere per ${formatItalianImdbUrl(imdbId)}?\n\nPuoi scrivere, ad esempio, 3, S03 oppure stagione 3. Usa S00 per gli speciali.\n\nSe mancano degli episodi, indica la stagione a cui appartengono: segnalerò all'admin fin dove arriva Plex.${reference}`;
 };
 
 /** Ricava dal testo di un prompt stagionale l'eventuale riferimento al log "già soddisfatta". */

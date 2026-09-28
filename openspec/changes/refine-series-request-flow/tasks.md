@@ -12,7 +12,7 @@
 - [x] 2.1 Scheda di conferma in `message-handler.ts`:
   - "✅ Richiedi la serie" per le serie;
   - "✅ Richiedi" invariato per i film;
-  - "📺 Scegli una stagione"
+  - "📺 Scegli una stagione" (etichetta poi sostituita dalla task 5.1)
 - [x] 2.2 `presentSeriesKeyboard`: "📺 Scegli una stagione" al posto di "📺 Altra stagione", e "🆕 Nuova stagione S(xx+1)" dopo "🔄 Nuovi episodi Sxx", con la stessa callback `season:update` e il riferimento
 - [x] 2.3 Aggiornare i test esistenti:
   - etichette della scheda (serie e film);
@@ -33,11 +33,18 @@
 - [x] 4.1 Passare lo `username` a `retractSatisfiedLog` e includere `Creatore: @username` nel testo di ripiego
 - [x] 4.2 Aggiornare il test del ripiego per verificare creatore, link IMDb e stato "↪️ Ritirata (convertita in richiesta S01)"
 
-## 5. Validazione
+## 5. Testi per gli episodi mancanti
 
-- [x] 5.1 Eseguire `npm run check`
-- [ ] 5.2 Verifica manuale sul bot:
-  - la scheda di una serie mostra "✅ Richiedi la serie" / "📺 Scegli una stagione";
-  - l'esito "già disponibile" mostra "🔄 Nuovi episodi", "🆕 Nuova stagione", "📺 Scegli una stagione" e "🔎";
+- [x] 5.1 Etichette: scheda "📺 Stagione o episodi mancanti", esito "📺 Altra stagione o episodi", conferma "✅ Richiedi Sxx / episodi mancanti" (callback invariati)
+- [x] 5.2 `seasonPrompt`: aggiungere "Se mancano degli episodi, indica la stagione a cui appartengono: segnalerò all'admin fin dove arriva Plex." mantenendo "Quale stagione vuoi richiedere per" a inizio riga e la riga `Rif. #id` in fondo
+- [x] 5.3 Aggiornare i test sulle etichette e aggiungere un test sul testo del prompt
+
+## 6. Validazione
+
+- [x] 6.1 Eseguire `npm run check`
+- [ ] 6.2 Verifica manuale sul bot:
+  - la scheda di una serie mostra "✅ Richiedi la serie" / "📺 Stagione o episodi mancanti";
+  - l'esito "già disponibile" mostra "🔄 Nuovi episodi", "🆕 Nuova stagione", "📺 Altra stagione o episodi" e "🔎";
+  - il prompt spiega come segnalare gli episodi mancanti e la conferma mostra "✅ Richiedi Sxx / episodi mancanti";
   - dopo una scelta resta il solo "🔎 Fai una nuova richiesta";
   - la conferma di "🆕 Nuova stagione" ritira il log
