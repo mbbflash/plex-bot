@@ -1,10 +1,12 @@
 import type { AvailabilityResult, PlexAvailabilityEntry } from '../src/domain/plex-availability';
 import {
   formatMissingEpisodes,
+  formatSeasonLine,
   neutralSeasonGrid,
   seasonGrid,
   seasonRequestKind,
   seasonState,
+  seriesActions,
 } from '../src/domain/series-overview';
 
 const range = (from: number, to: number): number[] =>
@@ -112,5 +114,52 @@ describe('seasonRequestKind', () => {
     expect(seasonRequestKind({ status: 'unknown', reason: 'timeout' }, 1)).toBe(
       '❔ copertura non verificabile'
     );
+  });
+});
+
+describe('formatSeasonLine', () => {
+  const result = present(library('a', { 1: range(1, 7), 3: [1, 2, 3, 5, 7], 4: [] }));
+
+  it.each([
+    [1, 'S01 · E01–E07'],
+    [2, 'S02 · non presente'],
+    [3, 'S03 · fino a E07, mancano E04, E06'],
+    [4, 'S04 · presente'],
+  ])('describes season %i', (season, expected) => {
+    expect(formatSeasonLine(seasonState(result, season))).toBe(expected);
+  });
+
+  it('uses the singular for a single missing episode', () => {
+    const single = present(library('a', { 3: [1, 2, 3, 5, 6, 7, 8, 9] }));
+    expect(formatSeasonLine(seasonState(single, 3))).toBe('S03 · fino a E09, manca E04');
+  });
+});
+
+const kinds = (result: AvailabilityResult) =>
+  seriesActions(result).map((action) =>
+    action.kind === 'latest' ? `latest:${action.state.season}` : `${action.kind}:${action.season}`
+  );
+
+describe('seriesActions', () => {
+  it('offers only the shortcut and the next season when nothing is missing', () => {
+    expect(kinds(present(library('a', { 1: range(1, 7) })))).toEqual(['latest:1', 'next:2']);
+  });
+
+  it('orders holes before absent seasons and the next season last', () => {
+    const result = present(library('a', { 1: [1, 2, 4], 3: range(1, 5), 4: [1, 3], 5: [1] }));
+    expect(kinds(result)).toEqual(['latest:5', 'missing:1', 'missing:4', 'absent:2', 'next:6']);
+  });
+
+  it('proposes S01 for a specials-only series', () => {
+    expect(kinds(present(library('a', { 0: [1] })))).toEqual(['next:1']);
+  });
+
+  it('limits actions to the most recent seasons', () => {
+    const seasons = Object.fromEntries(range(1, 35).map((season) => [season, [2]]));
+    expect(kinds(present(library('a', seasons)))).toEqual([
+      'latest:35',
+      ...range(25, 34).map((season) => `missing:${season}`),
+      'next:36',
+    ]);
   });
 });

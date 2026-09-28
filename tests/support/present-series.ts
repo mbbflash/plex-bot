@@ -1,6 +1,11 @@
 import type { CallbackQuery } from 'grammy/types';
+import { createCallbackQueryHandler } from '../../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../../src/bot/types';
-import type { PlexAvailability, PlexAvailabilityEntry } from '../../src/domain/plex-availability';
+import type {
+  AvailabilityResult,
+  PlexAvailability,
+  PlexAvailabilityEntry,
+} from '../../src/domain/plex-availability';
 import type { RequestStore } from '../../src/infrastructure/sheet-request-store';
 
 // Helper condivisi dai test del flusso stagionale originato da una serie già presente.
@@ -100,3 +105,22 @@ export const range = (from: number, to: number): number[] =>
 export const keyboardOf = (options: unknown) =>
   (options as { reply_markup: { inline_keyboard: { text: string; callback_data: string }[][] } })
     .reply_markup.inline_keyboard;
+
+export const IMDB = 'tt1234567';
+
+export const handlerWith = (plex: PlexAvailability) => {
+  const store = buildStore();
+  const { api, methods } = buildApi();
+  const handler = createCallbackQueryHandler({ api, store, logChannel: LOG_CHANNEL, plex });
+  return { handler, store, methods };
+};
+
+export const plexResult = (result: AvailabilityResult): jest.Mocked<PlexAvailability> => ({
+  find: jest.fn().mockResolvedValue(result),
+});
+
+export const labels = (options: unknown): string[] =>
+  keyboardOf(options).flatMap((row) => row.map((button) => button.text));
+
+export const logMessage = (methods: ReturnType<typeof buildApi>['methods']) =>
+  methods.sendMessage.mock.calls.find((call) => call[0] === LOG_CHANNEL)?.[1] as string | undefined;
