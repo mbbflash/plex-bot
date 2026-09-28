@@ -86,6 +86,7 @@ export const summarizeEpisodes = (episodes: PlexMetadata[]): PlexShowDetails => 
       return {
         season,
         episodeCount: numbered.length,
+        episodes: [...new Set(numbered.map(({ index }) => index!))].toSorted((a, b) => a - b),
         latestEpisode: latest
           ? { episode: latest.index!, addedAt: toDate(latest.addedAt) }
           : undefined,

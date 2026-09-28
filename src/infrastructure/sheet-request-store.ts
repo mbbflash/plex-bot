@@ -73,15 +73,6 @@ export interface RequestStore {
     update: RequestMetadataUpdate
   ): Promise<void>;
   addUser(request: Pick<RequestRecord, 'id' | 'season'>, userId: number | string): Promise<void>;
-  deleteSatisfiedRequest(reference: SatisfiedRequestReference): Promise<boolean>;
-}
-
-/** Identifica la riga "già soddisfatta" legata a un messaggio del canale di log. */
-export interface SatisfiedRequestReference {
-  logMsgId: number | string;
-  chatId: number | string;
-  imdbId: string;
-  userId: number | string;
 }
 
 export class SheetRequestStore implements RequestStore {
@@ -173,32 +164,5 @@ export class SheetRequestStore implements RequestStore {
       row.set('users', `${row.get('users')}&${userId}`);
       await row.save();
     }
-  }
-
-  /**
-   * Cancella la registrazione "già soddisfatta" ritirata dall'utente. Tutti i vincoli devono
-   * coincidere, così un riferimento manipolato non può eliminare altre righe.
-   */
-  async deleteSatisfiedRequest({
-    logMsgId,
-    chatId,
-    imdbId,
-    userId,
-  }: SatisfiedRequestReference): Promise<boolean> {
-    const rows = await this.loadRows();
-    const row = rows.find(
-      (candidate) =>
-        String(candidate.get('msg_id') ?? '') === String(logMsgId) &&
-        String(candidate.get('chat_id') ?? '') === String(chatId) &&
-        candidate.get('status') === 'completata' &&
-        sameSeason(candidate.get('season'), undefined) &&
-        this.matchesId(candidate, imdbId) &&
-        requesterIds(String(candidate.get('users') ?? '')).includes(String(userId))
-    );
-    if (!row) {
-      return false;
-    }
-    await row.delete();
-    return true;
   }
 }

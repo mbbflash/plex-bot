@@ -16,12 +16,13 @@ import {
   formatItalianImdbUrl,
   formatLegacyRequestId,
 } from '../../domain/imdb-identity';
-import { disabledPlexAvailability, PlexContentType } from '../../domain/plex-availability';
 import {
-  formatAvailability,
-  formatSeasonCoverage,
-  latestRegularSeason,
-} from '../../domain/plex-format';
+  AvailabilityResult,
+  disabledPlexAvailability,
+  PlexContentType,
+} from '../../domain/plex-availability';
+import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
+import { seasonRequestKind } from '../../domain/series-overview';
 import {
   availableMetadata,
   hasCompleteMetadata,
@@ -29,8 +30,8 @@ import {
   metadataToRequestUpdate,
 } from '../../domain/request-metadata';
 import { imdbMetadataProvider } from '../../infrastructure/imdb';
-import { logSatisfiedRequest, retractSatisfiedLog } from '../satisfied-log';
-import { sendSeasonConfirmation } from '../season-confirmation';
+import { logSatisfiedRequest } from '../satisfied-log';
+import { showSeasonCard, showSeasonPicker, showSeriesCard } from '../series-card';
 import * as template from '../templates';
 import { searchQuestion, startMenuOptions, startSelection } from '../start-menu';
 import type { HandlerDependencies } from '../types';
@@ -69,17 +70,14 @@ interface RequestData {
   imdbId: string;
   type: PlexContentType;
   season?: number;
-  /** Log "già soddisfatta" da ritirare quando la richiesta stagionale viene confermata. */
-  logMsgId?: number;
 }
-
-const optionalId = (value: string | undefined): number | undefined =>
-  value === undefined ? undefined : Number(value);
 
 interface SubmissionContext {
   chatId: number;
   unverified: boolean;
   coverage?: string;
+  /** Tipo della richiesta stagionale riportato all'admin. */
+  kind?: string;
 }
 
 /** Coordina le callback dei pulsanti utente e del pannello amministrativo. */
@@ -119,25 +117,7 @@ export class CallbackQueryHandler {
       await this.sendRetryPrompt(message.chat.id, retrySubject);
       return;
     }
-    const seasonStart = action.match(/^season:start:(tt\d+)(?::(\d+))?$/);
-    if (seasonStart) {
-      await this.releaseSeasonKeyboard(message);
-      await api.sendMessage(
-        message.chat.id,
-        template.seasonPrompt(seasonStart[1], optionalId(seasonStart[2])),
-        { reply_markup: { force_reply: true } }
-      );
-      return;
-    }
-    const seasonUpdate = action.match(/^season:update:(tt\d+):(\d+)(?::(\d+))?$/);
-    if (seasonUpdate) {
-      await this.releaseSeasonKeyboard(message);
-      await sendSeasonConfirmation(this.dependencies, {
-        chatId: message.chat.id,
-        imdbId: seasonUpdate[1],
-        season: Number(seasonUpdate[2]),
-        logMsgId: optionalId(seasonUpdate[3]),
-      });
+    if (await this.navigate(message, action)) {
       return;
     }
 
@@ -168,34 +148,18 @@ export class CallbackQueryHandler {
         ? await plex.find(requestData.imdbId, requestData.type)
         : await plex.find(requestData.imdbId, requestData.type, { skipRecent: true });
     if (requestData.season === undefined && availability.status === 'present') {
-      // Il log precede la risposta: il suo id viaggia nei pulsanti stagionali per il ritiro.
-      const logMsgId = await logSatisfiedRequest(
-        this.dependencies,
-        query,
-        requestData.imdbId,
-        availability
-      );
-      const details = formatAvailability(availability);
-      await api.sendMessage(
-        message.chat.id,
-        `${template.requestNotForwarded} ${details.charAt(0).toLowerCase()}${details.slice(1)}`,
-        requestData.type === 'series'
-          ? template.presentSeriesKeyboard(
-              requestData.imdbId,
-              latestRegularSeason(availability),
-              logMsgId
-            )
-          : template.newRequestKeyboard
-      );
+      await this.reportPresent(message.chat.id, query, requestData, availability);
       return;
     }
     const context: SubmissionContext = {
       chatId: message.chat.id,
       unverified: availability.status === 'unknown',
-      coverage:
-        requestData.season === undefined
-          ? undefined
-          : formatSeasonCoverage(availability, requestData.season),
+      ...(requestData.season === undefined
+        ? {}
+        : {
+            coverage: formatSeasonCoverage(availability, requestData.season),
+            kind: seasonRequestKind(availability, requestData.season),
+          }),
     };
     const request = buildRequestRecord(
       {
@@ -216,16 +180,86 @@ export class CallbackQueryHandler {
         : request;
       await this.createRequest(query, enrichedRequest, context);
     }
-    // Il ritiro segue l'esito: una richiesta stagionale smentisce il log "già soddisfatta".
-    if (requestData.season !== undefined && requestData.logMsgId !== undefined) {
-      await retractSatisfiedLog(this.dependencies, {
-        imdbId: requestData.imdbId,
-        season: requestData.season,
-        userId: query.from.id,
-        username: query.from.username,
-        logMsgId: requestData.logMsgId,
-      });
+  }
+
+  /**
+   * Navigazione tra scheda della serie, griglia e scheda della stagione. I passaggi successivi
+   * al primo modificano lo stesso messaggio per non lasciare in chat schede ancora cliccabili.
+   */
+  private async navigate(
+    message: NonNullable<CallbackQuery['message']>,
+    action: string
+  ): Promise<boolean> {
+    const chatId = message.chat.id;
+    const editMessageId = message.message_id;
+    const card = action.match(/^sc:(tt\d+)(?::(back|pick))?$/);
+    if (card) {
+      const [, imdbId, mode] = card;
+      if (mode === 'pick') {
+        await showSeasonPicker(this.dependencies, { chatId, imdbId, editMessageId });
+      } else if (mode === 'back') {
+        await showSeriesCard(this.dependencies, { chatId, imdbId, editMessageId });
+      } else {
+        // La scheda IMDb resta nello storico; la scheda Plex parte come nuovo messaggio.
+        await this.clearCallbackKeyboard(chatId, editMessageId);
+        await showSeriesCard(this.dependencies, { chatId, imdbId });
+      }
+      return true;
     }
+    const season = action.match(/^ss:(tt\d+):(\d+)$/);
+    if (season) {
+      await showSeasonCard(this.dependencies, {
+        chatId,
+        imdbId: season[1],
+        season: Number(season[2]),
+        editMessageId,
+      });
+      return true;
+    }
+    // Pulsanti legacy "Nuovi episodi" e "Nuova stagione": il riferimento al log viene ignorato.
+    const legacySeason = action.match(/^season:update:(tt\d+):(\d+)(?::\d+)?$/);
+    if (legacySeason) {
+      await this.clearCallbackKeyboard(chatId, editMessageId);
+      await showSeasonCard(this.dependencies, {
+        chatId,
+        imdbId: legacySeason[1],
+        season: Number(legacySeason[2]),
+      });
+      return true;
+    }
+    const otherSeason = action.match(/^season:start:(tt\d+)(?::\d+)?$/);
+    if (otherSeason) {
+      await this.clearCallbackKeyboard(chatId, editMessageId);
+      await this.dependencies.api.sendMessage(chatId, template.seasonPrompt(otherSeason[1]), {
+        reply_markup: { force_reply: true },
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Contenuto intero già presente alla conferma. Per un film il tentativo viene registrato come
+   * già soddisfatto; per una serie (pulsante legacy o serie aggiunta nel frattempo) si torna alla
+   * scheda Plex, da cui l'utente può chiedere stagioni o episodi.
+   */
+  private async reportPresent(
+    chatId: number,
+    query: CallbackQuery,
+    requestData: RequestData,
+    availability: AvailabilityResult
+  ): Promise<void> {
+    if (requestData.type === 'series') {
+      await showSeriesCard(this.dependencies, { chatId, imdbId: requestData.imdbId, availability });
+      return;
+    }
+    await logSatisfiedRequest(this.dependencies, query, requestData.imdbId, availability);
+    const details = formatAvailability(availability);
+    await this.dependencies.api.sendMessage(
+      chatId,
+      `${template.requestNotForwarded} ${details.charAt(0).toLowerCase()}${details.slice(1)}`,
+      template.newRequestKeyboard
+    );
   }
 
   private isLogChannel(chatId: number): boolean {
@@ -241,16 +275,12 @@ export class CallbackQueryHandler {
   }
 
   private requestData(query: CallbackQuery): RequestData | undefined {
-    const seasonMatch = query.data?.match(/^series-season:(tt\d+):(\d+)(?::(\d+))?$/);
+    // Il terzo segmento opzionale è il riferimento al log dei pulsanti legacy: viene ignorato.
+    const seasonMatch = query.data?.match(/^series-season:(tt\d+):(\d+)(?::\d+)?$/);
     if (seasonMatch) {
       const season = Number(seasonMatch[2]);
       return Number.isSafeInteger(season)
-        ? {
-            type: 'series',
-            imdbId: seasonMatch[1],
-            season,
-            logMsgId: optionalId(seasonMatch[3]),
-          }
+        ? { type: 'series', imdbId: seasonMatch[1], season }
         : undefined;
     }
     const match = query.data?.match(/^(movie|series):(tt\d+)$/);
@@ -287,40 +317,13 @@ export class CallbackQueryHandler {
     }
   }
 
-  /**
-   * Dopo una scelta stagionale conserva "Fai una nuova richiesta" quando il messaggio d'origine
-   * lo contiene (esito "già disponibile"); negli altri casi, come la scheda, rimuove i pulsanti.
-   */
-  private async releaseSeasonKeyboard(
-    message: NonNullable<CallbackQuery['message']>
-  ): Promise<void> {
-    const keepsNewRequest =
-      'reply_markup' in message &&
-      message.reply_markup?.inline_keyboard.some((row) =>
-        row.some((button) => 'callback_data' in button && button.callback_data === 'start:new')
-      );
-    if (!keepsNewRequest) {
-      await this.clearCallbackKeyboard(message.chat.id, message.message_id);
-      return;
-    }
-    try {
-      await this.dependencies.api.editMessageReplyMarkup(
-        message.chat.id,
-        message.message_id,
-        template.newRequestKeyboard
-      );
-    } catch {
-      // Best effort, come la rimozione dei pulsanti.
-    }
-  }
-
   private async createRequest(
     query: CallbackQuery,
     request: RequestRecord,
     context: SubmissionContext
   ): Promise<void> {
     const { api, logChannel, store } = this.dependencies;
-    const { chatId, unverified, coverage } = context;
+    const { chatId, unverified } = context;
     await store.saveRequest(request);
     const creation =
       request.season === undefined
@@ -333,7 +336,7 @@ export class CallbackQueryHandler {
     );
     const logMessage = await api.sendMessage(
       logChannel,
-      this.logText(request, 1, coverage),
+      this.logText(request, 1, context),
       template.keyboards.log
     );
     await store.updateRequest(request, {
@@ -349,7 +352,7 @@ export class CallbackQueryHandler {
     type: ContentType
   ): Promise<void> {
     const { api, store } = this.dependencies;
-    const { chatId, unverified, coverage } = context;
+    const { chatId, unverified } = context;
     const users = requesterIds(existing.users);
     const userId = query.from.id;
     const requestedAgo = formatRequestAge(existing.timestamp);
@@ -375,7 +378,7 @@ export class CallbackQueryHandler {
       await api.editMessageText(
         existing.chat_id,
         Number(existing.msg_id),
-        this.logText(existing, users.length + 1, coverage),
+        this.logText(existing, users.length + 1, context),
         template.keyboards.log
       );
     }
@@ -394,11 +397,16 @@ export class CallbackQueryHandler {
       : `La stagione ${formatSeason(request.season)}`;
   }
 
-  private logText(request: RequestRecord, users: number, coverage?: string): string {
+  private logText(
+    request: RequestRecord,
+    users: number,
+    { coverage, kind }: Pick<SubmissionContext, 'coverage' | 'kind'>
+  ): string {
     const season =
       request.season === undefined ? '' : `\nStagione: ${formatSeason(request.season)}`;
+    const type = kind ? `\nTipo: ${kind}` : '';
     const snapshot = coverage ? `\nCopertura Plex:\n${coverage}` : '';
-    return `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}${season}${snapshot}\nUtenti in attesa: ${users}\nStato: ${statusLabel(request.status)}`;
+    return `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}${season}${type}${snapshot}\nUtenti in attesa: ${users}\nStato: ${statusLabel(request.status)}`;
   }
 
   private withPlexWarning(message: string, unverified: boolean): string {
