@@ -10,6 +10,7 @@ import { handleRequestHistoryCallback } from './request-history-handler';
 import { parseRequestData, submitRequest } from './request-submission';
 import { handleSeriesNavigation } from './series-navigation';
 import { handleSeasonIntent } from './season-intent-handler';
+import { handleRecoveryPanelCallback } from './recovery-panel-handler';
 
 /** Tipo del contenuto che l'utente ha rifiutato come primo risultato IMDb. */
 const retryTypes: Record<string, ContentType> = {
@@ -28,6 +29,9 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
   return async (query: CallbackQuery): Promise<void> => {
     const message = query.message;
     const action = query.data;
+    if (await handleRecoveryPanelCallback(query, dependencies)) {
+      return;
+    }
     if (message?.chat.id === Number(dependencies.logChannel) && action) {
       await handleLogChannelCallback(query, dependencies);
       return;

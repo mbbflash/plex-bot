@@ -2,11 +2,16 @@ import type {
   FastRecoveryTick,
   RecoveryScheduler,
   RecoveryStateStore,
+  RecoveryState,
 } from '../domain/recovery-control';
+import type { RecoveryPanelStore } from '../domain/recovery-panel';
+import { deliveryMetric } from './delivery-metrics';
 
 export interface RecoveryAdapters {
   store: RecoveryStateStore;
   scheduler: RecoveryScheduler;
+  panelStore?: RecoveryPanelStore;
+  updatePanel?: (mode: RecoveryState['mode']) => Promise<void>;
 }
 
 export class RecoveryControl {
@@ -23,9 +28,13 @@ export class RecoveryControl {
     if (state.mode !== 'fast') {
       await this.adapters.store.write({ ...state, mode: 'fast', startedAt: time });
     }
-    await this.adapters.scheduler.setEnabled(true);
-    if (state.mode !== 'fast' || time - state.lastTickAt >= 60_000) {
-      await this.adapters.scheduler.kick(new Date(time).toISOString());
+    try {
+      await this.adapters.scheduler.setEnabled(true);
+      if (state.mode !== 'fast' || time - state.lastTickAt >= 60_000) {
+        await this.adapters.scheduler.kick(new Date(time).toISOString());
+      }
+    } finally {
+      await this.refreshPanel('fast');
     }
   }
 
@@ -34,7 +43,25 @@ export class RecoveryControl {
     if (state.mode !== 'normal') {
       await this.adapters.store.write({ ...state, mode: 'normal' });
     }
-    await this.adapters.scheduler.setEnabled(false);
+    try {
+      await this.adapters.scheduler.setEnabled(false);
+    } finally {
+      await this.refreshPanel('normal');
+    }
+  }
+
+  private async refreshPanel(mode: RecoveryState['mode']): Promise<void> {
+    try {
+      await this.adapters.updatePanel?.(mode);
+    } catch {
+      deliveryMetric('RecoveryError');
+    }
+  }
+
+  async refresh(): Promise<void> {
+    const state = await this.adapters.store.read();
+    await this.adapters.scheduler.setEnabled(state.mode === 'fast');
+    await this.adapters.updatePanel?.(state.mode);
   }
 
   async status(): Promise<string> {
@@ -46,9 +73,13 @@ export class RecoveryControl {
 
   async normalTick(): Promise<void> {
     const state = await this.adapters.store.read();
-    await this.adapters.scheduler.setEnabled(state.mode === 'fast');
-    if (state.mode === 'normal') {
-      await this.recover();
+    try {
+      await this.adapters.scheduler.setEnabled(state.mode === 'fast');
+      if (state.mode === 'normal') {
+        await this.recover();
+      }
+    } finally {
+      await this.refreshPanel(state.mode);
     }
   }
 
