@@ -1,5 +1,16 @@
 # Verifiche della release e controlli live residui
 
+Aggiornamento: la release [#81](https://github.com/duckyb/plex-bot/pull/81) ha
+distribuito **2.1, build 202** con recupero ogni **30 minuti**.
+[Deploy 37229009376](https://github.com/duckyb/plex-bot/actions/runs/37229009376)
+e [verifica 37229166505](https://github.com/duckyb/plex-bot/actions/runs/37229166505)
+riusciti: regola e target corretti, concorrenza 1, allarmi OK, 75 righe valide,
+webhook senza aggiornamenti pendenti, build verificata e API 200.
+Il webhook riporta un ultimo errore storico (`1791142199`), senza causa verificata
+in questo controllo. Una riga aperta (37) era priva di riferimento admin.
+Le evidenze della release precedente riportate sotto restano datate e gli scenari
+interattivi non esercitati restano da verificare.
+
 Il 4 ottobre 2026 la release #78 ha distribuito **2.1, build 197** tramite
 [CI/CD 37226470439](https://github.com/duckyb/plex-bot/actions/runs/37226470439).
 La [verifica protetta 37226631982](https://github.com/duckyb/plex-bot/actions/runs/37226631982)
