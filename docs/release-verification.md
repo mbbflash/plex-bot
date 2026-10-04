@@ -1,5 +1,11 @@
 # Verifiche operative residue
 
+**Stato aggiornato:** la release #73 è stata integrata in `main`, ma il deploy
+37221440515 è fermo prima della migrazione Sheets per permessi AWS mancanti.
+Il bot distribuito è ancora quello precedente. Vedere
+[production-release-blocker.md](production-release-blocker.md) per evidenze,
+policy pronta e procedura di ripresa. I controlli sotto restano da eseguire.
+
 Riconciliazione del 4 ottobre 2026: le implementazioni elencate sono già in
 `main`, incluse nella release #58 o in release precedenti. L'ultimo workflow
 CI/CD di `main` (36498395100) ha completato Quality checks, Deploy production
@@ -7,9 +13,9 @@ e Register Telegram commands. Questo non sostituisce uno smoke test live.
 Questa checklist conserva le verifiche non documentate nei vecchi change,
 senza riaprire attività di sviluppo già concluse.
 
-Eseguire questi controlli durante la prossima release autorizzata. Il lavoro
-attuale è limitato a `develop`: non eseguire deploy o mutazioni di produzione
-per chiudere questa lista. Non segnare verifiche come riuscite senza evidenza.
+La release è stata autorizzata il 4 ottobre 2026. Eseguire questi controlli
+dopo aver risolto il blocco dei permessi e completato il deploy attraverso CI.
+Non segnare verifiche come riuscite senza evidenza.
 
 - [ ] Verificare Lambda `plex-bot-prod` in `eu-central-1`, API Gateway e webhook
       Telegram, senza stampare credenziali.
