@@ -7,9 +7,10 @@ import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-h
 import type { HandlerDependencies, TelegramApi } from '../src/bot/types';
 import { buildStore } from './support/present-series';
 
-const setup = () => {
+const setup = (chatId = '-100') => {
   let state = initialRecoveryState();
   const api = {
+    getChat: jest.fn(async () => ({ id: -100 })),
     getChatMember: jest.fn(async () => ({ status: 'administrator' })),
     answerCallbackQuery: jest.fn(),
     sendMessage: jest.fn(),
@@ -28,7 +29,7 @@ const setup = () => {
   const panel = new RecoveryPanel(
     api as unknown as TelegramApi,
     panelStore,
-    '-100',
+    chatId,
     async () => (await controlStore.read()).mode
   );
   const scheduler = { setEnabled: jest.fn(), kick: jest.fn() };
@@ -39,7 +40,7 @@ const setup = () => {
   const dependencies: HandlerDependencies = {
     api: api as unknown as TelegramApi,
     store: buildStore(),
-    logChannel: '-100',
+    logChannel: chatId,
     recovery,
     recoveryPanel: panel,
   };
@@ -82,6 +83,15 @@ it('routes canonical admin actions before ordinary request callbacks and edits t
     expect.stringContaining('Modalità normale'),
     expect.anything()
   );
+});
+
+it('routes admin callbacks using canonical identity when configuration uses a channel name', async () => {
+  const test = setup('@hub_requests');
+  await createCallbackQueryHandler(test.dependencies)(test.query);
+  expect(test.state().mode).toBe('fast');
+  expect(test.api.getChat).toHaveBeenCalledTimes(1);
+  expect(test.api.getChat).toHaveBeenCalledWith('@hub_requests');
+  expect(test.dependencies.store.getRow).not.toHaveBeenCalled();
 });
 
 it('refreshes persisted mode and reconciles AWS without sending another post', async () => {
