@@ -1,4 +1,4 @@
-import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { planRequestIdBackfill } from '../src/domain/request-id-backfill';
 import { requestConsistencyReport } from '../src/domain/request-consistency-report';
 
@@ -19,6 +19,9 @@ export const requiredHeaders = [
 ];
 export const contextHeaders = ['token', 'chat_id', 'expires_at', 'payload'];
 
+const snapshotRows = async (sheet: GoogleSpreadsheetWorksheet) =>
+  (await sheet.getRows()).map((row) => ({ number: row.rowNumber, data: row.toObject() }));
+
 export const validatedPlan = (rows: Record<string, string>[]) => {
   const plan = planRequestIdBackfill(rows);
   const report = requestConsistencyReport(plan.rows);
@@ -36,25 +39,39 @@ export const validatedPlan = (rows: Record<string, string>[]) => {
   return plan.rows;
 };
 
+const prepareContexts = async (doc: GoogleSpreadsheet) => {
+  let contexts = doc.sheetsByTitle.season_contexts;
+  if (!contexts) {
+    contexts = await doc.addSheet({ title: 'season_contexts', headerValues: contextHeaders });
+  }
+  await contexts.loadHeaderRow();
+  if (contextHeaders.some((header) => !contexts.headerValues.includes(header))) {
+    throw new Error('Existing season_contexts has incompatible headers');
+  }
+};
+
 export const prepareSheets = async (doc: GoogleSpreadsheet) => {
   await doc.loadInfo();
   const sheet = doc.sheetsById[0];
   await sheet.loadHeaderRow();
   const headers = [...sheet.headerValues];
-  const snapshot = (await sheet.getRows()).map((row) => ({
-    number: row.rowNumber,
-    data: row.toObject(),
-  }));
+  const snapshot = await snapshotRows(sheet);
   const plan = validatedPlan(snapshot.map((row) => row.data));
+  if (
+    requiredHeaders.every((header) => headers.includes(header)) &&
+    snapshot.every((row) => row.data.request_id) &&
+    doc.sheetsByTitle.season_contexts
+  ) {
+    await verifySheets(doc);
+    console.log(JSON.stringify({ prepared: true, migrationAlreadyApplied: true }));
+    return;
+  }
   const backup = await sheet.duplicate({
     title: `release_backup_${new Date().toISOString().replace(/[:.]/g, '-')}`,
     index: doc.sheetCount,
   });
   console.log(JSON.stringify({ backupSheetId: backup.sheetId }));
-  const refreshed = (await sheet.getRows()).map((row) => ({
-    number: row.rowNumber,
-    data: row.toObject(),
-  }));
+  const refreshed = await snapshotRows(sheet);
   await sheet.loadHeaderRow();
   if (
     JSON.stringify(snapshot) !== JSON.stringify(refreshed) ||
@@ -85,10 +102,7 @@ export const prepareSheets = async (doc: GoogleSpreadsheet) => {
     });
     await sheet.saveUpdatedCells();
   }
-  const after = (await sheet.getRows()).map((row) => ({
-    number: row.rowNumber,
-    data: row.toObject(),
-  }));
+  const after = await snapshotRows(sheet);
   if (
     after.length !== snapshot.length ||
     after.some(
@@ -106,14 +120,7 @@ export const prepareSheets = async (doc: GoogleSpreadsheet) => {
     throw new Error('Post-migration historical cells do not match backup');
   }
   validatedPlan(after.map((row) => row.data));
-  let contexts = doc.sheetsByTitle.season_contexts;
-  if (!contexts) {
-    contexts = await doc.addSheet({ title: 'season_contexts', headerValues: contextHeaders });
-  }
-  await contexts.loadHeaderRow();
-  if (contextHeaders.some((header) => !contexts.headerValues.includes(header))) {
-    throw new Error('Existing season_contexts has incompatible headers');
-  }
+  await prepareContexts(doc);
   console.log(JSON.stringify({ prepared: true, rows: after.length, requestHeaders: nextHeaders }));
 };
 
