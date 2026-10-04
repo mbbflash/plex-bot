@@ -2,14 +2,17 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GoogleSpreadsheet } from 'google-spreadsheet';
-import { JWT } from 'google-auth-library';
+import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import { createDocument } from '../src/infrastructure/google-document';
 import { prepareSheets, verifySheets } from './production-sheets';
 import {
   prepareRecoveryControl,
   SheetRecoveryStateStore,
 } from '../src/infrastructure/sheet-recovery-control';
 import { version } from '../src/domain/app-version';
+import { prepareRecoveryPanel } from '../src/infrastructure/sheet-recovery-panel';
+import { productionRecoveryPanel, verifyRecoveryPanel } from './production-recovery-panel';
+import { withDrainedWriter } from './production-writer';
 
 const functionName = 'plex-bot-prod-bot';
 class CheckFailure extends Error {}
@@ -91,31 +94,28 @@ const verifyAdminMenu = async (token: string, chatId: string, allowedUpdates?: s
   console.log(JSON.stringify({ adminCommandAccess: scope.type, adminCommandsVerified: true }));
 };
 
-const prepare = async (doc: GoogleSpreadsheet, timeout: number) => {
-  console.log('Draining the Lambda writer and preparing Sheets');
-  try {
-    aws(
-      'lambda',
-      'put-function-concurrency',
-      '--function-name',
-      functionName,
-      '--reserved-concurrent-executions',
-      '0'
-    );
-    await new Promise((resolve) => setTimeout(resolve, (timeout + 5) * 1000));
+const withWriterDrained = (timeout: number, work: () => Promise<void>) =>
+  withDrainedWriter(
+    timeout,
+    (value) => {
+      aws(
+        'lambda',
+        'put-function-concurrency',
+        '--function-name',
+        functionName,
+        '--reserved-concurrent-executions',
+        String(value)
+      );
+    },
+    work
+  );
+
+const prepare = (doc: GoogleSpreadsheet, timeout: number) =>
+  withWriterDrained(timeout, async () => {
     await prepareSheets(doc);
     await prepareRecoveryControl(doc);
-  } finally {
-    aws(
-      'lambda',
-      'put-function-concurrency',
-      '--function-name',
-      functionName,
-      '--reserved-concurrent-executions',
-      '1'
-    );
-  }
-};
+    await prepareRecoveryPanel(doc);
+  });
 
 const verifyAws = (config: any) => {
   assert(
@@ -200,19 +200,27 @@ const verifyBuild = async () => {
   return Number(count);
 };
 
-const synchronizeRecovery = (mode: string) => {
-  aws(
-    'events',
-    'put-rule',
-    '--name',
-    'plex-bot-prod-fast-recovery',
-    '--schedule-expression',
-    'rate(1 minute)',
-    '--state',
-    mode === 'fast' ? 'ENABLED' : 'DISABLED'
-  );
-  console.log(JSON.stringify({ recoveryModeSynchronized: mode }));
-};
+const synchronizeRecovery = async (
+  doc: GoogleSpreadsheet,
+  env: Record<string, string>,
+  timeout: number
+) =>
+  withWriterDrained(timeout, async () => {
+    const mode = (await new SheetRecoveryStateStore(doc).read()).mode;
+    await productionRecoveryPanel(doc, env).sync(mode);
+    aws(
+      'events',
+      'put-rule',
+      '--name',
+      'plex-bot-prod-fast-recovery',
+      '--schedule-expression',
+      'rate(1 minute)',
+      '--state',
+      mode === 'fast' ? 'ENABLED' : 'DISABLED'
+    );
+    console.log(JSON.stringify({ recoveryModeSynchronized: mode }));
+    console.log(JSON.stringify({ recoveryPanelSynchronized: true }));
+  });
 
 const main = async () => {
   const operation = process.argv[2];
@@ -223,24 +231,16 @@ const main = async () => {
   console.log('Reading protected Lambda configuration');
   const config = aws('lambda', 'get-function-configuration', '--function-name', functionName);
   const env = config.Environment.Variables;
-  const key = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const doc = new GoogleSpreadsheet(
-    'REMOVED_SPREADSHEET_ID',
-    new JWT({
-      email: key.client_email,
-      key: key.private_key,
-      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-    })
-  );
+  const doc = createDocument(JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON));
   if (operation === 'prepare') {
     await prepare(doc, config.Timeout);
     return;
   }
-  const recovery = await new SheetRecoveryStateStore(doc).read();
   if (operation === 'sync-recovery') {
-    synchronizeRecovery(recovery.mode);
+    await synchronizeRecovery(doc, env, config.Timeout);
     return;
   }
+  const recovery = await new SheetRecoveryStateStore(doc).read();
   const { endpoint, stack, alarmStates } = verifyAws(config);
   verifyRecoveryClock(config, recovery.mode);
   console.log('Verifying operational Sheets');
@@ -262,6 +262,9 @@ const main = async () => {
     env.TELEGRAM_BOT_TOKEN,
     env.TELEGRAM_LOG_CHANNEL_ID,
     webhook.allowed_updates
+  );
+  await withWriterDrained(config.Timeout, () =>
+    verifyRecoveryPanel(doc, env, webhook.allowed_updates)
   );
   const count = await verifyBuild();
   console.log('Verifying API Gateway with a message-free update');
