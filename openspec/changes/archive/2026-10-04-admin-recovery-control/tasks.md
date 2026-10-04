@@ -7,9 +7,9 @@
 
 - [x] 2.1 Provision the isolated clock, named disabled rule and scoped runtime IAM; prepare control storage and extend protected verification.
 - [x] 2.2 Cover authorization, durable mode/tick boundaries, interrupted control and clock isolation with meaningful tests; bump version to 2.2 and synchronize specs/docs (48 suites / 484 tests passed; 16 OpenSpec items valid).
-- [ ] 2.3 Run strict OpenSpec validation and npm run check; integrate a green feature PR into develop.
+- [x] 2.3 Run strict OpenSpec validation and npm run check; integrate a green feature PR into develop (#83, Quality checks passed).
 
 ## 3. Release
 
-- [ ] 3.1 Release develop into main, monitor deployment and verify deployed resources and scoped admin menu.
-- [ ] 3.2 Record verification limits, archive the completed change and synchronize local branches.
+- [x] 3.1 Release develop into main (#84); deployment 37231842093 and protected verification 37232363381 passed: build 207, normal mode, disabled fast rule, channel-post command access.
+- [x] 3.2 Record verification limits and synchronized specs; archive the completed change through the documentation integration checkpoint and synchronize local branches.
