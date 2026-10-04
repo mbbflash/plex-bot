@@ -32,7 +32,7 @@ The bot SHALL expose start, stop and status commands in the configured admin cha
 
 ### Requirement: Durable bounded fast recovery
 
-Control state SHALL survive cold starts on Sheets. The bot SHALL claim numbered thirty-second tick windows before request processing, accept each window at most once, reject duplicate/stale/stopped ticks, and process at most one due request per accepted tick through the existing single-writer boundary. Delivery timing SHALL be best-effort, without a hard deadline or exact inter-call interval. The clock SHALL carry no application credentials and SHALL NOT access Sheets. Fast mode SHALL remain active until an authorized stop; normal mode SHALL disable the fast rule.
+Control state SHALL survive cold starts on Sheets. The bot SHALL claim numbered thirty-second tick windows before request processing, accept each window at most once, reject duplicate/stale/stopped ticks, and process at most one due request per accepted tick through the existing single-writer boundary. Delivery timing SHALL be best-effort, without a hard deadline or exact inter-call interval. The clock SHALL carry no application credentials and SHALL NOT access Sheets. Fast mode SHALL remain active until an authorized stop or a successful fast tick confirms no automatically retryable open deliveries remain, including future-due retries. On automatic completion the bot SHALL persist normal mode before disabling the fast rule. Storage failure or unavailable backlog inspection SHALL NOT be treated as completion; normal mode SHALL disable the fast rule.
 
 #### Scenario: Cold start and duplicate tick
 
@@ -48,6 +48,21 @@ Control state SHALL survive cold starts on Sheets. The bot SHALL claim numbered 
 
 - **WHEN** recovery is in normal mode
 - **THEN** only the existing thirty-minute recovery schedule processes background work and the fast rule is disabled
+
+#### Scenario: Backlog drained
+
+- **WHEN** a successful fast tick confirms only delivered, closed or exhausted failed rows remain
+- **THEN** normal mode is persisted, the fast rule is disabled and thirty-minute recovery continues
+
+#### Scenario: Retry waiting
+
+- **WHEN** no row is due now but an open retryable delivery has a future retry timestamp
+- **THEN** fast mode remains active
+
+#### Scenario: Backlog inspection failure
+
+- **WHEN** backlog inspection fails or is unavailable
+- **THEN** the controller retains fast mode rather than declaring completion
 
 ### Requirement: Observable administration
 
