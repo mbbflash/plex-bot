@@ -1,9 +1,23 @@
 # Production release: permission blocker resolved
 
-## Verified production state
+## Current production state
+
+Release [#81](https://github.com/duckyb/plex-bot/pull/81) deployed application
+**2.1, build 202** from main `20865da95170f09bcb58f9c051b3adcd5059db15`.
+[Deployment 37229009376](https://github.com/duckyb/plex-bot/actions/runs/37229009376)
+and [verification 37229166505](https://github.com/duckyb/plex-bot/actions/runs/37229166505)
+succeeded on 4 October 2026. Recovery now uses `rate(30 minutes)`, at most one
+due row per execution; interactive delivery remains immediate. Lambda concurrency
+is one, stack is ready, both alarms are OK, webhook pending count is zero and the
+API returned 200. The Sheet has 75 rows with no invalid rows or collisions;
+one open row (37) still lacked an admin reference at verification.
+Telegram reported historical last-error timestamp `1791142199`; this verification
+does not establish its cause. The earlier clean-webhook result below is historical.
+
+## Original verified readiness release
 
 On 4 October 2026 the administrator's policy change unblocked preparation and
-deployment. The latest release is application **2.1, build 197**, deployed from
+deployment. The initial verified readiness release was application **2.1, build 197**, deployed from
 main commit `5c9681aa60bc7e0831afbab6155f1492144df68e` through release
 PR [#78](https://github.com/duckyb/plex-bot/pull/78).
 
