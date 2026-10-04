@@ -172,7 +172,7 @@ jobs:
           PLEX_MOVIE_LIBRARY_IDS: ${{ secrets.PLEX_MOVIE_LIBRARY_IDS }}
           PLEX_SHOW_LIBRARY_IDS: ${{ secrets.PLEX_SHOW_LIBRARY_IDS }}
 
-      - name: Restore persisted recovery mode after deployment
+      - name: Restore recovery mode and publish the admin control card
         run: npx tsx scripts/production-operations.ts sync-recovery
 
       - name: Register Telegram commands

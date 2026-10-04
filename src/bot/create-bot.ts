@@ -10,6 +10,7 @@ import type { HandlerDependencies } from './types';
 import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
 import type { FastRecoveryTick } from '../domain/recovery-control';
 import { handleRecoveryCommand } from './handlers/recovery-command-handler';
+import { RecoveryPanel } from './recovery-panel';
 
 interface BotOptions extends Omit<HandlerDependencies, 'api' | 'store'> {
   token: string;
@@ -40,8 +41,21 @@ export const createPlexBot = ({
   };
   const recover = () => recoverRequestLogs(dependencies);
   if (recoveryAdapters) {
+    if (recoveryAdapters.panelStore) {
+      dependencies.recoveryPanel = new RecoveryPanel(
+        bot.api,
+        recoveryAdapters.panelStore,
+        dependencies.logChannel,
+        async () => (await recoveryAdapters.store.read()).mode
+      );
+    }
     dependencies.recovery = new RecoveryControl(
-      recoveryAdapters,
+      {
+        ...recoveryAdapters,
+        updatePanel: async (mode) => {
+          await dependencies.recoveryPanel?.sync(mode);
+        },
+      },
       recover,
       undefined,
       async () => dependencies.store.hasPendingRecovery?.() ?? true
