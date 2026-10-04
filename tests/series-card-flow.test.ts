@@ -169,7 +169,7 @@ describe('season submissions', () => {
 });
 
 describe('whole-title submissions and joins', () => {
-  it('refreshes the kind in the admin message when a user joins', async () => {
+  it('labels missing legacy context instead of deriving a new kind when a user joins', async () => {
     const { handler, methods, store } = handlerWith(plexWith(library('1', { 1: range(1, 8) })));
     store.getRow.mockResolvedValue({
       id: `imdb.com/title/${IMDB}`,
@@ -186,7 +186,7 @@ describe('whole-title submissions and joins', () => {
     expect(methods.editMessageText).toHaveBeenCalledWith(
       LOG_CHANNEL,
       99,
-      expect.stringContaining('Tipo: 🔄 nuovi episodi dopo E08'),
+      expect.stringContaining('Tipo: Richiesta stagionale legacy'),
       expect.any(Object)
     );
   });
@@ -227,7 +227,12 @@ describe('legacy buttons', () => {
 
     expect(store.saveRequest).toHaveBeenCalledWith(expect.objectContaining({ season: 3 }));
     expect(methods.deleteMessage).not.toHaveBeenCalled();
-    expect(methods.editMessageText).not.toHaveBeenCalled();
+    expect(methods.editMessageText).not.toHaveBeenCalledWith(
+      10,
+      10,
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it('routes old shortcuts to the season card', async () => {

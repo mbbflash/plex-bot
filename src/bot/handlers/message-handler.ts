@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import type { Message } from 'grammy/types';
-import { parseSeason, requesterIds } from '../../domain/request';
+import { parseSeason } from '../../domain/request';
 import {
   extractImdbId,
   formatItalianImdbUrl,
@@ -8,9 +7,7 @@ import {
 } from '../../domain/imdb-identity';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { withDefaultDependencies } from '../dependencies';
-import { formatLogMessage } from '../log-message';
-import { adminKeyboard } from '../admin-actions';
-import { clearInlineKeyboard } from '../telegram-messages';
+import { deliverRequestLog } from '../request-log-delivery';
 import { buildRequestHistoryView } from '../request-history';
 import { showSeasonCard } from '../series-card';
 import { callbacks } from '../series-card-view';
@@ -135,26 +132,9 @@ const resendToLogChannel = async (text: string, dependencies: Dependencies): Pro
     return;
   }
   const id = formatLegacyRequestId(imdbId);
-  let found = await dependencies.store.getRow({ id, season });
-  if (!found) {
-    return;
-  }
-  if (!found.request_id) {
-    const requestId = randomUUID();
-    await dependencies.store.updateRequest(found, { request_id: requestId });
-    found = { ...found, request_id: requestId };
-  }
-  const logMessage = await dependencies.api.sendMessage(
-    dependencies.logChannel,
-    formatLogMessage(found, { users: requesterIds(found.users).length }),
-    adminKeyboard(found)
-  );
-  await dependencies.store.updateRequest(found, {
-    chat_id: String(logMessage.chat.id),
-    msg_id: String(logMessage.message_id),
-  });
-  if (found.chat_id && found.msg_id) {
-    await clearInlineKeyboard(dependencies.api, Number(found.chat_id), Number(found.msg_id));
+  const found = await dependencies.store.getRow({ id, season });
+  if (found) {
+    await deliverRequestLog(found, dependencies, { replace: true, explicit: true });
   }
 };
 

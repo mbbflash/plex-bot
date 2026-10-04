@@ -6,13 +6,7 @@ import {
 import { JWT } from 'google-auth-library';
 import environmentConfig from '../config/environment';
 import { extractImdbId } from '../domain/imdb-identity';
-import {
-  isClosed,
-  normalizeSeason,
-  RequestRecord,
-  requesterIds,
-  sameSeason,
-} from '../domain/request';
+import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/request';
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
 import { requestActions, validateCell, withRequestAction } from '../domain/request-actions';
 import { serializeSheetMutation } from '../domain/serial-queue';
@@ -20,40 +14,8 @@ import { serializeSheetMutation } from '../domain/serial-queue';
 // L'identificativo è infrastrutturale: il dominio non deve sapere dove sono salvati i dati.
 const SPREADSHEET_ID = '1Qxqong-pnXrPPRUTyIKKrdt7joK5JRaP3oqFobGaKLQ';
 
-/** Crea il client autenticato soltanto quando viene costruito lo store reale. */
-const optionalString = (value: unknown): string | undefined => {
-  if (typeof value !== 'string' && typeof value !== 'number') {
-    return undefined;
-  }
-  const normalized = String(value).trim();
-  return normalized || undefined;
-};
-
-const requestStatus = (value: unknown): RequestRecord['status'] =>
-  value === '' || value === 'attesa' || value === 'completata' || value === 'declinata'
-    ? value
-    : undefined;
-
-const toRequestRecord = (value: Record<string, unknown>): RequestRecord => {
-  const contentType = value.content_type;
-  const season = normalizeSeason(value.season);
-  return {
-    request_id: optionalString(value.request_id),
-    action_ids: optionalString(value.action_ids),
-    id: String(value.id ?? ''),
-    ...(season === undefined ? {} : { season }),
-    madeby: String(value.madeby ?? ''),
-    users: String(value.users ?? ''),
-    timestamp: String(value.timestamp ?? ''),
-    chat_id: optionalString(value.chat_id),
-    msg_id: optionalString(value.msg_id),
-    status: requestStatus(value.status),
-    title: optionalString(value.title),
-    year: optionalString(value.year),
-    content_type: contentType === 'movie' || contentType === 'series' ? contentType : undefined,
-    metadata_updated_at: optionalString(value.metadata_updated_at),
-  };
-};
+import { optionalString, toRequestRecord } from './sheet-request-record';
+import { deliveryDue } from '../domain/request-delivery';
 const createDocument = (): GoogleSpreadsheet => {
   const serviceAccount = environmentConfig.googleServiceAccount();
   const auth = new JWT({
@@ -75,6 +37,7 @@ export interface RequestSelector {
 }
 
 export interface RequestStore {
+  getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
   getRow(request: RequestSelector): Promise<RequestRecord | undefined>;
   getRowsByUser(userId: number | string): Promise<RequestRecord[]>;
   saveRequest(request: RequestRecord): Promise<void>;
@@ -158,6 +121,13 @@ export class SheetRequestStore implements RequestStore {
     return rows
       .filter((row) => requesterIds(String(row.get('users'))).includes(String(userId)))
       .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>));
+  }
+
+  async getRecoverableRequests(now: number): Promise<RequestRecord[]> {
+    return (await this.loadRows())
+      .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>))
+      .filter((row) => deliveryDue(row, now))
+      .slice(0, 1);
   }
 
   async saveRequest(request: RequestRecord): Promise<void> {
@@ -306,6 +276,8 @@ export class SheetRequestStore implements RequestStore {
       row.assign({
         users: validateCell(users),
         action_ids: withRequestAction(optionalString(row.get('action_ids')), actionId),
+        delivery_status: 'pending',
+        delivery_next_retry_at: '',
       });
       await row.save();
       return toRequestRecord(row.toObject() as Record<string, unknown>);

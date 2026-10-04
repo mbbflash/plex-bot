@@ -1,9 +1,9 @@
+import { mockRequestStore } from './support/mock-request-store';
 /* eslint-disable max-lines -- Integrated callback scenarios cover both whole-title and season requests. */
 import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../src/bot/types';
-import { RequestRecord, requesterIds } from '../src/domain/request';
-import type { RequestStore } from '../src/infrastructure/sheet-request-store';
+import type { RequestRecord } from '../src/domain/request';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../src/domain/content-metadata';
 import { newRequestKeyboard, start as startTemplate } from '../src/bot/templates';
@@ -11,17 +11,7 @@ import { startMenuOptions } from '../src/bot/start-menu';
 
 const completionOptions = { parse_mode: 'MarkdownV2', ...newRequestKeyboard };
 
-const buildStore = (): jest.Mocked<RequestStore> => ({
-  getRow: jest.fn().mockResolvedValue(undefined),
-  getRowsByUser: jest.fn().mockResolvedValue([]),
-  saveRequest: jest.fn().mockResolvedValue(undefined),
-  updateRequest: jest.fn().mockResolvedValue(undefined),
-  updateMetadata: jest.fn().mockResolvedValue(undefined),
-  addUser: jest.fn().mockImplementation(async (request: RequestRecord, id: number | string) => ({
-    ...request,
-    users: [...new Set([...requesterIds(request.users), String(id)])].join('&'),
-  })),
-});
+const buildStore = mockRequestStore;
 
 const buildApi = () => {
   const methods = {
@@ -108,8 +98,7 @@ describe('callback query handler', () => {
     );
     expect(methods.sendMessage).toHaveBeenCalledWith(
       '-100',
-      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
-      expect.any(Object)
+      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/')
     );
   });
 });
@@ -335,7 +324,11 @@ describe('callback query handler Plex availability', () => {
       })
     );
     await handler(
-      query({ data: 'movie:tt1234567', from: { id: 8, username: 'bob' } as CallbackQuery['from'] })
+      query({
+        id: 'query-2',
+        data: 'movie:tt1234567',
+        from: { id: 8, username: 'bob' } as CallbackQuery['from'],
+      })
     );
     expect(store.saveRequest).toHaveBeenCalledTimes(2);
     const channelCalls = methods.sendMessage.mock.calls.filter((call) => call[0] === '-100');
@@ -460,11 +453,7 @@ describe('callback query handler season requests', () => {
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'imdb.com/title/tt7654321', season: 3 })
     );
-    expect(methods.sendMessage).toHaveBeenCalledWith(
-      '-100',
-      expect.stringContaining('S03E09'),
-      expect.any(Object)
-    );
+    expect(methods.sendMessage).toHaveBeenCalledWith('-100', expect.stringContaining('S03E09'));
   });
 });
 
