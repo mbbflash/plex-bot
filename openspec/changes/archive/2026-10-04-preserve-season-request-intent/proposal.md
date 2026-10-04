@@ -1,5 +1,3 @@
-> **Vincolo attuale del progetto — 4 ottobre 2026:** Google Sheets resta l’archivio operativo; DynamoDB non è previsto per ora per scelta intenzionale. L’obiettivo di questa correzione resta valido, ma la variante descritta qui dipende da `serialize-request-mutations` e dalla sua ipotesi futura di DynamoDB. Prima di applicare le attività o sincronizzare i delta, rivedere persistenza e dipendenze per renderle compatibili con Sheets oppure rivalutare esplicitamente la scelta architetturale. La richiesta originaria di creare proposte non autorizza una migrazione.
-
 ## Why
 
 Il pulsante stagionale conserva solo titolo e stagione: dopo un aggiornamento Plex una richiesta di episodi mancanti può diventare una richiesta di nuovi episodi. Anche l'accodamento riscrive il significato amministrativo della richiesta originaria senza una scelta esplicita.
@@ -27,3 +25,5 @@ Nessuna.
 ## Impact
 
 Schede e callback stagionali, dominio delle intenzioni, repository dei contesti, record della richiesta e log. Dipende da `verify-complete-series-coverage` per il confronto affidabile e da `serialize-request-mutations` per persistenza e ampliamenti atomici, riusando le identità di `bind-admin-actions-to-request-instance`. I token devono funzionare dopo un cold start e restare entro 64 byte di callback Telegram.
+
+Operational storage remains Google Sheets: durable contexts in `season_contexts`, accepted intentions in request rows, all mutations through the existing single writer. The prerequisite changes and admin delivery recovery are already integrated in develop.

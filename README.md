@@ -290,3 +290,7 @@ Sheets remains operational. Bot updates and row mutations are serialized, and th
 ### Recoverable admin logs
 
 Registered requests retain admin delivery state on their Sheets row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. A minute schedule uses the same bot writer to recover one due row with bounded retries, and explicit confirmation or resend can restart exhausted delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for headers, legacy repair, CloudWatch monitoring and rollout.
+
+### Seasonal request intent
+
+Season buttons persist the displayed need before publication. Confirmation rereads Plex and asks for a new choice when the meaning changes; a satisfied need creates no request. Accepted needs and their users survive joins, retries and resend. Different needs require explicit consent for the same open instance. See [the seasonal intent guide](docs/season-request-intent.md) for the `season_contexts` tab, `season_intents` header, expiration, cleanup and rollback.

@@ -3,6 +3,7 @@ import type { ContentType } from '../../domain/content-type';
 import { formatSeason } from '../../domain/episode-code';
 import { AvailabilityResult, plexCheckOptions } from '../../domain/plex-availability';
 import { formatAvailability, formatSeasonCoverage } from '../../domain/plex-format';
+import { seasonState } from '../../domain/series-overview';
 import {
   buildRequestRecord,
   formatRequestAge,
@@ -10,13 +11,14 @@ import {
   RequestRecord,
 } from '../../domain/request';
 import { availableMetadata, metadataToRequestUpdate } from '../../domain/request-metadata';
-import { seasonRequestKind } from '../../domain/series-overview';
+import { mergeSeasonIntent, seasonAction, SeasonContext } from '../../domain/season-intent';
+import { requestSeasonConsent } from '../season-intent-consent';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
 import type { LogMessageDetails } from '../log-message';
 import { tryDeliverRequestLog } from '../request-log-delivery';
 import { completeMissingMetadata, findMetadata } from '../metadata-lookup';
 import { logSatisfiedRequest } from '../satisfied-log';
-import { showSeriesCard } from '../series-card';
+import { showSeasonCard, showSeriesCard } from '../series-card';
 import * as template from '../templates';
 import { clearInlineKeyboard } from '../telegram-messages';
 import type { ResolvedDependencies } from '../types';
@@ -25,12 +27,15 @@ export interface RequestData {
   imdbId: string;
   type: ContentType;
   season?: number;
+  context?: SeasonContext;
+  availability?: AvailabilityResult;
 }
 
 interface SubmissionContext extends Pick<LogMessageDetails, 'coverage' | 'kind'> {
   chatId: number;
   type: ContentType;
   unverified: boolean;
+  seasonContext?: SeasonContext;
 }
 
 /** Riconosce i pulsanti che inoltrano una richiesta, compresi quelli legacy. */
@@ -126,7 +131,13 @@ const joinExistingRequest = async (
   dependencies: ResolvedDependencies
 ): Promise<void> => {
   const already = requesterIds(prior.users).includes(String(query.from.id));
-  const existing = await dependencies.store.addUser(prior, query.from.id, query.id);
+  const existing = context.seasonContext
+    ? await dependencies.store.addUser(prior, query.from.id, query.id, {
+        context: context.seasonContext,
+        coverage: context.coverage!,
+        observedAt: new Date().toISOString(),
+      })
+    : await dependencies.store.addUser(prior, query.from.id, query.id);
   const delivered = await tryDeliverRequestLog(existing, dependencies, { explicit: true });
   const requestedAgo = formatRequestAge(existing.timestamp);
   if (!already) {
@@ -143,6 +154,41 @@ const joinExistingRequest = async (
   );
 };
 
+const resumeSubmission = async (
+  query: CallbackQuery,
+  requestData: RequestData,
+  dependencies: ResolvedDependencies
+): Promise<boolean> => {
+  if (!query.from.username) {
+    await dependencies.api.sendMessage(query.from.id, template.missingName, {
+      parse_mode: 'MarkdownV2',
+    });
+    return true;
+  }
+  if (requestData.season !== undefined && !requestData.context) {
+    await showSeasonCard(dependencies, {
+      chatId: query.message!.chat.id,
+      editMessageId: query.message!.message_id,
+      imdbId: requestData.imdbId,
+      season: requestData.season,
+    });
+    return true;
+  }
+  const previous = await dependencies.store.getRow({ action_id: query.id });
+  if (previous && requestActions(previous.action_ids).includes(query.id)) {
+    const delivered = await tryDeliverRequestLog(previous, dependencies);
+    await dependencies.api.sendMessage(
+      query.message!.chat.id,
+      delivered || previous.status === 'completata' || previous.status === 'declinata'
+        ? 'Questa conferma è già stata registrata. Puoi consultarne lo stato con /richieste.'
+        : template.deliveryPending,
+      template.newRequestKeyboard
+    );
+    return true;
+  }
+  return false;
+};
+
 /** Inoltra una richiesta dopo il controllo Plex, creando una riga o aggiungendo l'utente. */
 export const submitRequest = async (
   query: CallbackQuery,
@@ -154,20 +200,7 @@ export const submitRequest = async (
   if (!message) {
     return;
   }
-  if (!query.from.username) {
-    await api.sendMessage(query.from.id, template.missingName, { parse_mode: 'MarkdownV2' });
-    return;
-  }
-  const previous = await store.getRow({ action_id: query.id });
-  if (previous && requestActions(previous.action_ids).includes(query.id)) {
-    const delivered = await tryDeliverRequestLog(previous, dependencies);
-    await api.sendMessage(
-      message.chat.id,
-      delivered || previous.status === 'completata' || previous.status === 'declinata'
-        ? 'Questa conferma è già stata registrata. Puoi consultarne lo stato con /richieste.'
-        : template.deliveryPending,
-      template.newRequestKeyboard
-    );
+  if (await resumeSubmission(query, requestData, dependencies)) {
     return;
   }
   await clearInlineKeyboard(api, message.chat.id, message.message_id);
@@ -175,11 +208,13 @@ export const submitRequest = async (
   const { imdbId, type, season } = requestData;
   // La conferma stagionale segue da vicino il controllo mostrato all'utente: la cache degli
   // esiti viene ignorata per rileggere gli episodi, senza ricaricare l'inventario.
-  const availability = await plex.find(
-    imdbId,
-    type,
-    plexCheckOptions(metadata, imdbId, type, season === undefined ? {} : { skipRecent: true })
-  );
+  const availability =
+    requestData.availability ??
+    (await plex.find(
+      imdbId,
+      type,
+      plexCheckOptions(metadata, imdbId, type, season === undefined ? {} : { skipRecent: true })
+    ));
   if (season === undefined && availability.status === 'present') {
     await reportPresent(query, requestData, availability, dependencies);
     return;
@@ -187,26 +222,43 @@ export const submitRequest = async (
   const context: SubmissionContext = {
     chatId: message.chat.id,
     type,
-    unverified: availability.status === 'unknown',
+    unverified:
+      availability.status === 'unknown' ||
+      (season !== undefined && seasonState(availability, season).kind === 'unnumbered'),
     ...(season === undefined
       ? {}
       : {
           coverage: formatSeasonCoverage(availability, season),
-          kind: seasonRequestKind(availability, season),
+          kind: requestData.context!.intent.label,
+          seasonContext: requestData.context,
         }),
   };
   const request = buildRequestRecord(
     {
       data: imdbId,
       season,
-      from: { id: query.from.id, username: query.from.username },
+      from: { id: query.from.id, username: query.from.username! },
       message: { date: message.date },
     },
     logChannel
   );
   request.action_ids = withRequestAction(undefined, query.id);
+  if (requestData.context) {
+    request.action_ids = withRequestAction(
+      request.action_ids,
+      seasonAction(requestData.context.token)
+    );
+    request.season_intents = mergeSeasonIntent(
+      undefined,
+      requestData.context.intent,
+      String(query.from.id)
+    );
+  }
   const existing = await store.getRow({ id: request.id, season: request.season });
   if (existing) {
+    if (await requestSeasonConsent(existing, requestData.context, dependencies)) {
+      return;
+    }
     await joinExistingRequest(query, existing, context, dependencies);
     return;
   }

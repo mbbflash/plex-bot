@@ -2,8 +2,40 @@ import { AvailabilityResult, plexCheckOptions } from '../domain/plex-availabilit
 import { CardView, seasonCard, seasonPicker, seriesCard } from './series-card-view';
 import { isMessageNotModified } from './telegram-messages';
 import type { ResolvedDependencies, TelegramApi } from './types';
+import { seasonContext, seasonIntent, SeasonContext } from '../domain/season-intent';
 
-type CardDependencies = Pick<ResolvedDependencies, 'api' | 'plex' | 'metadata'>;
+type CardDependencies = Pick<ResolvedDependencies, 'api' | 'plex' | 'metadata' | 'store'>;
+
+/** Resolve every actionable season button before exposing the keyboard. */
+const persistButtons = async (
+  dependencies: CardDependencies,
+  chatId: number,
+  view: CardView,
+  availability: AvailabilityResult
+): Promise<CardView> => {
+  const contexts: SeasonContext[] = [];
+  for (const row of view.replyMarkup.inline_keyboard) {
+    for (const button of row) {
+      if (!('callback_data' in button)) {
+        continue;
+      }
+      const match = button.callback_data.match(/^series-season:(tt\d+):(\d+)$/);
+      if (!match) {
+        continue;
+      }
+      const context = seasonContext(chatId, seasonIntent(match[1], Number(match[2]), availability));
+      contexts.push(context);
+      button.callback_data = `sr:${context.token}`;
+    }
+  }
+  if (contexts.length) {
+    if (!dependencies.store.saveSeasonContexts) {
+      throw new Error('Persistent season contexts unavailable');
+    }
+    await dependencies.store.saveSeasonContexts(contexts);
+  }
+  return view;
+};
 
 interface CardTarget {
   chatId: number;
@@ -43,16 +75,28 @@ export const showSeriesCard = async (
   target: CardTarget & { imdbId: string; availability?: AvailabilityResult }
 ): Promise<void> => {
   const availability = target.availability ?? (await check(dependencies, target.imdbId));
-  await present(dependencies.api, target, seriesCard(target.imdbId, availability));
+  const view = await persistButtons(
+    dependencies,
+    target.chatId,
+    seriesCard(target.imdbId, availability),
+    availability
+  );
+  await present(dependencies.api, target, view);
 };
 
 /** Mostra la scheda di una stagione con la copertura Plex corrente. */
 export const showSeasonCard = async (
   dependencies: CardDependencies,
-  target: CardTarget & { imdbId: string; season: number }
+  target: CardTarget & { imdbId: string; season: number; availability?: AvailabilityResult }
 ): Promise<void> => {
-  const availability = await check(dependencies, target.imdbId);
-  await present(dependencies.api, target, seasonCard(target.imdbId, target.season, availability));
+  const availability = target.availability ?? (await check(dependencies, target.imdbId));
+  const view = await persistButtons(
+    dependencies,
+    target.chatId,
+    seasonCard(target.imdbId, target.season, availability),
+    availability
+  );
+  await present(dependencies.api, target, view);
 };
 
 /** Mostra la griglia neutra delle stagioni, senza interrogare Plex. */
