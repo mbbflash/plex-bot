@@ -272,3 +272,7 @@ not lower them for new changes.
 | `npm run test:watch`    | Run Jest interactively in watch mode                   |
 | `npm run test:coverage` | Generate text and LCOV coverage reports                |
 | `npm run check:size`    | Check all tracked files against repository size limits |
+
+## Plex copy coverage
+
+Series coverage reconciles all copies in the valid inventory with any newer exact IMDb title matches, deduplicating by library and rating key. Every selected copy must provide its episodes; otherwise the check returns unknown instead of inferring missing episodes from partial data. The inventory TTL still bounds freshness. Movie fast-path details list the copies found by that search and do not promise an exhaustive list.
