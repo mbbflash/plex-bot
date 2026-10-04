@@ -1,11 +1,7 @@
 # Serverless Framework v4 service configuration.
-# For full config options, check the docs: docs.serverless.com
-
 service: plex-bot
-# app and org for use with dashboard.serverless.com
 app: telegram-bot
 org: ducciobreschi
-
 frameworkVersion: '4'
 
 provider:
@@ -13,20 +9,37 @@ provider:
   runtime: nodejs24.x
   stage: prod
   region: eu-central-1
-  environment:
-    TELEGRAM_BOT_TOKEN: ${env:TELEGRAM_BOT_TOKEN}
-    TELEGRAM_BOT_INFO_JSON: ${env:TELEGRAM_BOT_INFO_JSON}
-    TELEGRAM_LOG_CHANNEL_ID: ${env:TELEGRAM_LOG_CHANNEL_ID}
-    GOOGLE_SERVICE_ACCOUNT_JSON: ${env:GOOGLE_SERVICE_ACCOUNT_JSON}
-    PLEX_BASE_URL: ${env:PLEX_BASE_URL, ''}
-    PLEX_TOKEN: ${env:PLEX_TOKEN}
-    PLEX_DISCOVERY_TOKEN: ${env:PLEX_DISCOVERY_TOKEN, ''}
-    PLEX_ALLOW_RELAY: ${env:PLEX_ALLOW_RELAY, 'false'}
-    PLEX_SERVER_MACHINE_ID: ${env:PLEX_SERVER_MACHINE_ID}
-    PLEX_MOVIE_LIBRARY_IDS: ${env:PLEX_MOVIE_LIBRARY_IDS}
-    PLEX_SHOW_LIBRARY_IDS: ${env:PLEX_SHOW_LIBRARY_IDS}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: events:PutRule
+          Resource:
+            Fn::Join:
+              - ''
+              - - 'arn:aws:events:'
+                - Ref: AWS::Region
+                - ':'
+                - Ref: AWS::AccountId
+                - ':rule/plex-bot-prod-fast-recovery'
+        - Effect: Allow
+          Action: lambda:InvokeFunction
+          Resource:
+            - Fn::Join:
+                - ''
+                - - 'arn:aws:lambda:'
+                  - Ref: AWS::Region
+                  - ':'
+                  - Ref: AWS::AccountId
+                  - ':function:plex-bot-prod-bot'
+            - Fn::Join:
+                - ''
+                - - 'arn:aws:lambda:'
+                  - Ref: AWS::Region
+                  - ':'
+                  - Ref: AWS::AccountId
+                  - ':function:plex-bot-prod-recovery-clock'
 
-# Serverless v4 bundles the TypeScript handler with esbuild.
 build:
   esbuild:
     bundle: true
@@ -49,6 +62,33 @@ functions:
           rate: rate(30 minutes)
           input:
             task: recover-request-logs
+    environment:
+      TELEGRAM_BOT_TOKEN: ${env:TELEGRAM_BOT_TOKEN}
+      TELEGRAM_BOT_INFO_JSON: ${env:TELEGRAM_BOT_INFO_JSON}
+      TELEGRAM_LOG_CHANNEL_ID: ${env:TELEGRAM_LOG_CHANNEL_ID}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${env:GOOGLE_SERVICE_ACCOUNT_JSON}
+      PLEX_BASE_URL: ${env:PLEX_BASE_URL, ''}
+      PLEX_TOKEN: ${env:PLEX_TOKEN}
+      PLEX_DISCOVERY_TOKEN: ${env:PLEX_DISCOVERY_TOKEN, ''}
+      PLEX_ALLOW_RELAY: ${env:PLEX_ALLOW_RELAY, 'false'}
+      PLEX_SERVER_MACHINE_ID: ${env:PLEX_SERVER_MACHINE_ID}
+      PLEX_MOVIE_LIBRARY_IDS: ${env:PLEX_MOVIE_LIBRARY_IDS}
+      PLEX_SHOW_LIBRARY_IDS: ${env:PLEX_SHOW_LIBRARY_IDS}
+      RECOVERY_CLOCK_RULE: plex-bot-prod-fast-recovery
+      RECOVERY_CLOCK_FUNCTION: plex-bot-prod-recovery-clock
+  recoveryClock:
+    name: plex-bot-prod-recovery-clock
+    handler: src/recovery-clock.handler
+    timeout: 75
+    memorySize: 128
+    environment:
+      RECOVERY_BOT_FUNCTION: plex-bot-prod-bot
+    events:
+      - schedule:
+          name: plex-bot-prod-fast-recovery
+          description: Temporary admin-controlled fast request recovery clock
+          rate: rate(1 minute)
+          enabled: false
 
 resources:
   Resources:

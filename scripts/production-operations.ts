@@ -5,6 +5,11 @@ import { join } from 'node:path';
 import { GoogleSpreadsheet } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
 import { prepareSheets, verifySheets } from './production-sheets';
+import {
+  prepareRecoveryControl,
+  SheetRecoveryStateStore,
+} from '../src/infrastructure/sheet-recovery-control';
+import { version } from '../src/domain/app-version';
 
 const functionName = 'plex-bot-prod-bot';
 class CheckFailure extends Error {}
@@ -28,13 +33,62 @@ const assert = (condition: unknown, message: string) => {
     throw new CheckFailure(message);
   }
 };
-const telegram = async (token: string, method: string): Promise<any> => {
+const telegram = async (token: string, method: string, body?: unknown): Promise<any> => {
   const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     signal: AbortSignal.timeout(15000),
+    ...(body
+      ? {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : {}),
   });
   const result = (await response.json()) as { ok: boolean; result: unknown };
   assert(response.ok && result.ok, `Telegram ${method} failed`);
   return result.result;
+};
+
+const verifyRecoveryClock = (config: any, mode: string) => {
+  const rule = aws('events', 'describe-rule', '--name', 'plex-bot-prod-fast-recovery');
+  const targets = aws(
+    'events',
+    'list-targets-by-rule',
+    '--rule',
+    'plex-bot-prod-fast-recovery'
+  ).Targets;
+  const arn = config.FunctionArn.replace(
+    /:function:[^:]+$/,
+    ':function:plex-bot-prod-recovery-clock'
+  );
+  assert(
+    rule.ScheduleExpression === 'rate(1 minute)' &&
+      rule.State === (mode === 'fast' ? 'ENABLED' : 'DISABLED') &&
+      targets.some((target: any) => target.Arn === arn),
+    'Recovery clock rule does not match persisted mode'
+  );
+  console.log(JSON.stringify({ recoveryClockVerified: true, recoveryMode: mode }));
+};
+
+const verifyAdminMenu = async (token: string, chatId: string, allowedUpdates?: string[]) => {
+  const chat = await telegram(token, 'getChat', { chat_id: chatId });
+  if (chat.type === 'channel') {
+    assert(
+      !allowedUpdates || allowedUpdates.includes('channel_post'),
+      'Webhook excludes admin channel posts'
+    );
+    console.log(JSON.stringify({ adminCommandAccess: 'channel_posts' }));
+    return;
+  }
+  const scope = { type: chat.type === 'private' ? 'chat' : 'chat_administrators', chat_id: chatId };
+  const commands = await telegram(token, 'getMyCommands', { scope });
+  assert(
+    ['verifica_avvia', 'verifica_ferma', 'verifica_stato'].every((command) =>
+      commands.some((entry: any) => entry.command === command)
+    ),
+    'Missing scoped admin recovery menu'
+  );
+  console.log(JSON.stringify({ adminCommandAccess: scope.type, adminCommandsVerified: true }));
 };
 
 const prepare = async (doc: GoogleSpreadsheet, timeout: number) => {
@@ -50,6 +104,7 @@ const prepare = async (doc: GoogleSpreadsheet, timeout: number) => {
     );
     await new Promise((resolve) => setTimeout(resolve, (timeout + 5) * 1000));
     await prepareSheets(doc);
+    await prepareRecoveryControl(doc);
   } finally {
     aws(
       'lambda',
@@ -139,15 +194,32 @@ const verifyBuild = async () => {
   });
   const count = execFileSync('git', ['rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim();
   assert(
-    bundle.includes(`buildNumber: ${count}`) && bundle.includes('"2.1"'),
+    bundle.includes(`buildNumber: ${count}`) && bundle.includes(`"${version}"`),
     'Deployed application/build metadata mismatch'
   );
   return Number(count);
 };
 
+const synchronizeRecovery = (mode: string) => {
+  aws(
+    'events',
+    'put-rule',
+    '--name',
+    'plex-bot-prod-fast-recovery',
+    '--schedule-expression',
+    'rate(1 minute)',
+    '--state',
+    mode === 'fast' ? 'ENABLED' : 'DISABLED'
+  );
+  console.log(JSON.stringify({ recoveryModeSynchronized: mode }));
+};
+
 const main = async () => {
   const operation = process.argv[2];
-  assert(['prepare', 'verify'].includes(operation), 'Choose prepare or verify');
+  assert(
+    ['prepare', 'verify', 'sync-recovery'].includes(operation),
+    'Choose prepare, verify or sync-recovery'
+  );
   console.log('Reading protected Lambda configuration');
   const config = aws('lambda', 'get-function-configuration', '--function-name', functionName);
   const env = config.Environment.Variables;
@@ -164,7 +236,13 @@ const main = async () => {
     await prepare(doc, config.Timeout);
     return;
   }
+  const recovery = await new SheetRecoveryStateStore(doc).read();
+  if (operation === 'sync-recovery') {
+    synchronizeRecovery(recovery.mode);
+    return;
+  }
   const { endpoint, stack, alarmStates } = verifyAws(config);
+  verifyRecoveryClock(config, recovery.mode);
   console.log('Verifying operational Sheets');
   await verifySheets(doc);
   console.log('Verifying Telegram webhook and command menu');
@@ -180,6 +258,11 @@ const main = async () => {
     'Unexpected Telegram menu'
   );
   await telegram(env.TELEGRAM_BOT_TOKEN, 'getMe');
+  await verifyAdminMenu(
+    env.TELEGRAM_BOT_TOKEN,
+    env.TELEGRAM_LOG_CHANNEL_ID,
+    webhook.allowed_updates
+  );
   const count = await verifyBuild();
   console.log('Verifying API Gateway with a message-free update');
   const smoke = await fetch(endpoint, {
@@ -197,6 +280,7 @@ const main = async () => {
       concurrency: 1,
       stack,
       schedule: true,
+      recoveryMode: recovery.mode,
       alarmStates,
       commands: names,
       webhookPending: webhook.pending_update_count,
