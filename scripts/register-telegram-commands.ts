@@ -20,9 +20,14 @@ const main = async (): Promise<void> => {
   }
   const scope = await registerAdminCommands(bot, adminChat);
   const webhook = await bot.api.getWebhookInfo();
-  if (webhook.url && webhook.allowed_updates && !webhook.allowed_updates.includes('channel_post')) {
+  const requiredUpdates = ['channel_post', 'callback_query'] as const;
+  if (
+    webhook.url &&
+    webhook.allowed_updates &&
+    requiredUpdates.some((update) => !webhook.allowed_updates!.includes(update))
+  ) {
     await bot.api.setWebhook(webhook.url, {
-      allowed_updates: [...webhook.allowed_updates, 'channel_post'],
+      allowed_updates: [...new Set([...webhook.allowed_updates, ...requiredUpdates])],
       max_connections: webhook.max_connections,
     });
   }

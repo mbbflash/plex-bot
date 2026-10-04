@@ -1,5 +1,32 @@
 # Controllo admin del recupero schede
 
+Il bot pubblica in **canale admin** una scheda **⚙️ Controllo recupero schede**.
+Non occorre poter scrivere nel canale: gli amministratori usano i pulsanti della
+scheda. In modalità normale compaiono **▶️ Avvia verifica rapida** e
+**🔄 Aggiorna stato**; in modalità rapida il primo diventa **⏹ Ferma verifica rapida**.
+I clic aggiornano lo stesso messaggio. La scheda può essere fissata in alto
+manualmente per raggiungerla quando arrivano altre richieste.
+
+Il riferimento canonico è salvato nella scheda Sheets `bot_panels`, preparata
+dalla pipeline; i pulsanti vengono attivati solo dopo il salvataggio. Ogni clic
+verifica che l'utente sia un amministratore attuale e che il messaggio sia quello
+registrato: copie, inoltri e schede vecchie non possono cambiare modalità.
+Avvio, stop e conclusione automatica aggiornano il testo e i pulsanti.
+**Aggiorna stato** legge la modalità persistente e riallinea anche la regola AWS.
+Se la sincronizzazione fallisce, la scheda tenta di mostrare un avviso;
+la modalità già salvata non viene annullata. Un errore di Telegram può lasciare
+temporaneamente il testo non aggiornato: riprovare Aggiorna stato.
+
+Il controllo ordinario aggiorna/ripara anche questa scheda. Se è stata cancellata,
+viene ricreata al giro successivo; gli errori di rete o permessi non provocano
+reinvia automatici alla cieca. Un invio dall'esito incerto può lasciare una copia
+senza pulsanti; una sola scheda registrata è abilitata al controllo.
+La pubblicazione iniziale e la verifica protetta drenano il writer Lambda per
+evitare aggiornamenti concorrenti e poi ripristinano la concorrenza a uno.
+La verifica sincronizza il messaggio registrato senza creare ulteriori post.
+
+## Comandi alternativi
+
 Dal pannello Telegram configurato per le schede admin:
 
 - `/verifica_avvia`: attiva il recupero rapido, circa ogni 30 secondi.
@@ -12,13 +39,15 @@ Nei canali funzionano come nuovi post degli amministratori del canale configurat
 Telegram non supporta un menu di comandi specifico per i canali: scrivere il
 comando come post; nei gruppi il menu admin viene registrato automaticamente.
 I comandi non sono esposti nel menu pubblico e non funzionano in altre chat.
+Sono un accesso alternativo per chi può pubblicare nel canale: per l'uso normale
+sono sufficienti i pulsanti della scheda.
 
 La modalità rapida sopravvive ai riavvii e torna automaticamente a ogni 30 minuti
 quando non resta alcuna consegna aperta recuperabile, oppure con `/verifica_ferma`.
 I retry con un'attesa ancora da rispettare mantengono la modalità rapida attiva.
 Le richieste con tentativi esauriti non la mantengono attiva: serve un intervento
 admin, per esempio `/resend`. Un errore di lettura non viene trattato come fine
-del recupero. Lo stop automatico non invia un messaggio nel canale;
+del recupero. Lo stop automatico aggiorna la scheda senza inviare un nuovo post;
 `/verifica_stato` mostra la modalità risultante.
 Lo stato è nella scheda `bot_control`, preparata dalla pipeline senza modificare
 le righe delle richieste. Non modificarla manualmente durante il funzionamento.
@@ -53,6 +82,19 @@ La verifica protetta controlla entrambe le regole, i target, la scheda di contro
 il menu admin dove supportato e la salute del bot, senza creare richieste di test.
 
 ## Evidenza della release
+
+La release [#87](https://github.com/duckyb/plex-bot/pull/87) ha distribuito
+**2.3, build 212** il 4 ottobre 2026, aggiungendo lo stop automatico.
+[Deploy 37233447305](https://github.com/duckyb/plex-bot/actions/runs/37233447305)
+e [verifica 37233629440](https://github.com/duckyb/plex-bot/actions/runs/37233629440)
+sono riusciti: modalità normale ogni 30 minuti, timer rapido disabilitato,
+concorrenza 1, allarmi OK, 75 righe valide senza riferimenti admin mancanti,
+webhook senza aggiornamenti pendenti, build verificata e API 200.
+Le 49 suite / 494 test includono backlog vuoto, retry futuri, errori di lettura,
+errore AWS dopo lo stop persistito e collegamento al bot. Lo stop automatico non
+è stato esercitato manualmente in produzione durante questa verifica.
+
+### Release iniziale dei comandi
 
 La release [#84](https://github.com/duckyb/plex-bot/pull/84) ha distribuito
 **2.2, build 207** il 4 ottobre 2026.

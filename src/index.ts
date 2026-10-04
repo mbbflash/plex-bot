@@ -8,6 +8,7 @@ import { imdbMetadataProvider } from './infrastructure/imdb';
 import { PlexClient } from './infrastructure/plex-client';
 import { LivePlexServerStatus } from './infrastructure/plex-server-status';
 import { SheetRecoveryStateStore } from './infrastructure/sheet-recovery-control';
+import { SheetRecoveryPanelStore } from './infrastructure/sheet-recovery-panel';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
 import type { FastRecoveryTick } from './domain/recovery-control';
 
@@ -34,6 +35,7 @@ const bot = createPlexBot({
     process.env.RECOVERY_CLOCK_RULE && process.env.RECOVERY_CLOCK_FUNCTION
       ? {
           store: new SheetRecoveryStateStore(),
+          panelStore: new SheetRecoveryPanelStore(),
           scheduler: new AwsRecoveryScheduler(
             process.env.RECOVERY_CLOCK_RULE,
             process.env.RECOVERY_CLOCK_FUNCTION
