@@ -1,5 +1,12 @@
 # Verifiche operative residue
 
+**Stato aggiornato:** il nuovo tentativo del deploy 37221440515 ha completato
+migrazione Sheets, distribuzione della release #73 e registrazione del menu
+Telegram. Tutte le 74 righe hanno un ID; backup `0`, intestazioni e
+`season_contexts` sono presenti. La verifica finale 37224902104 si è fermata
+durante i controlli delle risorse AWS, da diagnosticare prima della chiusura.
+Vedere [production-release-blocker.md](production-release-blocker.md).
+
 Riconciliazione del 4 ottobre 2026: le implementazioni elencate sono già in
 `main`, incluse nella release #58 o in release precedenti. L'ultimo workflow
 CI/CD di `main` (36498395100) ha completato Quality checks, Deploy production
@@ -7,9 +14,9 @@ e Register Telegram commands. Questo non sostituisce uno smoke test live.
 Questa checklist conserva le verifiche non documentate nei vecchi change,
 senza riaprire attività di sviluppo già concluse.
 
-Eseguire questi controlli durante la prossima release autorizzata. Il lavoro
-attuale è limitato a `develop`: non eseguire deploy o mutazioni di produzione
-per chiudere questa lista. Non segnare verifiche come riuscite senza evidenza.
+La release è stata autorizzata il 4 ottobre 2026. Eseguire questi controlli
+dopo aver risolto il blocco dei permessi e completato il deploy attraverso CI.
+Non segnare verifiche come riuscite senza evidenza.
 
 - [ ] Verificare Lambda `plex-bot-prod` in `eu-central-1`, API Gateway e webhook
       Telegram, senza stampare credenziali.
@@ -18,7 +25,7 @@ per chiudere questa lista. Non segnare verifiche come riuscite senza evidenza.
       disponibili e non disponibili.
 - [ ] Verificare preview IMDb italiana, filtri, paginazione, aggiornamento dello
       stesso messaggio e nuova richiesta su Telegram.
-- [ ] Verificare le intestazioni Sheets `title`, `year`, `content_type` e
+- [x] Verificare le intestazioni Sheets `title`, `year`, `content_type` e
       `metadata_updated_at`, secondo `request-metadata-sheet-migration.md`.
 - [ ] Verificare Plex per film e serie, paginazione, assenza e fallback `unknown`.
 - [ ] Verificare una prima scheda serie a container freddo e gli eventi
