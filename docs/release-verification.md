@@ -1,5 +1,16 @@
 # Verifiche della release e controlli live residui
 
+La release corrente [#84](https://github.com/duckyb/plex-bot/pull/84) è **2.2, build 207**.
+[Deploy 37231842093](https://github.com/duckyb/plex-bot/actions/runs/37231842093)
+e [verifica protetta 37232363381](https://github.com/duckyb/plex-bot/actions/runs/37232363381)
+sono riusciti: modalità normale ogni 30 minuti, timer rapido disabilitato e target
+corretto, concorrenza 1, allarmi OK, 75 righe valide senza riferimenti admin
+mancanti, webhook senza aggiornamenti pendenti, build verificata e API 200.
+Il pannello è un canale e accetta i comandi come nuovi post. Avvio/stop non sono
+stati esercitati manualmente in produzione; sono inclusi nelle 48 suite / 484 test.
+Dettagli e limiti in [admin-recovery-control.md](admin-recovery-control.md).
+Le evidenze seguenti descrivono release precedenti.
+
 Aggiornamento: la release [#81](https://github.com/duckyb/plex-bot/pull/81) ha
 distribuito **2.1, build 202** con recupero ogni **30 minuti**.
 [Deploy 37229009376](https://github.com/duckyb/plex-bot/actions/runs/37229009376)

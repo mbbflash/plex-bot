@@ -45,3 +45,19 @@ oltre ai normali messaggi utente. Fermare il recupero rapido quando non serve.
 Il deploy preserva la modalità salvata e risincronizza la regola dopo il provisioning.
 La verifica protetta controlla entrambe le regole, i target, la scheda di controllo,
 il menu admin dove supportato e la salute del bot, senza creare richieste di test.
+
+## Evidenza della release
+
+La release [#84](https://github.com/duckyb/plex-bot/pull/84) ha distribuito
+**2.2, build 207** il 4 ottobre 2026.
+[Deploy 37231842093](https://github.com/duckyb/plex-bot/actions/runs/37231842093)
+e [verifica 37232363381](https://github.com/duckyb/plex-bot/actions/runs/37232363381)
+sono riusciti: modalità normale, regola rapida disabilitata con target corretto,
+controllo ordinario ogni 30 minuti, concorrenza 1, entrambi gli allarmi OK,
+75 righe valide senza riferimenti admin mancanti, webhook senza aggiornamenti
+pendenti e API 200. Il pannello configurato è un canale: usare nuovi post.
+
+La validazione automatica comprende 48 suite / 484 test, inclusi autorizzazione,
+avvio/stop, tick duplicati e ripartenza. I comandi di avvio/stop non sono stati
+inviati nel canale durante la verifica: il comportamento interattivo resta
+coperto dai test, senza una prova manuale in produzione.
