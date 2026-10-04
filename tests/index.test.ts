@@ -2,6 +2,7 @@ jest.mock('../src/bot/create-bot', () => ({
   createPlexBot: jest.fn(() => ({
     init: jest.fn(),
     handleUpdate: jest.fn().mockResolvedValue(undefined),
+    recoverLogs: jest.fn().mockResolvedValue(undefined),
   })),
   startPolling: jest.fn(),
 }));
@@ -80,4 +81,10 @@ it('shares one Plex client between availability and status services', () => {
   expect(availabilityArguments).toEqual([runtimeEnvironment.plex, sharedClient]);
   expect(statusArguments).toEqual([sharedClient]);
   expect(botOptions).toEqual(expect.objectContaining({ plex: availability, plexStatus: status }));
+});
+
+it('routes scheduled recovery separately from Telegram updates', async () => {
+  await handler({ task: 'recover-request-logs' });
+  expect(bot.recoverLogs).toHaveBeenCalledTimes(1);
+  expect(handleUpdate).not.toHaveBeenCalled();
 });

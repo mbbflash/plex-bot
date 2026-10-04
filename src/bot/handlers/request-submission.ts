@@ -12,8 +12,8 @@ import {
 import { availableMetadata, metadataToRequestUpdate } from '../../domain/request-metadata';
 import { seasonRequestKind } from '../../domain/series-overview';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
-import { formatLogMessage, LogMessageDetails } from '../log-message';
-import { adminKeyboard } from '../admin-actions';
+import type { LogMessageDetails } from '../log-message';
+import { tryDeliverRequestLog } from '../request-log-delivery';
 import { completeMissingMetadata, findMetadata } from '../metadata-lookup';
 import { logSatisfiedRequest } from '../satisfied-log';
 import { showSeriesCard } from '../series-card';
@@ -98,26 +98,25 @@ const createRequest = async (
   context: SubmissionContext,
   dependencies: ResolvedDependencies
 ): Promise<void> => {
-  const { api, logChannel, store } = dependencies;
-  await store.saveRequest(request);
+  const pending: RequestRecord = {
+    ...request,
+    delivery_status: 'pending',
+    delivery_attempts: 0,
+    log_kind: context.kind,
+    log_coverage: context.coverage,
+    log_observed_at: new Date().toISOString(),
+  };
+  await dependencies.store.saveRequest(pending);
+  const delivered = await tryDeliverRequestLog(pending, dependencies, { explicit: true });
   const creation =
     request.season === undefined
       ? template.creation
       : template.seasonCreation(formatSeason(request.season));
-  await api.sendMessage(
+  await dependencies.api.sendMessage(
     context.chatId,
-    withPlexWarning(creation, context.unverified),
+    withPlexWarning(delivered ? creation : template.deliveryPending, context.unverified),
     template.newRequestKeyboard
   );
-  const logMessage = await api.sendMessage(
-    logChannel,
-    formatLogMessage(request, { ...context, users: 1 }),
-    adminKeyboard(request)
-  );
-  await store.updateRequest(request, {
-    chat_id: String(logMessage.chat.id),
-    msg_id: String(logMessage.message_id),
-  });
 };
 
 const joinExistingRequest = async (
@@ -126,38 +125,22 @@ const joinExistingRequest = async (
   context: SubmissionContext,
   dependencies: ResolvedDependencies
 ): Promise<void> => {
-  const { api, store } = dependencies;
-  const { chatId, unverified } = context;
-  const existing = await store.addUser(prior, query.from.id, query.id);
-  const users = requesterIds(existing.users);
-  const userId = query.from.id;
+  const already = requesterIds(prior.users).includes(String(query.from.id));
+  const existing = await dependencies.store.addUser(prior, query.from.id, query.id);
+  const delivered = await tryDeliverRequestLog(existing, dependencies, { explicit: true });
   const requestedAgo = formatRequestAge(existing.timestamp);
-  if (requesterIds(prior.users).includes(String(userId))) {
-    await api.sendMessage(
-      chatId,
-      withPlexWarning(
-        `${requestSubject(existing)} è già stato richiesto ${requestedAgo}.\nFai già parte della lista di utenti che verranno avvisati quando la richiesta verrà gestita.`,
-        unverified
-      ),
-      template.newRequestKeyboard
-    );
-    return;
+  if (!already) {
+    await completeMissingMetadata(prior, [context.type], dependencies);
   }
-  // Il completamento dei metadati non deve mai bloccare l'aggiunta a una richiesta esistente.
-  await completeMissingMetadata(prior, [context.type], dependencies);
-  await api.sendMessage(
-    chatId,
-    withPlexWarning(joinedUserMessage(existing, requestedAgo), unverified),
+  const feedback = already
+    ? `${requestSubject(existing)} è già stato richiesto ${requestedAgo}.\nFai già parte della lista di utenti che verranno avvisati quando la richiesta verrà gestita.`
+    : joinedUserMessage(existing, requestedAgo);
+  await dependencies.api.sendMessage(
+    context.chatId,
+    withPlexWarning(feedback, context.unverified) +
+      (delivered ? '' : `\n\n${template.deliveryPending}`),
     template.newRequestKeyboard
   );
-  if (existing.msg_id && existing.chat_id) {
-    await api.editMessageText(
-      existing.chat_id,
-      Number(existing.msg_id),
-      formatLogMessage(existing, { ...context, users: users.length }),
-      adminKeyboard(existing)
-    );
-  }
 };
 
 /** Inoltra una richiesta dopo il controllo Plex, creando una riga o aggiungendo l'utente. */
@@ -177,9 +160,12 @@ export const submitRequest = async (
   }
   const previous = await store.getRow({ action_id: query.id });
   if (previous && requestActions(previous.action_ids).includes(query.id)) {
+    const delivered = await tryDeliverRequestLog(previous, dependencies);
     await api.sendMessage(
       message.chat.id,
-      'Questa conferma è già stata registrata. Puoi consultarne lo stato con /richieste.',
+      delivered || previous.status === 'completata' || previous.status === 'declinata'
+        ? 'Questa conferma è già stata registrata. Puoi consultarne lo stato con /richieste.'
+        : template.deliveryPending,
       template.newRequestKeyboard
     );
     return;
