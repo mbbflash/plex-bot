@@ -2,6 +2,24 @@
 
 ## Current production state
 
+Release [#94](https://github.com/duckyb/plex-bot/pull/94) deployed **2.4, build 223**
+from main `3ad94fa1834a516916737e4008eaab5bee35494b` on 5 October 2026 (Europe/Rome).
+[Deployment 37239383195](https://github.com/duckyb/plex-bot/actions/runs/37239383195)
+and [verification 37239771081](https://github.com/duckyb/plex-bot/actions/runs/37239771081)
+passed. The dedicated inline control card is published in HUB Richieste;
+canonical message `967` was verified without sending another post. Normal
+thirty-minute cadence, disabled fast rule, concurrency one, `UPDATE_COMPLETE`,
+both alarms OK, 75 valid rows without missing admin references, webhook pending
+count zero and API 200 were verified. Automated validation passes 56 suites / 536
+tests; start/stop buttons were not manually exercised in production.
+Initial publication attempts failed when persisting a nonnumeric configured
+channel identity. The fix resolves and stores Telegram's canonical numeric ID.
+Those attempts left inert cards without buttons; only the saved card is active.
+Telegram retains historical last-error timestamp `1791150099`; its cause is not
+established by this verification. See [admin-recovery-control.md](admin-recovery-control.md).
+
+## Previous automatic-stop release
+
 Release [#87](https://github.com/duckyb/plex-bot/pull/87) deployed **2.3, build 212**
 from main `4ef9f174ce251ded4384704f5d41537fc62fb0a2` on 4 October 2026.
 [Deployment 37233447305](https://github.com/duckyb/plex-bot/actions/runs/37233447305)

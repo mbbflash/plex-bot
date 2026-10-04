@@ -1,6 +1,22 @@
 # Verifiche della release e controlli live residui
 
-La release corrente [#87](https://github.com/duckyb/plex-bot/pull/87) è **2.3, build 212**.
+La release corrente [#94](https://github.com/duckyb/plex-bot/pull/94) è **2.4, build 223**,
+verificata il 5 ottobre 2026 (Europe/Rome).
+[Deploy 37239383195](https://github.com/duckyb/plex-bot/actions/runs/37239383195)
+e [verifica protetta 37239771081](https://github.com/duckyb/plex-bot/actions/runs/37239771081)
+sono riusciti. La scheda con pulsanti in HUB Richieste è pubblicata e il messaggio
+canonico `967` è stato sincronizzato senza creare ulteriori post. Modalità normale
+ogni 30 minuti, timer rapido disabilitato, concorrenza 1, stack `UPDATE_COMPLETE`,
+entrambi gli allarmi OK, 75 righe valide senza riferimenti admin mancanti, webhook
+senza aggiornamenti pendenti e API 200. Il webhook conserva l'ultimo errore storico
+`1791150099`; questa verifica non ne stabilisce la causa.
+La validazione automatica passa 56 suite / 536 test. I pulsanti avvio/stop e lo
+stop automatico sono coperti dai test, senza clic manuali in produzione.
+I tentativi iniziali falliti nel salvataggio del riferimento hanno lasciato copie
+senza pulsanti, inattive: solo la scheda registrata consente il controllo.
+Dettagli in [admin-recovery-control.md](admin-recovery-control.md).
+
+La release precedente [#87](https://github.com/duckyb/plex-bot/pull/87) è **2.3, build 212**.
 [Deploy 37233447305](https://github.com/duckyb/plex-bot/actions/runs/37233447305)
 e [verifica protetta 37233629440](https://github.com/duckyb/plex-bot/actions/runs/37233629440)
 sono riusciti: modalità normale ogni 30 minuti, timer rapido disabilitato,
