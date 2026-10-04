@@ -172,10 +172,14 @@ jobs:
           PLEX_MOVIE_LIBRARY_IDS: ${{ secrets.PLEX_MOVIE_LIBRARY_IDS }}
           PLEX_SHOW_LIBRARY_IDS: ${{ secrets.PLEX_SHOW_LIBRARY_IDS }}
 
+      - name: Restore persisted recovery mode after deployment
+        run: npx tsx scripts/production-operations.ts sync-recovery
+
       - name: Register Telegram commands
         run: npm run telegram:register-commands
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_LOG_CHANNEL_ID: ${{ secrets.TELEGRAM_LOG_CHANNEL_ID }}
 
       - name: Restore single writer after release preparation
         if: always() && steps.production_aws.outcome == 'success'

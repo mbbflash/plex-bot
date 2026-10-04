@@ -3,38 +3,72 @@ import { serializeBotUpdate } from '../domain/serial-queue';
 import { recoverRequestLogs } from './request-log-delivery';
 import type { UserFromGetMe } from 'grammy/types';
 import { SheetRequestStore, RequestStore } from '../infrastructure/sheet-request-store';
-import { registerTelegramCommands } from './commands';
+import { registerAdminCommands, registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
 import type { HandlerDependencies } from './types';
+import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
+import type { FastRecoveryTick } from '../domain/recovery-control';
+import { handleRecoveryCommand } from './handlers/recovery-command-handler';
 
 interface BotOptions extends Omit<HandlerDependencies, 'api' | 'store'> {
   token: string;
   botInfo?: UserFromGetMe;
   store?: RequestStore;
+  recoveryAdapters?: RecoveryAdapters;
 }
 
 /** Costruisce il bot e collega gli adapter esterni ai due handler applicativi. */
-export type PlexBot = Bot & { recoverLogs(): Promise<void> };
+export type PlexBot = Bot & {
+  recoverLogs(): Promise<void>;
+  fastRecovery(event: FastRecoveryTick): Promise<void>;
+};
 
-export const createPlexBot = ({ token, botInfo, store, ...options }: BotOptions): PlexBot => {
+export const createPlexBot = ({
+  token,
+  botInfo,
+  store,
+  recoveryAdapters,
+  ...options
+}: BotOptions): PlexBot => {
   const bot = new Bot(token, { botInfo });
   // Lo store può essere sostituito dai test senza inizializzare Google Sheets.
-  const dependencies = { ...options, api: bot.api, store: store ?? new SheetRequestStore() };
+  const dependencies: HandlerDependencies = {
+    ...options,
+    api: bot.api,
+    store: store ?? new SheetRequestStore(),
+  };
+  const recover = () => recoverRequestLogs(dependencies);
+  if (recoveryAdapters) {
+    dependencies.recovery = new RecoveryControl(recoveryAdapters, recover);
+  }
 
   const handleMessage = createMessageHandler(dependencies);
   const handleCallbackQuery = createCallbackQueryHandler(dependencies);
   bot.catch((error) => console.error(error));
   bot.use((_context, next) => serializeBotUpdate(next));
   bot.on('message', async (context) => handleMessage(context.message));
+  bot.on('channel_post', async (context) => {
+    await handleRecoveryCommand(context.channelPost, dependencies);
+  });
   bot.on('callback_query', async (context) => handleCallbackQuery(context.callbackQuery));
   return Object.assign(bot, {
-    recoverLogs: () => serializeBotUpdate(() => recoverRequestLogs(dependencies)),
+    recoverLogs: () =>
+      serializeBotUpdate(() =>
+        dependencies.recovery ? dependencies.recovery.normalTick() : recover()
+      ),
+    fastRecovery: (event: FastRecoveryTick) =>
+      serializeBotUpdate(async () => {
+        await dependencies.recovery?.fastTick(event);
+      }),
   });
 };
 
 /** Avvia la modalità locale long-polling dopo aver sincronizzato il menu. */
-export const startPolling = async (bot: Bot): Promise<void> => {
+export const startPolling = async (bot: Bot, adminChat?: string): Promise<void> => {
   await registerTelegramCommands(bot);
+  if (adminChat) {
+    await registerAdminCommands(bot, adminChat);
+  }
   await bot.start();
 };

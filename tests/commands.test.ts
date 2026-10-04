@@ -1,4 +1,9 @@
-import { registerTelegramCommands, telegramCommands } from '../src/bot/commands';
+import {
+  adminRecoveryCommands,
+  registerAdminCommands,
+  registerTelegramCommands,
+  telegramCommands,
+} from '../src/bot/commands';
 
 it('registers the complete Telegram command menu', async () => {
   const setMyCommands = jest.fn().mockResolvedValue(true);
@@ -12,4 +17,24 @@ it('registers the complete Telegram command menu', async () => {
     { command: 'matflixstatus', description: 'Verifica se Matflix è raggiungibile.' },
     { command: 'about', description: 'Mostra versione e data di rilascio del bot.' },
   ]);
+});
+
+it('registers recovery commands only for administrators of the configured group', async () => {
+  const bot = {
+    api: { getChat: jest.fn().mockResolvedValue({ type: 'supergroup' }), setMyCommands: jest.fn() },
+  };
+  await registerAdminCommands(bot, '-100');
+  expect(bot.api.setMyCommands).toHaveBeenCalledWith(
+    [...telegramCommands, ...adminRecoveryCommands],
+    { scope: { type: 'chat_administrators', chat_id: '-100' } }
+  );
+  expect(telegramCommands.some((entry) => entry.command.startsWith('verifica_'))).toBe(false);
+});
+
+it('does not ask Telegram to register an unsupported channel menu', async () => {
+  const bot = {
+    api: { getChat: jest.fn().mockResolvedValue({ type: 'channel' }), setMyCommands: jest.fn() },
+  };
+  expect(await registerAdminCommands(bot, '-100')).toBe('channel_posts');
+  expect(bot.api.setMyCommands).not.toHaveBeenCalled();
 });
