@@ -13,16 +13,18 @@ const setup = (initial?: RecoveryPanelReference) => {
     }),
   };
   const api = {
+    getChat: jest.fn(async () => ({ id: -100 })),
     sendMessage: jest.fn(async () => {
       actions.push('send');
-      return { message_id: 10 };
+      return { message_id: 10, chat: { id: -100 } };
     }),
     editMessageText: jest.fn(async () => {
       actions.push('edit');
     }),
   };
   const mode = jest.fn(async () => 'normal' as const);
-  const panel = () => new RecoveryPanel(api as unknown as TelegramApi, store, '-100', mode);
+  const panel = (chatId = '-100') =>
+    new RecoveryPanel(api as unknown as TelegramApi, store, chatId, mode);
   return { panel, store, api, mode, actions, reference: () => reference };
 };
 
@@ -39,6 +41,31 @@ it('publishes an inert message before persistence and updates the same card acro
     recoveryPanelContent('fast').text,
     { reply_markup: recoveryPanelContent('fast').reply_markup }
   );
+});
+
+it.each(['@hub_requests', ' -100\n'])(
+  'persists canonical Telegram identity for configured %j',
+  async (chatId) => {
+    const test = setup();
+    const panel = test.panel(chatId);
+    await panel.sync();
+    expect(test.reference()).toEqual({ chatId: '-100', messageId: 10 });
+    expect(test.api.sendMessage).toHaveBeenCalledWith('-100', expect.any(String));
+    expect(await panel.isCurrent('-100', 10)).toBe(true);
+    expect(await panel.isConfiguredChat('-200')).toBe(false);
+    expect(test.api.getChat).toHaveBeenCalledTimes(chatId.startsWith('@') ? 1 : 0);
+  }
+);
+
+it('fails closed when resolving a configured channel fails', async () => {
+  const test = setup();
+  test.api.getChat.mockRejectedValueOnce({
+    description: 'Bad Request: chat not found',
+    error_code: 400,
+  });
+  await expect(test.panel('@missing').sync()).rejects.toThrow('CHAT_NOT_FOUND');
+  expect(test.api.sendMessage).not.toHaveBeenCalled();
+  expect(test.store.write).not.toHaveBeenCalled();
 });
 
 it('leaves an unassociated publication without buttons if persistence fails', async () => {
