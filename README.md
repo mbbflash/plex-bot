@@ -282,3 +282,7 @@ Series coverage reconciles all copies in the valid inventory with any newer exac
 `/about` shows the application major/minor version, build count and release date as plain text. Local runs use the source fallback (initially 2.1, build 0, 4 October 2026). Production CI checks out full history and generates `app-build.ts` before packaging: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Generated deployment metadata is never committed back.
 
 Feature PRs increment the application minor and update its fallback date; CI checks both conventional feature subjects and PR titles against the actual base/head version. Fixes and dependency updates retain the version. See AGENTS.md for the required workflow.
+
+### Sheets write consistency
+
+Sheets remains operational. Bot updates and row mutations are serialized, and the production bot function reserves one simultaneous invocation. Callback IDs are stored with row changes so redelivery can be recognized after cold starts and closure. User counts come from distinct persisted membership. This requires a single writer and excludes simultaneous manual edits; it does not provide distributed Sheets transactions. Preparation, offline collision checks, throttling and ambiguous-write limits are documented in [the writer guide](docs/sheets-writer.md).

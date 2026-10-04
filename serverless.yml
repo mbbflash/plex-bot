@@ -39,6 +39,7 @@ functions:
   bot:
     handler: src/index.handler
     timeout: 12
+    reservedConcurrency: 1
     events:
       - http:
           path: /

@@ -244,7 +244,7 @@ Quando un utente si accoda, il bot SHALL aggiornare il messaggio amministrativo 
 
 ### Requirement: Persistenza separata della stagione
 
-Il sistema SHALL salvare la stagione normalizzata nella colonna nullable `season` del Google Sheet e SHALL lasciare invariato il link IMDb nella colonna `id`. Una cella `season` vuota SHALL continuare a rappresentare una richiesta dell'intero contenuto.
+Il sistema SHALL salvare la stagione normalizzata nella colonna nullable `season` del Google Sheet operativo, usando il writer seriale, e SHALL lasciare invariato il link IMDb nella colonna `id`. Una cella `season` vuota SHALL continuare a rappresentare una richiesta dell'intero contenuto.
 
 #### Scenario: Nuova richiesta per una stagione
 

@@ -10,6 +10,7 @@ export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
 /** Rappresentazione indipendente da Telegram e Google Sheets di una richiesta. */
 export interface RequestRecord {
   request_id?: string;
+  action_ids?: string;
   id: string;
   season?: number;
   madeby: string;
@@ -91,7 +92,9 @@ export const isClosed = (row: Pick<RequestRecord, 'status'>): boolean =>
   closedStatuses.includes(row.status ?? '');
 
 /** Traduce la colonna legacy `users` in una lista di identificativi Telegram. */
-export const requesterIds = (users: string): string[] => users.split('&').filter(Boolean);
+export const requesterIds = (users: string): string[] => [
+  ...new Set(users.split('&').filter(Boolean)),
+];
 
 const parseTimestamp = (timestamp: string): Date | undefined => {
   const parsed = parseISO(timestamp);
