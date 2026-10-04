@@ -3,14 +3,20 @@ import type { GoogleSpreadsheet } from 'google-spreadsheet';
 import { SheetRecoveryPanelStore } from '../src/infrastructure/sheet-recovery-panel';
 import { SheetRecoveryStateStore } from '../src/infrastructure/sheet-recovery-control';
 import { RecoveryPanel } from '../src/bot/recovery-panel';
+import { RecoveryPanelFailure } from '../src/bot/recovery-panel-error';
 
-export const productionRecoveryPanel = (doc: GoogleSpreadsheet, env: Record<string, string>) =>
-  new RecoveryPanel(
-    new Bot(env.TELEGRAM_BOT_TOKEN).api,
-    new SheetRecoveryPanelStore(doc),
-    env.TELEGRAM_LOG_CHANNEL_ID,
-    async () => (await new SheetRecoveryStateStore(doc).read()).mode
-  );
+export const productionRecoveryPanel = (doc: GoogleSpreadsheet, env: Record<string, string>) => {
+  try {
+    return new RecoveryPanel(
+      new Bot(env.TELEGRAM_BOT_TOKEN).api,
+      new SheetRecoveryPanelStore(doc),
+      env.TELEGRAM_LOG_CHANNEL_ID,
+      async () => (await new SheetRecoveryStateStore(doc).read()).mode
+    );
+  } catch (error) {
+    throw new RecoveryPanelFailure('client', error);
+  }
+};
 
 export const verifyRecoveryPanel = async (
   doc: GoogleSpreadsheet,

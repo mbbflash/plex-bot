@@ -2,6 +2,7 @@ import type { InlineKeyboardMarkup } from 'grammy/types';
 import type { RecoveryState } from '../domain/recovery-control';
 import type { RecoveryPanelReference, RecoveryPanelStore } from '../domain/recovery-panel';
 import type { TelegramApi } from './types';
+import { RecoveryPanelFailure } from './recovery-panel-error';
 
 export const recoveryPanelContent = (mode: RecoveryState['mode'], warning?: string) => {
   const fast = mode === 'fast';
@@ -73,15 +74,23 @@ export class RecoveryPanel {
 
   private async publish(mode: RecoveryState['mode'], warning?: string): Promise<void> {
     const { text } = recoveryPanelContent(mode, warning);
-    const message = await this.api.sendMessage(this.chatId, text);
+    const message = await this.run('send', () => this.api.sendMessage(this.chatId, text));
     const reference = { chatId: this.chatId, messageId: message.message_id };
-    await this.store.write(reference);
-    await this.edit(reference, mode, warning);
+    await this.run('reference-write', () => this.store.write(reference));
+    await this.run('activate', () => this.edit(reference, mode, warning));
+  }
+
+  private async run<Result>(stage: string, work: () => Promise<Result>): Promise<Result> {
+    try {
+      return await work();
+    } catch (error) {
+      throw new RecoveryPanelFailure(stage, error);
+    }
   }
 
   async sync(mode?: RecoveryState['mode'], warning?: string): Promise<void> {
-    const currentMode = mode ?? (await this.readMode());
-    const reference = await this.store.read();
+    const currentMode = mode ?? (await this.run('control-read', this.readMode));
+    const reference = await this.run('reference-read', () => this.store.read());
     if (!reference) {
       await this.publish(currentMode, warning);
       return;
@@ -90,7 +99,7 @@ export class RecoveryPanel {
       await this.edit(reference, currentMode, warning);
     } catch (error) {
       if (!/message to edit not found|message_id_invalid/i.test(description(error))) {
-        throw error;
+        throw new RecoveryPanelFailure('edit', error);
       }
       await this.publish(currentMode, warning);
     }
@@ -102,7 +111,7 @@ export class RecoveryPanel {
     if (!reference) {
       throw new Error('Missing recovery panel');
     }
-    await this.edit(reference, await this.readMode());
+    await this.run('verify-edit', async () => this.edit(reference, await this.readMode()));
     return reference;
   }
 }
