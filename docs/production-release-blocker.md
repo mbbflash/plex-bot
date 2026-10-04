@@ -10,9 +10,13 @@ IDs; the original worksheet is retained in backup sheet `1036259264`, and requir
 headers plus `season_contexts` are present.
 
 Post-release verification run `37224902104` stopped within the AWS resource
-checks. The deployment itself remains successful. Sanitized operation/error-code
-diagnostics are being added to identify the exact remaining check; no resource
-check is bypassed and no credential or raw provider error is printed. The history
+checks. Diagnostic run `37225771868` identified `AccessDeniedException` on
+`events:ListRuleNamesByTarget`, an unnecessary account-wide listing. Verification
+now discovers the schedule through this stack's CloudFormation resources and
+checks its enabled rate and exact Lambda target using scoped rule reads. The
+policy no longer requests the global listing. The deployment itself remains
+successful; no resource check is bypassed and no credential or raw provider error
+is printed. The history
 and recovery instructions below describe the original failure, not the current
 deployment state.
 
@@ -63,5 +67,6 @@ the develop-to-main revert release process; no history reset or direct main push
 Permission references: [Lambda](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awslambda.html),
 [CloudWatch](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudwatch.html),
 [EventBridge](https://docs.aws.amazon.com/service-authorization/latest/reference/list_eventbridge.html).
-EventBridge ListRuleNamesByTarget has no resource-level authorization; its wildcard
-statement is read-only and region restricted.
+EventBridge verification uses scoped DescribeRule and ListTargetsByRule against
+the rule discovered in the service's CloudFormation stack. No account-wide
+EventBridge listing permission is required.
