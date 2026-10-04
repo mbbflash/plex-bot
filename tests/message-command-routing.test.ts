@@ -59,6 +59,11 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     } else if (command.endsWith('tre')) {
       expect(store.getRow).not.toHaveBeenCalled();
       expect(methods.sendMessage).not.toHaveBeenCalled();
+    } else if (command === '/about') {
+      expect(methods.sendMessage).toHaveBeenCalledWith(
+        10,
+        expect.stringContaining('Matflix bot ver')
+      );
     } else {
       const expected = /start|help/i.test(command)
         ? 'Quale tipo'
