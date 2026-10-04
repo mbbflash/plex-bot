@@ -28,3 +28,6 @@ Le vecchie attività di packaging Serverless locale sono superate dal workflow
 di release: la validazione ordinaria usa `npm run check` senza autenticazione.
 Le verifiche TMDB, il token TMDB e l'attribuzione/crediti sono superati dalla
 change `remove-tmdb-and-credits` e non devono essere reintrodotti.
+
+- Verify `/about` (also with the bot suffix) shows the released application version, the full-history Git commit count and the deployment date in Europe/Rome as plain text.
+- Verify the Telegram command menu includes `/about` after the release workflow registers commands.

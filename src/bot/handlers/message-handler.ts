@@ -227,6 +227,8 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
   }
   if (isCommand(text, 'matflixstatus')) {
     await sendMatflixStatus(message, dependencies);
+  } else if (isCommand(text, 'about')) {
+    await dependencies.api.sendMessage(message.chat.id, template.about());
   } else if (isCommand(text, 'start') || isCommand(text, 'help')) {
     await dependencies.api.sendMessage(message.chat.id, template.start, startMenuOptions());
   } else if (isCommand(text, 'resend')) {

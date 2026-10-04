@@ -16,6 +16,8 @@
     "test:coverage": "jest --coverage --runInBand",
     "test:watch": "jest --watch",
     "telegram:register-commands": "tsx scripts/register-telegram-commands.ts",
+    "build:metadata": "tsx scripts/generate-build-metadata.ts",
+    "check:version": "tsx scripts/check-version-bump.ts",
     "start": "tsx watch src/index.ts dev",
     "debug": "tsx watch --inspect src/index.ts dev",
     "deploy": "npx --yes serverless@4.39.0 deploy"

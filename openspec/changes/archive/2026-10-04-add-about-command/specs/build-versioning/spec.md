@@ -4,22 +4,22 @@
 
 Il progetto SHALL esporre i metadati di versione da un modulo unico (`src/domain/app-version.ts`) che fornisce: la versione semver come `major.minor`, il build number e la data di rilascio in formato ISO (`aaaa-mm-gg`).
 
-Ogni valore SHALL avere un fallback definito nel codice, usato in sviluppo/locale quando non viene iniettato al build. La versione iniziale di fallback SHALL essere `2.1` e la data iniziale `2026-07-20`.
+Ogni valore SHALL avere un fallback definito nel codice, usato in sviluppo/locale quando non viene iniettato al build. La versione iniziale di fallback SHALL essere `2.1` e la data iniziale `2026-10-04`.
 
 I consumatori (comando `/about`, eventuali log) SHALL leggere questi valori solo da questo modulo e non da `.git` o `package.json` a runtime, perché nessuno dei due è presente nel bundle Lambda deployato.
 
 #### Scenario: Valori di fallback in locale
 
 - **WHEN** il codice gira in sviluppo senza valori iniettati al build
-- **THEN** `app-version` espone la versione di fallback (`2.1`), un build number di fallback e la data di fallback (`2026-07-20`)
+- **THEN** `app-version` espone la versione di fallback (`2.1`), un build number di fallback e la data di fallback (`2026-10-04`)
 
 ### Requirement: Iniezione dei metadati al build
 
-I metadati di versione (versione, build number, data di rilascio) SHALL essere sovrascrivibili al momento del build tramite esbuild `define`, così che il bundle deployato riporti i valori reali.
+I metadati di versione (versione, build number, data di rilascio) SHALL essere sovrascrivibili al momento del build tramite un modulo generato prima del packaging, così che il bundle deployato riporti i valori reali.
 
 Il **build number** SHALL essere derivato da `git rev-list --count HEAD` al momento del build/deploy.
 
-La **data di rilascio in produzione** SHALL essere la data del deploy, iniettata al build sui deploy da `main`. L'iniezione SHALL avvenire senza riscrivere né committare file nel repository (nessun commit-back), così da non innescare loop nella CI.
+La **data di rilascio in produzione** SHALL essere la data del deploy, iniettata al build sui deploy da `main`. L'iniezione SHALL avvenire riscrivendo solamente il modulo di build nel checkout temporaneo, senza commit-back, così da non innescare loop nella CI.
 
 #### Scenario: Build number derivato da git
 
@@ -29,11 +29,11 @@ La **data di rilascio in produzione** SHALL essere la data del deploy, iniettata
 #### Scenario: Data di rilascio in produzione
 
 - **WHEN** avviene un deploy su `main`
-- **THEN** la data di rilascio iniettata nel bundle è la data del deploy, e nessun file del repository viene modificato o committato dal processo
+- **THEN** la data di rilascio iniettata nel bundle è la data del deploy, e solo il modulo di build nel checkout temporaneo viene aggiornato e nessun commit viene creato
 
 ### Requirement: Regola di bump della versione
 
-Il versionamento SHALL seguire una regola esplicita, documentata sia in questa spec sia in `CLAUDE.md`, così che ogni agente che modifica il codice la applichi:
+Il versionamento SHALL seguire una regola esplicita, documentata sia in questa spec sia in `AGENTS.md`, così che ogni agente che modifica il codice la applichi:
 
 - Un cambiamento di tipo feature (commit `feat:`) su `develop` SHALL incrementare la minor in `src/domain/app-version.ts` e aggiornare la data di fallback alla data corrente.
 - Un cambiamento di tipo fix (commit `fix:`) SHALL NOT incrementare la minor; la sua granularità è coperta dal build number.
@@ -56,16 +56,18 @@ Il versionamento SHALL seguire una regola esplicita, documentata sia in questa s
 
 ### Requirement: Guardrail CI sul bump di versione
 
-La CI SHALL includere un job sui pull request che fallisce quando il diff del PR contiene almeno un commit `feat:` ma non modifica `src/domain/app-version.ts`.
+La CI SHALL includere un job sui pull request che fallisce quando il diff del PR contiene almeno un commit `feat:` ma non incrementa realmente la versione in `src/domain/app-version.ts`.
+
+Il controllo SHALL considerare anche il titolo del PR e le forme `feat(scope):` e `feat!:`. SHALL confrontare numericamente le versioni base/head e validare la data ISO di fallback, che non deve precedere quella della base. Il primo inserimento dei metadati SHALL consentire la versione iniziale 2.1. Un aggiornamento del titolo SHALL rieseguire il controllo.
 
 #### Scenario: PR con feature senza bump
 
-- **WHEN** un pull request contiene un commit `feat:` e il suo diff non tocca `src/domain/app-version.ts`
+- **WHEN** un pull request contiene un commit `feat:` e il suo diff non incrementa la versione in `src/domain/app-version.ts`
 - **THEN** il job guardrail fallisce e blocca il merge
 
 #### Scenario: PR con feature e bump
 
-- **WHEN** un pull request contiene un commit `feat:` e il suo diff modifica `src/domain/app-version.ts`
+- **WHEN** un pull request contiene un commit `feat:` e il suo diff incrementa la versione in `src/domain/app-version.ts`
 - **THEN** il job guardrail passa
 
 #### Scenario: PR senza feature

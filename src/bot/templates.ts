@@ -1,6 +1,11 @@
+import { format, parseISO } from 'date-fns';
 import type { InlineKeyboardMarkup } from 'grammy/types';
+import { appVersion } from '../domain/app-version';
 import type { ContentType } from '../domain/content-type';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
+
+export const about = () =>
+  `Matflix bot ver ${appVersion.version} build ${appVersion.buildNumber}\nrilasciato il ${format(parseISO(appVersion.releaseDate), 'dd/MM/yyyy')}`;
 
 // I testi MarkdownV2 restano centralizzati qui per non mescolare copy e flussi applicativi.
 export const start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
