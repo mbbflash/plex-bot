@@ -11,6 +11,7 @@ canale admin is the configured Telegram channel and the human administrator cann
 ## Decisions
 
 - Store the singleton card reference in `bot_panels`, prepared idempotently without changing request history or recovery mode. Separate storage avoids overloading existing control columns.
+- Resolve configured channel names or padded numeric values to Telegram's canonical numeric chat ID before sending, storing or authorizing callbacks; persist the actual send response identity. The initial protected publication exposed INVALID_REFERENCE at persistence, so raw configuration is not a durable chat identity.
 - Publish text without buttons, persist its chat/message identity, then activate its keyboard. Retried association failures may leave inert physical copies; only the saved canonical card can act.
 - Update the same saved message after start/stop (including automatic stop), refresh and normal scheduled reconciliation. Deleted messages are recreated; permission/network failures never trigger blind resend. A not-modified edit is success.
 - Route a reserved callback prefix before ordinary request actions. Check configured chat, exact saved message and current actor membership via getChatMember; unavailable authorization fails closed. Unauthorized callbacks cannot read recovery mode or change controls.
