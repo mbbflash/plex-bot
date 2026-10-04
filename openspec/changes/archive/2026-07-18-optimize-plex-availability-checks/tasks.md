@@ -41,4 +41,8 @@
 - [x] 6.2 Eseguire i quality check locali equivalenti a `npm run check` e correggere regressioni di tipi, lint, formato, dimensione file e copertura
 - [x] 6.3 Confermare che lo sviluppo locale non esegua comandi Serverless autenticati, riservando package e deploy al production release workflow come richiesto dal repository
 - [x] 6.4 Verificare in staging fast path Avatar, fallback per titolo differente, contenuto assente, Plex irraggiungibile, cooldown e testi Telegram senza stampare credenziali
-- [ ] 6.5 Rilasciare esclusivamente tramite feature branch `agent/<descrizione>` verso `develop`, attendere `Quality checks` e usare il normale release PR `develop` verso `main` soltanto dopo approvazione esplicita
+- Attività originaria riconciliata: 6.5 Rilasciare esclusivamente tramite feature branch `agent/<descrizione>` verso `develop`, attendere `Quality checks` e usare il normale release PR `develop` verso `main` soltanto dopo approvazione esplicita
+
+## Riconciliazione del 4 ottobre 2026
+
+Il codice è integrato e rilasciato. Le verifiche live non documentate sono conservate in [release-verification](../../../../docs/release-verification.md); non sono dichiarate superate. Packaging locale, configurazione TMDB e crediti sono superati dalle decisioni e dalle implementazioni successive. Nessun nuovo deploy o controllo live viene attestato da questa riconciliazione.

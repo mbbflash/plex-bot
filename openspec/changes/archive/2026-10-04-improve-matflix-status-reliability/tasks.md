@@ -29,5 +29,7 @@
 ## 5. Integrazione
 
 - [x] 5.1 Ispezionare il diff e includere soltanto le modifiche previste dalla change.
-- [ ] 5.2 Committare e pushare soltanto `agent/improve-matflix-status-reliability`, aprire una pull request verso `develop` e attendere il completamento di `Quality checks`.
-- [ ] 5.3 Dopo il merge in `develop`, lasciare l'eventuale rilascio di produzione al processo separato tramite pull request `develop` verso `main`.
+- [x] 5.2 Committare e pushare soltanto `agent/improve-matflix-status-reliability`, aprire una pull request verso `develop` e attendere il completamento di `Quality checks`.
+- [x] 5.3 Dopo il merge in `develop`, lasciare l'eventuale rilascio di produzione al processo separato tramite pull request `develop` verso `main`.
+
+L'integrazione è avvenuta tramite agent/integrate-matflix-status (PR #32), con inclusione nelle release successive fino alla #58. La voce 5.2 descrive il flusso originario; non occorre ripeterlo. Nessun nuovo deploy eseguito.
