@@ -7,16 +7,25 @@ import { JWT } from 'google-auth-library';
 import { prepareSheets, verifySheets } from './production-sheets';
 
 const functionName = 'plex-bot-prod-bot';
-const aws = (service: string, ...args: string[]): any =>
-  JSON.parse(
-    execFileSync('aws', [service, ...args, '--region', 'eu-central-1', '--output', 'json'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }) || '{}'
-  );
+class CheckFailure extends Error {}
+const aws = (service: string, ...args: string[]): any => {
+  console.log(JSON.stringify({ checking: `${service}.${args[0]}` }));
+  try {
+    return JSON.parse(
+      execFileSync('aws', [service, ...args, '--region', 'eu-central-1', '--output', 'json'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }) || '{}'
+    );
+  } catch (error) {
+    const stderr = String((error as { stderr?: unknown }).stderr ?? '');
+    const code = stderr.match(/An error occurred \(([A-Za-z0-9]{1,80})\)/)?.[1] ?? 'CLI_ERROR';
+    throw new CheckFailure(`AWS ${service}.${args[0]} failed: ${code}`);
+  }
+};
 const assert = (condition: unknown, message: string) => {
   if (!condition) {
-    throw new Error(message);
+    throw new CheckFailure(message);
   }
 };
 const telegram = async (token: string, method: string): Promise<any> => {
@@ -97,6 +106,14 @@ const verifyAws = (config: any) => {
     '--alarm-names',
     ...alarms.map((alarm: any) => alarm.PhysicalResourceId)
   ).MetricAlarms;
+  console.log(
+    JSON.stringify({
+      alarmStates: alarmStates.map((alarm: any) => ({
+        name: alarm.AlarmName,
+        state: alarm.StateValue,
+      })),
+    })
+  );
   assert(
     alarmStates.length === 2 && alarmStates.every((alarm: any) => alarm.StateValue !== 'ALARM'),
     'Delivery alarm active'
@@ -189,10 +206,12 @@ const main = async () => {
   );
 };
 
-main().catch(() => {
+main().catch((error: unknown) => {
   // Never print raw Google/AWS/Telegram errors: they may contain credentials or request data.
   console.error(
-    'Production operation failed. Inspect sanitized progress and retained Sheet backup.'
+    error instanceof CheckFailure
+      ? error.message
+      : 'Production operation failed. Inspect sanitized progress and retained Sheet backup.'
   );
   process.exitCode = 1;
 });
