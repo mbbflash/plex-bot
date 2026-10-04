@@ -1,5 +1,6 @@
 import { extractImdbId, formatItalianImdbUrl } from './imdb-identity';
 import { formatSeason } from './episode-code';
+import { deliveryPending } from './request-delivery';
 import { formatRequestAge, normalizeSeason, statusLabel } from './request';
 import {
   REQUEST_HISTORY_PAGE_SIZE,
@@ -53,7 +54,15 @@ export const formatRequestHistoryPage = (page: RequestHistoryPage): string => {
     const season = normalizeSeason(row.season);
     const scope = season === undefined ? '' : ` · ${formatSeason(season)}`;
     const summary = `${offset + index + 1}. ${statusLabel(row.status)}${scope} · ${formatRequestAge(row.timestamp)}`;
-    return [summary, titleLine(row.title, row.year), requestUrl(row.id)].filter(Boolean).join('\n');
+    const delivery =
+      deliveryPending(row) && row.delivery_status
+        ? row.delivery_status === 'failed'
+          ? 'Inoltro non riuscito: riprova la conferma.'
+          : 'Inoltro in attesa.'
+        : undefined;
+    return [summary, delivery, titleLine(row.title, row.year), requestUrl(row.id)]
+      .filter(Boolean)
+      .join('\n');
   });
   return truncate(`${header}\n\n${items.join('\n\n')}`, TELEGRAM_TEXT_LIMIT);
 };

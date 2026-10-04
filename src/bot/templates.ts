@@ -1,6 +1,11 @@
+import { format, parseISO } from 'date-fns';
 import type { InlineKeyboardMarkup } from 'grammy/types';
+import { appVersion } from '../domain/app-version';
 import type { ContentType } from '../domain/content-type';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
+
+export const about = () =>
+  `Matflix bot ver ${appVersion.version} build ${appVersion.buildNumber}\nrilasciato il ${format(parseISO(appVersion.releaseDate), 'dd/MM/yyyy')}`;
 
 // I testi MarkdownV2 restano centralizzati qui per non mescolare copy e flussi applicativi.
 export const start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, ti aiuterò a creare la tua richiesta\\!
@@ -9,6 +14,9 @@ Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`;
 
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
+
+export const deliveryPending =
+  'Richiesta registrata 👍🏻\nL’inoltro non è ancora completato. Puoi riprovare la conferma o controllare lo stato con /richieste.';
 
 /** Soggetto grammaticale del contenuto, usato negli inviti a correggere il titolo. */
 export const contentSubject: Record<ContentType, string> = {
@@ -51,7 +59,7 @@ export const matflixStatus = {
 export const matflixStatusProgress = '⏳ Sto verificando la connessione a Matflix…';
 
 export const plexUnverifiedSuffix =
-  '\n\nHo provato a controllare, ma in questo momento non riesco a verificare la disponibilità su Plex. Ho comunque inoltrato la richiesta: verrà gestita normalmente.';
+  '\n\nHo provato a controllare, ma in questo momento non riesco a verificare la disponibilità su Plex. La richiesta può comunque essere gestita.';
 
 // Messaggi inviati quando un amministratore cambia lo stato di una richiesta.
 const seasonScope = (seasonCode?: string): string => (seasonCode ? ` per *${seasonCode}*` : '');

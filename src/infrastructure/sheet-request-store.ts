@@ -6,50 +6,25 @@ import {
 import { JWT } from 'google-auth-library';
 import environmentConfig from '../config/environment';
 import { extractImdbId } from '../domain/imdb-identity';
-import {
-  isClosed,
-  normalizeSeason,
-  RequestRecord,
-  requesterIds,
-  sameSeason,
-} from '../domain/request';
+import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/request';
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
+import { requestActions, validateCell, withRequestAction } from '../domain/request-actions';
+import { serializeSheetMutation } from '../domain/serial-queue';
+import {
+  acceptedSeasonIntents,
+  seasonContextActions,
+  withSeasonContextActions,
+  SeasonContext,
+  SeasonJoin,
+} from '../domain/season-intent';
 
 // L'identificativo è infrastrutturale: il dominio non deve sapere dove sono salvati i dati.
 const SPREADSHEET_ID = '1Qxqong-pnXrPPRUTyIKKrdt7joK5JRaP3oqFobGaKLQ';
 
-/** Crea il client autenticato soltanto quando viene costruito lo store reale. */
-const optionalString = (value: unknown): string | undefined => {
-  if (typeof value !== 'string' && typeof value !== 'number') {
-    return undefined;
-  }
-  const normalized = String(value).trim();
-  return normalized || undefined;
-};
-
-const requestStatus = (value: unknown): RequestRecord['status'] =>
-  value === '' || value === 'attesa' || value === 'completata' || value === 'declinata'
-    ? value
-    : undefined;
-
-const toRequestRecord = (value: Record<string, unknown>): RequestRecord => {
-  const contentType = value.content_type;
-  const season = normalizeSeason(value.season);
-  return {
-    id: String(value.id ?? ''),
-    ...(season === undefined ? {} : { season }),
-    madeby: String(value.madeby ?? ''),
-    users: String(value.users ?? ''),
-    timestamp: String(value.timestamp ?? ''),
-    chat_id: optionalString(value.chat_id),
-    msg_id: optionalString(value.msg_id),
-    status: requestStatus(value.status),
-    title: optionalString(value.title),
-    year: optionalString(value.year),
-    content_type: contentType === 'movie' || contentType === 'series' ? contentType : undefined,
-    metadata_updated_at: optionalString(value.metadata_updated_at),
-  };
-};
+import { seasonJoinUpdate } from '../domain/season-join';
+import { assertSavedInstance, optionalString, toRequestRecord } from './sheet-request-record';
+import { getSeasonContext, requireSheetHeaders, saveSeasonContexts } from './sheet-season-contexts';
+import { deliveryDue } from '../domain/request-delivery';
 const createDocument = (): GoogleSpreadsheet => {
   const serviceAccount = environmentConfig.googleServiceAccount();
   const auth = new JWT({
@@ -60,23 +35,19 @@ const createDocument = (): GoogleSpreadsheet => {
   return new GoogleSpreadsheet(SPREADSHEET_ID, auth);
 };
 
-export interface RequestStore {
-  getRow(request: Pick<RequestRecord, 'id' | 'season'>): Promise<RequestRecord | undefined>;
-  getRowsByUser(userId: number | string): Promise<RequestRecord[]>;
-  saveRequest(request: RequestRecord): Promise<void>;
-  updateRequest(
-    request: Pick<RequestRecord, 'id' | 'season'>,
-    update: Partial<RequestRecord>
-  ): Promise<void>;
-  updateMetadata(
-    request: Pick<RequestRecord, 'id' | 'timestamp'>,
-    update: RequestMetadataUpdate
-  ): Promise<void>;
-  addUser(request: Pick<RequestRecord, 'id' | 'season'>, userId: number | string): Promise<void>;
-}
+import type { RequestSelector, RequestStore } from './request-store';
+export type { RequestSelector, RequestStore } from './request-store';
 
 export class SheetRequestStore implements RequestStore {
   constructor(private readonly doc = createDocument()) {}
+
+  async saveSeasonContexts(contexts: SeasonContext[]): Promise<void> {
+    return serializeSheetMutation(() => saveSeasonContexts(this.doc, contexts));
+  }
+
+  async getSeasonContext(token: string): Promise<SeasonContext | undefined> {
+    return getSeasonContext(this.doc, token);
+  }
 
   /** Carica il primo foglio, che costituisce l'archivio storico delle richieste. */
   async loadSheet(): Promise<GoogleSpreadsheetWorksheet> {
@@ -84,9 +55,15 @@ export class SheetRequestStore implements RequestStore {
     return this.doc.sheetsById[0];
   }
 
-  private async loadRows(): Promise<GoogleSpreadsheetRow<RequestRecord>[]> {
+  private async loadRows(
+    requiredHeaders: string[] = []
+  ): Promise<GoogleSpreadsheetRow<RequestRecord>[]> {
     const sheet = await this.loadSheet();
-    return sheet.getRows<RequestRecord>();
+    const rows = await sheet.getRows<RequestRecord>();
+    if (requiredHeaders.length) {
+      requireSheetHeaders(sheet, requiredHeaders);
+    }
+    return rows;
   }
 
   private matchesId(row: GoogleSpreadsheetRow<RequestRecord>, id: string): boolean {
@@ -97,21 +74,44 @@ export class SheetRequestStore implements RequestStore {
   }
 
   /** Cerca una riga ancora modificabile, ignorando lo storico chiuso. */
-  private findOpenRow(
+  private findRow(
     rows: GoogleSpreadsheetRow<RequestRecord>[],
-    request: Pick<RequestRecord, 'id' | 'season'>
+    request: RequestSelector
   ): GoogleSpreadsheetRow<RequestRecord> | undefined {
-    return rows.find(
-      (row) =>
-        this.matchesId(row, request.id) &&
-        sameSeason(row.get('season'), request.season) &&
-        !isClosed({ status: row.get('status') })
-    );
+    const matches = rows.filter((row) => {
+      if (request.action_id) {
+        return requestActions(optionalString(row.get('action_ids'))).includes(request.action_id);
+      }
+      if (request.request_id) {
+        return row.get('request_id') === request.request_id;
+      }
+      if (request.chat_id && request.msg_id) {
+        return (
+          String(row.get('chat_id')) === request.chat_id &&
+          String(row.get('msg_id')) === request.msg_id &&
+          !isClosed({ status: row.get('status') })
+        );
+      }
+      if (
+        !request.id ||
+        !this.matchesId(row, request.id) ||
+        !sameSeason(row.get('season'), request.season)
+      ) {
+        return false;
+      }
+      return request.timestamp
+        ? String(row.get('timestamp')) === request.timestamp
+        : !isClosed({ status: row.get('status') });
+    });
+    if (matches.length > 1) {
+      throw new Error('Ambiguous request identity');
+    }
+    return matches[0];
   }
 
-  async getRow(request: Pick<RequestRecord, 'id' | 'season'>): Promise<RequestRecord | undefined> {
+  async getRow(request: RequestSelector): Promise<RequestRecord | undefined> {
     const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, request);
+    const row = this.findRow(rows, request);
     return row ? toRequestRecord(row.toObject() as Record<string, unknown>) : undefined;
   }
 
@@ -122,31 +122,120 @@ export class SheetRequestStore implements RequestStore {
       .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>));
   }
 
-  async saveRequest(request: RequestRecord): Promise<void> {
-    const sheet = await this.loadSheet();
-    await sheet.addRow({ ...request });
+  async getRecoverableRequests(now: number): Promise<RequestRecord[]> {
+    return (await this.loadRows())
+      .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>))
+      .filter((row) => deliveryDue(row, now))
+      .slice(0, 1);
   }
 
-  async updateRequest(
-    request: Pick<RequestRecord, 'id' | 'season'>,
+  async saveRequest(request: RequestRecord): Promise<void> {
+    return serializeSheetMutation(async () => {
+      if (!request.request_id) {
+        throw new Error('Stable request identity required');
+      }
+      requestActions(request.action_ids);
+      acceptedSeasonIntents(request.season_intents);
+      if (request.season_intents) {
+        validateCell(request.season_intents);
+      }
+      validateCell(request.users);
+      const sheet = await this.loadSheet();
+      const rows = await sheet.getRows<RequestRecord>();
+      if (request.season_intents) {
+        requireSheetHeaders(sheet, ['season_intents', 'action_ids']);
+      }
+      const existing = this.findRow(rows, { request_id: request.request_id });
+      if (existing) {
+        assertSavedInstance(
+          toRequestRecord(existing.toObject() as Record<string, unknown>),
+          request
+        );
+        return;
+      }
+      for (const actionId of requestActions(request.action_ids)) {
+        if (this.findRow(rows, { action_id: actionId })) {
+          throw new Error('Request action already persisted');
+        }
+      }
+      if (!isClosed(request) && this.findRow(rows, { id: request.id, season: request.season })) {
+        throw new Error('Open request already exists');
+      }
+      try {
+        await sheet.addRow({ ...request });
+      } catch (error) {
+        const saved = this.findRow(await this.loadRows(), { request_id: request.request_id });
+        if (!saved) {
+          throw error;
+        }
+        assertSavedInstance(toRequestRecord(saved.toObject() as Record<string, unknown>), request);
+      }
+    });
+  }
+
+  async updateRequest(request: RequestSelector, update: Partial<RequestRecord>): Promise<void> {
+    return serializeSheetMutation(() => this.applyUpdate(request, update));
+  }
+
+  private async applyUpdate(
+    request: RequestSelector,
     update: Partial<RequestRecord>
   ): Promise<void> {
     const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, request);
+    if (!request.request_id && !request.timestamp && !(request.chat_id && request.msg_id)) {
+      throw new Error('Stable request identity required');
+    }
+    const row = this.findRow(rows, request);
     if (row) {
+      if (
+        isClosed({ status: row.get('status') }) &&
+        (update.users !== undefined ||
+          (update.status !== undefined && update.status !== row.get('status')))
+      ) {
+        throw new Error('Request instance is closed');
+      }
+      if (update.users !== undefined) {
+        validateCell(update.users);
+      }
+      if (update.action_ids !== undefined) {
+        requestActions(update.action_ids);
+        if (
+          requestActions(optionalString(row.get('action_ids'))).some(
+            (id) => !requestActions(update.action_ids).includes(id)
+          )
+        ) {
+          throw new Error('Request action history is immutable');
+        }
+      }
+      if (
+        row.get('request_id') &&
+        update.request_id &&
+        row.get('request_id') !== update.request_id
+      ) {
+        throw new Error('Request identity is immutable');
+      }
       row.assign(update);
       await row.save();
+      return;
     }
+    throw new Error('Request instance not found');
   }
 
   async updateMetadata(
-    { id, timestamp }: Pick<RequestRecord, 'id' | 'timestamp'>,
+    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
+    update: RequestMetadataUpdate
+  ): Promise<void> {
+    return serializeSheetMutation(() => this.applyMetadata(request, update));
+  }
+
+  private async applyMetadata(
+    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
     update: RequestMetadataUpdate
   ): Promise<void> {
     const rows = await this.loadRows();
-    const row = rows.find(
-      (candidate) =>
-        this.matchesId(candidate, id) && String(candidate.get('timestamp') ?? '') === timestamp
+    const row = this.findRow(
+      rows,
+      request.request_id ? { request_id: request.request_id } : request
     );
     if (row) {
       row.assign(update);
@@ -155,14 +244,60 @@ export class SheetRequestStore implements RequestStore {
   }
 
   async addUser(
-    request: Pick<RequestRecord, 'id' | 'season'>,
-    userId: number | string
-  ): Promise<void> {
-    const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, request);
-    if (row) {
-      row.set('users', `${row.get('users')}&${userId}`);
+    request: RequestSelector,
+    userId: number | string,
+    actionId?: string,
+    seasonJoin?: SeasonJoin
+  ): Promise<RequestRecord> {
+    return serializeSheetMutation(async () => {
+      const rows = await this.loadRows(
+        seasonJoin
+          ? ['season_intents', 'action_ids', 'log_coverage', 'log_observed_at', 'delivery_status']
+          : []
+      );
+      const row = this.findRow(rows, request);
+      if (!row || isClosed({ status: row.get('status') })) {
+        throw new Error('Request instance is closed or missing');
+      }
+      const current = toRequestRecord(row.toObject() as Record<string, unknown>);
+      const seasonUpdate: Partial<RequestRecord> = {};
+      if (seasonJoin) {
+        const { context } = seasonJoin;
+        if (
+          !this.matchesId(row, context.intent.imdbId) ||
+          !sameSeason(row.get('season'), context.intent.season)
+        ) {
+          throw new Error('Explicit consent for this request instance required');
+        }
+        for (const action of seasonContextActions(context)) {
+          const consumed = this.findRow(rows, { action_id: action });
+          if (consumed && consumed !== row) {
+            throw new Error('Season context already consumed');
+          }
+        }
+        Object.assign(seasonUpdate, seasonJoinUpdate(current, seasonJoin, userId));
+      }
+      if (actionId) {
+        const prior = this.findRow(rows, { action_id: actionId });
+        if (prior && prior !== row) {
+          throw new Error('Request action already persisted');
+        }
+      }
+      const users = [...new Set([...requesterIds(String(row.get('users'))), String(userId)])].join(
+        '&'
+      );
+      row.assign({
+        users: validateCell(users),
+        ...seasonUpdate,
+        action_ids: withSeasonContextActions(
+          withRequestAction(current.action_ids, actionId),
+          seasonJoin?.context
+        ),
+        delivery_status: 'pending',
+        delivery_next_retry_at: '',
+      });
       await row.save();
-    }
+      return toRequestRecord(row.toObject() as Record<string, unknown>);
+    });
   }
 }

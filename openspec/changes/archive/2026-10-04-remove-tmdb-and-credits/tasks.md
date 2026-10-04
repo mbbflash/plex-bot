@@ -1,0 +1,45 @@
+## 1. Contratto dominio e adapter IMDb
+
+- [x] 1.1 Spostare `ContentType` in un modulo dominio neutrale e aggiornare gli import di ricerca, disponibilità Plex, richieste, menu e handler senza dipendere dal contratto TMDB
+- [x] 1.2 Estendere l'adapter IMDb per restituire IMDb ID, titolo, anno e tipo normalizzati usando esplicitamente soltanto `providers: ['imdbFind']` sia per ricerca testuale sia per lookup diretto `tt...`
+- [x] 1.3 Validare IMDb ID, titolo, anno e compatibilità tra tipi IMDb e `movie | series`, applicando un timeout limitato e convertendo errori o risposte incomplete in un risultato non disponibile
+- [x] 1.4 Aggiungere una cache locale all'adapter indicizzata per IMDb ID che conservi i metadati normalizzati senza fare affidamento sulla cache interna incompleta di `name-to-imdb`
+- [x] 1.5 Aggiornare i test IMDb per coprire film, serie, titolo inglese da ricerca italiana, lookup diretto per ID, tipo incompatibile, timeout, errore e cache, verificando che Cinemeta non venga mai richiesto
+
+## 2. Persistenza e ciclo di vita delle richieste
+
+- [x] 2.1 Mantenere opzionali i campi metadata esistenti nel record e nell'adapter Google Sheets, senza aggiungere una colonna di provenienza
+- [x] 2.2 Arricchire best-effort la nuova richiesta tramite lookup IMDb per ID durante la conferma, persistendo titolo, anno, tipo e timestamp quando disponibili senza bloccare la creazione in caso di errore
+- [x] 2.3 Preservare esattamente la conferma utente esistente con domanda, link `https://www.imdb.com/it/title/<id>/` e pulsanti, senza aggiungere titolo o anno al callback Telegram
+- [x] 2.4 Tentare lo stesso arricchimento sulla riga esistente quando un utente si accoda, senza cambiare IMDb ID, stagione, creatore, data o stato della richiesta
+- [x] 2.5 Verificare con test film, serie e stagione, nuova richiesta senza metadati e accodamento storico
+
+## 3. Storico `/richieste`
+
+- [x] 3.1 Sostituire l'arricchimento TMDB dello storico con lookup IMDb diretto limitato ai cinque record della pagina visibile
+- [x] 3.2 Considerare completi i record con titolo, tipo e timestamp di acquisizione; completare progressivamente i metadati mancanti e persistere i successi best-effort
+- [x] 3.3 Formattare ogni elemento con stato, `Titolo (anno)` quando disponibile, eventuale stagione `Sxx`, link IMDb italiano ed età relativa, mantenendo il solo link come fallback universale
+- [x] 3.4 Rimuovere la scadenza e il refresh periodico specifici di TMDB lasciando `metadata_updated_at` come sola informazione di acquisizione
+- [x] 3.5 Aggiornare i test di `/richieste` per titoli IMDb anche inglesi, record storici, lookup fallito, stagione, limite della pagina, filtri e paginazione invariati
+
+## 4. Rimozione di TMDB e Cinemeta
+
+- [x] 4.1 Eliminare client, provider, errori, cache, TTL e test dedicati a TMDB dopo aver migrato tutti i consumer all'adapter IMDb
+- [x] 4.2 Rimuovere `TMDB_API_TOKEN` e `TMDB_DEV_API_TOKEN` da configurazione, `.env.example`, Serverless, GitHub Actions e test di bootstrap, verificando che produzione e sviluppo si avviino senza credenziali TMDB
+- [x] 4.3 Rimuovere il packaging dell'asset TMDB, la cartella `assets/tmdb` e la documentazione di attribuzione e conformità non più applicabile
+- [x] 4.4 Aggiornare README, documentazione CI/CD e guida al foglio per descrivere l'arricchimento IMDb e il fallback non bloccante senza nuove intestazioni
+- [x] 4.5 Eseguire una ricerca statica sul codice e sulla configurazione attivi per verificare che non rimangano chiamate TMDB, token, TTL o provider Cinemeta, escludendo soltanto lo storico OpenSpec archiviato
+
+## 5. Rimozione di `/crediti`
+
+- [x] 5.1 Eliminare il modulo crediti TMDB e rimuovere le route `/crediti` e callback `credits` dagli handler dei messaggi e delle callback
+- [x] 5.2 Rimuovere `/crediti` dalla lista dei comandi Telegram mantenendo invariati `/start` e `/richieste`
+- [x] 5.3 Eliminare i test specifici dei crediti e aggiornare i test di comandi e routing per verificare che la superficie rimossa non venga più registrata
+- [x] 5.4 Eseguire una ricerca statica sul codice, sugli asset e sulla documentazione attivi per verificare che non rimangano riferimenti utente a `/crediti` o al callback `credits`
+
+## 6. Validazione e preparazione del rilascio
+
+- [x] 6.1 Eseguire `npm run check` e correggere ogni errore di formattazione, type-check o test introdotto dalla change
+- [x] 6.2 Verificare manualmente in sviluppo ricerca e conferma di un film, ricerca e conferma di una serie/stagione, accodamento e `/richieste` con metadati IMDb disponibili e non disponibili
+- [x] 6.3 Integrare la feature tramite branch `agent/...` e pull request verso `develop`, quindi rilasciare soltanto tramite pull request `develop` verso `main` dopo il superamento di `Quality checks` e `Release policy`
+      Verifica operativa 6.4 trasferita a [release-verification](../../../docs/release-verification.md): lo smoke test live non è stato rieseguito nella pulizia documentale.

@@ -7,6 +7,7 @@ import type { PlexAvailability } from '../src/domain/plex-availability';
 import type { PlexServerStatus, PlexServerStatusResult } from '../src/domain/plex-server-status';
 
 const buildStore = (): jest.Mocked<RequestStore> => ({
+  saveSeasonContexts: jest.fn().mockResolvedValue(undefined),
   getRow: jest.fn().mockResolvedValue(undefined),
   getRowsByUser: jest.fn().mockResolvedValue([]),
   saveRequest: jest.fn().mockResolvedValue(undefined),
@@ -449,7 +450,7 @@ describe('message handler season selection and administration', () => {
       expect.stringContaining('S03 su Plex: episodi da E01 a E08, nessuno mancante.'),
       { reply_markup: expect.objectContaining({ inline_keyboard: expect.any(Array) }) }
     );
-    expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:3');
+    expect(JSON.stringify(sendMessage.mock.calls)).toContain('sr:');
     expect(JSON.stringify(sendMessage.mock.calls)).toContain('sc:tt7654321:back');
   });
 
@@ -473,7 +474,7 @@ describe('message handler season selection and administration', () => {
     );
     expect(sendMessage.mock.calls.at(-1)?.[1]).not.toContain('per imdb.com/title/tt7654321');
     await handler(message('S00', { reply_to_message: reply } as Partial<Message>));
-    expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:0');
+    expect(JSON.stringify(sendMessage.mock.calls)).toContain('sr:');
   });
 
   it('keeps accepting replies to legacy season prompts', async () => {
@@ -491,7 +492,7 @@ describe('message handler season selection and administration', () => {
     );
 
     expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series', undefined);
-    expect(JSON.stringify(sendMessage.mock.calls)).toContain('series-season:tt7654321:3');
+    expect(JSON.stringify(sendMessage.mock.calls)).toContain('sr:');
   });
 
   it('does not treat another bot message with an IMDb id as a season prompt', async () => {
@@ -529,13 +530,12 @@ describe('message handler season selection and administration', () => {
       season: 3,
     });
     expect(store.updateRequest).toHaveBeenCalledWith(
-      { id: 'imdb.com/title/tt7654321', season: 3 },
+      expect.objectContaining({ id: 'imdb.com/title/tt7654321', season: 3 }),
       expect.any(Object)
     );
     expect(sendMessage).toHaveBeenCalledWith(
       '-100',
-      expect.stringContaining('Richiede: https://www.imdb.com/it/title/tt7654321/\nStagione: S03'),
-      expect.any(Object)
+      expect.stringContaining('Richiede: https://www.imdb.com/it/title/tt7654321/\nStagione: S03')
     );
   });
 });

@@ -3,6 +3,7 @@ import { seasonCard, seasonPicker, seriesCard } from '../src/bot/series-card-vie
 import type { AvailabilityResult } from '../src/domain/plex-availability';
 import {
   callbackData,
+  selectSeason,
   handlerWith,
   IMDB,
   keyboardOf,
@@ -66,7 +67,7 @@ describe('navigation within the same message', () => {
       [
         {
           text: '✅ Richiedi gli episodi mancanti di S03',
-          callback_data: `series-season:${IMDB}:3`,
+          callback_data: expect.stringMatching(/^sr:/),
         },
       ],
       [{ text: '⬅️ Indietro', callback_data: `sc:${IMDB}:back` }],
@@ -122,7 +123,7 @@ describe('season submissions', () => {
     const plex = plexWith(library('1', { 1: range(1, 7) }));
     const { handler, methods, store } = handlerWith(plex);
 
-    await handler(query(`series-season:${IMDB}:1`));
+    await handler(await selectSeason(handler, methods, 1));
 
     expect(plex.find).toHaveBeenCalledWith(IMDB, 'series', { skipRecent: true });
     expect(store.saveRequest).toHaveBeenCalledWith(expect.objectContaining({ season: 1 }));
@@ -136,7 +137,7 @@ describe('season submissions', () => {
   ])('describes the request kind for the admin', async (seasons, season, kind) => {
     const { handler, methods } = handlerWith(plexWith(library('1', seasons)));
 
-    await handler(query(`series-season:${IMDB}:${season}`));
+    await handler(await selectSeason(handler, methods, season));
 
     expect(logMessage(methods)).toContain(kind);
   });
@@ -159,7 +160,7 @@ describe('season submissions', () => {
     const action = keyboardOf(card?.[2])
       .flat()
       .find((button) => button.text === label);
-    expect(action?.callback_data).toBe(`series-season:${IMDB}:${season}`);
+    expect(action?.callback_data).toMatch(/^sr:/);
 
     await handler(query(action?.callback_data ?? ''));
 
@@ -169,7 +170,7 @@ describe('season submissions', () => {
 });
 
 describe('whole-title submissions and joins', () => {
-  it('refreshes the kind in the admin message when a user joins', async () => {
+  it('requires explicit consent before widening a generic legacy request', async () => {
     const { handler, methods, store } = handlerWith(plexWith(library('1', { 1: range(1, 8) })));
     store.getRow.mockResolvedValue({
       id: `imdb.com/title/${IMDB}`,
@@ -181,14 +182,10 @@ describe('whole-title submissions and joins', () => {
       msg_id: '99',
     });
 
-    await handler(query(`series-season:${IMDB}:1`));
+    await handler(await selectSeason(handler, methods, 1));
 
-    expect(methods.editMessageText).toHaveBeenCalledWith(
-      LOG_CHANNEL,
-      99,
-      expect.stringContaining('Tipo: 🔄 nuovi episodi dopo E08'),
-      expect.any(Object)
-    );
+    expect(store.addUser).not.toHaveBeenCalled();
+    expect(userMessage(methods, 'Vuoi aggiungerla')).toBeDefined();
   });
 
   it('returns to the series card instead of refusing a present whole series', async () => {
@@ -225,9 +222,14 @@ describe('legacy buttons', () => {
 
     await handler(query(`series-season:${IMDB}:3:4321`));
 
-    expect(store.saveRequest).toHaveBeenCalledWith(expect.objectContaining({ season: 3 }));
+    expect(store.saveRequest).not.toHaveBeenCalled();
     expect(methods.deleteMessage).not.toHaveBeenCalled();
-    expect(methods.editMessageText).not.toHaveBeenCalled();
+    expect(methods.editMessageText).toHaveBeenCalledWith(
+      10,
+      10,
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it('routes old shortcuts to the season card', async () => {

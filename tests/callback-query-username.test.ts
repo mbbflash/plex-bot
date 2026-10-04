@@ -83,6 +83,8 @@ describe('callback query username scope', () => {
 
   it('allows an admin status action without a username', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt1234567',
       madeby: 'alice',
       users: '7',
@@ -110,7 +112,10 @@ describe('callback query username scope', () => {
       } as Partial<CallbackQuery>)
     );
 
-    expect(requestStore.updateRequest).toHaveBeenCalledWith(request, { status: 'completata' });
+    expect(requestStore.updateRequest).toHaveBeenCalledWith(
+      request,
+      expect.objectContaining({ status: 'completata' })
+    );
     expect(methods.sendMessage.mock.calls.flat().join(' ')).not.toContain(
       'impostato il tuo username'
     );
