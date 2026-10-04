@@ -1,10 +1,11 @@
 # Verifiche operative residue
 
-**Stato aggiornato:** la release #73 è stata integrata in `main`, ma il deploy
-37221440515 è fermo prima della migrazione Sheets per permessi AWS mancanti.
-Il bot distribuito è ancora quello precedente. Vedere
-[production-release-blocker.md](production-release-blocker.md) per evidenze,
-policy pronta e procedura di ripresa. I controlli sotto restano da eseguire.
+**Stato aggiornato:** il nuovo tentativo del deploy 37221440515 ha completato
+migrazione Sheets, distribuzione della release #73 e registrazione del menu
+Telegram. Tutte le 74 righe hanno un ID; backup `1036259264`, intestazioni e
+`season_contexts` sono presenti. La verifica finale 37224902104 si è fermata
+durante i controlli delle risorse AWS, da diagnosticare prima della chiusura.
+Vedere [production-release-blocker.md](production-release-blocker.md).
 
 Riconciliazione del 4 ottobre 2026: le implementazioni elencate sono già in
 `main`, incluse nella release #58 o in release precedenti. L'ultimo workflow
@@ -24,7 +25,7 @@ Non segnare verifiche come riuscite senza evidenza.
       disponibili e non disponibili.
 - [ ] Verificare preview IMDb italiana, filtri, paginazione, aggiornamento dello
       stesso messaggio e nuova richiesta su Telegram.
-- [ ] Verificare le intestazioni Sheets `title`, `year`, `content_type` e
+- [x] Verificare le intestazioni Sheets `title`, `year`, `content_type` e
       `metadata_updated_at`, secondo `request-metadata-sheet-migration.md`.
 - [ ] Verificare Plex per film e serie, paginazione, assenza e fallback `unknown`.
 - [ ] Verificare una prima scheda serie a container freddo e gli eventi
