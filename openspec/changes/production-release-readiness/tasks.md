@@ -7,11 +7,11 @@
 
 ## 2. Authorized rollout
 
-Blocked: #73 merged into main, but deploy run 37221440515 stopped before production
-mutation/deployment. The AWS role lacks required concurrency permissions; see
-docs/production-release-blocker.md and the prepared additive IAM policy. Keep
-rollout tasks incomplete until actual preparation, deployment and verification.
+The initial IAM blocker is resolved: attempt 2 of run 37221440515 completed
+preparation, deployment and command registration. Verification run 37224902104
+failed during AWS checks; add credential-safe operation/error diagnostics and
+complete the final verification before archive.
 
-- [ ] 2.1 Run production preparation in the main release job before deployment and retain migration evidence.
-- [ ] 2.2 Release develop into main through a PR with policy and quality checks; monitor deploy and command registration.
+- [x] 2.1 Run production preparation in the main release job before deployment and retain migration evidence (74 rows preserved, backup sheet 0, no missing IDs/headers).
+- [x] 2.2 Release develop into main through a PR with policy and quality checks; monitor deploy and command registration (#73, d88820f, run 37221440515 attempt 2 succeeded).
 - [ ] 2.3 Run production verification, record evidence and limitations, synchronize local develop, and archive this change.
