@@ -1,3 +1,5 @@
+> **Vincolo attuale del progetto — 4 ottobre 2026:** Google Sheets resta l’archivio operativo; DynamoDB non è previsto per ora per scelta intenzionale. L’obiettivo di questa correzione resta valido, ma la variante descritta qui dipende da `serialize-request-mutations` e dalla sua ipotesi futura di DynamoDB. Prima di applicare le attività o sincronizzare i delta, rivedere persistenza e dipendenze per renderle compatibili con Sheets oppure rivalutare esplicitamente la scelta architetturale. La richiesta originaria di creare proposte non autorizza una migrazione.
+
 ## Why
 
 Il bot salva una richiesta e dice che è stata inoltrata prima di pubblicarla nel canale admin. Se l'invio fallisce, la riga aperta impedisce un nuovo tentativo senza offrire recupero: l'utente crede di essere in attesa di una richiesta che l'admin non vede.

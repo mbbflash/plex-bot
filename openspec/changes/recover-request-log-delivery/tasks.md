@@ -1,3 +1,9 @@
+> **Vincolo attuale del progetto — 4 ottobre 2026:** Google Sheets resta l’archivio operativo; DynamoDB non è previsto per ora per scelta intenzionale. L’obiettivo di questa correzione resta valido, ma la variante descritta qui dipende da `serialize-request-mutations` e dalla sua ipotesi futura di DynamoDB. Prima di applicare le attività o sincronizzare i delta, rivedere persistenza e dipendenze per renderle compatibili con Sheets oppure rivalutare esplicitamente la scelta architetturale. La richiesta originaria di creare proposte non autorizza una migrazione.
+
+## 0. Vincolo architetturale attuale
+
+- [ ] 0.1 Prima delle attività successive, ripianificare questa variante per mantenere Google Sheets come archivio operativo oppure recepire una nuova decisione esplicita di adottare DynamoDB; riallineare proposta, design, delta e dipendenze.
+
 ## 1. Prerequisiti e modello
 
 - [ ] 1.1 Verificare l'integrazione di identità stabile e repository transazionale; riallineare il delta lifecycle alla versione prodotta da `serialize-request-mutations`.

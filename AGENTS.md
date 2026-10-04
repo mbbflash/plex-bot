@@ -2,6 +2,19 @@
 
 These instructions apply to every automated agent working in this repository.
 
+## Current storage decision
+
+- As confirmed by the user on 4 October 2026, keeping Google Sheets as the
+  operational request store and not using DynamoDB for now is an intentional
+  project decision. The absence of DynamoDB is not itself a codebase defect.
+- Scope current fixes and plans to this architecture. Document any limits of
+  Sheets accurately without assuming a database migration is required or agreed.
+- Existing OpenSpec designs that introduce or depend on DynamoDB describe future
+  options, not an approved implementation plan. Before applying those tasks or
+  syncing their delta specs, revise them to work with Sheets or obtain an explicit
+  new project decision to adopt DynamoDB. Do not infer that decision from the
+  earlier request to create proposals.
+
 ## Protect `main`
 
 - Never commit directly on `main`.
