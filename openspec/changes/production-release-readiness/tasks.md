@@ -9,8 +9,9 @@
 
 The initial IAM blocker is resolved: attempt 2 of run 37221440515 completed
 preparation, deployment and command registration. Verification run 37224902104
-failed during AWS checks; add credential-safe operation/error diagnostics and
-complete the final verification before archive.
+failed during AWS checks; diagnostic run 37225771868 identified an unnecessary
+global EventBridge listing. Use stack-scoped schedule and target verification,
+then complete final verification before archive.
 
 - [x] 2.1 Run production preparation in the main release job before deployment and retain migration evidence (74 rows preserved, backup sheet 0, no missing IDs/headers).
 - [x] 2.2 Release develop into main through a PR with policy and quality checks; monitor deploy and command registration (#73, d88820f, run 37221440515 attempt 2 succeeded).
