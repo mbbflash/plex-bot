@@ -1,50 +1,45 @@
-# Verifiche operative residue
+# Verifiche della release e controlli live residui
 
-**Stato aggiornato:** il nuovo tentativo del deploy 37221440515 ha completato
-migrazione Sheets, distribuzione della release #73 e registrazione del menu
-Telegram. Tutte le 74 righe hanno un ID; backup `0`, intestazioni e
-`season_contexts` sono presenti. La verifica finale 37224902104 si è fermata
-durante i controlli delle risorse AWS, da diagnosticare prima della chiusura.
-Vedere [production-release-blocker.md](production-release-blocker.md).
+Il 4 ottobre 2026 la release #78 ha distribuito **2.1, build 197** tramite
+[CI/CD 37226470439](https://github.com/duckyb/plex-bot/actions/runs/37226470439).
+La [verifica protetta 37226631982](https://github.com/duckyb/plex-bot/actions/runs/37226631982)
+è riuscita alle 19:01 UTC. Il blocco IAM è risolto; la cronologia è in
+[production-release-blocker.md](production-release-blocker.md).
 
-Riconciliazione del 4 ottobre 2026: le implementazioni elencate sono già in
-`main`, incluse nella release #58 o in release precedenti. L'ultimo workflow
-CI/CD di `main` (36498395100) ha completato Quality checks, Deploy production
-e Register Telegram commands. Questo non sostituisce uno smoke test live.
-Questa checklist conserva le verifiche non documentate nei vecchi change,
-senza riaprire attività di sviluppo già concluse.
+## Evidenze raccolte
 
-La release è stata autorizzata il 4 ottobre 2026. Eseguire questi controlli
-dopo aver risolto il blocco dei permessi e completato il deploy attraverso CI.
-Non segnare verifiche come riuscite senza evidenza.
+- [x] Quality checks: 43 suite / 448 test, senza autenticazione Serverless nella validazione ordinaria.
+- [x] Deploy production, registrazione comandi Telegram e ripristino del writer completati.
+- [x] Lambda `plex-bot-prod-bot` in `eu-central-1` attiva, runtime `nodejs24.x`, concorrenza riservata 1; stack `UPDATE_COMPLETE`.
+- [x] Regola EventBridge abilitata ogni minuto, associata alla Lambda; entrambi gli allarmi di delivery/recovery in stato `OK`.
+- [x] Webhook Telegram corrispondente all'endpoint API Gateway, zero aggiornamenti pendenti, nessun ultimo errore riportato; chiamata `getMe` riuscita.
+- [x] Menu con `/start`, `/richieste`, `/matflixstatus`, `/about`, senza `/crediti`.
+- [x] Build 197 e versione 2.1 nel pacchetto effettivamente distribuito; API HTTP 200 con `{ "ok": true }` per un update senza messaggi.
+- [x] Tutte le 74 righe storiche Sheets conservate, ID presenti, nessuna collisione o riga non valida; backup originale `0` mantenuto.
+- [x] Intestazioni metadati, `request_id`, `action_ids`, delivery/log e `season_intents` presenti; scheda `season_contexts` e relativi campi verificati.
+- [x] Preparazione successiva idempotente: migrazione già applicata, nessuna nuova modifica di migrazione.
 
-- [ ] Verificare Lambda `plex-bot-prod` in `eu-central-1`, API Gateway e webhook
-      Telegram, senza stampare credenziali.
-- [ ] Verificare che il menu Telegram non contenga `/crediti`, e che ricerca,
-      conferma film/serie, accodamento e `/richieste` funzionino con metadati IMDb
-      disponibili e non disponibili.
-- [ ] Verificare preview IMDb italiana, filtri, paginazione, aggiornamento dello
-      stesso messaggio e nuova richiesta su Telegram.
-- [x] Verificare le intestazioni Sheets `title`, `year`, `content_type` e
-      `metadata_updated_at`, secondo `request-metadata-sheet-migration.md`.
-- [ ] Verificare Plex per film e serie, paginazione, assenza e fallback `unknown`.
-- [ ] Verificare una prima scheda serie a container freddo e gli eventi
-      CloudWatch `Plex availability` e `Plex inventory refresh`.
+La verifica non ha creato richieste né inviato messaggi di test agli utenti.
+Alle 19:01 UTC due righe legacy aperte (28 e 32) erano ancora prive di riferimento
+admin. Il recupero tratta al massimo una riga dovuta al minuto; la pianificazione
+attiva non equivale alla verifica di riparazione dell'intero backlog.
+
+## Scenari non esercitati live
+
+Questi controlli operativi restano esplicitamente non verificati in produzione.
+Le implementazioni sono già rilasciate e coperte dalla validazione automatica;
+la checklist non riapre feature o design da implementare. Non segnare un controllo
+come riuscito senza evidenza specifica.
+
+- [ ] Ricerca, conferma film/serie, accodamento e `/richieste` con metadati IMDb disponibili e non disponibili; preview italiana, filtri, paginazione e aggiornamento dello stesso messaggio.
+- [ ] Disponibilità Plex per film e serie, paginazione, assenza e fallback `unknown`; prima scheda serie a container freddo ed eventi `Plex availability` / `Plex inventory refresh`.
+- [ ] Risposta `/about`, anche con suffisso bot, con versione, conteggio completo dei commit e data Europe/Rome leggibili: sono verificati pacchetto e menu, non la risposta in chat.
+- [ ] Conferme/join concorrenti, azioni terminali, callback storiche e retry webhook sotto throttling con conteggi utenti persistiti, secondo `sheets-writer.md`.
+- [ ] Riparazione di tutte le schede legacy, retry a container freddo e feedback pending, secondo `request-log-recovery.md`.
+- [ ] Metriche e transizioni degli allarmi sotto guasti indotti; errori di invio, associazione e attivazione con un solo pannello admin canonico. Lo stato attuale `OK` non prova questi scenari.
+- [ ] Scelte stagionali invariate, variazioni semantiche, scadenza/cold start, ampliamento esplicito e token consumati dopo chiusura, secondo `season-request-intent.md`.
+- [ ] `/resend` conserva bisogni accettati e conteggi; completamento admin applicato all'intera istanza.
 
 Le vecchie attività di packaging Serverless locale sono superate dal workflow
-di release: la validazione ordinaria usa `npm run check` senza autenticazione.
-Le verifiche TMDB, il token TMDB e l'attribuzione/crediti sono superati dalla
-change `remove-tmdb-and-credits` e non devono essere reintrodotti.
-
-- Verify `/about` (also with the bot suffix) shows the released application version, the full-history Git commit count and the deployment date in Europe/Rome as plain text.
-- Verify the Telegram command menu includes `/about` after the release workflow registers commands.
-
-- Prepare the `action_ids` Sheet header and run the immutable-snapshot collision report described in `docs/sheets-writer.md`.
-- Drain previous writers, ensure no production polling process/manual edit overlaps, and verify the released bot function has reserved concurrency 1.
-- Verify concurrent confirmations/joins and terminal actions, historical callback redelivery and webhook retries under throttling with persisted user counts.
-
-- Prepare the delivery/log snapshot headers and verify legacy repair, minute schedule, cold-start retries and pending feedback described in `docs/request-log-recovery.md`.
-- Verify CloudWatch delivery metrics and failure/recovery alarms independently of Telegram, and check activation/association failure recovery using one canonical admin panel.
-
-- Prepare `season_intents` and the `season_contexts` tab; verify unchanged choices, semantic changes, expiry/cold start, explicit widening and consumed tokens after closure as described in `docs/season-request-intent.md`.
-- Verify `/resend` preserves every accepted need and its user count, and confirm admin completion applies to the whole instance.
+di release. I controlli TMDB, il token TMDB e l'attribuzione/crediti sono superati
+dalla change `remove-tmdb-and-credits` e non devono essere reintrodotti.
