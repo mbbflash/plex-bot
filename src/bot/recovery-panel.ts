@@ -35,21 +35,40 @@ const description = (error: unknown): string =>
   String((error as { description?: unknown } | null)?.description ?? '');
 
 export class RecoveryPanel {
+  private canonicalChatId?: string;
   constructor(
-    private readonly api: Pick<TelegramApi, 'sendMessage' | 'editMessageText'>,
+    private readonly api: Pick<TelegramApi, 'sendMessage' | 'editMessageText' | 'getChat'>,
     private readonly store: RecoveryPanelStore,
     private readonly chatId: string,
     private readonly readMode: () => Promise<RecoveryState['mode']>
   ) {}
 
-  private checkChat(reference: RecoveryPanelReference): void {
-    if (reference.chatId !== this.chatId) {
+  private async resolveChatId(): Promise<string> {
+    if (!this.canonicalChatId) {
+      const configured = this.chatId.trim();
+      const id = /^-?\d+$/.test(configured)
+        ? Number(configured)
+        : (await this.run('chat-resolve', () => this.api.getChat(configured))).id;
+      if (!Number.isSafeInteger(id) || id === 0) {
+        throw new Error('Invalid recovery panel chat reference');
+      }
+      this.canonicalChatId = String(id);
+    }
+    return this.canonicalChatId;
+  }
+
+  async isConfiguredChat(chatId: string): Promise<boolean> {
+    return chatId === (await this.resolveChatId());
+  }
+
+  private async checkChat(reference: RecoveryPanelReference): Promise<void> {
+    if (!(await this.isConfiguredChat(reference.chatId))) {
       throw new Error('Recovery panel belongs to another chat');
     }
   }
 
   async isCurrent(chatId: string, messageId: number): Promise<boolean> {
-    if (chatId !== this.chatId) {
+    if (!(await this.isConfiguredChat(chatId))) {
       return false;
     }
     const reference = await this.store.read();
@@ -61,7 +80,7 @@ export class RecoveryPanel {
     mode: RecoveryState['mode'],
     warning?: string
   ): Promise<void> {
-    this.checkChat(reference);
+    await this.checkChat(reference);
     const { text, reply_markup } = recoveryPanelContent(mode, warning);
     try {
       await this.api.editMessageText(reference.chatId, reference.messageId, text, { reply_markup });
@@ -74,8 +93,10 @@ export class RecoveryPanel {
 
   private async publish(mode: RecoveryState['mode'], warning?: string): Promise<void> {
     const { text } = recoveryPanelContent(mode, warning);
-    const message = await this.run('send', () => this.api.sendMessage(this.chatId, text));
-    const reference = { chatId: this.chatId, messageId: message.message_id };
+    const chatId = await this.resolveChatId();
+    const message = await this.run('send', () => this.api.sendMessage(chatId, text));
+    const reference = { chatId: String(message.chat.id), messageId: message.message_id };
+    await this.checkChat(reference);
     await this.run('reference-write', () => this.store.write(reference));
     await this.run('activate', () => this.edit(reference, mode, warning));
   }
