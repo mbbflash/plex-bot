@@ -1,5 +1,21 @@
 # Production release blocked by AWS permissions
 
+## Update after administrator policy change
+
+The initial permission blocker was resolved on retry attempt 2 of run
+`37221440515`: production Sheet preparation, Serverless deployment, Telegram
+command registration and concurrency restoration all succeeded. Release #73 is
+now deployed, application 2.1 with build 188. All 74 historical rows have request
+IDs; the original worksheet is retained in backup sheet `0`, and required
+headers plus `season_contexts` are present.
+
+Post-release verification run `37224902104` stopped within the AWS resource
+checks. The deployment itself remains successful. Sanitized operation/error-code
+diagnostics are being added to identify the exact remaining check; no resource
+check is bypassed and no credential or raw provider error is printed. The history
+and recovery instructions below describe the original failure, not the current
+deployment state.
+
 Status on 4 October 2026:
 
 - Release PR [#73](https://github.com/duckyb/plex-bot/pull/73) merged into main at `d88820f4ff00221cd52f8a8adcf3a085c146bfbe` after Release policy and Quality checks passed.
