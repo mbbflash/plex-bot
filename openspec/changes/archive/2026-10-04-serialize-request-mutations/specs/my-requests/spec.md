@@ -1,10 +1,8 @@
-> **Decisione attuale del progetto — 4 ottobre 2026:** mantenere Google Sheets come archivio operativo e non usare DynamoDB per ora è una scelta intenzionale. L’assenza di DynamoDB non costituisce di per sé un difetto. La soluzione transazionale descritta in questi artefatti resta una variante futura da valutare, non una migrazione approvata. Prima di applicare le attività o sincronizzare i delta, la proposta deve essere ripianificata per l’architettura Sheets attuale oppure deve esserci una nuova decisione esplicita di adottare DynamoDB.
-
 ## MODIFIED Requirements
 
 ### Requirement: Elenco delle proprie richieste con /richieste
 
-Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente appartiene all’insieme `users` del repository autorevole. Ogni elemento SHALL mostrare stato, titolo italiano e anno quando disponibili, link IMDb italiano, l'eventuale stagione formattata come `Sxx` ed età relativa localizzata in italiano. Una cella `season` vuota SHALL mantenere il formato senza etichetta di stagione. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
+Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente appartiene all'insieme `users` del Google Sheet operativo. Ogni elemento SHALL mostrare stato, titolo IMDb e anno quando disponibili, link IMDb italiano, l'eventuale stagione formattata come `Sxx` ed età relativa localizzata in italiano. Una cella `season` vuota SHALL mantenere il formato senza etichetta di stagione. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
 
 #### Scenario: Utente con richieste aperte e chiuse
 
@@ -44,22 +42,32 @@ Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del
 #### Scenario: Utente aggiunto a una richiesta altrui
 
 - **WHEN** un utente che si è accodato a una richiesta creata da un altro invia `/richieste`
-- **THEN** la richiesta compare nel suo elenco perché il filtro usa l’insieme `users` e non `madeby`
+- **THEN** la richiesta compare nel suo elenco perché il filtro usa l'insieme `users` e non `madeby`
 
-#### Scenario: Record arricchito
+#### Scenario: Record arricchito da IMDb
 
-- **WHEN** una richiesta contiene titolo italiano e anno validi
+- **WHEN** una richiesta contiene titolo IMDb e anno validi
 - **THEN** l'elemento mostra `Titolo (anno)` sopra il link IMDb italiano
+
+#### Scenario: Titolo IMDb non italiano
+
+- **WHEN** `imdbFind` restituisce un titolo inglese per una ricerca originariamente espressa in italiano
+- **THEN** `/richieste` mostra il titolo inglese senza sostituirlo con testo inventato
 
 #### Scenario: Record storico senza metadati
 
-- **WHEN** una richiesta storica non contiene titolo o anno e l'arricchimento non è disponibile
-- **THEN** l'elemento resta visibile con stato, link IMDb italiano ed età relativa senza placeholder ingannevoli
+- **WHEN** una richiesta storica non contiene titolo o anno e l'arricchimento IMDb non è disponibile
+- **THEN** l'elemento resta visibile con stato, link IMDb italiano, eventuale stagione ed età relativa senza placeholder ingannevoli
 
 #### Scenario: Arricchimento progressivo dello storico
 
-- **WHEN** la pagina contiene una richiesta senza metadati e il provider di metadati configurato restituisce titolo e anno
-- **THEN** il bot mostra i dati localizzati e li persiste sulla riga per le consultazioni successive
+- **WHEN** la pagina contiene una richiesta senza metadati completi e `imdbFind` restituisce titolo e anno tramite l'IMDb ID
+- **THEN** il bot mostra i dati IMDb e li persiste sulla stessa riga
+
+#### Scenario: Arricchimento limitato alla pagina visibile
+
+- **WHEN** il filtro contiene più di cinque richieste prive di metadati IMDb
+- **THEN** il bot tenta l'arricchimento soltanto per gli elementi della pagina corrente
 
 #### Scenario: Filtro senza risultati
 

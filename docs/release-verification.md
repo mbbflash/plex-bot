@@ -31,3 +31,7 @@ change `remove-tmdb-and-credits` e non devono essere reintrodotti.
 
 - Verify `/about` (also with the bot suffix) shows the released application version, the full-history Git commit count and the deployment date in Europe/Rome as plain text.
 - Verify the Telegram command menu includes `/about` after the release workflow registers commands.
+
+- Prepare the `action_ids` Sheet header and run the immutable-snapshot collision report described in `docs/sheets-writer.md`.
+- Drain previous writers, ensure no production polling process/manual edit overlaps, and verify the released bot function has reserved concurrency 1.
+- Verify concurrent confirmations/joins and terminal actions, historical callback redelivery and webhook retries under throttling with persisted user counts.

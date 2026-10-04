@@ -13,7 +13,7 @@ module.exports = {
   },
   modulePathIgnorePatterns: ['<rootDir>/.serverless/'],
   testEnvironment: 'node',
-  testMatch: ['**/tests/**/*.test.ts'],
+  testMatch: ['<rootDir>/tests/**/*.test.ts'],
   transform: {
     '^.+\\.ts$': [
       '@swc/jest',
