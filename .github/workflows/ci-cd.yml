@@ -34,11 +34,8 @@ jobs:
       id-token: write
     steps:
       - name: Check allowed operations branch
-        env:
-          OPERATION: ${{ inputs.operation }}
         run: |
-          if [ "$OPERATION" = prepare ] && [ "$GITHUB_REF" != refs/heads/develop ]; then exit 1; fi
-          if [ "$OPERATION" = verify ] && [ "$GITHUB_REF" != refs/heads/main ]; then exit 1; fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then exit 1; fi
       - name: Check out repository
         uses: actions/checkout@v7
         with:
@@ -150,10 +147,14 @@ jobs:
         run: npm run build:metadata
 
       - name: Configure AWS credentials
+        id: production_aws
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-central-1
+
+      - name: Prepare production Sheets before activating new code
+        run: npx tsx scripts/production-operations.ts prepare
 
       - name: Deploy with Serverless Framework
         run: npm run deploy -- --stage prod
@@ -175,3 +176,7 @@ jobs:
         run: npm run telegram:register-commands
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+
+      - name: Restore single writer after release preparation
+        if: always() && steps.production_aws.outcome == 'success'
+        run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1

@@ -10,7 +10,7 @@ Non-goals: deploy locally, fabricate user requests, delete or merge historical r
 
 ## Decisions
 
-- Use a manual workflow with the existing production OIDC role and AWS CLI. Read Lambda configuration in memory and reuse its Google and Telegram credentials; never print configuration or raw API errors.
+- Use the existing production OIDC role and AWS CLI. Preparation runs in the main release job before deployment, since production permits only main and the current collaborator cannot modify environment policy. Manual preparation/verification also require main. Read Lambda configuration in memory and reuse its Google and Telegram credentials; never print configuration or raw API errors.
 - Preparation sets reserved concurrency to zero, waits longer than the configured timeout, validates the snapshot and deterministic ID plan, and duplicates the original worksheet as a retained backup before writing. Only missing headers and request IDs change. Compare existing cells again before applying IDs and verify them afterward.
 - Restore reserved concurrency one in a finally block and a workflow cleanup step. Telegram retries throttled requests; do not remove its webhook or discard updates.
 - Verification checks stack/function state, concurrency, EventBridge and alarms, Sheets consistency, webhook/menu, packaged build metadata and an empty API update. It sends no user messages and creates no request records.
@@ -25,4 +25,4 @@ Non-goals: deploy locally, fabricate user requests, delete or merge historical r
 
 ## Migration Plan
 
-Integrate the operations workflow into develop, run preparation, release via main PR, run verification, and record evidence. Additive fields and backups are retained on rollback; application rollback follows the normal develop-to-main process.
+Integrate operations into develop, release via main PR, run preparation inside the protected deployment job before activating new code, run verification, and record evidence. A failed preparation stops deployment and restores the old writer. Additive fields and backups are retained on rollback; application rollback follows the normal develop-to-main process.
