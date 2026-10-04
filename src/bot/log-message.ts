@@ -12,7 +12,7 @@ type LoggedRequest = Pick<RequestRecord, 'id' | 'season' | 'madeby' | 'status' |
 
 export interface LogMessageDetails {
   users: number;
-  /** Tipo della richiesta stagionale calcolato dal controllo Plex finale. */
+  /** Esigenze accettate; distinte dalla copertura Plex osservata. */
   kind?: string;
   /** Copertura Plex della stagione al momento della richiesta. */
   coverage?: string;

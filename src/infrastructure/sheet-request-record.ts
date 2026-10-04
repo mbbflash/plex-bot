@@ -1,4 +1,33 @@
-import { normalizeSeason, RequestRecord } from '../domain/request';
+import { normalizeSeason, RequestRecord, requesterIds, sameSeason } from '../domain/request';
+import { extractImdbId } from '../domain/imdb-identity';
+import { requestActions } from '../domain/request-actions';
+import { acceptedSeasonIntents } from '../domain/season-intent';
+
+export const assertSavedInstance = (saved: RequestRecord, request: RequestRecord): void => {
+  const matchesId =
+    saved.id === request.id ||
+    (!!extractImdbId(saved.id) && extractImdbId(saved.id) === extractImdbId(request.id));
+  const intents = acceptedSeasonIntents(saved.season_intents);
+  if (
+    !matchesId ||
+    !sameSeason(saved.season, request.season) ||
+    saved.timestamp !== request.timestamp ||
+    requesterIds(request.users).some((user) => !requesterIds(saved.users).includes(user)) ||
+    requestActions(request.action_ids).some(
+      (action) => !requestActions(saved.action_ids).includes(action)
+    ) ||
+    acceptedSeasonIntents(request.season_intents).some(
+      (item) =>
+        !intents.some(
+          (existing) =>
+            JSON.stringify(existing.intent) === JSON.stringify(item.intent) &&
+            item.users.every((user) => existing.users.includes(user))
+        )
+    )
+  ) {
+    throw new Error('Persisted request does not match attempted write');
+  }
+};
 
 export const optionalString = (value: unknown): string | undefined => {
   if (typeof value !== 'string' && typeof value !== 'number') {
@@ -34,6 +63,7 @@ export const toRequestRecord = (value: Record<string, unknown>): RequestRecord =
   return {
     request_id: optionalString(value.request_id),
     action_ids: optionalString(value.action_ids),
+    season_intents: optionalString(value.season_intents),
     id: String(value.id ?? ''),
     ...(season === undefined ? {} : { season }),
     madeby: String(value.madeby ?? ''),

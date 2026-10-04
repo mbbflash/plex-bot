@@ -1,5 +1,3 @@
-> **Vincolo attuale del progetto — 4 ottobre 2026:** Google Sheets resta l’archivio operativo; DynamoDB non è previsto per ora per scelta intenzionale. L’obiettivo di questa correzione resta valido, ma la variante descritta qui dipende da `serialize-request-mutations` e dalla sua ipotesi futura di DynamoDB. Prima di applicare le attività o sincronizzare i delta, rivedere persistenza e dipendenze per renderle compatibili con Sheets oppure rivalutare esplicitamente la scelta architetturale. La richiesta originaria di creare proposte non autorizza una migrazione.
-
 ## ADDED Requirements
 
 ### Requirement: Contesto persistente dell'intenzione stagionale
@@ -52,7 +50,7 @@ Il controllo finale SHALL confrontare la copertura con l'intenzione persistita. 
 
 ### Requirement: Accodamento con conservazione delle esigenze
 
-La richiesta stagionale SHALL conservare le intenzioni accettate e i relativi richiedenti. Un join equivalente o già coperto SHALL aggiungere l'utente senza cambiare l'intenzione. Un'esigenza diversa SHALL richiedere consenso esplicito all'ampliamento prima di unire atomicamente esigenza e utente alla stessa istanza stagionale. Il log SHALL distinguere intenzioni accettate e copertura osservata. Un token già consumato SHALL NOT riaprire una richiesta chiusa.
+La richiesta stagionale SHALL conservare le intenzioni accettate e i relativi richiedenti. Un join equivalente o già coperto SHALL aggiungere l'utente senza cambiare l'intenzione. Un'esigenza diversa SHALL richiedere consenso esplicito all'ampliamento prima di persistire esigenza e utente insieme nella stessa scrittura di riga attraverso il writer seriale, nei limiti di Sheets, sulla stessa istanza stagionale. Il log SHALL distinguere intenzioni accettate e copertura osservata. Un token già consumato SHALL NOT riaprire una richiesta chiusa.
 
 #### Scenario: Nuovo utente con stesso bisogno
 

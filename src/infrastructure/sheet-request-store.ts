@@ -10,11 +10,20 @@ import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/req
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
 import { requestActions, validateCell, withRequestAction } from '../domain/request-actions';
 import { serializeSheetMutation } from '../domain/serial-queue';
+import {
+  acceptedSeasonIntents,
+  seasonContextActions,
+  withSeasonContextActions,
+  SeasonContext,
+  SeasonJoin,
+} from '../domain/season-intent';
 
 // L'identificativo è infrastrutturale: il dominio non deve sapere dove sono salvati i dati.
 const SPREADSHEET_ID = '1Qxqong-pnXrPPRUTyIKKrdt7joK5JRaP3oqFobGaKLQ';
 
-import { optionalString, toRequestRecord } from './sheet-request-record';
+import { seasonJoinUpdate } from '../domain/season-join';
+import { assertSavedInstance, optionalString, toRequestRecord } from './sheet-request-record';
+import { getSeasonContext, requireSheetHeaders, saveSeasonContexts } from './sheet-season-contexts';
 import { deliveryDue } from '../domain/request-delivery';
 const createDocument = (): GoogleSpreadsheet => {
   const serviceAccount = environmentConfig.googleServiceAccount();
@@ -26,35 +35,19 @@ const createDocument = (): GoogleSpreadsheet => {
   return new GoogleSpreadsheet(SPREADSHEET_ID, auth);
 };
 
-export interface RequestSelector {
-  action_id?: string;
-  id?: string;
-  season?: number;
-  request_id?: string;
-  chat_id?: string;
-  msg_id?: string;
-  timestamp?: string;
-}
-
-export interface RequestStore {
-  getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
-  getRow(request: RequestSelector): Promise<RequestRecord | undefined>;
-  getRowsByUser(userId: number | string): Promise<RequestRecord[]>;
-  saveRequest(request: RequestRecord): Promise<void>;
-  updateRequest(request: RequestSelector, update: Partial<RequestRecord>): Promise<void>;
-  updateMetadata(
-    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
-    update: RequestMetadataUpdate
-  ): Promise<void>;
-  addUser(
-    request: RequestSelector,
-    userId: number | string,
-    actionId?: string
-  ): Promise<RequestRecord>;
-}
+import type { RequestSelector, RequestStore } from './request-store';
+export type { RequestSelector, RequestStore } from './request-store';
 
 export class SheetRequestStore implements RequestStore {
   constructor(private readonly doc = createDocument()) {}
+
+  async saveSeasonContexts(contexts: SeasonContext[]): Promise<void> {
+    return serializeSheetMutation(() => saveSeasonContexts(this.doc, contexts));
+  }
+
+  async getSeasonContext(token: string): Promise<SeasonContext | undefined> {
+    return getSeasonContext(this.doc, token);
+  }
 
   /** Carica il primo foglio, che costituisce l'archivio storico delle richieste. */
   async loadSheet(): Promise<GoogleSpreadsheetWorksheet> {
@@ -62,9 +55,15 @@ export class SheetRequestStore implements RequestStore {
     return this.doc.sheetsById[0];
   }
 
-  private async loadRows(): Promise<GoogleSpreadsheetRow<RequestRecord>[]> {
+  private async loadRows(
+    requiredHeaders: string[] = []
+  ): Promise<GoogleSpreadsheetRow<RequestRecord>[]> {
     const sheet = await this.loadSheet();
-    return sheet.getRows<RequestRecord>();
+    const rows = await sheet.getRows<RequestRecord>();
+    if (requiredHeaders.length) {
+      requireSheetHeaders(sheet, requiredHeaders);
+    }
+    return rows;
   }
 
   private matchesId(row: GoogleSpreadsheetRow<RequestRecord>, id: string): boolean {
@@ -136,12 +135,22 @@ export class SheetRequestStore implements RequestStore {
         throw new Error('Stable request identity required');
       }
       requestActions(request.action_ids);
+      acceptedSeasonIntents(request.season_intents);
+      if (request.season_intents) {
+        validateCell(request.season_intents);
+      }
       validateCell(request.users);
       const sheet = await this.loadSheet();
       const rows = await sheet.getRows<RequestRecord>();
+      if (request.season_intents) {
+        requireSheetHeaders(sheet, ['season_intents', 'action_ids']);
+      }
       const existing = this.findRow(rows, { request_id: request.request_id });
       if (existing) {
-        this.validateSavedInstance(existing, request);
+        assertSavedInstance(
+          toRequestRecord(existing.toObject() as Record<string, unknown>),
+          request
+        );
         return;
       }
       for (const actionId of requestActions(request.action_ids)) {
@@ -159,28 +168,9 @@ export class SheetRequestStore implements RequestStore {
         if (!saved) {
           throw error;
         }
-        this.validateSavedInstance(saved, request);
+        assertSavedInstance(toRequestRecord(saved.toObject() as Record<string, unknown>), request);
       }
     });
-  }
-
-  private validateSavedInstance(
-    row: GoogleSpreadsheetRow<RequestRecord>,
-    request: RequestRecord
-  ): void {
-    if (
-      !this.matchesId(row, request.id) ||
-      !sameSeason(row.get('season'), request.season) ||
-      String(row.get('timestamp')) !== request.timestamp ||
-      requesterIds(request.users).some(
-        (user) => !requesterIds(String(row.get('users'))).includes(user)
-      ) ||
-      requestActions(request.action_ids).some(
-        (action) => !requestActions(optionalString(row.get('action_ids'))).includes(action)
-      )
-    ) {
-      throw new Error('Persisted request does not match attempted write');
-    }
   }
 
   async updateRequest(request: RequestSelector, update: Partial<RequestRecord>): Promise<void> {
@@ -256,13 +246,36 @@ export class SheetRequestStore implements RequestStore {
   async addUser(
     request: RequestSelector,
     userId: number | string,
-    actionId?: string
+    actionId?: string,
+    seasonJoin?: SeasonJoin
   ): Promise<RequestRecord> {
     return serializeSheetMutation(async () => {
-      const rows = await this.loadRows();
+      const rows = await this.loadRows(
+        seasonJoin
+          ? ['season_intents', 'action_ids', 'log_coverage', 'log_observed_at', 'delivery_status']
+          : []
+      );
       const row = this.findRow(rows, request);
       if (!row || isClosed({ status: row.get('status') })) {
         throw new Error('Request instance is closed or missing');
+      }
+      const current = toRequestRecord(row.toObject() as Record<string, unknown>);
+      const seasonUpdate: Partial<RequestRecord> = {};
+      if (seasonJoin) {
+        const { context } = seasonJoin;
+        if (
+          !this.matchesId(row, context.intent.imdbId) ||
+          !sameSeason(row.get('season'), context.intent.season)
+        ) {
+          throw new Error('Explicit consent for this request instance required');
+        }
+        for (const action of seasonContextActions(context)) {
+          const consumed = this.findRow(rows, { action_id: action });
+          if (consumed && consumed !== row) {
+            throw new Error('Season context already consumed');
+          }
+        }
+        Object.assign(seasonUpdate, seasonJoinUpdate(current, seasonJoin, userId));
       }
       if (actionId) {
         const prior = this.findRow(rows, { action_id: actionId });
@@ -275,7 +288,11 @@ export class SheetRequestStore implements RequestStore {
       );
       row.assign({
         users: validateCell(users),
-        action_ids: withRequestAction(optionalString(row.get('action_ids')), actionId),
+        ...seasonUpdate,
+        action_ids: withSeasonContextActions(
+          withRequestAction(current.action_ids, actionId),
+          seasonJoin?.context
+        ),
         delivery_status: 'pending',
         delivery_next_retry_at: '',
       });
