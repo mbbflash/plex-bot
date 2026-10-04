@@ -2,6 +2,18 @@
 
 ## Current production state
 
+Release [#87](https://github.com/duckyb/plex-bot/pull/87) deployed **2.3, build 212**
+from main `4ef9f174ce251ded4384704f5d41537fc62fb0a2` on 4 October 2026.
+[Deployment 37233447305](https://github.com/duckyb/plex-bot/actions/runs/37233447305)
+and [verification 37233629440](https://github.com/duckyb/plex-bot/actions/runs/37233629440)
+passed: normal thirty-minute cadence, disabled fast rule, concurrency one,
+ready stack, both alarms OK, 75 valid rows without missing admin references,
+webhook pending count zero and API 200. Fast recovery now stops automatically
+when its retryable backlog drains. Automated validation passed 49 suites / 494
+tests; automatic completion was not manually exercised in production.
+
+## Previous admin-controls release
+
 Release [#84](https://github.com/duckyb/plex-bot/pull/84) deployed **2.2, build 207**
 from main `b8390f5290a732c13d5a0409bb2821d0123f4efa` on 4 October 2026.
 [Deployment 37231842093](https://github.com/duckyb/plex-bot/actions/runs/37231842093)
