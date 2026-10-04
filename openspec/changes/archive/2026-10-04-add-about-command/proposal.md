@@ -7,15 +7,15 @@ Il bot non espone da nessuna parte quale versione sia in esecuzione né quando �
 - Nuovo comando `/about` che risponde con versione, build number e data di rilascio, in formato leggibile:
   ```
   Matflix bot ver 2.1 build 47
-  rilasciato il 20/07/2026
+  rilasciato il 04/10/2026
   ```
 - Nuova voce `/about` nel menu ufficiale Telegram (`telegramCommands`).
 - Nuova fonte unica per i metadati di versione (`src/domain/app-version.ts`): versione semver (major.minor, si parte da `2.1`) e data di rilascio ISO come fallback per dev/locale.
-- I metadati di versione (versione, build number, data di rilascio) diventano sovrascrivibili al momento del build tramite esbuild `define`, così il bundle Lambda riporta i valori reali senza dipendere da `.git` o `package.json` a runtime (nessuno dei due è presente nel bundle deployato).
+- I metadati di versione (versione, build number, data di rilascio) diventano sovrascrivibili al momento del build tramite un modulo generato prima del packaging, così il bundle Lambda riporta i valori reali senza dipendere da `.git` o `package.json` a runtime (nessuno dei due è presente nel bundle deployato).
 - Il **build number** è derivato automaticamente da `git rev-list --count HEAD` al momento del build/deploy.
 - La **data di rilascio in produzione** è la data del deploy, iniettata al build su push a `main` (senza commit-back sul repo, quindi senza rischio di loop CI).
-- Regola di bump della versione, documentata sia nella spec sia in `CLAUDE.md` così che ogni agente la rispetti: un commit `feat:` su `develop` incrementa la minor e aggiorna la data; `fix:` non tocca la minor (si riflette solo nel build number); `chore:`/`test:` non incrementano nulla.
-- Nuovo guardrail CI: un job sui pull request che fallisce se il diff contiene un commit `feat:` ma non modifica `src/domain/app-version.ts`.
+- Regola di bump della versione, documentata sia nella spec sia in `AGENTS.md` così che ogni agente la rispetti: un commit `feat:` su `develop` incrementa la minor e aggiorna la data; `fix:` non tocca la minor (si riflette solo nel build number); `chore:`/`test:` non incrementano nulla.
+- Nuovo guardrail CI: un job sui pull request che fallisce se il diff contiene un commit `feat:` ma non incrementa realmente la versione in `src/domain/app-version.ts`.
 
 ## Capabilities
 
@@ -31,8 +31,8 @@ Il bot non espone da nessuna parte quale versione sia in esecuzione né quando �
 ## Impact
 
 - **Codice**: nuovo `src/domain/app-version.ts`; nuovo ramo `/about` in `src/bot/handlers/message-handler.ts`; nuovo copy in `src/bot/templates.ts`; nuova voce in `src/bot/commands.ts`.
-- **Build/Deploy**: `serverless.yml` (esbuild `define` per iniettare versione/build/data); potenziale script/step per calcolare build number e data al deploy.
+- **Build/Deploy**: modulo di build generato da uno script prima del deploy con cronologia git completa.
 - **CI**: `.github/workflows/ci-cd.yml` (nuovo job guardrail sui PR).
 - **Dipendenze**: nessuna nuova; la formattazione data usa `date-fns` (già presente).
-- **Documentazione**: `CLAUDE.md` (regola di bump per gli agenti).
+- **Documentazione**: `AGENTS.md` (regola di bump per gli agenti).
 - **Menu Telegram**: registrazione comandi già eseguita dalla CI al deploy (`telegram:register-commands`).
