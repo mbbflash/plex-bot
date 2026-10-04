@@ -7,6 +7,7 @@ import type {
   PlexAvailabilityEntry,
 } from '../../src/domain/plex-availability';
 import type { RequestStore } from '../../src/infrastructure/sheet-request-store';
+import { RequestRecord, requesterIds } from '../../src/domain/request';
 
 // Helper condivisi dai test del flusso stagionale originato da una serie già presente.
 export const LOG_CHANNEL = '-100';
@@ -18,7 +19,10 @@ export const buildStore = (): jest.Mocked<RequestStore> => ({
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),
   updateMetadata: jest.fn().mockResolvedValue(undefined),
-  addUser: jest.fn().mockResolvedValue(undefined),
+  addUser: jest.fn().mockImplementation(async (request: RequestRecord, id: number | string) => ({
+    ...request,
+    users: [...new Set([...requesterIds(request.users), String(id)])].join('&'),
+  })),
 });
 
 export const buildApi = () => {

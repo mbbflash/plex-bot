@@ -2,7 +2,7 @@
 import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../src/bot/types';
-import type { RequestRecord } from '../src/domain/request';
+import { RequestRecord, requesterIds } from '../src/domain/request';
 import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../src/domain/content-metadata';
@@ -17,7 +17,10 @@ const buildStore = (): jest.Mocked<RequestStore> => ({
   saveRequest: jest.fn().mockResolvedValue(undefined),
   updateRequest: jest.fn().mockResolvedValue(undefined),
   updateMetadata: jest.fn().mockResolvedValue(undefined),
-  addUser: jest.fn().mockResolvedValue(undefined),
+  addUser: jest.fn().mockImplementation(async (request: RequestRecord, id: number | string) => ({
+    ...request,
+    users: [...new Set([...requesterIds(request.users), String(id)])].join('&'),
+  })),
 });
 
 const buildApi = () => {
@@ -174,7 +177,7 @@ describe('callback query metadata enrichment', () => {
 
     await handler(query({ data: 'movie:tt0133093' }));
 
-    expect(store.addUser).toHaveBeenCalledWith(existing, 7);
+    expect(store.addUser).toHaveBeenCalledWith(existing, 7, 'query-1');
     expect(store.updateMetadata).toHaveBeenCalledWith(existing, {
       title: 'Matrix',
       year: '1999',
@@ -215,7 +218,10 @@ describe('callback query status updates', () => {
       } as Partial<CallbackQuery>)
     );
 
-    expect(store.updateRequest).toHaveBeenCalledWith(request, { status: 'completata' });
+    expect(store.updateRequest).toHaveBeenCalledWith(
+      request,
+      expect.objectContaining({ status: 'completata' })
+    );
     expect(methods.sendMessage).toHaveBeenCalledTimes(2);
     expect(methods.sendMessage).toHaveBeenCalledWith(
       7,
@@ -270,7 +276,7 @@ describe('callback query handler Plex availability', () => {
     await handler(query({ data: 'movie:tt1234567' }));
     // Senza titolo IMDb in cache il controllo parte senza opzioni.
     expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', undefined);
-    expect(store.getRow).not.toHaveBeenCalled();
+    expect(store.getRow).toHaveBeenCalledWith({ action_id: 'query-1' });
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'imdb.com/title/tt1234567',
@@ -482,7 +488,7 @@ describe('callback query handler season lifecycle', () => {
     });
     await handler(query({ data: 'series-season:tt7654321:3' }));
     expect(store.getRow).toHaveBeenCalledWith(expect.objectContaining({ season: 3 }));
-    expect(store.addUser).toHaveBeenCalledWith(existing, 7);
+    expect(store.addUser).toHaveBeenCalledWith(existing, 7, 'query-1');
     expect(store.saveRequest).not.toHaveBeenCalled();
   });
 

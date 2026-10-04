@@ -1,4 +1,5 @@
 import { Bot } from 'grammy';
+import { serializeBotUpdate } from '../domain/serial-queue';
 import type { UserFromGetMe } from 'grammy/types';
 import { SheetRequestStore, RequestStore } from '../infrastructure/sheet-request-store';
 import { registerTelegramCommands } from './commands';
@@ -21,6 +22,7 @@ export const createPlexBot = ({ token, botInfo, store, ...options }: BotOptions)
   const handleMessage = createMessageHandler(dependencies);
   const handleCallbackQuery = createCallbackQueryHandler(dependencies);
   bot.catch((error) => console.error(error));
+  bot.use((_context, next) => serializeBotUpdate(next));
   bot.on('message', async (context) => handleMessage(context.message));
   bot.on('callback_query', async (context) => handleCallbackQuery(context.callbackQuery));
   return bot;

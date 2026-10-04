@@ -2,6 +2,7 @@ import type { CallbackQuery } from 'grammy/types';
 import type { AvailabilityResult } from '../domain/plex-availability';
 import { formatAvailability } from '../domain/plex-format';
 import { buildRequestRecord, RequestRecord } from '../domain/request';
+import { withRequestAction } from '../domain/request-actions';
 import { formatSatisfiedLogMessage } from './log-message';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
@@ -32,6 +33,7 @@ export const logSatisfiedRequest = async (
       logChannel
     ),
     status: 'completata',
+    action_ids: withRequestAction(undefined, query.id),
   };
   let logMessage: { chat: { id: number }; message_id: number } | undefined;
   try {
