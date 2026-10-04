@@ -14,6 +14,7 @@ import { callbacks } from '../series-card-view';
 import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
+import { handleRecoveryCommand } from './recovery-command-handler';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
   /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
@@ -202,6 +203,9 @@ const unknownCommand = (message: Message, dependencies: Dependencies): Promise<u
 /** Ogni comando, anche futuro, viene gestito prima delle risposte ai prompt. */
 const dispatchCommand = async (message: Message, dependencies: Dependencies): Promise<boolean> => {
   const text = message.text ?? '';
+  if (await handleRecoveryCommand(message, dependencies)) {
+    return true;
+  }
   if (!/^\/\w+(?:@\w+)?(?:\s|$)/.test(text)) {
     return false;
   }
