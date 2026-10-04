@@ -16,7 +16,7 @@ import {
 import { seasonJoinUpdate } from '../domain/season-join';
 import { assertSavedInstance, optionalString, toRequestRecord } from './sheet-request-record';
 import { getSeasonContext, requireSheetHeaders, saveSeasonContexts } from './sheet-season-contexts';
-import { deliveryDue } from '../domain/request-delivery';
+import { deliveryDue, deliveryPending } from '../domain/request-delivery';
 
 import type { RequestSelector, RequestStore } from './request-store';
 export type { RequestSelector, RequestStore } from './request-store';
@@ -110,6 +110,12 @@ export class SheetRequestStore implements RequestStore {
       .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>))
       .filter((row) => deliveryDue(row, now))
       .slice(0, 1);
+  }
+
+  async hasPendingRecovery(): Promise<boolean> {
+    return (await this.loadRows())
+      .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>))
+      .some((row) => deliveryPending(row) && row.delivery_status !== 'failed');
   }
 
   async saveRequest(request: RequestRecord): Promise<void> {
