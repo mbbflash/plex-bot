@@ -46,7 +46,7 @@ functions:
           method: post
           cors: true
       - schedule:
-          rate: rate(1 minute)
+          rate: rate(30 minutes)
           input:
             task: recover-request-logs
 
