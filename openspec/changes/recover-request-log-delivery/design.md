@@ -1,3 +1,5 @@
+> **Vincolo attuale del progetto — 4 ottobre 2026:** Google Sheets resta l’archivio operativo; DynamoDB non è previsto per ora per scelta intenzionale. L’obiettivo di questa correzione resta valido, ma la variante descritta qui dipende da `serialize-request-mutations` e dalla sua ipotesi futura di DynamoDB. Prima di applicare le attività o sincronizzare i delta, rivedere persistenza e dipendenze per renderle compatibili con Sheets oppure rivalutare esplicitamente la scelta architetturale. La richiesta originaria di creare proposte non autorizza una migrazione.
+
 ## Context
 
 `createRequest` salva, conferma all'utente, invia il log e infine salva `msg_id`. Ogni confine può fallire; il ramo already-joined non ripara nulla. Questa change usa il repository transazionale di `serialize-request-mutations` e la validazione del messaggio canonico di `bind-admin-actions-to-request-instance`.
