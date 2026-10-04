@@ -75,7 +75,7 @@ it.each(['Forbidden: bot is not an administrator', 'network timeout'])(
   async (description) => {
     const test = setup({ chatId: '-100', messageId: 5 });
     test.api.editMessageText.mockRejectedValueOnce({ description });
-    await expect(test.panel().sync()).rejects.toEqual({ description });
+    await expect(test.panel().sync()).rejects.toThrow('Recovery panel edit failed');
     expect(test.api.sendMessage).not.toHaveBeenCalled();
   }
 );
@@ -94,7 +94,7 @@ it('verification never creates a missing card and refuses a reference in another
   await expect(missing.panel().verify()).rejects.toThrow('Missing');
   expect(missing.api.sendMessage).not.toHaveBeenCalled();
   const wrong = setup({ chatId: '-200', messageId: 5 });
-  await expect(wrong.panel().sync()).rejects.toThrow('another chat');
+  await expect(wrong.panel().sync()).rejects.toThrow('CHAT_MISMATCH');
   expect(wrong.api.sendMessage).not.toHaveBeenCalled();
   expect(wrong.api.editMessageText).not.toHaveBeenCalled();
 });
