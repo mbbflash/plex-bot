@@ -77,25 +77,26 @@ const verifyAws = (config: any) => {
     (output: any) => output.OutputKey === 'ServiceEndpoint'
   )?.OutputValue;
   assert(endpoint, 'Missing API endpoint');
-  const rules = aws(
-    'events',
-    'list-rule-names-by-target',
-    '--target-arn',
-    config.FunctionArn
-  ).RuleNames;
-  assert(
-    rules.some((name: string) => {
-      const rule = aws('events', 'describe-rule', '--name', name);
-      return rule.State === 'ENABLED' && rule.ScheduleExpression === 'rate(1 minute)';
-    }),
-    'Minute recovery schedule is not enabled'
-  );
   const resources = aws(
     'cloudformation',
     'list-stack-resources',
     '--stack-name',
     'plex-bot-prod'
   ).StackResourceSummaries;
+  const rules = resources.filter((resource: any) => resource.ResourceType === 'AWS::Events::Rule');
+  assert(
+    rules.some((resource: any) => {
+      const name = resource.PhysicalResourceId;
+      const rule = aws('events', 'describe-rule', '--name', name);
+      const targets = aws('events', 'list-targets-by-rule', '--rule', name).Targets;
+      return (
+        rule.State === 'ENABLED' &&
+        rule.ScheduleExpression === 'rate(1 minute)' &&
+        targets.some((target: any) => target.Arn === config.FunctionArn)
+      );
+    }),
+    'Minute recovery schedule is not enabled'
+  );
   const alarms = resources.filter(
     (resource: any) => resource.ResourceType === 'AWS::CloudWatch::Alarm'
   );
