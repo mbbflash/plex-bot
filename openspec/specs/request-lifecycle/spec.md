@@ -436,7 +436,7 @@ Create, join, recovery and resend SHALL share one renderer/service inside the si
 
 ### Requirement: Persisted bounded recovery
 
-A minute EventBridge schedule SHALL invoke the same bot function through serialization, processing at most one due row. Bookkeeping SHALL be saved before API calls, with 1/2/4/8-minute backoff and five attempts per automatic cycle. Cold starts SHALL resume pending/interrupted work after its due time. Failed work SHALL be retained and emit sanitized CloudWatch metrics feeding an alarm independent of Telegram. Explicit confirmation/join/resend SHALL permit a fresh limited cycle; duplicate redelivery SHALL NOT reset exhaustion automatically.
+An EventBridge schedule running every 30 minutes SHALL invoke the same bot function through serialization, processing at most one due row. Bookkeeping SHALL be saved before API calls, with 1/2/4/8-minute minimum retry waits and five attempts per automatic cycle. Scheduled recovery SHALL execute eligible work on a subsequent scheduled tick. Cold starts SHALL resume pending/interrupted work after its due time. Failed work SHALL be retained and emit sanitized CloudWatch metrics feeding an alarm independent of Telegram. Explicit confirmation/join/resend SHALL permit a fresh limited cycle; duplicate redelivery SHALL NOT reset exhaustion automatically.
 
 #### Scenario: Interrupted attempt
 
@@ -452,6 +452,11 @@ A minute EventBridge schedule SHALL invoke the same bot function through seriali
 
 - **WHEN** an already persisted callback is redelivered for an open pending request
 - **THEN** delivery may be repaired without another instance or membership mutation
+
+#### Scenario: Thirty-minute recovery cadence
+
+- **WHEN** background recovery is scheduled in production
+- **THEN** the rule invokes the serialized bot every 30 minutes and processes at most one eligible row per execution
 
 ### Requirement: Reproducible context and visible delivery
 
