@@ -40,7 +40,12 @@ export const createPlexBot = ({
   };
   const recover = () => recoverRequestLogs(dependencies);
   if (recoveryAdapters) {
-    dependencies.recovery = new RecoveryControl(recoveryAdapters, recover);
+    dependencies.recovery = new RecoveryControl(
+      recoveryAdapters,
+      recover,
+      undefined,
+      async () => dependencies.store.hasPendingRecovery?.() ?? true
+    );
   }
 
   const handleMessage = createMessageHandler(dependencies);

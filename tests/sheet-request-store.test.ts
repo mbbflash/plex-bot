@@ -42,6 +42,29 @@ const mutableRow = (data: Record<string, string>) => ({
   save: jest.fn().mockResolvedValue(undefined),
 });
 
+describe('hasPendingRecovery', () => {
+  it.each<Record<string, string>>([
+    {},
+    { delivery_status: 'pending', delivery_next_retry_at: '2099-01-01T00:00:00Z' },
+    { delivery_status: 'sending', delivery_attempts: '5' },
+  ])('keeps legacy or retryable backlog active: %j', async (row) => {
+    expect(await buildSheet([{ id: 'a', status: 'attesa', ...row }]).hasPendingRecovery()).toBe(
+      true
+    );
+  });
+
+  it('excludes delivered, closed and exhausted rows from an empty backlog', async () => {
+    const sheet = buildSheet([
+      { id: 'a', delivery_status: 'delivered' },
+      { id: 'b', delivery_status: 'failed' },
+      { id: 'c', status: 'completata', delivery_status: 'pending' },
+      { id: 'd', status: 'declinata' },
+    ]);
+    expect(await sheet.hasPendingRecovery()).toBe(false);
+    expect(await buildSheet([]).hasPendingRecovery()).toBe(false);
+  });
+});
+
 describe('getRowsByUser', () => {
   it('returns rows where the uid appears in the & separated users column', async () => {
     const sheet = buildSheet([

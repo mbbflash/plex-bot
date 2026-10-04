@@ -17,6 +17,37 @@ const update = (id: number) => ({
   },
 });
 
+it('wires backlog inspection into automatic fast recovery stop', async () => {
+  const store = buildStore();
+  store.getRecoverableRequests = jest.fn(async () => []);
+  store.hasPendingRecovery = jest.fn(async () => false);
+  let state = { mode: 'fast' as 'fast' | 'normal', startedAt: 0, lastTickAt: 0 };
+  const scheduler = { setEnabled: jest.fn(), kick: jest.fn() };
+  const bot = createPlexBot({
+    token: '1:test',
+    logChannel: '-100',
+    store,
+    recoveryAdapters: {
+      store: {
+        read: async () => ({ ...state }),
+        write: async (next) => {
+          state = next;
+        },
+      },
+      scheduler,
+    },
+  });
+  const time = Date.now();
+  await bot.fastRecovery({
+    task: 'fast-recover-request-logs',
+    time: new Date(time).toISOString(),
+    tick: Math.floor(time / 30_000),
+  });
+  expect(store.hasPendingRecovery).toHaveBeenCalledTimes(1);
+  expect(state.mode).toBe('normal');
+  expect(scheduler.setEnabled).toHaveBeenCalledWith(false);
+});
+
 it('queues fast recovery behind an ongoing Telegram update before reading control state', async () => {
   const events: string[] = [];
   const store = buildStore();

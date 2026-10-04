@@ -13,7 +13,8 @@ export class RecoveryControl {
   constructor(
     private readonly adapters: RecoveryAdapters,
     private readonly recover: () => Promise<void>,
-    private readonly now = Date.now
+    private readonly now = Date.now,
+    private readonly hasPendingRecovery?: () => Promise<boolean>
   ) {}
 
   async start(): Promise<void> {
@@ -39,7 +40,7 @@ export class RecoveryControl {
   async status(): Promise<string> {
     const state = await this.adapters.store.read();
     return state.mode === 'fast'
-      ? 'Verifica rapida attiva: circa ogni 30 secondi, al massimo una scheda per giro.\nPer fermarla: /verifica_ferma'
+      ? 'Verifica rapida attiva: circa ogni 30 secondi, al massimo una scheda per giro. Torna automaticamente a ogni 30 minuti quando il recupero è concluso.\nPer fermarla: /verifica_ferma'
       : 'Verifica normale: ogni 30 minuti, al massimo una scheda per giro.\nPer accelerarla: /verifica_avvia';
   }
 
@@ -71,5 +72,8 @@ export class RecoveryControl {
     }
     await this.adapters.store.write({ ...state, lastTickAt: slot });
     await this.recover();
+    if (this.hasPendingRecovery && !(await this.hasPendingRecovery())) {
+      await this.stop();
+    }
   }
 }
