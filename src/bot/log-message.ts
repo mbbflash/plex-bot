@@ -8,11 +8,11 @@ import { RequestRecord, statusLabel } from '../domain/request';
 
 // Formati dei messaggi nel canale di log: il pannello admin rilegge ID e stagione da questo testo.
 
-type LoggedRequest = Pick<RequestRecord, 'id' | 'season' | 'madeby' | 'status'>;
+type LoggedRequest = Pick<RequestRecord, 'id' | 'season' | 'madeby' | 'status' | 'request_id'>;
 
 export interface LogMessageDetails {
   users: number;
-  /** Tipo della richiesta stagionale calcolato dal controllo Plex finale. */
+  /** Esigenze accettate; distinte dalla copertura Plex osservata. */
   kind?: string;
   /** Copertura Plex della stagione al momento della richiesta. */
   coverage?: string;
@@ -31,6 +31,7 @@ export const formatLogMessage = (
     ...(coverage ? [`Copertura Plex:\n${coverage}`] : []),
     `Utenti in attesa: ${users}`,
     `Stato: ${statusLabel(request.status)}`,
+    ...(request.request_id ? [`Riferimento: ${request.request_id}`] : []),
   ].join('\n');
 
 /** Messaggio senza pulsanti per un film già presente su Plex. */

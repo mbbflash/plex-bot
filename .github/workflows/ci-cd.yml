@@ -4,13 +4,63 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Production operations (requires an authorized release)
+        type: choice
+        default: checks
+        options: [checks, prepare, verify]
 
 permissions:
   contents: read
 
 jobs:
+  operations:
+    name: Production operations
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'prepare' || inputs.operation == 'verify')
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check allowed operations branch
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then exit 1; fi
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Configure AWS credentials
+        id: aws
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-central-1
+      - name: Run production operation
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: npx tsx scripts/production-operations.ts "$OPERATION"
+      - name: Restore single writer after preparation
+        if: always() && inputs.operation == 'prepare' && steps.aws.outcome == 'success'
+        run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1
+
   release-policy:
     name: Release policy
     if: >-
@@ -39,6 +89,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -51,6 +103,14 @@ jobs:
 
       - name: Run quality checks
         run: npm run check
+
+      - name: Check feature version bump
+        if: github.event_name == 'pull_request'
+        run: npm run check:version
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
 
   deploy:
     name: Deploy production
@@ -71,6 +131,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -81,11 +143,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Generate deployment build metadata
+        run: npm run build:metadata
+
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@6.2.2
+        id: production_aws
+        uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-central-1
+
+      - name: Prepare production Sheets before activating new code
+        run: npx tsx scripts/production-operations.ts prepare
 
       - name: Deploy with Serverless Framework
         run: npm run deploy -- --stage prod
@@ -107,3 +176,7 @@ jobs:
         run: npm run telegram:register-commands
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+
+      - name: Restore single writer after release preparation
+        if: always() && steps.production_aws.outcome == 'success'
+        run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1

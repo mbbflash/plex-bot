@@ -8,16 +8,16 @@ Definire il ciclo di vita delle richieste sul Google Sheet: gli esiti finali ven
 
 ### Requirement: Soft-delete delle richieste chiuse
 
-Quando l'admin chiude una richiesta dal canale di log, il bot SHALL ricostruire dal messaggio la chiave composta `(id, season)` e SHALL aggiornare esclusivamente la riga aperta corrispondente sullo Sheet, impostando `status: 'completata'` (esito "success") o `status: 'declinata'` (esito "deny") invece di cancellarla. Per una richiesta dell'intero contenuto `season` SHALL essere vuota. Le notifiche agli utenti in attesa e l'aggiornamento del messaggio nel canale di log SHALL includere `Sxx` per una richiesta stagionale.
+Quando l'admin chiude una richiesta dal canale di log, il bot SHALL risolvere la singola istanza tramite `request_id` oppure il riferimento legacy univoco e SHALL verificare stato aperto e corrispondenza del messaggio corrente nel writer seriale prima di aggiornare esclusivamente quella riga sullo Sheet, impostando `status: 'completata'` (esito "success") o `status: 'declinata'` (esito "deny") invece di cancellarla. Per una richiesta dell'intero contenuto `season` SHALL essere vuota. Le notifiche agli utenti in attesa e l'aggiornamento del messaggio nel canale di log SHALL includere `Sxx` per una richiesta stagionale.
 
 #### Scenario: Richiesta stagionale completata
 
-- **WHEN** l'admin preme "success" sul messaggio di log della richiesta `(id, season = 3)`
+- **WHEN** l'admin preme "success" sul messaggio corrente della richiesta `(id, season = 3)`
 - **THEN** soltanto quella riga resta sullo Sheet con `status = 'completata'` e tutti i relativi utenti ricevono una notifica che identifica `S03`
 
 #### Scenario: Richiesta dell'intero contenuto declinata
 
-- **WHEN** l'admin preme "deny" su un messaggio di log senza stagione
+- **WHEN** l'admin preme "deny" sul messaggio corrente di una richiesta senza stagione
 - **THEN** la riga aperta con lo stesso `id` e `season` vuota resta sullo Sheet con `status = 'declinata'` e tutti i relativi utenti ricevono la notifica di declino
 
 #### Scenario: Due stagioni aperte dello stesso titolo
@@ -27,7 +27,7 @@ Quando l'admin chiude una richiesta dal canale di log, il bot SHALL ricostruire 
 
 ### Requirement: Le richieste chiuse non bloccano nuove richieste
 
-Una riga con `status` `completata` o `declinata` SHALL essere considerata chiusa. La deduplicazione, `getRow`, `/resend`, gli aggiornamenti, l'accodamento e la chiusura dal log SHALL confrontare la coppia `(id, season)`, normalizzando una stagione assente o vuota come richiesta dell'intero contenuto, e SHALL considerare soltanto la riga aperta con la stessa coppia. Durante una richiesta dell'intero contenuto, il bot SHALL controllare prima la disponibilità Plex e SHALL bloccare la creazione quando il contenuto è presente. Durante una richiesta stagionale, la presenza della serie o della stagione su Plex SHALL NOT bloccare la creazione di una nuova riga quando l'unica riga con la stessa coppia è chiusa.
+Una riga con `status` `completata` o `declinata` SHALL essere considerata chiusa. La deduplicazione e la selezione della richiesta per `/resend` o accodamento SHALL confrontare la coppia `(id, season)`, normalizzando una stagione assente o vuota come richiesta dell'intero contenuto, e SHALL considerare soltanto la riga aperta con la stessa coppia. Creazione, accodamento e chiusura SHALL essere elaborati dal writer seriale. Dopo la selezione, gli aggiornamenti SHALL indirizzare l'istanza esatta tramite identità stabile; la chiusura dal log SHALL inoltre verificare il messaggio amministrativo corrente. Un lookup per `request_id` SHALL poter individuare anche un'istanza storica chiusa, senza renderla modificabile tramite callback amministrativa. Durante una richiesta dell'intero contenuto, il bot SHALL controllare prima la disponibilità Plex e SHALL bloccare la creazione quando il contenuto è presente. Durante una richiesta stagionale, la presenza della serie o della stagione su Plex SHALL NOT bloccare la creazione di una nuova riga quando l'unica riga con la stessa coppia è chiusa.
 
 #### Scenario: Accodamento alla stessa stagione
 
@@ -85,12 +85,12 @@ Quando Plex restituisce `unknown`, il bot SHALL informare l'utente in linguaggio
 #### Scenario: Richiesta creata senza verifica Plex
 
 - **WHEN** l'utente conferma, il controllo Plex alla conferma restituisce `unknown` e non esiste una richiesta aperta
-- **THEN** il bot crea la richiesta e conferma sia l'inoltro sia il fatto che la disponibilità Plex non è stata verificata
+- **THEN** il bot registra la richiesta, ricorda che la disponibilità Plex non è stata verificata e conferma l'inoltro solo dopo consegna amministrativa verificata; altrimenti indica che l'inoltro è ancora pendente
 
 #### Scenario: Accodamento senza verifica Plex
 
 - **WHEN** l'utente conferma, il controllo Plex alla conferma restituisce `unknown` e viene aggiunto a una richiesta aperta
-- **THEN** il bot conferma l'accodamento e ricorda che la disponibilità Plex non è stata verificata
+- **THEN** il bot conferma l'accodamento, ricorda che la disponibilità Plex non è stata verificata e segnala anche l'inoltro pendente se il log non è ancora consegnato
 
 ### Requirement: Controllo Plex alla conferma
 
@@ -226,22 +226,32 @@ Per una serie la scheda SHALL servire soltanto a identificare il titolo: la doma
 
 ### Requirement: Persistenza retrocompatibile dei metadati
 
-Quando crea una nuova richiesta, il sistema SHALL salvare titolo, anno e tipo se l'arricchimento TMDB è disponibile. Quando un utente si accoda a una richiesta aperta priva di tali campi, il sistema SHALL aggiornarla con i metadati disponibili senza cambiare identità, creatore, timestamp o stato. I campi SHALL restare opzionali per consentire la lettura delle righe storiche.
+Quando crea una nuova richiesta, il sistema SHALL cercare tramite `imdbFind` l'IMDb ID confermato e SHALL salvare titolo, anno, tipo e timestamp di acquisizione quando disponibili. Quando un utente si accoda a una richiesta aperta priva di metadati completi, il sistema SHALL tentare di aggiornarla senza cambiare identità, stagione, creatore, timestamp o stato. I campi SHALL restare opzionali per consentire la lettura delle righe storiche e il fallimento del lookup SHALL NOT bloccare la richiesta.
 
 #### Scenario: Nuova richiesta arricchita
 
-- **WHEN** l'utente conferma una richiesta e TMDB restituisce metadati validi
-- **THEN** la nuova riga conserva titolo, anno e tipo insieme ai dati esistenti
+- **WHEN** l'utente conferma una richiesta e `imdbFind` restituisce metadati validi per l'IMDb ID
+- **THEN** la nuova riga conserva titolo, anno, tipo e timestamp di acquisizione insieme ai dati esistenti
 
 #### Scenario: Nuova richiesta senza metadati
 
-- **WHEN** l'utente conferma una richiesta e TMDB non è disponibile
-- **THEN** la nuova riga viene comunque creata con i dati esistenti e senza valori inventati nei campi opzionali
+- **WHEN** l'utente conferma una richiesta e `imdbFind` non è disponibile
+- **THEN** la nuova riga viene comunque creata con IMDb ID e tipo noti e senza valori inventati nei campi opzionali
+
+#### Scenario: Conferma visivamente invariata
+
+- **WHEN** la ricerca risolve un IMDb ID e dispone anche di titolo e anno
+- **THEN** il messaggio di conferma continua a mostrare soltanto la domanda, il link IMDb italiano e i pulsanti esistenti
 
 #### Scenario: Accodamento a richiesta storica
 
-- **WHEN** l'utente si accoda a una richiesta aperta priva di metadati e l'arricchimento ha successo
+- **WHEN** l'utente si accoda a una richiesta aperta priva di metadati IMDb completi e l'arricchimento per ID ha successo
 - **THEN** il sistema aggiunge l'utente e completa i campi mancanti sulla stessa riga
+
+#### Scenario: Richiesta stagionale arricchita
+
+- **WHEN** l'utente conferma una stagione specifica e `imdbFind` restituisce i metadati della serie
+- **THEN** il sistema salva titolo, anno e tipo della serie mantenendo la stagione come parte separata della chiave richiesta
 
 ### Requirement: Pulsante di nuova richiesta sugli esiti terminali
 
@@ -310,9 +320,10 @@ Il sistema SHALL comporre il messaggio di una richiesta nel canale di log con un
 - `Stagione: Sxx`, solo per le richieste stagionali;
 - `Tipo: …` e `Copertura Plex: …`, solo quando il controllo Plex della richiesta li ha prodotti;
 - `Utenti in attesa: <n>`;
-- `Stato: <etichetta>`.
+- `Stato: <etichetta>`;
+- `Riferimento: <request_id>`, per i messaggi nuovi.
 
-Il pannello amministrativo SHALL ricavare da questo testo l'ID IMDb e la stagione della richiesta da chiudere.
+Il pannello amministrativo SHALL usare il request_id della callback e verificare il riferimento del messaggio corrente. Il testo SHALL essere usato per IMDb e stagione soltanto nel percorso legacy, insieme al controllo univoco del riferimento persistito.
 
 #### Scenario: Reinvio di una richiesta stagionale
 
@@ -322,7 +333,7 @@ Il pannello amministrativo SHALL ricavare da questo testo l'ID IMDb e la stagion
 #### Scenario: Chiusura da un messaggio reinviato
 
 - **WHEN** un admin preme un pulsante di stato sotto un messaggio prodotto da `/resend`
-- **THEN** il sistema individua la stessa richiesta aperta che individuerebbe dal messaggio originale
+- **THEN** il sistema individua la stessa istanza aperta tramite il nuovo riferimento corrente; il messaggio originale sostituito non può più modificarla
 
 ### Requirement: Instradamento delle callback
 
@@ -347,3 +358,116 @@ Una callback non riconosciuta da nessuno di questi flussi SHALL essere ignorata.
 
 - **WHEN** un utente invia una callback che nessun flusso riconosce
 - **THEN** il sistema risponde alla callback e non invia altri messaggi
+
+### Requirement: Identità immutabile della richiesta
+
+Ogni nuova istanza SHALL avere un `request_id` immutabile e univoco, distinto dalla chiave funzionale `(IMDb ID, season)`. Una richiesta riaperta SHALL ricevere un nuovo ID. Gli aggiornamenti di stato, metadati e riferimento amministrativo SHALL indirizzare l'istanza esatta. Per le righe legacy prive di `request_id`, un aggiornamento SHALL usare un riferimento chat/messaggio univoco oppure la combinazione univoca di IMDb ID, stagione e timestamp dell'istanza, senza scegliere arbitrariamente tra righe ambigue. Lo storico e i tentativi di film già soddisfatti SHALL conservare identità distinte.
+
+#### Scenario: Riapertura dello stesso contenuto
+
+- **WHEN** una richiesta viene chiusa e successivamente viene creata una richiesta per la stessa chiave
+- **THEN** le due istanze hanno ID diversi e un'azione riferita alla prima non modifica la seconda
+
+#### Scenario: Due stagioni e serie intera
+
+- **WHEN** esistono richieste per una serie intera, S01 e S02 dello stesso IMDb ID
+- **THEN** ogni istanza ha un ID distinto e un aggiornamento per ID non altera le altre
+
+### Requirement: Validazione del messaggio amministrativo corrente
+
+Prima di applicare una transizione il bot SHALL verificare che l'istanza sia aperta e che chat e messaggio della callback coincidano con il riferimento amministrativo corrente. Un mismatch SHALL NOT modificare richieste o notificare richiedenti. `/resend` SHALL sostituire il riferimento della stessa istanza; dopo la sostituzione i pulsanti precedenti SHALL essere innocui anche se ancora visibili. Una callback su uno stato già applicato SHALL NOT ripetere la transizione.
+
+#### Scenario: Messaggio sostituito da resend
+
+- **WHEN** il riferimento corrente è il messaggio 200 e l'admin preme un pulsante del messaggio 100
+- **THEN** il bot segnala che il pulsante non è più valido senza aggiornare stato o inviare notifiche ai richiedenti
+
+#### Scenario: Vecchio log dopo una riapertura
+
+- **WHEN** una nuova istanza della stessa chiave è aperta e arriva una callback dell'istanza precedente
+- **THEN** nessuna istanza viene modificata
+
+#### Scenario: Fallimento del salvataggio durante resend
+
+- **WHEN** il nuovo messaggio viene pubblicato ma il nuovo riferimento non viene persistito
+- **THEN** il precedente rimane canonico e il nuovo messaggio non può modificare la richiesta
+
+### Requirement: Compatibilità sicura dei pulsanti amministrativi legacy
+
+Una callback legacy senza `request_id` SHALL essere accettata soltanto se chat e messaggio identificano univocamente una riga aperta persistita e la chiave nel testo coincide. In assenza di riferimento o in caso di ambiguità il bot SHALL richiedere rigenerazione del log senza scegliere la prima riga aperta del titolo. Le nuove callback SHALL includere l'identità dell'istanza e SHALL restare entro 64 byte.
+
+#### Scenario: Legacy con riferimento corretto
+
+- **WHEN** un vecchio pulsante success appartiene al messaggio persistito di una sola richiesta aperta
+- **THEN** il bot può completare soltanto quella istanza, preservando la compatibilità
+
+#### Scenario: Legacy senza riferimento affidabile
+
+- **WHEN** il testo contiene IMDb e stagione ma nessuna riga aperta ha quel riferimento amministrativo univoco
+- **THEN** il bot non chiude alcuna richiesta e indica di rigenerare il messaggio
+
+### Requirement: Durable admin delivery state
+
+The Sheets row SHALL retain delivery_status pending/sending/delivered/failed, attempts, next retry and log context separately from functional status. Creation SHALL save pending with the request. Forwarding success SHALL require persisted reference, activated keyboard and saved delivered state; otherwise feedback SHALL say registered but forwarding incomplete. Closed/satisfied history SHALL NOT be recovered as open requests.
+
+#### Scenario: Send failure
+
+- **WHEN** the request is saved but log delivery fails
+- **THEN** the same row remains recoverable and feedback says forwarding pending
+
+#### Scenario: Activation failure
+
+- **WHEN** reference is saved but activation fails
+- **THEN** recovery repairs the known reference without another send
+
+### Requirement: Canonical delivery protocol
+
+Create, join, recovery and resend SHALL share one renderer/service inside the single writer. New text SHALL be sent without buttons; buttons SHALL activate only after exact-instance association. Known references SHALL be repaired without resending. Explicit resend SHALL preserve old reference until replacement association. Unknown Telegram sends MAY leave inert copies but SHALL NOT create multiple valid admin panels.
+
+#### Scenario: Unknown send outcome
+
+- **WHEN** Telegram accepts a send but no reference reaches the bot
+- **THEN** a retry may send a copy and the unknown copy has no admin buttons
+
+#### Scenario: Failed replacement association
+
+- **WHEN** resend cannot persist its newly sent reference
+- **THEN** the old reference remains canonical and the new message has no buttons
+
+### Requirement: Persisted bounded recovery
+
+A minute EventBridge schedule SHALL invoke the same bot function through serialization, processing at most one due row. Bookkeeping SHALL be saved before API calls, with 1/2/4/8-minute backoff and five attempts per automatic cycle. Cold starts SHALL resume pending/interrupted work after its due time. Failed work SHALL be retained and emit sanitized CloudWatch metrics feeding an alarm independent of Telegram. Explicit confirmation/join/resend SHALL permit a fresh limited cycle; duplicate redelivery SHALL NOT reset exhaustion automatically.
+
+#### Scenario: Interrupted attempt
+
+- **WHEN** sending is interrupted and next retry time has passed
+- **THEN** recovery rereads the same instance and repairs outstanding delivery
+
+#### Scenario: Exhaustion
+
+- **WHEN** five attempts fail
+- **THEN** state stays failed, automatic retries stop and a failure metric feeds the alarm
+
+#### Scenario: Duplicate callback
+
+- **WHEN** an already persisted callback is redelivered for an open pending request
+- **THEN** delivery may be repaired without another instance or membership mutation
+
+### Requirement: Reproducible context and visible delivery
+
+The row SHALL preserve initial log kind, coverage and observation timestamp. Retry/join/resend SHALL render saved context and current users/status without inferring intent from fresh Plex data. Legacy missing context SHALL be labeled legacy/unavailable. History SHALL show forwarding pending/failed separately. Satisfied-movie logging SHALL remain independent and best-effort.
+
+#### Scenario: Seasonal recovery
+
+- **WHEN** a seasonal row is recovered after restart
+- **THEN** its saved kind/coverage/observation time are retained with current user count
+
+#### Scenario: Legacy context
+
+- **WHEN** a legacy seasonal row has no context
+- **THEN** its log labels legacy intent and unavailable coverage without inventing episodes
+
+#### Scenario: Pending history
+
+- **WHEN** history contains incomplete forwarding
+- **THEN** it shows functional status and pending forwarding explicitly

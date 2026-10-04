@@ -85,13 +85,8 @@ export class CachedPlexAvailability implements PlexAvailability {
       const quick = options?.title
         ? await this.fastMatches(imdbId, options.title, type, signal)
         : [];
-      path = quick.length > 0 ? 'fast' : 'inventory';
-      const matches =
-        quick.length > 0
-          ? quick
-          : ((await this.inventory(options?.forceRefresh === true, signal, trace))[type].get(
-              imdbId.toLowerCase()
-            ) ?? []);
+      path = type === 'movie' && quick.length > 0 ? 'fast' : 'inventory';
+      const matches = await this.selectMatches({ imdbId, type, options, signal, trace }, quick);
       const result: AvailabilityResult =
         matches.length === 0
           ? { status: 'absent' }
@@ -110,6 +105,30 @@ export class CachedPlexAvailability implements PlexAvailability {
       this.remember(result);
       return this.report(result, path, startedAt, trace);
     }
+  }
+
+  private async selectMatches(
+    context: {
+      imdbId: string;
+      type: ContentType;
+      options?: PlexCheckOptions;
+      signal: AbortSignal;
+      trace: CheckTrace;
+    },
+    quick: InventoryItem[]
+  ): Promise<InventoryItem[]> {
+    if (context.type === 'movie' && quick.length > 0) {
+      return quick;
+    }
+    const inventory = await this.inventory(
+      context.options?.forceRefresh === true,
+      context.signal,
+      context.trace
+    );
+    const known = inventory[context.type].get(context.imdbId.toLowerCase()) ?? [];
+    const all = [...known, ...quick];
+    const copies = new Map(all.map((item) => [`${item.libraryId}:${item.ratingKey}`, item]));
+    return [...copies.values()];
   }
 
   /**

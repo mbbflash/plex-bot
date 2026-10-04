@@ -1,9 +1,11 @@
+import { seasonToken } from './support/present-series';
+import { mergeSeasonIntent, seasonIntent } from '../src/domain/season-intent';
+import { mockRequestStore } from './support/mock-request-store';
 /* eslint-disable max-lines -- Integrated callback scenarios cover both whole-title and season requests. */
 import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../src/bot/types';
 import type { RequestRecord } from '../src/domain/request';
-import type { RequestStore } from '../src/infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../src/domain/content-metadata';
 import { newRequestKeyboard, start as startTemplate } from '../src/bot/templates';
@@ -11,14 +13,7 @@ import { startMenuOptions } from '../src/bot/start-menu';
 
 const completionOptions = { parse_mode: 'MarkdownV2', ...newRequestKeyboard };
 
-const buildStore = (): jest.Mocked<RequestStore> => ({
-  getRow: jest.fn().mockResolvedValue(undefined),
-  getRowsByUser: jest.fn().mockResolvedValue([]),
-  saveRequest: jest.fn().mockResolvedValue(undefined),
-  updateRequest: jest.fn().mockResolvedValue(undefined),
-  updateMetadata: jest.fn().mockResolvedValue(undefined),
-  addUser: jest.fn().mockResolvedValue(undefined),
-});
+const buildStore = mockRequestStore;
 
 const buildApi = () => {
   const methods = {
@@ -105,8 +100,7 @@ describe('callback query handler', () => {
     );
     expect(methods.sendMessage).toHaveBeenCalledWith(
       '-100',
-      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/'),
-      expect.any(Object)
+      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/')
     );
   });
 });
@@ -174,7 +168,7 @@ describe('callback query metadata enrichment', () => {
 
     await handler(query({ data: 'movie:tt0133093' }));
 
-    expect(store.addUser).toHaveBeenCalledWith(existing, 7);
+    expect(store.addUser).toHaveBeenCalledWith(existing, 7, 'query-1');
     expect(store.updateMetadata).toHaveBeenCalledWith(existing, {
       title: 'Matrix',
       year: '1999',
@@ -191,6 +185,8 @@ describe('callback query metadata enrichment', () => {
 describe('callback query status updates', () => {
   it('applies a final status and notifies every requester', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt1234567',
       madeby: 'alice',
       users: '7&8',
@@ -213,7 +209,10 @@ describe('callback query status updates', () => {
       } as Partial<CallbackQuery>)
     );
 
-    expect(store.updateRequest).toHaveBeenCalledWith(request, { status: 'completata' });
+    expect(store.updateRequest).toHaveBeenCalledWith(
+      request,
+      expect.objectContaining({ status: 'completata' })
+    );
     expect(methods.sendMessage).toHaveBeenCalledTimes(2);
     expect(methods.sendMessage).toHaveBeenCalledWith(
       7,
@@ -224,6 +223,8 @@ describe('callback query status updates', () => {
 
   it('omits the new-request button on stall and deny notifications', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt1234567',
       madeby: 'alice',
       users: '7',
@@ -266,7 +267,7 @@ describe('callback query handler Plex availability', () => {
     await handler(query({ data: 'movie:tt1234567' }));
     // Senza titolo IMDb in cache il controllo parte senza opzioni.
     expect(plex.find).toHaveBeenCalledWith('tt1234567', 'movie', undefined);
-    expect(store.getRow).not.toHaveBeenCalled();
+    expect(store.getRow).toHaveBeenCalledWith({ action_id: 'query-1' });
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'imdb.com/title/tt1234567',
@@ -325,7 +326,11 @@ describe('callback query handler Plex availability', () => {
       })
     );
     await handler(
-      query({ data: 'movie:tt1234567', from: { id: 8, username: 'bob' } as CallbackQuery['from'] })
+      query({
+        id: 'query-2',
+        data: 'movie:tt1234567',
+        from: { id: 8, username: 'bob' } as CallbackQuery['from'],
+      })
     );
     expect(store.saveRequest).toHaveBeenCalledTimes(2);
     const channelCalls = methods.sendMessage.mock.calls.filter((call) => call[0] === '-100');
@@ -445,16 +450,16 @@ describe('callback query handler season requests', () => {
     const plex = seasonPlex(9);
     const { api, methods } = buildApi();
     const handler = createCallbackQueryHandler({ api, store, logChannel: '-100', plex });
-    await handler(query({ data: 'series-season:tt7654321:3' }));
+    await handler(
+      query({
+        data: await seasonToken(store, 'tt7654321', 3, await plex.find('tt7654321', 'series')),
+      })
+    );
     expect(plex.find).toHaveBeenCalledWith('tt7654321', 'series', { skipRecent: true });
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'imdb.com/title/tt7654321', season: 3 })
     );
-    expect(methods.sendMessage).toHaveBeenCalledWith(
-      '-100',
-      expect.stringContaining('S03E09'),
-      expect.any(Object)
-    );
+    expect(methods.sendMessage).toHaveBeenCalledWith('-100', expect.stringContaining('S03E09'));
   });
 });
 
@@ -468,22 +473,34 @@ describe('callback query handler season lifecycle', () => {
       timestamp: '2026-07-18T12:00:00.000Z',
     };
     const store = buildStore();
+    const plex = seasonPlex();
+    existing.season_intents = mergeSeasonIntent(
+      undefined,
+      seasonIntent('tt7654321', 3, await plex.find('tt7654321', 'series')),
+      '8'
+    );
     store.getRow.mockResolvedValue(existing);
     const { api } = buildApi();
     const handler = createCallbackQueryHandler({
       api,
       store,
       logChannel: '-100',
-      plex: seasonPlex(),
+      plex,
     });
-    await handler(query({ data: 'series-season:tt7654321:3' }));
+    await handler(
+      query({
+        data: await seasonToken(store, 'tt7654321', 3, await plex.find('tt7654321', 'series')),
+      })
+    );
     expect(store.getRow).toHaveBeenCalledWith(expect.objectContaining({ season: 3 }));
-    expect(store.addUser).toHaveBeenCalledWith(existing, 7);
+    expect(store.addUser).toHaveBeenCalledWith(existing, 7, 'query-1', expect.any(Object));
     expect(store.saveRequest).not.toHaveBeenCalled();
   });
 
   it('closes only the season encoded in the admin log and identifies it in notifications', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt7654321',
       season: 3,
       madeby: 'alice',
@@ -505,10 +522,7 @@ describe('callback query handler season lifecycle', () => {
         },
       } as Partial<CallbackQuery>)
     );
-    expect(store.getRow).toHaveBeenCalledWith({
-      id: 'imdb.com/title/tt7654321',
-      season: 3,
-    });
+    expect(store.getRow).toHaveBeenCalledWith({ chat_id: '-100', msg_id: '10' });
     expect(methods.sendMessage).toHaveBeenCalledWith(
       7,
       expect.stringContaining('S03'),
@@ -581,14 +595,20 @@ describe('callback query handler new request button', () => {
 
   it('attaches the new-request button when a season request is forwarded', async () => {
     const { api, methods } = buildApi();
+    const store = buildStore();
+    const plex = seasonPlex(9);
     const handler = createCallbackQueryHandler({
       api,
-      store: buildStore(),
+      store,
       logChannel: '-100',
-      plex: seasonPlex(9),
+      plex,
     });
 
-    await handler(query({ data: 'series-season:tt7654321:3' }));
+    await handler(
+      query({
+        data: await seasonToken(store, 'tt7654321', 3, await plex.find('tt7654321', 'series')),
+      })
+    );
 
     const userCall = methods.sendMessage.mock.calls.find(
       (call) => call[0] === 10 && typeof call[1] === 'string' && call[1].includes('inoltrata')

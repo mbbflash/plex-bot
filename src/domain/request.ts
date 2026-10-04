@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
 import { it } from 'date-fns/locale';
 import type { ContentType } from './content-type';
@@ -8,6 +9,15 @@ export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
 
 /** Rappresentazione indipendente da Telegram e Google Sheets di una richiesta. */
 export interface RequestRecord {
+  request_id?: string;
+  action_ids?: string;
+  season_intents?: string;
+  delivery_status?: 'pending' | 'sending' | 'delivered' | 'failed';
+  delivery_attempts?: number;
+  delivery_next_retry_at?: string;
+  log_kind?: string;
+  log_coverage?: string;
+  log_observed_at?: string;
   id: string;
   season?: number;
   madeby: string;
@@ -41,6 +51,7 @@ const closedStatuses: RequestStatus[] = ['completata', 'declinata'];
 
 /** Converte una callback Telegram validata nel record salvato sul foglio. */
 export const buildRequestRecord = (source: RequestSource, logChannel: string): RequestRecord => ({
+  request_id: randomUUID(),
   id: formatLegacyRequestId(source.data),
   ...(source.season === undefined ? {} : { season: source.season }),
   madeby: source.from.username,
@@ -88,7 +99,9 @@ export const isClosed = (row: Pick<RequestRecord, 'status'>): boolean =>
   closedStatuses.includes(row.status ?? '');
 
 /** Traduce la colonna legacy `users` in una lista di identificativi Telegram. */
-export const requesterIds = (users: string): string[] => users.split('&').filter(Boolean);
+export const requesterIds = (users: string): string[] => [
+  ...new Set(users.split('&').filter(Boolean)),
+];
 
 const parseTimestamp = (timestamp: string): Date | undefined => {
   const parsed = parseISO(timestamp);

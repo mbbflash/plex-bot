@@ -39,8 +39,40 @@ functions:
   bot:
     handler: src/index.handler
     timeout: 12
+    reservedConcurrency: 1
     events:
       - http:
           path: /
           method: post
           cors: true
+      - schedule:
+          rate: rate(1 minute)
+          input:
+            task: recover-request-logs
+
+resources:
+  Resources:
+    RequestDeliveryFailureAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmDescription: Request log delivery exhausted retries; recover with resend.
+        Namespace: PlexBot/Delivery
+        MetricName: Failed
+        Statistic: Sum
+        Period: 60
+        EvaluationPeriods: 1
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+    RequestDeliveryRecoveryAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmDescription: Request log recovery failed; inspect the operational Sheet and Lambda.
+        Namespace: PlexBot/Delivery
+        MetricName: RecoveryError
+        Statistic: Sum
+        Period: 60
+        EvaluationPeriods: 1
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching

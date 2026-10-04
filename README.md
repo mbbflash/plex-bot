@@ -272,3 +272,25 @@ not lower them for new changes.
 | `npm run test:watch`    | Run Jest interactively in watch mode                   |
 | `npm run test:coverage` | Generate text and LCOV coverage reports                |
 | `npm run check:size`    | Check all tracked files against repository size limits |
+
+## Plex copy coverage
+
+Series coverage reconciles all copies in the valid inventory with any newer exact IMDb title matches, deduplicating by library and rating key. Every selected copy must provide its episodes; otherwise the check returns unknown instead of inferring missing episodes from partial data. The inventory TTL still bounds freshness. Movie fast-path details list the copies found by that search and do not promise an exhaustive list.
+
+### Bot version
+
+`/about` shows the application major/minor version, build count and release date as plain text. Local runs use the source fallback (initially 2.1, build 0, 4 October 2026). Production CI checks out full history and generates `app-build.ts` before packaging: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Generated deployment metadata is never committed back.
+
+Feature PRs increment the application minor and update its fallback date; CI checks both conventional feature subjects and PR titles against the actual base/head version. Fixes and dependency updates retain the version. See AGENTS.md for the required workflow.
+
+### Sheets write consistency
+
+Sheets remains operational. Bot updates and row mutations are serialized, and the production bot function reserves one simultaneous invocation. Callback IDs are stored with row changes so redelivery can be recognized after cold starts and closure. User counts come from distinct persisted membership. This requires a single writer and excludes simultaneous manual edits; it does not provide distributed Sheets transactions. Preparation, offline collision checks, throttling and ambiguous-write limits are documented in [the writer guide](docs/sheets-writer.md).
+
+### Recoverable admin logs
+
+Registered requests retain admin delivery state on their Sheets row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. A minute schedule uses the same bot writer to recover one due row with bounded retries, and explicit confirmation or resend can restart exhausted delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for headers, legacy repair, CloudWatch monitoring and rollout.
+
+### Seasonal request intent
+
+Season buttons persist the displayed need before publication. Confirmation rereads Plex and asks for a new choice when the meaning changes; a satisfied need creates no request. Accepted needs and their users survive joins, retries and resend. Different needs require explicit consent for the same open instance. See [the seasonal intent guide](docs/season-request-intent.md) for the `season_contexts` tab, `season_intents` header, expiration, cleanup and rollback.

@@ -92,6 +92,19 @@ describe('getRowsByUser', () => {
   });
 });
 
+it('selects one due open delivery, including legacy rows, and excludes failed or closed rows', async () => {
+  const sheet = buildSheet([
+    { id: 'failed', delivery_status: 'failed' },
+    { id: 'closed', status: 'completata', delivery_status: 'pending' },
+    { id: 'future', delivery_status: 'sending', delivery_next_retry_at: '2026-10-04T12:01:00Z' },
+    { id: 'legacy' },
+    { id: 'due', delivery_status: 'pending', delivery_attempts: '2' },
+  ]);
+  await expect(
+    sheet.getRecoverableRequests(Date.parse('2026-10-04T12:00:00Z'))
+  ).resolves.toMatchObject([{ id: 'legacy' }]);
+});
+
 describe('getRow', () => {
   it('returns the open row for an id and ignores closed rows', async () => {
     const sheet = buildSheet([
@@ -170,6 +183,24 @@ describe('addUser', () => {
 });
 
 describe('updateMetadata', () => {
+  it('uses the immutable ID when timestamps collide and rejects ambiguous legacy rows', async () => {
+    const data = [
+      { id: 'x', timestamp: 'same', request_id: 'one', users: '7' },
+      { id: 'x', timestamp: 'same', request_id: 'two', users: '8' },
+    ];
+    const rows = data.map(mutableRow);
+    const sheet = new SheetRequestStore();
+    sheet.loadSheet = jest.fn().mockResolvedValue({ getRows: jest.fn().mockResolvedValue(rows) });
+    await sheet.updateMetadata(
+      { id: 'x', timestamp: 'same', request_id: 'two' },
+      { title: 'Second' }
+    );
+    expect(rows[0].assign).not.toHaveBeenCalled();
+    expect(rows[1].assign).toHaveBeenCalledWith({ title: 'Second' });
+    await expect(
+      sheet.updateMetadata({ id: 'x', timestamp: 'same' }, { title: 'Ambiguous' })
+    ).rejects.toThrow('Ambiguous');
+  });
   it('targets one legacy row by canonical IMDb id and timestamp', async () => {
     const closed: Record<string, string> = {
       id: 'imdb.com/title/tt0133093',
@@ -230,4 +261,33 @@ describe('updateMetadata', () => {
       })
     );
   });
+});
+
+it('rejects duplicate legacy message references and preserves another reopened instance', async () => {
+  const first = mutableRow({
+    id: 'x',
+    request_id: 'old',
+    chat_id: '-100',
+    msg_id: '100',
+    status: '',
+  });
+  const second = mutableRow({
+    id: 'x',
+    request_id: 'new',
+    chat_id: '-100',
+    msg_id: '200',
+    status: '',
+  });
+  const sheet = new SheetRequestStore();
+  sheet.loadSheet = jest
+    .fn()
+    .mockResolvedValue({ getRows: jest.fn().mockResolvedValue([first, second]) });
+  await sheet.updateRequest({ request_id: 'old' }, { status: 'completata' });
+  expect(first.save).toHaveBeenCalled();
+  expect(second.save).not.toHaveBeenCalled();
+  await expect(sheet.getRow({ request_id: 'new' })).resolves.toMatchObject({ msg_id: '200' });
+  await expect(sheet.updateRequest({ id: 'x' }, { status: 'declinata' })).rejects.toThrow('Stable');
+  second.set('msg_id', '100');
+  first.set('status', '');
+  await expect(sheet.getRow({ chat_id: '-100', msg_id: '100' })).rejects.toThrow('Ambiguous');
 });

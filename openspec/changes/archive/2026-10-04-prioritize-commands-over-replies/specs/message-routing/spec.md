@@ -1,0 +1,54 @@
+## ADDED Requirements
+
+### Requirement: Precedenza uniforme dei comandi
+
+Il bot SHALL riconoscere tutti i comandi supportati prima di interpretare risposte ai prompt di film, serie e stagioni o pulsanti testuali legacy. Ogni comando SHALL avere lo stesso comportamento con e senza `reply_to_message`, conservando maiuscole/minuscole, suffisso opzionale `@nome_bot` e argomenti previsti dal parser esistente.
+
+#### Scenario: Cronologia come risposta a prompt film
+
+- **WHEN** l'utente risponde al prompt film con `/richieste`
+- **THEN** il bot mostra la cronologia e non cerca il testo su IMDb
+
+#### Scenario: Donazione come risposta a prompt serie
+
+- **WHEN** l'utente risponde al prompt serie con `/dona`
+- **THEN** il bot mostra le informazioni per donare senza avviare una ricerca
+
+#### Scenario: Resend come risposta a prompt stagione
+
+- **WHEN** l'utente invia `/resend tt1234567 S03` in risposta a un prompt stagionale
+- **THEN** il bot esegue il percorso resend con gli argomenti e non interpreta il comando come numero di stagione
+
+#### Scenario: Suffisso e maiuscole
+
+- **WHEN** arriva `/RICHIESTE@nome_bot` come risposta a un prompt
+- **THEN** viene riconosciuto lo stesso comando secondo la compatibilità del parser corrente
+
+#### Scenario: Comandi già prioritari
+
+- **WHEN** arriva `/start`, `/help` o `/matflixstatus` con o senza reply
+- **THEN** il comportamento del comando resta invariato
+
+### Requirement: Fallback dei comandi separato dalle risposte
+
+Un token iniziale con sintassi di comando ma nome sconosciuto SHALL essere gestito dal fallback dei comandi e SHALL NOT raggiungere IMDb o il parser stagionale. Un comando riconosciuto con argomenti invalidi SHALL restare nel proprio percorso di validazione. Testi non classificati come comando SHALL mantenere i flussi di risposta esistenti.
+
+#### Scenario: Comando sconosciuto durante una selezione
+
+- **WHEN** `/inesistente` viene inviato come risposta a un prompt film, serie o stagione
+- **THEN** il bot risponde con il fallback dei comandi senza ricerche o richieste
+
+#### Scenario: Argomenti resend invalidi
+
+- **WHEN** `/resend` riceve un numero di stagione non valido in una reply
+- **THEN** il bot mantiene l'esito di validazione del comando e non cerca il testo come titolo
+
+#### Scenario: Titolo ordinario e slash interno
+
+- **WHEN** l'utente risponde al prompt di ricerca con un titolo senza token di comando iniziale, anche contenente uno slash interno
+- **THEN** il bot cerca il titolo con il tipo del prompt
+
+#### Scenario: Stagione ordinaria
+
+- **WHEN** l'utente risponde al prompt stagionale con `3`, `S03`, `stagione 3` o `S00`
+- **THEN** il bot mantiene la normalizzazione e la scheda stagionale previste
