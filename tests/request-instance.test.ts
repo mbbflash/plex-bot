@@ -75,7 +75,7 @@ it('resolves new callbacks by ID without parsing the displayed title', async () 
   await handleLogChannelCallback(query(`rq:${uuid}:s`), { api, store });
   expect(store.getRow).toHaveBeenCalledWith({ request_id: uuid });
   expect(store.updateRequest).toHaveBeenCalledWith(
-    record(),
+    expect.objectContaining({ request_id: uuid }),
     expect.objectContaining({ status: 'completata' })
   );
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);

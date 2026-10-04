@@ -15,6 +15,9 @@ Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`;
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 
+export const deliveryPending =
+  'Richiesta registrata 👍🏻\nL’inoltro non è ancora completato. Puoi riprovare la conferma o controllare lo stato con /richieste.';
+
 /** Soggetto grammaticale del contenuto, usato negli inviti a correggere il titolo. */
 export const contentSubject: Record<ContentType, string> = {
   movie: 'del film',
@@ -56,7 +59,7 @@ export const matflixStatus = {
 export const matflixStatusProgress = '⏳ Sto verificando la connessione a Matflix…';
 
 export const plexUnverifiedSuffix =
-  '\n\nHo provato a controllare, ma in questo momento non riesco a verificare la disponibilità su Plex. Ho comunque inoltrato la richiesta: verrà gestita normalmente.';
+  '\n\nHo provato a controllare, ma in questo momento non riesco a verificare la disponibilità su Plex. La richiesta può comunque essere gestita.';
 
 // Messaggi inviati quando un amministratore cambia lo stato di una richiesta.
 const seasonScope = (seasonCode?: string): string => (seasonCode ? ` per *${seasonCode}*` : '');

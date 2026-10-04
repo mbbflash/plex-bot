@@ -15,15 +15,21 @@ const message = { text: '/resend tt1234567', chat: { id: 10 } } as Message;
 
 it('replaces the reference before invalidating the previous keyboard', async () => {
   const store = buildStore();
-  store.getRow.mockResolvedValue(request);
+  store.getRow.mockResolvedValue({ ...request });
   const { api, methods } = buildApi();
   await createMessageHandler({ api, store, logChannel: '-100' })(message);
-  expect(store.updateRequest).toHaveBeenCalledWith(request, { chat_id: '-100', msg_id: '4321' });
+  expect(store.updateRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ request_id: request.request_id }),
+    { chat_id: '-100', msg_id: '4321' }
+  );
   expect(methods.editMessageReplyMarkup).toHaveBeenCalledWith(-100, 100, expect.any(Object));
   expect(store.updateRequest.mock.invocationCallOrder[0]).toBeLessThan(
     methods.editMessageReplyMarkup.mock.invocationCallOrder[0]
   );
-  expect(JSON.stringify(methods.sendMessage.mock.calls)).toContain(`rq:${request.request_id}:s`);
+  expect(methods.sendMessage.mock.calls[0]).toHaveLength(2);
+  expect(JSON.stringify(methods.editMessageText.mock.calls)).toContain(
+    `rq:${request.request_id}:s`
+  );
 });
 
 it('keeps the previous canonical reference when saving the new log fails', async () => {

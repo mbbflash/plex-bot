@@ -1,3 +1,4 @@
+import { mockRequestStore } from './mock-request-store';
 import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../../src/bot/types';
@@ -6,24 +7,12 @@ import type {
   PlexAvailability,
   PlexAvailabilityEntry,
 } from '../../src/domain/plex-availability';
-import type { RequestStore } from '../../src/infrastructure/sheet-request-store';
-import { RequestRecord, requesterIds } from '../../src/domain/request';
 
 // Helper condivisi dai test del flusso stagionale originato da una serie già presente.
 export const LOG_CHANNEL = '-100';
 export const LOG_MSG_ID = 4321;
 
-export const buildStore = (): jest.Mocked<RequestStore> => ({
-  getRow: jest.fn().mockResolvedValue(undefined),
-  getRowsByUser: jest.fn().mockResolvedValue([]),
-  saveRequest: jest.fn().mockResolvedValue(undefined),
-  updateRequest: jest.fn().mockResolvedValue(undefined),
-  updateMetadata: jest.fn().mockResolvedValue(undefined),
-  addUser: jest.fn().mockImplementation(async (request: RequestRecord, id: number | string) => ({
-    ...request,
-    users: [...new Set([...requesterIds(request.users), String(id)])].join('&'),
-  })),
-});
+export const buildStore = mockRequestStore;
 
 export const buildApi = () => {
   const methods = {
