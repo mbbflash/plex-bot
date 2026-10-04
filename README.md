@@ -286,3 +286,7 @@ Feature PRs increment the application minor and update its fallback date; CI che
 ### Sheets write consistency
 
 Sheets remains operational. Bot updates and row mutations are serialized, and the production bot function reserves one simultaneous invocation. Callback IDs are stored with row changes so redelivery can be recognized after cold starts and closure. User counts come from distinct persisted membership. This requires a single writer and excludes simultaneous manual edits; it does not provide distributed Sheets transactions. Preparation, offline collision checks, throttling and ambiguous-write limits are documented in [the writer guide](docs/sheets-writer.md).
+
+### Recoverable admin logs
+
+Registered requests retain admin delivery state on their Sheets row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. A minute schedule uses the same bot writer to recover one due row with bounded retries, and explicit confirmation or resend can restart exhausted delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for headers, legacy repair, CloudWatch monitoring and rollout.

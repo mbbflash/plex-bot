@@ -11,6 +11,12 @@ export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
 export interface RequestRecord {
   request_id?: string;
   action_ids?: string;
+  delivery_status?: 'pending' | 'sending' | 'delivered' | 'failed';
+  delivery_attempts?: number;
+  delivery_next_retry_at?: string;
+  log_kind?: string;
+  log_coverage?: string;
+  log_observed_at?: string;
   id: string;
   season?: number;
   madeby: string;

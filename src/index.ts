@@ -35,7 +35,16 @@ if (runtimeEnvironment.polling) {
 }
 
 /** Adatta il body di API Gateway al formato Update atteso da grammY. */
-export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
+export const handler = async (
+  event: APIGatewayProxyEvent | { task: 'recover-request-logs' }
+): Promise<APIGatewayProxyResult> => {
+  if ('task' in event && event.task === 'recover-request-logs') {
+    await bot.recoverLogs();
+    return lambdaOkResponse;
+  }
+  if (!('body' in event)) {
+    throw new Error('Unknown bot event');
+  }
   const update = JSON.parse(event.body ?? '{}') as Update;
   await bot.handleUpdate(update);
   return lambdaOkResponse;

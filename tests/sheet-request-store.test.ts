@@ -92,6 +92,19 @@ describe('getRowsByUser', () => {
   });
 });
 
+it('selects one due open delivery, including legacy rows, and excludes failed or closed rows', async () => {
+  const sheet = buildSheet([
+    { id: 'failed', delivery_status: 'failed' },
+    { id: 'closed', status: 'completata', delivery_status: 'pending' },
+    { id: 'future', delivery_status: 'sending', delivery_next_retry_at: '2026-10-04T12:01:00Z' },
+    { id: 'legacy' },
+    { id: 'due', delivery_status: 'pending', delivery_attempts: '2' },
+  ]);
+  await expect(
+    sheet.getRecoverableRequests(Date.parse('2026-10-04T12:00:00Z'))
+  ).resolves.toMatchObject([{ id: 'legacy' }]);
+});
+
 describe('getRow', () => {
   it('returns the open row for an id and ignores closed rows', async () => {
     const sheet = buildSheet([

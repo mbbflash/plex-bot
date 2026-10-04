@@ -35,3 +35,6 @@ change `remove-tmdb-and-credits` e non devono essere reintrodotti.
 - Prepare the `action_ids` Sheet header and run the immutable-snapshot collision report described in `docs/sheets-writer.md`.
 - Drain previous writers, ensure no production polling process/manual edit overlaps, and verify the released bot function has reserved concurrency 1.
 - Verify concurrent confirmations/joins and terminal actions, historical callback redelivery and webhook retries under throttling with persisted user counts.
+
+- Prepare the delivery/log snapshot headers and verify legacy repair, minute schedule, cold-start retries and pending feedback described in `docs/request-log-recovery.md`.
+- Verify CloudWatch delivery metrics and failure/recovery alarms independently of Telegram, and check activation/association failure recovery using one canonical admin panel.
