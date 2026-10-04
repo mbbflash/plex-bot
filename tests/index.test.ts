@@ -3,6 +3,7 @@ jest.mock('../src/bot/create-bot', () => ({
     init: jest.fn(),
     handleUpdate: jest.fn().mockResolvedValue(undefined),
     recoverLogs: jest.fn().mockResolvedValue(undefined),
+    fastRecovery: jest.fn().mockResolvedValue(undefined),
   })),
   startPolling: jest.fn(),
 }));
@@ -88,3 +89,15 @@ it('routes scheduled recovery separately from Telegram updates', async () => {
   expect(bot.recoverLogs).toHaveBeenCalledTimes(1);
   expect(handleUpdate).not.toHaveBeenCalled();
 });
+
+it('routes fast clock ticks through the bot recovery entrypoint', async () => {
+  const tick = {
+    task: 'fast-recover-request-logs' as const,
+    time: '2026-10-04T20:00:00Z',
+    tick: 1,
+  };
+  await handler(tick);
+  expect(bot.fastRecovery).toHaveBeenCalledWith(tick);
+  expect(handleUpdate).not.toHaveBeenCalled();
+});
+jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));

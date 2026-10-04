@@ -11,3 +11,17 @@ it('reserves Lambda time beyond the bounded Matflix status probe', () => {
   expect(configuration).toContain('MetricName: Failed');
   expect(configuration).toContain('MetricName: RecoveryError');
 });
+
+it('isolates the fast clock from bot credentials and keeps its schedule disabled by default', () => {
+  const configuration = readFileSync('serverless.yml', 'utf8');
+  const provider = configuration.split('provider:')[1].split('build:')[0];
+  const clock = configuration.split('  recoveryClock:')[1].split('resources:')[0];
+  expect(provider).not.toContain('TELEGRAM_BOT_TOKEN');
+  expect(clock).not.toMatch(/TELEGRAM_|GOOGLE_|PLEX_TOKEN/);
+  expect(clock).toContain('timeout: 75');
+  expect(clock).not.toContain('reservedConcurrency');
+  expect(clock).toMatch(/rate: rate\(1 minute\)\s+enabled: false/);
+  expect(clock).toContain('RECOVERY_BOT_FUNCTION: plex-bot-prod-bot');
+  expect(provider).toContain('Action: events:PutRule');
+  expect(provider).toContain(':rule/plex-bot-prod-fast-recovery');
+});

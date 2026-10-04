@@ -7,6 +7,9 @@ import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { imdbMetadataProvider } from './infrastructure/imdb';
 import { PlexClient } from './infrastructure/plex-client';
 import { LivePlexServerStatus } from './infrastructure/plex-server-status';
+import { SheetRecoveryStateStore } from './infrastructure/sheet-recovery-control';
+import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
+import type { FastRecoveryTick } from './domain/recovery-control';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
 const plexServices = (config?: PlexEnvironment) => {
@@ -27,17 +30,31 @@ const bot = createPlexBot({
   logChannel: runtimeEnvironment.logChannel,
   ...plexServices(runtimeEnvironment.plex),
   metadata: imdbMetadataProvider,
+  recoveryAdapters:
+    process.env.RECOVERY_CLOCK_RULE && process.env.RECOVERY_CLOCK_FUNCTION
+      ? {
+          store: new SheetRecoveryStateStore(),
+          scheduler: new AwsRecoveryScheduler(
+            process.env.RECOVERY_CLOCK_RULE,
+            process.env.RECOVERY_CLOCK_FUNCTION
+          ),
+        }
+      : undefined,
 });
 
 if (runtimeEnvironment.polling) {
   // Non blocchiamo il caricamento del modulo mentre grammY avvia il polling locale.
-  void startPolling(bot);
+  void startPolling(bot, runtimeEnvironment.logChannel);
 }
 
 /** Adatta il body di API Gateway al formato Update atteso da grammY. */
 export const handler = async (
-  event: APIGatewayProxyEvent | { task: 'recover-request-logs' }
+  event: APIGatewayProxyEvent | { task: 'recover-request-logs' } | FastRecoveryTick
 ): Promise<APIGatewayProxyResult> => {
+  if ('task' in event && event.task === 'fast-recover-request-logs') {
+    await bot.fastRecovery(event);
+    return lambdaOkResponse;
+  }
   if ('task' in event && event.task === 'recover-request-logs') {
     await bot.recoverLogs();
     return lambdaOkResponse;

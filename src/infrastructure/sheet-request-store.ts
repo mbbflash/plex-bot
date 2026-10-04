@@ -1,10 +1,5 @@
-import {
-  GoogleSpreadsheet,
-  GoogleSpreadsheetRow,
-  GoogleSpreadsheetWorksheet,
-} from 'google-spreadsheet';
-import { JWT } from 'google-auth-library';
-import environmentConfig from '../config/environment';
+import { GoogleSpreadsheetRow, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
+import { createDocument } from './google-document';
 import { extractImdbId } from '../domain/imdb-identity';
 import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/request';
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
@@ -18,22 +13,10 @@ import {
   SeasonJoin,
 } from '../domain/season-intent';
 
-// L'identificativo è infrastrutturale: il dominio non deve sapere dove sono salvati i dati.
-const SPREADSHEET_ID = 'REMOVED_SPREADSHEET_ID';
-
 import { seasonJoinUpdate } from '../domain/season-join';
 import { assertSavedInstance, optionalString, toRequestRecord } from './sheet-request-record';
 import { getSeasonContext, requireSheetHeaders, saveSeasonContexts } from './sheet-season-contexts';
 import { deliveryDue } from '../domain/request-delivery';
-const createDocument = (): GoogleSpreadsheet => {
-  const serviceAccount = environmentConfig.googleServiceAccount();
-  const auth = new JWT({
-    email: serviceAccount.client_email,
-    key: serviceAccount.private_key,
-    scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-  });
-  return new GoogleSpreadsheet(SPREADSHEET_ID, auth);
-};
 
 import type { RequestSelector, RequestStore } from './request-store';
 export type { RequestSelector, RequestStore } from './request-store';

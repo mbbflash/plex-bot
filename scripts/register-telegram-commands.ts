@@ -1,5 +1,9 @@
 import { Bot } from 'grammy';
-import { registerTelegramCommands, telegramCommands } from '../src/bot/commands';
+import {
+  registerAdminCommands,
+  registerTelegramCommands,
+  telegramCommands,
+} from '../src/bot/commands';
 
 /** Entry point usato dalla pipeline dopo il deploy per sincronizzare il menu Telegram. */
 const main = async (): Promise<void> => {
@@ -8,7 +12,21 @@ const main = async (): Promise<void> => {
     throw new Error('Missing TELEGRAM_BOT_TOKEN.');
   }
 
-  await registerTelegramCommands(new Bot(token));
+  const bot = new Bot(token);
+  await registerTelegramCommands(bot);
+  const adminChat = process.env.TELEGRAM_LOG_CHANNEL_ID?.trim();
+  if (!adminChat) {
+    throw new Error('Missing admin chat for command registration');
+  }
+  const scope = await registerAdminCommands(bot, adminChat);
+  const webhook = await bot.api.getWebhookInfo();
+  if (webhook.url && webhook.allowed_updates && !webhook.allowed_updates.includes('channel_post')) {
+    await bot.api.setWebhook(webhook.url, {
+      allowed_updates: [...webhook.allowed_updates, 'channel_post'],
+      max_connections: webhook.max_connections,
+    });
+  }
+  console.log(JSON.stringify({ adminCommands: scope }));
   console.log(`Registered ${telegramCommands.length} Telegram commands.`);
 };
 
