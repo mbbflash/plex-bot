@@ -6,6 +6,7 @@ import { adminKeyboard } from './admin-actions';
 import { clearInlineKeyboard } from './telegram-messages';
 import { deliveryMetric } from './delivery-metrics';
 import type { HandlerDependencies } from './types';
+import { seasonIntentLog } from '../domain/season-intent';
 
 type Dependencies = Pick<HandlerDependencies, 'api' | 'store' | 'logChannel'>;
 interface Options {
@@ -17,9 +18,11 @@ interface Options {
 export const storedLogText = (request: RequestRecord): string =>
   formatLogMessage(request, {
     users: requesterIds(request.users).length,
-    kind:
-      request.log_kind ??
-      (request.season === undefined ? undefined : 'Richiesta stagionale legacy'),
+    kind: request.season_intents
+      ? seasonIntentLog(request.season_intents)
+      : request.season === undefined
+        ? request.log_kind
+        : 'Richiesta stagionale generica legacy',
     coverage: request.log_coverage
       ? `${request.log_coverage}${request.log_observed_at ? `\nOsservata il ${request.log_observed_at}` : ''}`
       : request.season === undefined

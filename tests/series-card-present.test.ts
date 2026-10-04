@@ -1,5 +1,6 @@
 import {
   callbackData,
+  selectSeason,
   handlerWith,
   IMDB,
   keyboardOf,
@@ -28,8 +29,13 @@ describe('series card', () => {
       `📺 Questa serie è già su Plex:\n   S01 · E01–E07\n\nhttps://www.imdb.com/it/title/${IMDB}/\n\nCosa ti serve?`
     );
     expect(keyboardOf(card?.[2])).toEqual([
-      [{ text: '🔄 È uscito un nuovo episodio di S01', callback_data: `series-season:${IMDB}:1` }],
-      [{ text: '🆕 Richiedi la S02', callback_data: `series-season:${IMDB}:2` }],
+      [
+        {
+          text: '🔄 È uscito un nuovo episodio di S01',
+          callback_data: expect.stringMatching(/^sr:/),
+        },
+      ],
+      [{ text: '🆕 Richiedi la S02', callback_data: expect.stringMatching(/^sr:/) }],
       [{ text: '✏️ Altra stagione', callback_data: `season:start:${IMDB}` }],
       [{ text: '🔎 Fai una nuova richiesta', callback_data: 'start:new' }],
     ]);
@@ -54,9 +60,9 @@ describe('series card', () => {
       '🔎 Fai una nuova richiesta',
     ]);
     expect(callbackData(card?.[2]).slice(0, 3)).toEqual([
-      `series-season:${IMDB}:3`,
-      `series-season:${IMDB}:2`,
-      `series-season:${IMDB}:4`,
+      expect.stringMatching(/^sr:/),
+      expect.stringMatching(/^sr:/),
+      expect.stringMatching(/^sr:/),
     ]);
   });
 
@@ -216,7 +222,7 @@ describe('latest upload dates', () => {
   it('tells the admin how old the latest episode is', async () => {
     const { handler, methods } = handlerWith(plexWith(dated({ 1: { latest: 7, addedAt: sep28 } })));
 
-    await handler(query(`series-season:${IMDB}:1`));
+    await handler(await selectSeason(handler, methods, 1));
 
     expect(logMessage(methods)).toContain(
       'Tipo: 🔄 nuovi episodi dopo E07 (caricato 1 giorno e 6 ore fa)'

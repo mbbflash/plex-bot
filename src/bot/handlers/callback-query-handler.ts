@@ -9,6 +9,7 @@ import { handleLogChannelCallback } from './log-channel-handler';
 import { handleRequestHistoryCallback } from './request-history-handler';
 import { parseRequestData, submitRequest } from './request-submission';
 import { handleSeriesNavigation } from './series-navigation';
+import { handleSeasonIntent } from './season-intent-handler';
 
 /** Tipo del contenuto che l'utente ha rifiutato come primo risultato IMDb. */
 const retryTypes: Record<string, ContentType> = {
@@ -65,6 +66,9 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
       return;
     }
     if (await handleSeriesNavigation(message, action, dependencies)) {
+      return;
+    }
+    if (await handleSeasonIntent(query, dependencies)) {
       return;
     }
     const requestData = parseRequestData(query);

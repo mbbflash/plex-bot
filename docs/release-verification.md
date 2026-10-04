@@ -38,3 +38,6 @@ change `remove-tmdb-and-credits` e non devono essere reintrodotti.
 
 - Prepare the delivery/log snapshot headers and verify legacy repair, minute schedule, cold-start retries and pending feedback described in `docs/request-log-recovery.md`.
 - Verify CloudWatch delivery metrics and failure/recovery alarms independently of Telegram, and check activation/association failure recovery using one canonical admin panel.
+
+- Prepare `season_intents` and the `season_contexts` tab; verify unchanged choices, semantic changes, expiry/cold start, explicit widening and consumed tokens after closure as described in `docs/season-request-intent.md`.
+- Verify `/resend` preserves every accepted need and its user count, and confirm admin completion applies to the whole instance.
