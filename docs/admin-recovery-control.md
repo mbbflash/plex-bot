@@ -54,6 +54,19 @@ il menu admin dove supportato e la salute del bot, senza creare richieste di tes
 
 ## Evidenza della release
 
+La release [#87](https://github.com/duckyb/plex-bot/pull/87) ha distribuito
+**2.3, build 212** il 4 ottobre 2026, aggiungendo lo stop automatico.
+[Deploy 37233447305](https://github.com/duckyb/plex-bot/actions/runs/37233447305)
+e [verifica 37233629440](https://github.com/duckyb/plex-bot/actions/runs/37233629440)
+sono riusciti: modalità normale ogni 30 minuti, timer rapido disabilitato,
+concorrenza 1, allarmi OK, 75 righe valide senza riferimenti admin mancanti,
+webhook senza aggiornamenti pendenti, build verificata e API 200.
+Le 49 suite / 494 test includono backlog vuoto, retry futuri, errori di lettura,
+errore AWS dopo lo stop persistito e collegamento al bot. Lo stop automatico non
+è stato esercitato manualmente in produzione durante questa verifica.
+
+### Release iniziale dei comandi
+
 La release [#84](https://github.com/duckyb/plex-bot/pull/84) ha distribuito
 **2.2, build 207** il 4 ottobre 2026.
 [Deploy 37231842093](https://github.com/duckyb/plex-bot/actions/runs/37231842093)
