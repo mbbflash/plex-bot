@@ -37,6 +37,18 @@ These instructions apply to every automated agent working in this repository.
 7. Merge the pull request into `develop`; this is an integration checkpoint and
    must not deploy production.
 
+## Application version
+
+- Every feature PR uses a `feat:` (or `feat(scope):`) title/commit and increments
+  the minor in `src/domain/app-version.ts`, updating `fallbackReleaseDate` to the
+  current ISO date. Breaking features may increment the major instead.
+- Fix, chore, and test changes keep the application version; the build count
+  identifies each deployment. The initial application version is 2.1.
+- CI checks PR titles and commit subjects against the actual base/head version.
+  Merely touching the version file is insufficient.
+- Never commit generated production metadata or run `build:metadata` as part of
+  ordinary checks. Deploy CI generates it in its temporary checkout.
+
 ## Production release process
 
 Production releases happen only by merging a reviewed pull request from

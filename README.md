@@ -276,3 +276,9 @@ not lower them for new changes.
 ## Plex copy coverage
 
 Series coverage reconciles all copies in the valid inventory with any newer exact IMDb title matches, deduplicating by library and rating key. Every selected copy must provide its episodes; otherwise the check returns unknown instead of inferring missing episodes from partial data. The inventory TTL still bounds freshness. Movie fast-path details list the copies found by that search and do not promise an exhaustive list.
+
+### Bot version
+
+`/about` shows the application major/minor version, build count and release date as plain text. Local runs use the source fallback (initially 2.1, build 0, 4 October 2026). Production CI checks out full history and generates `app-build.ts` before packaging: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Generated deployment metadata is never committed back.
+
+Feature PRs increment the application minor and update its fallback date; CI checks both conventional feature subjects and PR titles against the actual base/head version. Fixes and dependency updates retain the version. See AGENTS.md for the required workflow.
