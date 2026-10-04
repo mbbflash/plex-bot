@@ -8,6 +8,7 @@ import {
   RequestStatus,
 } from '../../domain/request';
 import { extractImdbId } from '../../domain/imdb-identity';
+import { requestActions, withRequestAction } from '../../domain/request-actions';
 import { adminKeyboard, parseAdminAction, type AdminAction } from '../admin-actions';
 import { requestKeyFromLog } from '../log-message';
 import * as template from '../templates';
@@ -34,7 +35,12 @@ const applyStatusChange = async (
 ): Promise<boolean> => {
   const transition = statusTransitions[dependencies.action];
   const message = query.message;
-  if (!transition || !message || request.status === transition.status) {
+  if (
+    !transition ||
+    !message ||
+    request.status === transition.status ||
+    requestActions(request.action_ids).includes(query.id)
+  ) {
     return false;
   }
   const updated = currentText.replace(/📨 nuova|⏸ in attesa/gi, transition.label);
@@ -42,7 +48,10 @@ const applyStatusChange = async (
     transition.status === 'attesa'
       ? adminKeyboard(request)
       : { reply_markup: { inline_keyboard: [] } };
-  await dependencies.store.updateRequest(request, { status: transition.status });
+  await dependencies.store.updateRequest(request, {
+    status: transition.status,
+    action_ids: withRequestAction(request.action_ids, query.id),
+  });
   await dependencies.api.editMessageText(message.chat.id, message.message_id, updated, options);
   return true;
 };

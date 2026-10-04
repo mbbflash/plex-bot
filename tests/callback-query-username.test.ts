@@ -112,7 +112,10 @@ describe('callback query username scope', () => {
       } as Partial<CallbackQuery>)
     );
 
-    expect(requestStore.updateRequest).toHaveBeenCalledWith(request, { status: 'completata' });
+    expect(requestStore.updateRequest).toHaveBeenCalledWith(
+      request,
+      expect.objectContaining({ status: 'completata' })
+    );
     expect(methods.sendMessage.mock.calls.flat().join(' ')).not.toContain(
       'impostato il tuo username'
     );

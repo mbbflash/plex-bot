@@ -11,6 +11,7 @@ import {
 } from '../../domain/request';
 import { availableMetadata, metadataToRequestUpdate } from '../../domain/request-metadata';
 import { seasonRequestKind } from '../../domain/series-overview';
+import { requestActions, withRequestAction } from '../../domain/request-actions';
 import { formatLogMessage, LogMessageDetails } from '../log-message';
 import { adminKeyboard } from '../admin-actions';
 import { completeMissingMetadata, findMetadata } from '../metadata-lookup';
@@ -121,16 +122,17 @@ const createRequest = async (
 
 const joinExistingRequest = async (
   query: CallbackQuery,
-  existing: RequestRecord,
+  prior: RequestRecord,
   context: SubmissionContext,
   dependencies: ResolvedDependencies
 ): Promise<void> => {
   const { api, store } = dependencies;
   const { chatId, unverified } = context;
+  const existing = await store.addUser(prior, query.from.id, query.id);
   const users = requesterIds(existing.users);
   const userId = query.from.id;
   const requestedAgo = formatRequestAge(existing.timestamp);
-  if (users.includes(String(userId))) {
+  if (requesterIds(prior.users).includes(String(userId))) {
     await api.sendMessage(
       chatId,
       withPlexWarning(
@@ -141,9 +143,8 @@ const joinExistingRequest = async (
     );
     return;
   }
-  await store.addUser(existing, userId);
   // Il completamento dei metadati non deve mai bloccare l'aggiunta a una richiesta esistente.
-  await completeMissingMetadata(existing, [context.type], dependencies);
+  await completeMissingMetadata(prior, [context.type], dependencies);
   await api.sendMessage(
     chatId,
     withPlexWarning(joinedUserMessage(existing, requestedAgo), unverified),
@@ -153,7 +154,7 @@ const joinExistingRequest = async (
     await api.editMessageText(
       existing.chat_id,
       Number(existing.msg_id),
-      formatLogMessage(existing, { ...context, users: users.length + 1 }),
+      formatLogMessage(existing, { ...context, users: users.length }),
       adminKeyboard(existing)
     );
   }
@@ -172,6 +173,15 @@ export const submitRequest = async (
   }
   if (!query.from.username) {
     await api.sendMessage(query.from.id, template.missingName, { parse_mode: 'MarkdownV2' });
+    return;
+  }
+  const previous = await store.getRow({ action_id: query.id });
+  if (previous && requestActions(previous.action_ids).includes(query.id)) {
+    await api.sendMessage(
+      message.chat.id,
+      'Questa conferma è già stata registrata. Puoi consultarne lo stato con /richieste.',
+      template.newRequestKeyboard
+    );
     return;
   }
   await clearInlineKeyboard(api, message.chat.id, message.message_id);
@@ -208,6 +218,7 @@ export const submitRequest = async (
     },
     logChannel
   );
+  request.action_ids = withRequestAction(undefined, query.id);
   const existing = await store.getRow({ id: request.id, season: request.season });
   if (existing) {
     await joinExistingRequest(query, existing, context, dependencies);
