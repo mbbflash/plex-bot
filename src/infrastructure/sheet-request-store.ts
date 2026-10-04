@@ -36,6 +36,7 @@ const toRequestRecord = (value: Record<string, unknown>): RequestRecord => {
   const contentType = value.content_type;
   const season = normalizeSeason(value.season);
   return {
+    request_id: optionalString(value.request_id),
     id: String(value.id ?? ''),
     ...(season === undefined ? {} : { season }),
     madeby: String(value.madeby ?? ''),
@@ -60,19 +61,25 @@ const createDocument = (): GoogleSpreadsheet => {
   return new GoogleSpreadsheet(SPREADSHEET_ID, auth);
 };
 
+export interface RequestSelector {
+  id?: string;
+  season?: number;
+  request_id?: string;
+  chat_id?: string;
+  msg_id?: string;
+  timestamp?: string;
+}
+
 export interface RequestStore {
-  getRow(request: Pick<RequestRecord, 'id' | 'season'>): Promise<RequestRecord | undefined>;
+  getRow(request: RequestSelector): Promise<RequestRecord | undefined>;
   getRowsByUser(userId: number | string): Promise<RequestRecord[]>;
   saveRequest(request: RequestRecord): Promise<void>;
-  updateRequest(
-    request: Pick<RequestRecord, 'id' | 'season'>,
-    update: Partial<RequestRecord>
-  ): Promise<void>;
+  updateRequest(request: RequestSelector, update: Partial<RequestRecord>): Promise<void>;
   updateMetadata(
-    request: Pick<RequestRecord, 'id' | 'timestamp'>,
+    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
     update: RequestMetadataUpdate
   ): Promise<void>;
-  addUser(request: Pick<RequestRecord, 'id' | 'season'>, userId: number | string): Promise<void>;
+  addUser(request: RequestSelector, userId: number | string): Promise<void>;
 }
 
 export class SheetRequestStore implements RequestStore {
@@ -97,21 +104,41 @@ export class SheetRequestStore implements RequestStore {
   }
 
   /** Cerca una riga ancora modificabile, ignorando lo storico chiuso. */
-  private findOpenRow(
+  private findRow(
     rows: GoogleSpreadsheetRow<RequestRecord>[],
-    request: Pick<RequestRecord, 'id' | 'season'>
+    request: RequestSelector
   ): GoogleSpreadsheetRow<RequestRecord> | undefined {
-    return rows.find(
-      (row) =>
-        this.matchesId(row, request.id) &&
-        sameSeason(row.get('season'), request.season) &&
-        !isClosed({ status: row.get('status') })
-    );
+    const matches = rows.filter((row) => {
+      if (request.request_id) {
+        return row.get('request_id') === request.request_id;
+      }
+      if (request.chat_id && request.msg_id) {
+        return (
+          String(row.get('chat_id')) === request.chat_id &&
+          String(row.get('msg_id')) === request.msg_id &&
+          !isClosed({ status: row.get('status') })
+        );
+      }
+      if (
+        !request.id ||
+        !this.matchesId(row, request.id) ||
+        !sameSeason(row.get('season'), request.season)
+      ) {
+        return false;
+      }
+      return request.timestamp
+        ? String(row.get('timestamp')) === request.timestamp
+        : !isClosed({ status: row.get('status') });
+    });
+    if (matches.length > 1) {
+      throw new Error('Ambiguous request identity');
+    }
+    return matches[0];
   }
 
-  async getRow(request: Pick<RequestRecord, 'id' | 'season'>): Promise<RequestRecord | undefined> {
+  async getRow(request: RequestSelector): Promise<RequestRecord | undefined> {
     const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, request);
+    const row = this.findRow(rows, request);
     return row ? toRequestRecord(row.toObject() as Record<string, unknown>) : undefined;
   }
 
@@ -127,26 +154,35 @@ export class SheetRequestStore implements RequestStore {
     await sheet.addRow({ ...request });
   }
 
-  async updateRequest(
-    request: Pick<RequestRecord, 'id' | 'season'>,
-    update: Partial<RequestRecord>
-  ): Promise<void> {
+  async updateRequest(request: RequestSelector, update: Partial<RequestRecord>): Promise<void> {
     const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, request);
+    if (!request.request_id && !request.timestamp && !(request.chat_id && request.msg_id)) {
+      throw new Error('Stable request identity required');
+    }
+    const row = this.findRow(rows, request);
     if (row) {
+      if (
+        row.get('request_id') &&
+        update.request_id &&
+        row.get('request_id') !== update.request_id
+      ) {
+        throw new Error('Request identity is immutable');
+      }
       row.assign(update);
       await row.save();
+      return;
     }
+    throw new Error('Request instance not found');
   }
 
   async updateMetadata(
-    { id, timestamp }: Pick<RequestRecord, 'id' | 'timestamp'>,
+    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
     update: RequestMetadataUpdate
   ): Promise<void> {
     const rows = await this.loadRows();
-    const row = rows.find(
-      (candidate) =>
-        this.matchesId(candidate, id) && String(candidate.get('timestamp') ?? '') === timestamp
+    const row = this.findRow(
+      rows,
+      request.request_id ? { request_id: request.request_id } : request
     );
     if (row) {
       row.assign(update);
@@ -154,12 +190,9 @@ export class SheetRequestStore implements RequestStore {
     }
   }
 
-  async addUser(
-    request: Pick<RequestRecord, 'id' | 'season'>,
-    userId: number | string
-  ): Promise<void> {
+  async addUser(request: RequestSelector, userId: number | string): Promise<void> {
     const rows = await this.loadRows();
-    const row = this.findOpenRow(rows, request);
+    const row = this.findRow(rows, request);
     if (row) {
       row.set('users', `${row.get('users')}&${userId}`);
       await row.save();

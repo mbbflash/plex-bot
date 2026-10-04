@@ -25,17 +25,17 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
   const { api } = dependencies;
 
   return async (query: CallbackQuery): Promise<void> => {
-    await api.answerCallbackQuery(query.id);
     const message = query.message;
     const action = query.data;
+    if (message?.chat.id === Number(dependencies.logChannel) && action) {
+      await handleLogChannelCallback(query, dependencies);
+      return;
+    }
+    await api.answerCallbackQuery(query.id);
     if (!message || !action) {
       return;
     }
     const chatId = message.chat.id;
-    if (chatId === Number(dependencies.logChannel)) {
-      await handleLogChannelCallback(query, dependencies);
-      return;
-    }
     if (await handleRequestHistoryCallback(query, dependencies)) {
       return;
     }

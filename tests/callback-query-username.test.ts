@@ -83,6 +83,8 @@ describe('callback query username scope', () => {
 
   it('allows an admin status action without a username', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt1234567',
       madeby: 'alice',
       users: '7',

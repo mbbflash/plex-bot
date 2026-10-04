@@ -529,7 +529,7 @@ describe('message handler season selection and administration', () => {
       season: 3,
     });
     expect(store.updateRequest).toHaveBeenCalledWith(
-      { id: 'imdb.com/title/tt7654321', season: 3 },
+      expect.objectContaining({ id: 'imdb.com/title/tt7654321', season: 3 }),
       expect.any(Object)
     );
     expect(sendMessage).toHaveBeenCalledWith(

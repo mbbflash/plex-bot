@@ -12,6 +12,7 @@ import {
 import { availableMetadata, metadataToRequestUpdate } from '../../domain/request-metadata';
 import { seasonRequestKind } from '../../domain/series-overview';
 import { formatLogMessage, LogMessageDetails } from '../log-message';
+import { adminKeyboard } from '../admin-actions';
 import { completeMissingMetadata, findMetadata } from '../metadata-lookup';
 import { logSatisfiedRequest } from '../satisfied-log';
 import { showSeriesCard } from '../series-card';
@@ -110,7 +111,7 @@ const createRequest = async (
   const logMessage = await api.sendMessage(
     logChannel,
     formatLogMessage(request, { ...context, users: 1 }),
-    template.keyboards.log
+    adminKeyboard(request)
   );
   await store.updateRequest(request, {
     chat_id: String(logMessage.chat.id),
@@ -153,7 +154,7 @@ const joinExistingRequest = async (
       existing.chat_id,
       Number(existing.msg_id),
       formatLogMessage(existing, { ...context, users: users.length + 1 }),
-      template.keyboards.log
+      adminKeyboard(existing)
     );
   }
 };
@@ -207,7 +208,7 @@ export const submitRequest = async (
     },
     logChannel
   );
-  const existing = await store.getRow(request);
+  const existing = await store.getRow({ id: request.id, season: request.season });
   if (existing) {
     await joinExistingRequest(query, existing, context, dependencies);
     return;
