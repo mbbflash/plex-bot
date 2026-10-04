@@ -1,6 +1,14 @@
 import type { CallbackQuery } from 'grammy/types';
 import { formatSeason } from '../../domain/episode-code';
-import { requesterIds, RequestRecord, RequestStatus } from '../../domain/request';
+import {
+  isClosed,
+  sameSeason,
+  requesterIds,
+  RequestRecord,
+  RequestStatus,
+} from '../../domain/request';
+import { extractImdbId } from '../../domain/imdb-identity';
+import { adminKeyboard, parseAdminAction, type AdminAction } from '../admin-actions';
 import { requestKeyFromLog } from '../log-message';
 import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
@@ -22,17 +30,20 @@ const applyStatusChange = async (
   query: CallbackQuery,
   request: RequestRecord,
   currentText: string,
-  dependencies: LogChannelDependencies
+  dependencies: LogChannelDependencies & { action: AdminAction }
 ): Promise<boolean> => {
-  const transition = statusTransitions[query.data ?? ''];
+  const transition = statusTransitions[dependencies.action];
   const message = query.message;
-  if (!transition || !message || new RegExp(transition.label, 'i').test(currentText)) {
+  if (!transition || !message || request.status === transition.status) {
     return false;
   }
   const updated = currentText.replace(/📨 nuova|⏸ in attesa/gi, transition.label);
-  const options = transition.status === 'attesa' ? template.keyboards.log : undefined;
-  await dependencies.api.editMessageText(message.chat.id, message.message_id, updated, options);
+  const options =
+    transition.status === 'attesa'
+      ? adminKeyboard(request)
+      : { reply_markup: { inline_keyboard: [] } };
   await dependencies.store.updateRequest(request, { status: transition.status });
+  await dependencies.api.editMessageText(message.chat.id, message.message_id, updated, options);
   return true;
 };
 
@@ -65,18 +76,46 @@ export const handleLogChannelCallback = async (
   dependencies: LogChannelDependencies
 ): Promise<void> => {
   const message = query.message;
-  if (!message || !('text' in message) || !message.text) {
+  const parsed = parseAdminAction(query.data ?? '');
+  if (!parsed || !message || !('text' in message) || !message.text) {
+    await dependencies.api.answerCallbackQuery(query.id);
     return;
   }
   const requestKey = requestKeyFromLog(message.text);
-  if (!requestKey) {
+  let request: RequestRecord | undefined;
+  try {
+    request = await dependencies.store.getRow(
+      parsed.requestId
+        ? { request_id: parsed.requestId }
+        : { chat_id: String(message.chat.id), msg_id: String(message.message_id) }
+    );
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== 'Ambiguous request identity') {
+      throw error;
+    }
+  }
+  if (
+    !request ||
+    isClosed(request) ||
+    request.chat_id !== String(message.chat.id) ||
+    request.msg_id !== String(message.message_id) ||
+    (!parsed.requestId &&
+      (!requestKey ||
+        extractImdbId(request.id) !== extractImdbId(requestKey.id) ||
+        !sameSeason(request.season, requestKey.season)))
+  ) {
+    await dependencies.api.answerCallbackQuery(query.id, {
+      text: 'Questo pulsante non è più valido. Rigenera il log con /resend.',
+    });
     return;
   }
-  const request = await dependencies.store.getRow(requestKey);
-  if (!request) {
-    return;
-  }
-  if (await applyStatusChange(query, request, message.text, dependencies)) {
-    await notifyRequesters(query.data, request, dependencies);
+  await dependencies.api.answerCallbackQuery(query.id);
+  if (
+    await applyStatusChange(query, request, message.text, {
+      ...dependencies,
+      action: parsed.action,
+    })
+  ) {
+    await notifyRequesters(parsed.action, request, dependencies);
   }
 };

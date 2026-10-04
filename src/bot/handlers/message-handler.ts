@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Message } from 'grammy/types';
 import { parseSeason, requesterIds } from '../../domain/request';
 import {
@@ -8,6 +9,8 @@ import {
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { withDefaultDependencies } from '../dependencies';
 import { formatLogMessage } from '../log-message';
+import { adminKeyboard } from '../admin-actions';
+import { clearInlineKeyboard } from '../telegram-messages';
 import { buildRequestHistoryView } from '../request-history';
 import { showSeasonCard } from '../series-card';
 import { callbacks } from '../series-card-view';
@@ -132,19 +135,27 @@ const resendToLogChannel = async (text: string, dependencies: Dependencies): Pro
     return;
   }
   const id = formatLegacyRequestId(imdbId);
-  const found = await dependencies.store.getRow({ id, season });
+  let found = await dependencies.store.getRow({ id, season });
   if (!found) {
     return;
+  }
+  if (!found.request_id) {
+    const requestId = randomUUID();
+    await dependencies.store.updateRequest(found, { request_id: requestId });
+    found = { ...found, request_id: requestId };
   }
   const logMessage = await dependencies.api.sendMessage(
     dependencies.logChannel,
     formatLogMessage(found, { users: requesterIds(found.users).length }),
-    template.keyboards.log
+    adminKeyboard(found)
   );
-  await dependencies.store.updateRequest(
-    { id, season },
-    { chat_id: String(logMessage.chat.id), msg_id: String(logMessage.message_id) }
-  );
+  await dependencies.store.updateRequest(found, {
+    chat_id: String(logMessage.chat.id),
+    msg_id: String(logMessage.message_id),
+  });
+  if (found.chat_id && found.msg_id) {
+    await clearInlineKeyboard(dependencies.api, Number(found.chat_id), Number(found.msg_id));
+  }
 };
 
 /** Invia la cronologia dell'utente senza esporre dettagli dello storage. */
