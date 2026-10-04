@@ -83,6 +83,28 @@ il menu admin dove supportato e la salute del bot, senza creare richieste di tes
 
 ## Evidenza della release
 
+La release [#94](https://github.com/duckyb/plex-bot/pull/94) ha distribuito
+**2.4, build 223** il 5 ottobre 2026 (Europe/Rome).
+[Deploy 37239383195](https://github.com/duckyb/plex-bot/actions/runs/37239383195)
+e [verifica 37239771081](https://github.com/duckyb/plex-bot/actions/runs/37239771081)
+sono riusciti: scheda pubblicata, messaggio canonico `967` sincronizzato senza
+ulteriori post, modalità normale ogni 30 minuti, timer rapido disabilitato,
+concorrenza 1, stack `UPDATE_COMPLETE`, allarmi OK, 75 righe valide senza
+riferimenti admin mancanti, webhook senza aggiornamenti pendenti e API 200.
+Le 56 suite / 536 test includono autorizzazione degli amministratori, ordine di
+pubblicazione, identità numerica del canale, ricreazione dopo cancellazione,
+transizioni e serializzazione del writer. Avvio/stop non sono stati cliccati
+manualmente in produzione. Il webhook conserva l'ultimo errore storico
+`1791150099`, la cui causa non è stabilita da questo controllo.
+
+I tentativi iniziali delle release #90/#92 inviavano il testo ma fallivano nel
+salvare il riferimento con il nome configurato del canale. La release #94 risolve
+l'identità numerica Telegram prima di salvarla e di autorizzare i clic.
+Le copie senza pulsanti lasciate dai tentativi iniziali sono inattive; usare
+la scheda con i pulsanti. Non sono state eliminate senza un riferimento certo.
+
+### Release dello stop automatico
+
 La release [#87](https://github.com/duckyb/plex-bot/pull/87) ha distribuito
 **2.3, build 212** il 4 ottobre 2026, aggiungendo lo stop automatico.
 [Deploy 37233447305](https://github.com/duckyb/plex-bot/actions/runs/37233447305)
