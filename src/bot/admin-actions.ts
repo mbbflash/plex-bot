@@ -1,0 +1,38 @@
+import type { RequestRecord } from '../domain/request';
+
+export type AdminAction = 'stall' | 'success' | 'deny';
+const shortActions = { stall: 'w', success: 's', deny: 'd' } as const;
+const buttons: { text: string; action: AdminAction }[] = [
+  { text: 'AGGIUNTO', action: 'success' },
+  { text: 'IN ATTESA', action: 'stall' },
+  { text: 'DECLINA', action: 'deny' },
+];
+const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+export const parseAdminAction = (
+  data: string
+): { action: AdminAction; requestId?: string } | undefined => {
+  if (data === 'stall' || data === 'success' || data === 'deny') {
+    return { action: data };
+  }
+  const match = data.match(new RegExp(`^rq:(${uuid}):(w|s|d)$`));
+  return match
+    ? {
+        requestId: match[1],
+        action: match[2] === 'w' ? 'stall' : match[2] === 's' ? 'success' : 'deny',
+      }
+    : undefined;
+};
+
+export const adminKeyboard = (request: Pick<RequestRecord, 'request_id'>) => ({
+  reply_markup: {
+    inline_keyboard: [
+      buttons.map((button) => ({
+        text: button.text,
+        callback_data: request.request_id
+          ? `rq:${request.request_id}:${shortActions[button.action]}`
+          : button.action,
+      })),
+    ],
+  },
+});
