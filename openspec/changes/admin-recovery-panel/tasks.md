@@ -10,3 +10,4 @@
 - [x] 2.2 Documentation and version 2.4 updated; specs synchronized, strict validation passed 16 items and npm run check passed 55 suites / 530 tests.
 - [ ] 2.3 Integrate a green feature PR into develop and release develop to main.
 - [ ] 2.4 Monitor deployment, verify panel/AWS/Sheets/Telegram/API, record limits and archive the change; synchronize local branches.
+- [ ] 2.5 Diagnose failed initial protected publication with sanitized stage/status/reason output and complete the release.

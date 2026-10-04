@@ -13,6 +13,7 @@ import { version } from '../src/domain/app-version';
 import { prepareRecoveryPanel } from '../src/infrastructure/sheet-recovery-panel';
 import { productionRecoveryPanel, verifyRecoveryPanel } from './production-recovery-panel';
 import { withDrainedWriter } from './production-writer';
+import { RecoveryPanelFailure } from '../src/bot/recovery-panel-error';
 
 const functionName = 'plex-bot-prod-bot';
 class CheckFailure extends Error {}
@@ -297,7 +298,7 @@ const main = async () => {
 main().catch((error: unknown) => {
   // Never print raw Google/AWS/Telegram errors: they may contain credentials or request data.
   console.error(
-    error instanceof CheckFailure
+    error instanceof CheckFailure || error instanceof RecoveryPanelFailure
       ? error.message
       : 'Production operation failed. Inspect sanitized progress and retained Sheet backup.'
   );
