@@ -20,6 +20,7 @@ it('builds a persistence record from a validated Telegram callback', () => {
     data: 'tt6751668',
   };
   expect(buildRequestRecord(d, '-1001324355588')).toEqual({
+    request_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
     chat_id: '-1001324355588',
     id: 'imdb.com/title/tt6751668',
     madeby: 'duckyb',

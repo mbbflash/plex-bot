@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
 import { it } from 'date-fns/locale';
 import type { ContentType } from './content-type';
@@ -8,6 +9,7 @@ export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
 
 /** Rappresentazione indipendente da Telegram e Google Sheets di una richiesta. */
 export interface RequestRecord {
+  request_id?: string;
   id: string;
   season?: number;
   madeby: string;
@@ -41,6 +43,7 @@ const closedStatuses: RequestStatus[] = ['completata', 'declinata'];
 
 /** Converte una callback Telegram validata nel record salvato sul foglio. */
 export const buildRequestRecord = (source: RequestSource, logChannel: string): RequestRecord => ({
+  request_id: randomUUID(),
   id: formatLegacyRequestId(source.data),
   ...(source.season === undefined ? {} : { season: source.season }),
   madeby: source.from.username,

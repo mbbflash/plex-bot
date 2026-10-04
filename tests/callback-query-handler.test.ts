@@ -191,6 +191,8 @@ describe('callback query metadata enrichment', () => {
 describe('callback query status updates', () => {
   it('applies a final status and notifies every requester', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt1234567',
       madeby: 'alice',
       users: '7&8',
@@ -224,6 +226,8 @@ describe('callback query status updates', () => {
 
   it('omits the new-request button on stall and deny notifications', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt1234567',
       madeby: 'alice',
       users: '7',
@@ -484,6 +488,8 @@ describe('callback query handler season lifecycle', () => {
 
   it('closes only the season encoded in the admin log and identifies it in notifications', async () => {
     const request: RequestRecord = {
+      chat_id: '-100',
+      msg_id: '10',
       id: 'imdb.com/title/tt7654321',
       season: 3,
       madeby: 'alice',
@@ -505,10 +511,7 @@ describe('callback query handler season lifecycle', () => {
         },
       } as Partial<CallbackQuery>)
     );
-    expect(store.getRow).toHaveBeenCalledWith({
-      id: 'imdb.com/title/tt7654321',
-      season: 3,
-    });
+    expect(store.getRow).toHaveBeenCalledWith({ chat_id: '-100', msg_id: '10' });
     expect(methods.sendMessage).toHaveBeenCalledWith(
       7,
       expect.stringContaining('S03'),
