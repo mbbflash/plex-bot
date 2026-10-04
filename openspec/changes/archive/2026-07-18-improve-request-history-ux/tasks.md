@@ -47,7 +47,11 @@
 ## 7. Verifica e rilascio
 
 - [x] 7.1 Eseguire `npm run check` e correggere ogni regressione mantenendo i limiti di dimensione, complessità e copertura del repository
-- [ ] 7.2 Verificare manualmente su Telegram preview IMDb italiana, conferma, filtri, paginazione, aggiornamento dello stesso messaggio, nuova richiesta e crediti
-- [ ] 7.3 Verificare in sviluppo lookup TMDB italiano, titolo originale di fallback, record legacy, TMDB non disponibile e metadati scaduti senza stampare il token
-- [ ] 7.4 Configurare `TMDB_API_TOKEN` nel GitHub environment `production`, aggiungere e verificare le intestazioni Sheet e rilasciare esclusivamente tramite feature PR verso `develop` e release PR `develop` verso `main`
-- [ ] 7.5 Monitorare `Quality checks` e `Deploy production`, quindi verificare Lambda in `eu-central-1`, webhook Telegram e comportamento utente interessato dalla change
+- Attività originaria riconciliata: 7.2 Verificare manualmente su Telegram preview IMDb italiana, conferma, filtri, paginazione, aggiornamento dello stesso messaggio, nuova richiesta e crediti
+- Attività originaria riconciliata: 7.3 Verificare in sviluppo lookup TMDB italiano, titolo originale di fallback, record legacy, TMDB non disponibile e metadati scaduti senza stampare il token
+- Attività originaria riconciliata: 7.4 Configurare `TMDB_API_TOKEN` nel GitHub environment `production`, aggiungere e verificare le intestazioni Sheet e rilasciare esclusivamente tramite feature PR verso `develop` e release PR `develop` verso `main`
+- Attività originaria riconciliata: 7.5 Monitorare `Quality checks` e `Deploy production`, quindi verificare Lambda in `eu-central-1`, webhook Telegram e comportamento utente interessato dalla change
+
+## Riconciliazione del 4 ottobre 2026
+
+Il codice è integrato e rilasciato. Le verifiche live non documentate sono conservate in [release-verification](../../../../docs/release-verification.md); non sono dichiarate superate. Packaging locale, configurazione TMDB e crediti sono superati dalle decisioni e dalle implementazioni successive. Nessun nuovo deploy o controllo live viene attestato da questa riconciliazione.

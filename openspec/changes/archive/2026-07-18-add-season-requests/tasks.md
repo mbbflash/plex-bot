@@ -40,6 +40,10 @@
 
 - [x] 6.1 Aggiornare README o documentazione operativa con la colonna `season`, la semantica nullable e la sintassi amministrativa `/resend`
 - [x] 6.2 Eseguire `npm run check` e correggere tutte le regressioni
-- [ ] 6.3 Eseguire un package build Serverless non deployante e verificare che il bundle rispetti i limiti del progetto
+- Attività originaria riconciliata: 6.3 Eseguire un package build Serverless non deployante e verificare che il bundle rispetti i limiti del progetto
 - [x] 6.4 Eseguire un test controllato in sviluppo con `S00`, una stagione assente e una stagione già presente, verificando Sheet, log e notifiche senza modificare Plex
-- [ ] 6.5 Rilasciare esclusivamente tramite feature branch → `develop` e successiva release `develop` → `main`, attendendo i check e verificando il comportamento della Lambda in produzione
+- Attività originaria riconciliata: 6.5 Rilasciare esclusivamente tramite feature branch → `develop` e successiva release `develop` → `main`, attendendo i check e verificando il comportamento della Lambda in produzione
+
+## Riconciliazione del 4 ottobre 2026
+
+Il codice è integrato e rilasciato. Le verifiche live non documentate sono conservate in [release-verification](../../../../docs/release-verification.md); non sono dichiarate superate. Packaging locale, configurazione TMDB e crediti sono superati dalle decisioni e dalle implementazioni successive. Nessun nuovo deploy o controllo live viene attestato da questa riconciliazione.

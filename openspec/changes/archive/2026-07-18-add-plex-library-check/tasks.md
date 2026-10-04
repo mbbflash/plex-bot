@@ -41,6 +41,10 @@
 - [x] 6.1 Aggiungere test Jest unitari per client, parsing JSON, identità server, whitelist, GUID, cache, paginazione, formatter e riepilogo serie
 - [x] 6.2 Aggiungere test degli handler per contenuto presente, assente, sconosciuto e aggiunto tra ricerca e callback; verificare in ogni caso le chiamate o non chiamate al RequestStore
 - [x] 6.3 Eseguire `npm run check` e correggere tutte le regressioni mantenendo i limiti di dimensione e complessità del repository
-- [ ] 6.4 Eseguire un package build Serverless non deployante per validare bundle e variabili d'ambiente
+- Attività originaria riconciliata: 6.4 Eseguire un package build Serverless non deployante per validare bundle e variabili d'ambiente
 - [x] 6.5 Recuperare in modo sicuro `machineIdentifier` e section ID reali di Matflix; confermare whitelist iniziali e l'esclusione di `Playlist` e `Youtube`
-- [ ] 6.6 Configurare i secret nel GitHub environment `production`, rilasciare tramite il flusso PR previsto e verificare film, serie, paginazione, assenza e fail open sulla Lambda in `eu-central-1`
+- Attività originaria riconciliata: 6.6 Configurare i secret nel GitHub environment `production`, rilasciare tramite il flusso PR previsto e verificare film, serie, paginazione, assenza e fail open sulla Lambda in `eu-central-1`
+
+## Riconciliazione del 4 ottobre 2026
+
+Il codice è integrato e rilasciato. Le verifiche live non documentate sono conservate in [release-verification](../../../../docs/release-verification.md); non sono dichiarate superate. Packaging locale, configurazione TMDB e crediti sono superati dalle decisioni e dalle implementazioni successive. Nessun nuovo deploy o controllo live viene attestato da questa riconciliazione.
