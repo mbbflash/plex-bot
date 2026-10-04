@@ -2,6 +2,21 @@
 
 ## Current production state
 
+Release [#84](https://github.com/duckyb/plex-bot/pull/84) deployed **2.2, build 207**
+from main `b8390f5290a732c13d5a0409bb2821d0123f4efa` on 4 October 2026.
+[Deployment 37231842093](https://github.com/duckyb/plex-bot/actions/runs/37231842093)
+and [verification 37232363381](https://github.com/duckyb/plex-bot/actions/runs/37232363381)
+passed. The durable recovery mode is normal: thirty-minute recovery enabled,
+fast rule disabled with its correct clock target. Both alarms are OK, concurrency
+is one, stack is ready, API returns 200 and webhook pending count is zero.
+All 75 rows are valid without missing admin references. The configured admin
+panel is a channel with command access through channel posts; manual start/stop
+was not exercised. Automated validation passed 48 suites / 484 tests.
+The historical webhook last-error timestamp remains `1791142199`.
+See [admin-recovery-control.md](admin-recovery-control.md) for operation and limits.
+
+## Previous thirty-minute release
+
 Release [#81](https://github.com/duckyb/plex-bot/pull/81) deployed application
 **2.1, build 202** from main `20865da95170f09bcb58f9c051b3adcd5059db15`.
 [Deployment 37229009376](https://github.com/duckyb/plex-bot/actions/runs/37229009376)
