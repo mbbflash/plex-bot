@@ -13,7 +13,13 @@ Telegram non supporta un menu di comandi specifico per i canali: scrivere il
 comando come post; nei gruppi il menu admin viene registrato automaticamente.
 I comandi non sono esposti nel menu pubblico e non funzionano in altre chat.
 
-La modalità rapida rimane attiva fino a `/verifica_ferma`, anche dopo un riavvio.
+La modalità rapida sopravvive ai riavvii e torna automaticamente a ogni 30 minuti
+quando non resta alcuna consegna aperta recuperabile, oppure con `/verifica_ferma`.
+I retry con un'attesa ancora da rispettare mantengono la modalità rapida attiva.
+Le richieste con tentativi esauriti non la mantengono attiva: serve un intervento
+admin, per esempio `/resend`. Un errore di lettura non viene trattato come fine
+del recupero. Lo stop automatico non invia un messaggio nel canale;
+`/verifica_stato` mostra la modalità risultante.
 Lo stato è nella scheda `bot_control`, preparata dalla pipeline senza modificare
 le righe delle richieste. Non modificarla manualmente durante il funzionamento.
 
@@ -40,7 +46,7 @@ persistente, non costituisce una verifica in tempo reale della regola AWS.
 Il timer non riceve token Telegram, chiavi Google o credenziali Plex e non scrive
 su Sheets. In modalità normale la sua regola è disabilitata; in modalità rapida
 sono previste circa 120 opportunità di recupero all'ora e 60 esecuzioni del timer,
-oltre ai normali messaggi utente. Fermare il recupero rapido quando non serve.
+oltre ai normali messaggi utente. È possibile fermare il recupero anche manualmente.
 
 Il deploy preserva la modalità salvata e risincronizza la regola dopo il provisioning.
 La verifica protetta controlla entrambe le regole, i target, la scheda di controllo,
