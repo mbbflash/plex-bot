@@ -1,6 +1,15 @@
 # Verifiche della release e controlli live residui
 
-La release corrente [#84](https://github.com/duckyb/plex-bot/pull/84) è **2.2, build 207**.
+La release corrente [#87](https://github.com/duckyb/plex-bot/pull/87) è **2.3, build 212**.
+[Deploy 37233447305](https://github.com/duckyb/plex-bot/actions/runs/37233447305)
+e [verifica protetta 37233629440](https://github.com/duckyb/plex-bot/actions/runs/37233629440)
+sono riusciti: modalità normale ogni 30 minuti, timer rapido disabilitato,
+concorrenza 1, allarmi OK, 75 righe valide senza riferimenti admin mancanti,
+webhook senza aggiornamenti pendenti, build verificata e API 200.
+Lo stop automatico è coperto dalle 49 suite / 494 test, inclusi controller,
+criteri di backlog e collegamento al bot, senza una prova manuale in produzione.
+
+La release precedente [#84](https://github.com/duckyb/plex-bot/pull/84) è **2.2, build 207**.
 [Deploy 37231842093](https://github.com/duckyb/plex-bot/actions/runs/37231842093)
 e [verifica protetta 37232363381](https://github.com/duckyb/plex-bot/actions/runs/37232363381)
 sono riusciti: modalità normale ogni 30 minuti, timer rapido disabilitato e target
