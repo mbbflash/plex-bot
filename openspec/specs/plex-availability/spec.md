@@ -62,13 +62,15 @@ Il sistema SHALL determinare la presenza confrontando l'ID IMDb risolto dal bot 
 
 Prima di consultare o ricaricare l'inventario completo, il sistema SHALL cercare il titolo del contenuto separatamente in ogni libreria autorizzata del tipo richiesto e SHALL richiedere i GUID esterni dei candidati. Il sistema SHALL dichiarare un contenuto presente soltanto quando almeno un candidato espone l'IMDb ID risolto, normalizzato nei formati moderno o legacy; il titolo da solo SHALL NOT produrre un match positivo.
 
+Per le serie, un match rapido SHALL essere riconciliato con l'inventario completo valido e con la lettura degli episodi di tutte le copie prima di restituire una copertura verificata. Per i film un match positivo SHALL continuare a consentire la risposta rapida.
+
 Il titolo usato per la ricerca rapida SHALL essere il titolo IMDb del contenuto già disponibile nel processo, per esempio nella cache dei metadati popolata dalla ricerca. Il sistema SHALL NOT effettuare richieste di rete per ottenere il titolo durante un controllo di disponibilità; quando il titolo non è disponibile, il sistema SHALL omettere la ricerca rapida e SHALL procedere direttamente con l'inventario.
 
 Un errore della sola ricerca per titolo in una libreria, diverso dalla scadenza del budget, SHALL NOT far fallire il controllo: il sistema SHALL proseguire con il fallback sull'inventario entro il budget rimasto. Gli errori della verifica dell'identità del server o della validazione delle librerie SHALL continuare a produrre `unknown`.
 
 #### Scenario: Candidato esatto trovato rapidamente
 
-- **WHEN** la ricerca per titolo in una libreria autorizzata restituisce più candidati e uno espone l'IMDb ID risolto
+- **WHEN** la ricerca per titolo di un film in una libreria autorizzata restituisce più candidati e uno espone l'IMDb ID risolto
 - **THEN** il sistema dichiara il contenuto presente usando esclusivamente il candidato con IMDb ID esatto senza caricare l'inventario completo
 
 #### Scenario: Titolo omonimo con IMDb diverso
@@ -96,6 +98,11 @@ Un errore della sola ricerca per titolo in una libreria, diverso dalla scadenza 
 - **WHEN** la ricerca per titolo in una libreria autorizzata fallisce per un errore di rete o una risposta non valida e il budget non è scaduto
 - **THEN** il sistema consulta l'inventario e restituisce `present` o `absent` secondo il suo contenuto
 
+#### Scenario: Match rapido di una serie
+
+- **WHEN** la ricerca per titolo trova una copia esatta di una serie
+- **THEN** il sistema riconcilia le copie con l’inventario valido e legge tutte quelle note prima di fornire copertura stagionale
+
 ### Requirement: Fallback autorevole per l'assenza
 
 L'assenza di un match nella ricerca rapida SHALL NOT essere considerata prova che il contenuto sia assente. Quando nessun candidato espone l'IMDb ID esatto, o quando la ricerca rapida è stata omessa o non è riuscita, il sistema SHALL consultare un inventario completo ancora valido oppure SHALL attendere l'aggiornamento dell'inventario entro il budget complessivo del controllo.
@@ -112,7 +119,7 @@ L'assenza di un match nella ricerca rapida SHALL NOT essere considerata prova ch
 
 ### Requirement: Informazioni per un film presente
 
-Quando un film risulta presente, il sistema SHALL restituire per ogni copia autorizzata il nome della libreria e la data di aggiunta ricavata da `addedAt`, nel formato `Aggiunto il <data>[ alle HH:MM] (<età>)` definito da "Formato della data e dell'età di caricamento". Il sistema SHALL distinguere `addedAt` dalla data di uscita `originallyAvailableAt`.
+Quando un film risulta presente, il sistema SHALL restituire per ogni copia autorizzata trovata dal percorso eseguito il nome della libreria e la data di aggiunta ricavata da `addedAt`, nel formato `Aggiunto il <data>[ alle HH:MM] (<età>)` definito da "Formato della data e dell'età di caricamento". Il percorso rapido SHALL NOT essere presentato come elenco esaustivo di tutte le copie; l'inventario fornisce le copie note entro il proprio TTL. Il sistema SHALL distinguere `addedAt` dalla data di uscita `originallyAvailableAt`.
 
 #### Scenario: Film presente con data di aggiunta
 
@@ -136,7 +143,7 @@ Quando un film risulta presente, il sistema SHALL restituire per ogni copia auto
 
 ### Requirement: Avanzamento di una serie presente
 
-Quando una serie risulta presente, il sistema SHALL leggere con paginazione completa i suoi episodi e SHALL restituire separatamente per ogni libreria:
+Dopo aver riconciliato tutte le copie note con un inventario completo valido, il sistema SHALL leggere con paginazione completa i suoi episodi e SHALL restituire separatamente per ogni libreria:
 
 - stagioni regolari disponibili;
 - episodio regolare numericamente più avanzato, ordinato per coppia `(parentIndex, index)`, e la sua data `addedAt`;
@@ -291,3 +298,42 @@ L'età SHALL usare al massimo due unità, troncate per difetto e scritte per int
 
 - **WHEN** `addedAt` è di qualche secondo nel futuro rispetto all'orologio del bot
 - **THEN** l'età è `pochi istanti fa`
+
+### Requirement: Copertura delle serie riconciliata tra librerie
+
+Prima di restituire una copertura stagionale verificata il sistema SHALL selezionare tutte le copie dell'IMDb ID presenti nell'inventario completo valido delle librerie autorizzate, unirvi eventuali candidati rapidi aggiuntivi e leggerne gli episodi. Le copie SHALL essere deduplicate per libreria e ratingKey. Un errore di inventario o di lettura di una copia SHALL produrre unknown senza esporre dati parziali come copertura verificata. La garanzia SHALL rispettare il TTL dell'inventario e il budget esistenti, senza dichiarare freschezza istantanea.
+
+#### Scenario: Titolo diverso in un'altra libreria
+
+- **WHEN** la ricerca rapida trova E01 ed E03 in A e l'inventario trova E02 nella copia B con titolo diverso
+- **THEN** il risultato include entrambe le copie e la stagione non presenta buchi
+
+#### Scenario: Errore della ricerca in una libreria
+
+- **WHEN** la ricerca per titolo in B fallisce ma A restituisce un match e l'inventario valido contiene A e B
+- **THEN** il controllo legge gli episodi di entrambe e non si ferma al match A
+
+#### Scenario: Inventario indisponibile con match rapido
+
+- **WHEN** la ricerca rapida trova una serie ma non è possibile ottenere un inventario completo valido entro il budget
+- **THEN** il risultato è unknown e non alimenta un elenco di episodi mancanti
+
+#### Scenario: Lettura parziale degli episodi
+
+- **WHEN** gli episodi di A sono disponibili ma quelli di B non sono leggibili
+- **THEN** il risultato è unknown e non viene memorizzato come present verificato nella cache degli esiti
+
+#### Scenario: Candidato rapido nuovo
+
+- **WHEN** una copia trovata rapidamente non compare ancora nell'inventario valido e un'altra copia vi compare
+- **THEN** il controllo legge entrambe senza duplicare ratingKey già presenti
+
+#### Scenario: Conferma stagionale con inventario valido
+
+- **WHEN** una conferma usa skipRecent con inventario ancora valido
+- **THEN** vengono riletti gli episodi di tutte le copie note senza obbligare un nuovo caricamento dell'inventario
+
+#### Scenario: Refresh esplicito
+
+- **WHEN** il controllo di una serie richiede forceRefresh e trova un match rapido
+- **THEN** il match non evita il rinnovo dell'inventario richiesto
