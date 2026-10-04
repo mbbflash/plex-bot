@@ -3,6 +3,7 @@ import type { RequestStore } from '../infrastructure/sheet-request-store';
 import type { PlexAvailability } from '../domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../domain/content-metadata';
 import type { PlexServerStatus } from '../domain/plex-server-status';
+import type { RecoveryControl } from './recovery-control';
 
 /** Porzione delle API grammY consumata dagli handler. */
 export type TelegramApi = Bot['api'];
@@ -15,6 +16,7 @@ export interface HandlerDependencies {
   plex?: PlexAvailability;
   plexStatus?: PlexServerStatus;
   metadata?: LocalizedMetadataProvider;
+  recovery?: RecoveryControl;
 }
 
 /** Dipendenze con i default già applicati, consumate dai flussi interni. */
