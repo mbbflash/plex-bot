@@ -6,11 +6,64 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Production operations (requires an authorized release)
+        type: choice
+        default: checks
+        options: [checks, prepare, verify]
 
 permissions:
   contents: read
 
 jobs:
+  operations:
+    name: Production operations
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'prepare' || inputs.operation == 'verify')
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check allowed operations branch
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          if [ "$OPERATION" = prepare ] && [ "$GITHUB_REF" != refs/heads/develop ]; then exit 1; fi
+          if [ "$OPERATION" = verify ] && [ "$GITHUB_REF" != refs/heads/main ]; then exit 1; fi
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Configure AWS credentials
+        id: aws
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-central-1
+      - name: Run production operation
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: npx tsx scripts/production-operations.ts "$OPERATION"
+      - name: Restore single writer after preparation
+        if: always() && inputs.operation == 'prepare' && steps.aws.outcome == 'success'
+        run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1
+
   release-policy:
     name: Release policy
     if: >-
