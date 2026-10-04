@@ -33,4 +33,6 @@
 - [x] 5.1 Documentare modalità dinamica, token discovery separato, fallback statico, relay opt-in, prerequisiti Plex Remote Access e procedura di rollback.
 - [x] 5.2 Eseguire `npm run check` senza comandi Serverless autenticati locali e correggere ogni regressione di tipo, lint, formato, dimensione o copertura.
 - [x] 5.3 Verificare in staging discovery diretta, cambio IP/endpoint obsoleto, token Resources non autorizzato, machine mismatch e assenza di dettagli sensibili nei log.
-- [ ] 5.4 Seguire il normale flusso feature branch → PR verso `develop`, attendere `Quality checks` e lasciare la produzione invariata fino a una release `develop` → `main` separata.
+- [x] 5.4 Seguire il normale flusso feature branch → PR verso `develop`, attendere `Quality checks` e lasciare la produzione invariata fino a una release `develop` → `main` separata.
+
+Integrazione già presente in develop e main; riconciliata con la release #58. Nessun nuovo deploy eseguito.

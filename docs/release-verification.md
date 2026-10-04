@@ -1,0 +1,30 @@
+# Verifiche operative residue
+
+Riconciliazione del 4 ottobre 2026: le implementazioni elencate sono già in
+`main`, incluse nella release #58 o in release precedenti. L'ultimo workflow
+CI/CD di `main` (36498395100) ha completato Quality checks, Deploy production
+e Register Telegram commands. Questo non sostituisce uno smoke test live.
+Questa checklist conserva le verifiche non documentate nei vecchi change,
+senza riaprire attività di sviluppo già concluse.
+
+Eseguire questi controlli durante la prossima release autorizzata. Il lavoro
+attuale è limitato a `develop`: non eseguire deploy o mutazioni di produzione
+per chiudere questa lista. Non segnare verifiche come riuscite senza evidenza.
+
+- [ ] Verificare Lambda `plex-bot-prod` in `eu-central-1`, API Gateway e webhook
+      Telegram, senza stampare credenziali.
+- [ ] Verificare che il menu Telegram non contenga `/crediti`, e che ricerca,
+      conferma film/serie, accodamento e `/richieste` funzionino con metadati IMDb
+      disponibili e non disponibili.
+- [ ] Verificare preview IMDb italiana, filtri, paginazione, aggiornamento dello
+      stesso messaggio e nuova richiesta su Telegram.
+- [ ] Verificare le intestazioni Sheets `title`, `year`, `content_type` e
+      `metadata_updated_at`, secondo `request-metadata-sheet-migration.md`.
+- [ ] Verificare Plex per film e serie, paginazione, assenza e fallback `unknown`.
+- [ ] Verificare una prima scheda serie a container freddo e gli eventi
+      CloudWatch `Plex availability` e `Plex inventory refresh`.
+
+Le vecchie attività di packaging Serverless locale sono superate dal workflow
+di release: la validazione ordinaria usa `npm run check` senza autenticazione.
+Le verifiche TMDB, il token TMDB e l'attribuzione/crediti sono superati dalla
+change `remove-tmdb-and-credits` e non devono essere reintrodotti.

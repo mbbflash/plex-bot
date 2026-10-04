@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change improve-request-history-ux. Update Purpose after archive.
+Definire i link IMDb italiani e l'arricchimento opzionale dei contenuti tramite IMDb, mantenendo identità canonica e flussi richieste utilizzabili quando i metadati non sono disponibili.
 
 ## Requirements
 
@@ -35,82 +35,45 @@ Il sistema SHALL usare l'IMDb ID `tt...` come identità canonica del contenuto e
 - **WHEN** una nuova richiesta viene salvata sullo Sheet
 - **THEN** la chiave `id` mantiene il formato interno previsto senza essere modificata dalla variante italiana mostrata nei messaggi
 
-### Requirement: Metadati italiani tramite IMDb ID
-
-Il sistema SHALL richiedere a TMDB i metadati del singolo contenuto tramite IMDb ID, `external_source=imdb_id` e lingua `it-IT`. SHALL selezionare il risultato coerente con il tipo film o serie e SHALL normalizzare titolo, anno e tipo in un contratto indipendente dalla risposta HTTP di TMDB.
-
-#### Scenario: Film localizzato disponibile
-
-- **WHEN** TMDB restituisce un risultato film italiano per l'IMDb ID richiesto
-- **THEN** il sistema restituisce il titolo localizzato, l'anno derivato dalla data di uscita e il tipo `movie`
-
-#### Scenario: Serie localizzata disponibile
-
-- **WHEN** TMDB restituisce un risultato serie italiano per l'IMDb ID richiesto
-- **THEN** il sistema restituisce il nome localizzato, l'anno derivato dalla prima messa in onda e il tipo `series`
-
-#### Scenario: Risultato di tipo incompatibile
-
-- **WHEN** TMDB restituisce soltanto risultati di tipo diverso da quello richiesto
-- **THEN** il sistema considera i metadati non disponibili e non associa dati di un altro contenuto
-
 ### Requirement: Fallback non bloccante dei metadati
 
-L'indisponibilità di TMDB, una risposta invalida, un timeout o metadati incompleti SHALL NOT impedire ricerca, verifica Plex, creazione, accodamento o consultazione delle richieste. Il sistema SHALL usare il titolo originale quando quello italiano è assente e SHALL ricadere sul solo link IMDb quando non dispone di un titolo utilizzabile; SHALL omettere l'anno quando non è valido.
+L'indisponibilità di `imdbFind`, una risposta invalida, un timeout o metadati incompleti SHALL NOT impedire ricerca, verifica Plex, creazione, accodamento o consultazione delle richieste. Il sistema SHALL ricadere sul solo link IMDb quando non dispone di un titolo utilizzabile e SHALL omettere l'anno quando non è valido.
 
-#### Scenario: Titolo italiano assente
+#### Scenario: IMDb non disponibile
 
-- **WHEN** TMDB restituisce un risultato coerente senza titolo italiano ma con titolo originale
-- **THEN** il sistema usa il titolo originale e conserva l'anno valido disponibile
+- **WHEN** il lookup `imdbFind` fallisce o supera il timeout
+- **THEN** il flusso richieste continua e l'interfaccia usa il link IMDb senza mostrare dettagli tecnici
 
-#### Scenario: TMDB non disponibile
+#### Scenario: Titolo assente
 
-- **WHEN** il lookup TMDB fallisce o supera il timeout
-- **THEN** il flusso richieste continua e l'interfaccia usa il link IMDb senza mostrare dettagli tecnici o segreti
+- **WHEN** `imdbFind` restituisce l'IMDb ID ma non un titolo utilizzabile
+- **THEN** il sistema non inventa un titolo e mostra il link IMDb come fallback
 
 #### Scenario: Anno non valido
 
-- **WHEN** la data TMDB è assente o non contiene un anno valido
-- **THEN** il sistema omette l'anno senza rifiutare gli altri metadati
+- **WHEN** l'anno IMDb è assente o non contiene un anno valido
+- **THEN** il sistema omette l'anno senza rifiutare titolo, tipo o richiesta
 
-### Requirement: Credenziali e richieste TMDB sicure
+### Requirement: Metadati IMDb tramite IMDb ID
 
-Il sistema SHALL leggere il token TMDB dall'ambiente, SHALL inviarlo soltanto nell'header di autorizzazione verso l'host TMDB configurato nel codice e SHALL NOT includerlo in URL, messaggi Telegram, record persistiti o errori. La produzione SHALL richiedere il token; lo sviluppo SHALL poter disabilitare l'arricchimento quando il token development è assente.
+Il sistema SHALL usare esclusivamente il provider `imdbFind` per risolvere un IMDb ID in metadati del contenuto e SHALL NOT interrogare TMDB o Cinemeta. SHALL normalizzare titolo, anno e tipo in un contratto indipendente dalla risposta del provider e SHALL accettare che il titolo restituito non sia in italiano.
 
-#### Scenario: Produzione senza token
+#### Scenario: Film disponibile tramite IMDb ID
 
-- **WHEN** l'applicazione si avvia in produzione senza `TMDB_API_TOKEN`
-- **THEN** l'avvio fallisce indicando soltanto il nome della variabile mancante
+- **WHEN** `imdbFind` restituisce per l'IMDb ID richiesto un film con titolo e anno validi
+- **THEN** il sistema restituisce il titolo IMDb, l'anno e il tipo `movie`
 
-#### Scenario: Sviluppo senza token
+#### Scenario: Serie disponibile tramite IMDb ID
 
-- **WHEN** l'applicazione si avvia in sviluppo senza `TMDB_DEV_API_TOKEN`
-- **THEN** il bot resta utilizzabile con l'arricchimento TMDB disabilitato
+- **WHEN** `imdbFind` restituisce per l'IMDb ID richiesto una serie con titolo e anno validi
+- **THEN** il sistema restituisce il titolo IMDb, l'anno e il tipo `series`
 
-### Requirement: Attribuzione TMDB
+#### Scenario: Titolo inglese per ricerca italiana
 
-Il bot SHALL offrire una sezione crediti accessibile all'utente che mostri un logo TMDB approvato, un collegamento a TMDB e l'avviso di attribuzione richiesto, chiarendo che il prodotto usa l'API TMDB ma non è approvato o certificato da TMDB.
+- **WHEN** una ricerca espressa in italiano risolve un IMDb ID il cui risultato `imdbFind` usa un titolo inglese
+- **THEN** il sistema considera valido il titolo inglese e lo può mostrare in `/richieste`
 
-#### Scenario: Consultazione dei crediti
+#### Scenario: Risultato di tipo incompatibile
 
-- **WHEN** l'utente apre i crediti del bot
-- **THEN** riceve il logo approvato, il collegamento a TMDB e l'avviso di attribuzione
-
-### Requirement: Freschezza dei dati TMDB persistiti
-
-Il sistema SHALL registrare quando i metadati TMDB vengono acquisiti e SHALL aggiornarli prima che superino il periodo massimo di conservazione consentito dai termini TMDB. Metadati oltre tale periodo SHALL NOT essere mostrati come dati TMDB validi finché non vengono aggiornati; in caso di refresh non riuscito il sistema SHALL usare il link IMDb come fallback.
-
-#### Scenario: Metadati ancora recenti
-
-- **WHEN** `/richieste` incontra metadati acquisiti entro il periodo di conservazione consentito
-- **THEN** li mostra senza richiedere obbligatoriamente un nuovo lookup
-
-#### Scenario: Metadati scaduti aggiornati
-
-- **WHEN** `/richieste` incontra metadati oltre il periodo consentito e TMDB risponde correttamente
-- **THEN** sostituisce titolo, anno, tipo e timestamp di acquisizione con i valori aggiornati
-
-#### Scenario: Metadati scaduti non aggiornabili
-
-- **WHEN** i metadati hanno superato il periodo consentito e il refresh TMDB fallisce
-- **THEN** il bot non mostra quei metadati come correnti e visualizza la richiesta mediante il link IMDb
+- **WHEN** `imdbFind` restituisce un risultato incompatibile con il tipo film o serie richiesto
+- **THEN** il sistema considera i metadati non disponibili e non associa dati di un altro tipo di contenuto

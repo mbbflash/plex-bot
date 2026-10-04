@@ -40,4 +40,8 @@
 - [x] 6.1 Eseguire `npm run check` senza autenticazione Serverless
 - [x] 6.2 Eseguire `openspec validate harden-plex-availability-cold-start --strict`
 - [x] 6.3 Probe locale con le credenziali di sviluppo: primo controllo a freddo di `tt26545992` con e senza titolo, annotando `path`, `durationMs` e `awaitedRefresh`
-- [ ] 6.4 Dopo il rilascio in produzione (a cura del workflow di release), primo "👍 Sì, è questa" a container freddo e verifica in CloudWatch degli eventi `Plex availability` e `Plex inventory refresh`
+- Attività originaria riconciliata: 6.4 Dopo il rilascio in produzione (a cura del workflow di release), primo "👍 Sì, è questa" a container freddo e verifica in CloudWatch degli eventi `Plex availability` e `Plex inventory refresh`
+
+## Riconciliazione del 4 ottobre 2026
+
+Il codice è integrato e rilasciato. Le verifiche live non documentate sono conservate in [release-verification](../../../../docs/release-verification.md); non sono dichiarate superate. Packaging locale, configurazione TMDB e crediti sono superati dalle decisioni e dalle implementazioni successive. Nessun nuovo deploy o controllo live viene attestato da questa riconciliazione.
