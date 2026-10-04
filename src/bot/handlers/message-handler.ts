@@ -202,6 +202,40 @@ const confirmSeasonReply = async (
   await showSeasonCard(dependencies, { chatId: message.chat.id, imdbId, season });
 };
 
+const unknownCommand = (message: Message, dependencies: Dependencies): Promise<unknown> =>
+  dependencies.api.sendMessage(
+    message.chat.id,
+    'Non riconosco questo comando. Per avviare una nuova richiesta premi qui:\n\n👉🏻 /start'
+  );
+
+/** Ogni comando, anche futuro, viene gestito prima delle risposte ai prompt. */
+const dispatchCommand = async (message: Message, dependencies: Dependencies): Promise<boolean> => {
+  const text = message.text ?? '';
+  if (!/^\/\w+(?:@\w+)?(?:\s|$)/.test(text)) {
+    return false;
+  }
+  if (isCommand(text, 'matflixstatus')) {
+    await sendMatflixStatus(message, dependencies);
+  } else if (isCommand(text, 'start') || isCommand(text, 'help')) {
+    await dependencies.api.sendMessage(message.chat.id, template.start, startMenuOptions());
+  } else if (isCommand(text, 'resend')) {
+    await resendToLogChannel(text, dependencies);
+  } else if (isCommand(text, 'richieste')) {
+    await listRequests(message, dependencies);
+  } else if (isCommand(text, 'dona')) {
+    await dependencies.api.sendMessage(message.chat.id, template.donate, {
+      link_preview_options: { is_disabled: true },
+      parse_mode: 'MarkdownV2',
+      reply_markup: {
+        inline_keyboard: [[{ text: 'PayPal', url: 'paypal.me/matteobusattibei' }]],
+      },
+    });
+  } else {
+    await unknownCommand(message, dependencies);
+  }
+  return true;
+};
+
 /** Compone l'handler mantenendo iniettate tutte le dipendenze esterne. */
 export const createMessageHandler = (handlerDependencies: MessageHandlerDependencies) => {
   const dependencies = withDefaultDependencies(handlerDependencies);
@@ -209,12 +243,7 @@ export const createMessageHandler = (handlerDependencies: MessageHandlerDependen
 
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
-    if (isCommand(text, 'matflixstatus')) {
-      await sendMatflixStatus(message, dependencies);
-      return;
-    }
-    if (isCommand(text, 'start') || isCommand(text, 'help')) {
-      await api.sendMessage(message.chat.id, template.start, startMenuOptions());
+    if (await dispatchCommand(message, dependencies)) {
       return;
     }
     if (text === 'Film' || text === 'Serie TV') {
@@ -242,27 +271,6 @@ export const createMessageHandler = (handlerDependencies: MessageHandlerDependen
       await sendSearchResult(message, replyContentType, dependencies);
       return;
     }
-    if (isCommand(text, 'resend')) {
-      await resendToLogChannel(text, dependencies);
-      return;
-    }
-    if (isCommand(text, 'richieste')) {
-      await listRequests(message, dependencies);
-      return;
-    }
-    if (isCommand(text, 'dona')) {
-      await api.sendMessage(message.chat.id, template.donate, {
-        link_preview_options: { is_disabled: true },
-        parse_mode: 'MarkdownV2',
-        reply_markup: {
-          inline_keyboard: [[{ text: 'PayPal', url: 'paypal.me/matteobusattibei' }]],
-        },
-      });
-      return;
-    }
-    await api.sendMessage(
-      message.chat.id,
-      'Non riconosco questo comando. Per avviare una nuova richiesta premi qui:\n\n👉🏻 /start'
-    );
+    await unknownCommand(message, dependencies);
   };
 };
