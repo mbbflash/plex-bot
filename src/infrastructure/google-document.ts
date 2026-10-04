@@ -2,8 +2,9 @@ import { GoogleSpreadsheet } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
 import environmentConfig from '../config/environment';
 
-export const createDocument = (): GoogleSpreadsheet => {
-  const serviceAccount = environmentConfig.googleServiceAccount();
+export const createDocument = (
+  serviceAccount = environmentConfig.googleServiceAccount()
+): GoogleSpreadsheet => {
   return new GoogleSpreadsheet(
     'REMOVED_SPREADSHEET_ID',
     new JWT({

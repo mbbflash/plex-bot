@@ -1,6 +1,6 @@
 import { appBuild } from './app-build';
 
-export const version = '2.3';
+export const version = '2.4';
 export const fallbackReleaseDate = '2026-10-04';
 export const appVersion = {
   version,
