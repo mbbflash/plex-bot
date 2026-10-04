@@ -91,11 +91,11 @@ const verifyAws = (config: any) => {
       const targets = aws('events', 'list-targets-by-rule', '--rule', name).Targets;
       return (
         rule.State === 'ENABLED' &&
-        rule.ScheduleExpression === 'rate(1 minute)' &&
+        rule.ScheduleExpression === 'rate(30 minutes)' &&
         targets.some((target: any) => target.Arn === config.FunctionArn)
       );
     }),
-    'Minute recovery schedule is not enabled'
+    'Thirty-minute recovery schedule is not enabled'
   );
   const alarms = resources.filter(
     (resource: any) => resource.ResourceType === 'AWS::CloudWatch::Alarm'
