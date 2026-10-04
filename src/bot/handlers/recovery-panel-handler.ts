@@ -4,7 +4,11 @@ import type { HandlerDependencies } from '../types';
 
 const authorized = async (query: CallbackQuery, dependencies: HandlerDependencies) => {
   const message = query.message;
-  if (!message || String(message.chat.id) !== dependencies.logChannel || query.from.is_bot) {
+  if (
+    !message ||
+    query.from.is_bot ||
+    !(await dependencies.recoveryPanel?.isConfiguredChat(String(message.chat.id)))
+  ) {
     return false;
   }
   if (message.chat.type === 'private') {

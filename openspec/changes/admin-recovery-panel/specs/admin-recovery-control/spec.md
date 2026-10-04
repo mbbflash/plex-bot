@@ -39,6 +39,11 @@ The bot SHALL publish one canonical recovery control card in the configured admi
 - **WHEN** the release verifies the dedicated card
 - **THEN** it drains the writer, synchronizes the stored message text/buttons without publishing another post, and restores concurrency one even on failure
 
+#### Scenario: Configured channel name
+
+- **WHEN** the configured admin channel uses a Telegram name or whitespace-padded numeric ID
+- **THEN** publication and callback authorization resolve its canonical numeric Telegram chat ID and persist the actual message identity
+
 ### Requirement: Authorized canonical panel callbacks
 
 Recovery panel actions SHALL use a distinct callback namespace. The bot SHALL require configured chat identity, exact persisted canonical message identity and current administrator/creator membership for the actor before reading mode or operating controls. Bot actors, ordinary members, other chats, forwarded/copied panels and stale references SHALL be rejected. Authorization or reference lookup failure SHALL fail closed. Valid callbacks SHALL be acknowledged before longer operations; operational failures SHALL retain durable state and attempt visible warning without pretending the operation succeeded.
