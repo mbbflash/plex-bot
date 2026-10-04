@@ -47,13 +47,6 @@
         "events:UntagResource"
       ],
       "Resource": "arn:aws:events:eu-central-1:956203682632:rule/plex-bot-prod-*"
-    },
-    {
-      "Sid": "RecoveryScheduleLookup",
-      "Effect": "Allow",
-      "Action": "events:ListRuleNamesByTarget",
-      "Resource": "*",
-      "Condition": { "StringEquals": { "aws:RequestedRegion": "eu-central-1" } }
     }
   ]
 }
