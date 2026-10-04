@@ -1,0 +1,47 @@
+# Controllo admin del recupero schede
+
+Dal pannello Telegram configurato per le schede admin:
+
+- `/verifica_avvia`: attiva il recupero rapido, circa ogni 30 secondi.
+- `/verifica_ferma`: interrompe il recupero rapido e torna a ogni 30 minuti.
+- `/verifica_stato`: mostra la modalità salvata.
+
+Sono supportati anche i comandi con suffisso `@nome_bot`. Nei gruppi possono
+usarli soltanto proprietario e amministratori, compresi gli admin anonimi.
+Nei canali funzionano come nuovi post degli amministratori del canale configurato.
+Telegram non supporta un menu di comandi specifico per i canali: scrivere il
+comando come post; nei gruppi il menu admin viene registrato automaticamente.
+I comandi non sono esposti nel menu pubblico e non funzionano in altre chat.
+
+La modalità rapida rimane attiva fino a `/verifica_ferma`, anche dopo un riavvio.
+Lo stato è nella scheda `bot_control`, preparata dalla pipeline senza modificare
+le righe delle richieste. Non modificarla manualmente durante il funzionamento.
+
+Il recupero conserva i criteri di `request-log-recovery.md`: una richiesta dovuta
+per giro, esclusione di completate/declinate, riparazione del riferimento admin
+esistente oppure ricreazione se manca, massimo cinque tentativi automatici.
+I tempi 1/2/4/8 minuti dei retry restano attese minime. La modalità rapida non
+azzera i tentativi e non riesuma richieste già chiuse.
+
+Una regola AWS normalmente disabilitata avvia un timer separato ogni minuto.
+Il timer invoca il bot subito e dopo 30 secondi. Il bot rimane l'unico writer,
+con concorrenza 1 e senza attese interne. Ogni finestra numerata di 30 secondi
+viene registrata su Sheets prima del recupero; tick duplicati, scaduti o precedenti
+all'avvio vengono ignorati. AWS può introdurre ritardi: l'intervallo è indicativo.
+In modalità rapida il controllo ordinario evita un giro aggiuntivo.
+
+Lo stop viene salvato prima di disabilitare la regola: un timer già partito può
+finire, ma i suoi tick non recuperano altre richieste dopo lo stop. Una richiesta
+già elaborata prima del comando non viene annullata. Se la sincronizzazione AWS
+fallisce, il bot lo segnala: ripetere il comando; il giro ordinario riconcilia
+comunque la regola con la modalità salvata. `/verifica_stato` mostra lo stato
+persistente, non costituisce una verifica in tempo reale della regola AWS.
+
+Il timer non riceve token Telegram, chiavi Google o credenziali Plex e non scrive
+su Sheets. In modalità normale la sua regola è disabilitata; in modalità rapida
+sono previste circa 120 opportunità di recupero all'ora e 60 esecuzioni del timer,
+oltre ai normali messaggi utente. Fermare il recupero rapido quando non serve.
+
+Il deploy preserva la modalità salvata e risincronizza la regola dopo il provisioning.
+La verifica protetta controlla entrambe le regole, i target, la scheda di controllo,
+il menu admin dove supportato e la salute del bot, senza creare richieste di test.

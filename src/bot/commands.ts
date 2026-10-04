@@ -1,4 +1,5 @@
 import type { BotCommand } from 'grammy/types';
+import type { TelegramApi } from './types';
 
 /** Menu ufficiale mostrato da Telegram; deve restare sincronizzato con gli handler. */
 export const telegramCommands: BotCommand[] = [
@@ -7,6 +8,28 @@ export const telegramCommands: BotCommand[] = [
   { command: 'matflixstatus', description: 'Verifica se Matflix è raggiungibile.' },
   { command: 'about', description: 'Mostra versione e data di rilascio del bot.' },
 ];
+
+export const adminRecoveryCommands: BotCommand[] = [
+  { command: 'verifica_avvia', description: 'Avvia recupero rapido, circa ogni 30 secondi.' },
+  { command: 'verifica_ferma', description: 'Torna al recupero ogni 30 minuti.' },
+  { command: 'verifica_stato', description: 'Mostra la modalità di recupero attiva.' },
+];
+
+/** Telegram channel chats have no scoped command menu; channel posts still support commands. */
+export const registerAdminCommands = async (
+  bot: { api: Pick<TelegramApi, 'getChat' | 'setMyCommands'> },
+  chatId: string
+): Promise<'channel_posts' | 'chat' | 'chat_administrators'> => {
+  const chat = await bot.api.getChat(chatId);
+  if (chat.type === 'channel') {
+    return 'channel_posts';
+  }
+  const type = chat.type === 'private' ? 'chat' : 'chat_administrators';
+  await bot.api.setMyCommands([...telegramCommands, ...adminRecoveryCommands], {
+    scope: { type, chat_id: chatId },
+  });
+  return type;
+};
 
 interface TelegramCommandRegistrar {
   api: {

@@ -22,6 +22,11 @@ can open a fresh limited cycle; duplicate callback delivery does not reset it.
 Submission/join delivery and explicit resend still run immediately. Pending work
 can wait longer behind other rows, so monitor backlog when using this cadence.
 
+Administrators can temporarily enable approximately thirty-second recovery and
+restore the normal cadence using the commands in `admin-recovery-control.md`.
+Fast ticks use the same serialized writer and persisted duplicate protection;
+the ordinary schedule avoids extra request processing while fast mode is active.
+
 Known references are repaired rather than resent. Deleted known messages are
 cleared for recreation on a later attempt. `/resend` explicitly replaces a log,
 preserving the previous reference until the new one is saved, then best-effort
