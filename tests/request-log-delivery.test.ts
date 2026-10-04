@@ -147,7 +147,7 @@ it('retains semantic snapshot and displays incomplete forwarding in history', ()
     log_coverage: 'E01, E02, E04',
     log_observed_at: '2026-10-01T12:00:00Z',
   });
-  expect(storedLogText(row)).toContain('Tipo: Episodi mancanti E03');
+  expect(storedLogText(row)).toContain('Tipo: Richiesta stagionale generica legacy');
   expect(storedLogText(row)).toContain('Osservata il 2026-10-01T12:00:00Z');
   expect(storedLogText(row)).toContain('Utenti in attesa: 2');
   expect(formatRequestHistoryPage(buildRequestHistoryPage([row], 'active', 0))).toContain(

@@ -30,9 +30,9 @@ La tastiera di una serie presente SHALL contenere soltanto azioni, una per riga,
 - "✏️ Altra stagione";
 - "🔎 Fai una nuova richiesta".
 
-Le stagioni presenti senza episodi mancanti e quelle prive di numerazione, diverse dall'ultima, SHALL NOT avere un pulsante. Ogni pulsante d'azione SHALL inoltrare direttamente la richiesta per la propria stagione, con lo stesso percorso di conferma della scorciatoia e senza mostrare la scheda della stagione.
+Le stagioni presenti senza episodi mancanti e quelle prive di numerazione, diverse dall'ultima, SHALL NOT avere un pulsante. Ogni pulsante d'azione SHALL inoltrare direttamente la richiesta per la propria stagione quando l’intenzione persistita è ancora valida, con lo stesso percorso della scorciatoia. Un cambiamento semantico SHALL invece mostrare la scheda aggiornata da riconfermare, secondo "Nessuna sostituzione implicita dell’intenzione".
 
-Se Plex contiene soltanto speciali, il testo indica che sono presenti soltanto speciali e la tastiera contiene "🆕 Richiedi la S01", "✏️ Altra stagione" e "🔎 Fai una nuova richiesta". Il bot SHALL considerare soltanto le 12 stagioni più recenti fino a `S(L+1)`, sia per le righe del testo sia per le azioni. Le stagioni più vecchie SHALL essere riassunte nel testo con "…e altre N stagioni" e restano raggiungibili con "✏️ Altra stagione".
+Se Plex contiene soltanto speciali, il testo indica che sono presenti soltanto speciali e la tastiera contiene "🆕 Richiedi la S01", "✏️ Altra stagione" e "🔎 Fai una nuova richiesta". L’inoltro diretto negli scenari seguenti SHALL essere subordinato a intenzione invariata, non scaduta e non già consumata. Il bot SHALL considerare soltanto le 12 stagioni più recenti fino a `S(L+1)`, sia per le righe del testo sia per le azioni. Le stagioni più vecchie SHALL essere riassunte nel testo con "…e altre N stagioni" e restano raggiungibili con "✏️ Altra stagione".
 
 "📺 Solo una stagione" SHALL sostituire, nello stesso messaggio, la tastiera con una griglia neutra da `S01` a `S08`, seguita da "✏️ Altra stagione" e "⬅️ Indietro". La griglia neutra SHALL disporre al massimo 3 pulsanti per riga.
 
@@ -160,7 +160,7 @@ Un eventuale riferimento al log SHALL essere ignorato.
 #### Scenario: Pulsante legacy con riferimento al log
 
 - **WHEN** l'utente preme un pulsante `series-season:tt1234567:3:4321` generato prima del rilascio
-- **THEN** il bot inoltra la richiesta per `S03` ignorando il riferimento `4321` e non modifica alcun messaggio del canale di log
+- **THEN** il bot ignora il riferimento `4321`, mostra una scheda aggiornata di `S03` con intenzione persistita da confermare e non modifica richieste o messaggi amministrativi durante il clic legacy
 
 #### Scenario: Pulsante della griglia precedente al rilascio
 
@@ -206,36 +206,29 @@ La presenza di episodi SHALL NOT essere interpretata come prova che la stagione 
 
 ### Requirement: Conferma non bloccante di una richiesta stagionale
 
-Quando l'utente conferma una richiesta stagionale, il bot SHALL ripetere il controllo Plex ignorando gli esiti recenti in cache, così da rileggere gli episodi della serie. La conferma può arrivare dalla scheda della stagione, dalla scorciatoia o da un pulsante legacy. Il controllo SHALL NOT richiedere il ricaricamento completo dell'inventario delle librerie. Il bot SHALL consentire la creazione o l'accodamento indipendentemente dal fatto che la stagione sia assente o già presente.
+Quando l’utente conferma una richiesta stagionale, il bot SHALL ripetere il controllo Plex ignorando gli esiti recenti, riusando l’inventario completo ancora valido e rileggendo gli episodi. La presenza della stagione SHALL NOT impedire una richiesta di episodi ulteriori, purché corrisponda all’intenzione persistita. I pulsanti legacy privi di contesto SHALL mostrare prima una nuova scheda da confermare.
 
-Il messaggio amministrativo SHALL riportare la copertura rilevata dal controllo finale, quando disponibile, e una riga `Tipo:` calcolata dallo stesso controllo, non dal pulsante premuto:
-
-- `Tipo: 🆕 stagione non presente` quando Plex non contiene episodi della stagione;
-- `Tipo: ⚠️ episodi mancanti: E04, E06` quando la stagione ha episodi mancanti;
-- `Tipo: 🔄 nuovi episodi dopo E07` quando la stagione non ha episodi mancanti;
-- `Tipo: ❔ copertura non verificabile` quando il controllo restituisce `unknown` o la numerazione non è disponibile.
-
-Quando un utente si accoda, il bot SHALL aggiornare il messaggio amministrativo con copertura e tipo del controllo finale.
+Il log SHALL riportare separatamente intenzione accettata e copertura finale. La riga Tipo SHALL derivare dall’intenzione persistita: stagione assente, episodi mancanti specifici, nuovi episodi dopo la soglia accettata o richiesta generica non verificata. Il controllo finale SHALL NOT sostituire implicitamente tale intenzione. In presenza di esigenze ampliate con consenso esplicito, il log SHALL elencarle distintamente. Un join SHALL aggiornare utenti e copertura senza sovrascrivere le esigenze accettate.
 
 #### Scenario: Stagione ancora assente alla conferma
 
-- **WHEN** il controllo finale non trova episodi della stagione selezionata
+- **WHEN** il pulsante rappresenta una stagione assente e il controllo finale non trova episodi della stagione selezionata
 - **THEN** il bot crea o accoda la richiesta stagionale e il log contiene `Tipo: 🆕 stagione non presente`
 
 #### Scenario: Stagione già presente alla conferma
 
-- **WHEN** il controllo finale trova `S01E01`–`S01E07` senza buchi
+- **WHEN** il pulsante rappresenta nuovi episodi dopo E07 e il controllo finale trova ancora `S01E01`–`S01E07` senza buchi
 - **THEN** il bot crea o accoda comunque la richiesta e il log contiene la copertura `S01E07` e `Tipo: 🔄 nuovi episodi dopo E07`
 
 #### Scenario: Episodi mancanti alla conferma
 
-- **WHEN** il controllo finale trova `S03` fino a `E09` senza `E04`
+- **WHEN** il pulsante rappresenta E04 mancante e il controllo finale trova ancora `S03` fino a `E09` senza `E04`
 - **THEN** il log contiene `Tipo: ⚠️ episodi mancanti: E04`
 
 #### Scenario: Nuovo episodio aggiunto tra selezione e conferma
 
 - **WHEN** la scheda indicava `S03E08`, l'esito è ancora nella cache degli esiti recenti e nel frattempo Plex ha aggiunto `S03E09`
-- **THEN** il controllo finale ignora l'esito in cache, la richiesta non viene bloccata e il messaggio amministrativo usa la copertura aggiornata `S03E09`
+- **THEN** il controllo finale ignora l'esito in cache e mostra `S03E09` in una nuova scheda da confermare, senza creare o accodare una richiesta oltre E09 durante questo clic
 
 #### Scenario: Inventario non ricaricato
 
@@ -272,6 +265,8 @@ Il sistema SHALL formattare una stagione salvata come numero usando il codice `S
 
 ### Requirement: Ripristino di un messaggio stagionale
 
+Il log rigenerato SHALL conservare tutte le intenzioni accettate e SHALL distinguere la copertura osservata. Una richiesta legacy priva di intenzione SHALL essere indicata come generica senza dedurla dal controllo Plex attuale.
+
 Il comando amministrativo `/resend` SHALL accettare una stagione insieme all'IMDb ID per selezionare una richiesta stagionale. Un comando privo di stagione SHALL selezionare esclusivamente una richiesta dell'intero contenuto e SHALL NOT scegliere arbitrariamente una riga stagionale.
 
 #### Scenario: Resend di una stagione specifica
@@ -291,7 +286,7 @@ Quando la scheda Plex di una serie presente contiene almeno una stagione regolar
 - "⚠️ Mancano episodi di Sxx" quando quella stagione ha episodi mancanti;
 - "🔄 È uscito un nuovo episodio di Sxx" negli altri casi.
 
-La pressione della scorciatoia SHALL inoltrare direttamente la richiesta per `Sxx`, con lo stesso percorso di conferma della scheda della stagione e senza passaggi intermedi. Il bot SHALL rimuovere la tastiera dalla scheda e SHALL inviare come nuovi messaggi lo stato di inoltro e l'esito.
+La pressione della scorciatoia SHALL inoltrare direttamente la richiesta per `Sxx`, con lo stesso percorso della scheda della stagione e senza passaggi intermedi quando l’intenzione è invariata. Se il fabbisogno cambia SHALL essere richiesta una nuova conferma prima di mutare richieste. Il bot SHALL rimuovere la tastiera dalla scheda e SHALL inviare come nuovi messaggi lo stato di inoltro e l'esito.
 
 #### Scenario: Richiesta dell'ultimo episodio di Lanterns
 
@@ -305,7 +300,7 @@ La pressione della scorciatoia SHALL inoltrare direttamente la richiesta per `Sx
 
 #### Scenario: Utente già in lista
 
-- **WHEN** l'utente preme la scorciatoia due volte
+- **WHEN** l'utente preme la scorciatoia due volte mentre la stessa istanza è ancora aperta e l’intenzione è invariata
 - **THEN** la seconda pressione non crea una nuova riga e comunica che l'utente è già nella lista di attesa
 
 ### Requirement: Rilevamento degli episodi mancanti
@@ -388,7 +383,7 @@ Quando la stagione selezionata è presente con episodi numerati, la scheda della
 
 ### Requirement: Età dell'ultimo episodio nel messaggio amministrativo
 
-Quando il controllo finale di una richiesta stagionale produce `Tipo: 🔄 nuovi episodi dopo Eyy`, il sistema SHALL aggiungere ` (caricato <età>)`. L'età segue "Formato della data e dell'età di caricamento" ed è calcolata al momento del controllo sull'episodio `Eyy`; se è in più librerie vale il valore `addedAt` valido più vecchio. Se nessun `addedAt` valido è disponibile, la riga `Tipo:` SHALL restare invariata. Gli altri tipi SHALL restare invariati.
+Quando l’intenzione accettata di una richiesta stagionale produce `Tipo: 🔄 nuovi episodi dopo Eyy`, il sistema SHALL aggiungere ` (caricato <età>)`. L'età segue "Formato della data e dell'età di caricamento" ed è calcolata al momento dell’osservazione associata all’intenzione sull'episodio `Eyy`; se è in più librerie vale il valore `addedAt` valido più vecchio. Se nessun `addedAt` valido è disponibile, la riga `Tipo:` SHALL restare invariata. Gli altri tipi SHALL restare invariati.
 
 #### Scenario: Nuovi episodi con data
 
@@ -404,3 +399,75 @@ Quando il controllo finale di una richiesta stagionale produce `Tipo: 🔄 nuovi
 
 - **WHEN** il controllo finale trova `S03` fino a `E09` senza `E04`
 - **THEN** il log contiene `Tipo: ⚠️ episodi mancanti: E04` senza età
+
+### Requirement: Contesto persistente dell'intenzione stagionale
+
+Ogni nuovo pulsante di inoltro stagionale SHALL riferirsi a un contesto persistito prima della pubblicazione, contenente IMDb ID, stagione, chat, intenzione, osservazione iniziale e scadenza. L'intenzione SHALL distinguere stagione assente, buchi specifici, nuovi episodi oltre una soglia e richiesta non verificata. Il contesto SHALL funzionare su processi diversi e dopo cold start. Callback e scadenza SHALL essere validate applicativamente; le callback SHALL restare entro 64 byte.
+
+#### Scenario: Cold start tra scheda e clic
+
+- **WHEN** il clic arriva in un processo diverso da quello che ha mostrato la scheda
+- **THEN** il bot recupera la stessa intenzione dal contesto persistito
+
+#### Scenario: Contesto scaduto o assente
+
+- **WHEN** il token ha superato 24 ore o non è reperibile
+- **THEN** il bot non muta richieste e propone una scheda aggiornata o di riavviare la selezione
+
+#### Scenario: Contesto di un'altra chat
+
+- **WHEN** il token non appartiene alla chat della callback
+- **THEN** il bot non crea né accoda richieste tramite quel token
+
+### Requirement: Nessuna sostituzione implicita dell'intenzione
+
+Il controllo finale SHALL confrontare la copertura con l'intenzione persistita. Se il fabbisogno è invariato il bot SHALL inoltrare direttamente. Se è cambiato SHALL mostrare la situazione aggiornata e richiedere una nuova conferma, senza creare o accodare durante il primo clic. Se tutti i buchi scelti sono colmati SHALL comunicare disponibilità senza creare una riga completata. Un unknown SHALL mantenere l'intenzione originaria con avviso, senza inventare un nuovo tipo.
+
+#### Scenario: Buco colmato
+
+- **WHEN** il pulsante rappresenta E04 mancante e il controllo finale trova E04 presente
+- **THEN** nessuna richiesta di nuovi episodi viene creata e l'utente riceve l'esito aggiornato
+
+#### Scenario: Buchi parzialmente colmati
+
+- **WHEN** il contesto rappresenta E04 ed E06 mancanti e rimane mancante soltanto E06
+- **THEN** il bot mostra E06 e attende una nuova conferma prima dell'inoltro
+
+#### Scenario: Nuova soglia dopo selezione
+
+- **WHEN** il pulsante rappresenta nuovi episodi dopo E07 e Plex ora contiene E08
+- **THEN** il bot mostra E08 e non crea una richiesta oltre E08 senza una nuova scelta
+
+#### Scenario: Copertura finale unknown
+
+- **WHEN** il pulsante rappresenta E04 mancante e il controllo finale non è verificabile
+- **THEN** il bot può inoltrare l'intenzione E04 mancante con avviso di verifica non riuscita
+
+#### Scenario: Richiesta generica divenuta verificabile
+
+- **WHEN** il pulsante nasce da unknown e il controllo finale è verificabile
+- **THEN** il bot presenta un'intenzione specifica da confermare prima di mutare richieste
+
+### Requirement: Accodamento con conservazione delle esigenze
+
+La richiesta stagionale SHALL conservare le intenzioni accettate e i relativi richiedenti. Un join equivalente o già coperto SHALL aggiungere l'utente senza cambiare l'intenzione. Un'esigenza diversa SHALL richiedere consenso esplicito all'ampliamento prima di persistere esigenza e utente insieme nella stessa scrittura di riga della stessa istanza stagionale attraverso il writer seriale, nei limiti operativi di Google Sheets. Il log SHALL distinguere intenzioni accettate e copertura osservata. Un token già consumato SHALL NOT riaprire una richiesta chiusa.
+
+#### Scenario: Nuovo utente con stesso bisogno
+
+- **WHEN** E04 manca ancora e un altro utente conferma la medesima esigenza di una richiesta aperta
+- **THEN** il bot accoda l'utente e conserva il tipo originario della richiesta
+
+#### Scenario: Esigenza differente
+
+- **WHEN** la richiesta aperta riguarda E04 e un altro utente vuole nuovi episodi oltre E09
+- **THEN** il bot chiede conferma dell'ampliamento e solo dopo la conferma conserva entrambe le esigenze sulla stessa istanza
+
+#### Scenario: Riconsegna dopo chiusura
+
+- **WHEN** viene ripresentato il token consumato che aveva creato una richiesta ora chiusa
+- **THEN** il bot non crea una nuova istanza e invita a riaprire la scheda
+
+#### Scenario: Richiesta legacy senza intenzione
+
+- **WHEN** viene rigenerato il log di una richiesta storica priva di intenzione persistita
+- **THEN** il bot la identifica come richiesta stagionale generica senza inventarne il motivo dal Plex attuale
