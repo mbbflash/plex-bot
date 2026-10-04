@@ -1,10 +1,9 @@
 # Admin log recovery on Sheets
 
-Prepare these new headers before the future production release:
+The production migration prepared these headers on 4 October 2026:
 `delivery_status`, `delivery_attempts`, `delivery_next_retry_at`, `log_kind`,
 `log_coverage`, `log_observed_at`. Retain `request_id`, `action_ids` and the existing
-canonical `chat_id`/`msg_id` fields. No data is modified by local tests or this
-integration into develop.
+canonical `chat_id`/`msg_id` fields. Local tests do not modify operational data.
 
 A request is registered with pending delivery and its original seasonal log
 snapshot in one row write. The service saves attempt bookkeeping first, sends
@@ -13,11 +12,15 @@ marks delivery complete. Only then does the bot say forwarding succeeded.
 History distinguishes forwarding pending/failed from the request's functional
 status. Joins preserve semantic context and dirty delivery in the membership write.
 
-The minute EventBridge event invokes the same bot Lambda and serialization queue,
-not a second writer. Each run processes at most one due row. Automatic attempts
-use 1/2/4/8-minute backoff, stop after five and retain failed state. A terminated
+The EventBridge event runs every 30 minutes and invokes the same bot Lambda and
+serialization queue. Each run processes at most one due row: background throughput
+is at most two rows per hour. Automatic attempts use 1/2/4/8-minute minimum waits;
+eligible retries run on a later scheduled tick, not at the exact retry timestamp.
+Attempts stop after five and retain failed state. A terminated
 fifth attempt is marked failed on the next run. Explicit confirmation or `/resend`
 can open a fresh limited cycle; duplicate callback delivery does not reset it.
+Submission/join delivery and explicit resend still run immediately. Pending work
+can wait longer behind other rows, so monitor backlog when using this cadence.
 
 Known references are repaired rather than resent. Deleted known messages are
 cleared for recreation on a later attempt. `/resend` explicitly replaces a log,
