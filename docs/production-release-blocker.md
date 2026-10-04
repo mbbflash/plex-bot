@@ -20,6 +20,8 @@ permissions may already cover some listed actions. Review any permission boundar
 or organization policy that could still deny them. This policy grants no IAM role
 administration, wildcard write access, unrelated Lambda access or access outside
 the service's production resource prefixes.
+DeleteFunctionConcurrency is included for CloudFormation rollback to the previous
+configuration without a reservation; it does not delete the Lambda function.
 
 The current GitHub collaborator has push access but lacks repository administration.
 The production environment remains main-only. A rejected operations run on develop

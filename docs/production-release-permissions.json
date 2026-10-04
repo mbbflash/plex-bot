@@ -8,7 +8,8 @@
         "lambda:GetFunction",
         "lambda:GetFunctionConfiguration",
         "lambda:GetFunctionConcurrency",
-        "lambda:PutFunctionConcurrency"
+        "lambda:PutFunctionConcurrency",
+        "lambda:DeleteFunctionConcurrency"
       ],
       "Resource": "arn:aws:lambda:eu-central-1:956203682632:function:plex-bot-prod-bot"
     },
