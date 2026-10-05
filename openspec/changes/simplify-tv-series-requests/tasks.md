@@ -56,5 +56,7 @@
 
 - [x] 8.1 Eseguire test di flusso con fixture su tutte le combinazioni delle spec, inclusi input invalido, catalogo/Plex offline e batch parziali; verificare testi e numero di conferme.
 - [x] 8.2 Aggiornare minor e fallbackReleaseDate soltanto nella feature implementata, secondo la versione corrente; non generare metadata di produzione nei check.
-- [ ] 8.3 Eseguire npm run check senza autenticazione Serverless e validare OpenSpec; aprire feature PR verso develop e integrare dopo Quality checks.
+- [x] 8.3 Eseguire npm run check senza autenticazione Serverless e validare OpenSpec; aprire feature PR verso develop e integrare dopo Quality checks.
 - [ ] 8.4 Prima di una release autorizzata verificare schema Sheets, configurazione TMDB/attribuzione, tick e rollback; seguire develop → main e verifiche Lambda/API/webhook senza deploy locale.
+
+Verifica integrazione: PR #97 integrata in develop il 2026-10-05 (commit 611897160bb6ea6ceaebf170eac2aef530263442), Quality checks superati; npm run check locale: 596 test in 63 suite. Il task 8.4 resta subordinato a una release autorizzata.
