@@ -1,0 +1,37 @@
+import type { RequestRecord } from '../domain/request';
+import type { ResolvedDependencies } from './types';
+import { storedLogText } from './request-log-delivery';
+import { isMessageNotModified } from './telegram-messages';
+/** Reconcile a closed canonical panel without creating a second log. */
+export const refreshClosedTvLog = async (deps: ResolvedDependencies, request: RequestRecord) => {
+  if (request.delivery_status === 'delivered' || request.delivery_status === 'failed') {
+    return request;
+  }
+  const attempts = request.delivery_attempts ?? 0;
+  if (attempts >= 5) {
+    await deps.store.updateRequest(request, { delivery_status: 'failed' });
+    return { ...request, delivery_status: 'failed' as const };
+  }
+  const attempt = { delivery_attempts: attempts + 1 };
+  await deps.store.updateRequest(request, attempt);
+  const changed = { ...request, ...attempt };
+  try {
+    if (request.chat_id && request.msg_id) {
+      await deps.api.editMessageText(
+        request.chat_id,
+        Number(request.msg_id),
+        storedLogText(request),
+        { reply_markup: { inline_keyboard: [] }, link_preview_options: { is_disabled: true } }
+      );
+    }
+  } catch (error) {
+    if (!isMessageNotModified(error)) {
+      return changed;
+    }
+  }
+  await deps.store.updateRequest(changed, {
+    delivery_status: 'delivered',
+    delivery_next_retry_at: '',
+  });
+  return { ...changed, delivery_status: 'delivered' as const, delivery_next_retry_at: '' };
+};

@@ -24,15 +24,27 @@ export const parseAdminAction = (
     : undefined;
 };
 
-export const adminKeyboard = (request: Pick<RequestRecord, 'request_id'>) => ({
+export const adminKeyboard = (request: Pick<RequestRecord, 'request_id' | 'episode_goals'>) => ({
   reply_markup: {
-    inline_keyboard: [
-      buttons.map((button) => ({
-        text: button.text,
-        callback_data: request.request_id
-          ? `rq:${request.request_id}:${shortActions[button.action]}`
-          : button.action,
-      })),
-    ],
+    inline_keyboard:
+      request.episode_goals && request.request_id
+        ? [
+            [
+              { text: 'VERIFICA PLEX', callback_data: `tg:${request.request_id}:check` },
+              { text: 'ATTESTA OBIETTIVI', callback_data: `tg:${request.request_id}:pick` },
+            ],
+            [
+              { text: 'IN ATTESA', callback_data: `tg:${request.request_id}:pause` },
+              { text: 'DECLINA', callback_data: `tg:${request.request_id}:deny` },
+            ],
+          ]
+        : [
+            buttons.map((button) => ({
+              text: button.text,
+              callback_data: request.request_id
+                ? `rq:${request.request_id}:${shortActions[button.action]}`
+                : button.action,
+            })),
+          ],
   },
 });

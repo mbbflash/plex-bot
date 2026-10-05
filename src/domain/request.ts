@@ -12,6 +12,10 @@ export interface RequestRecord {
   request_id?: string;
   action_ids?: string;
   season_intents?: string;
+  episode_goals?: string;
+  episode_events?: string;
+  legacy_verification?: 'pending' | 'verified' | 'denied';
+  aggregate_status?: RequestStatus;
   delivery_status?: 'pending' | 'sending' | 'delivered' | 'failed';
   delivery_attempts?: number;
   delivery_next_retry_at?: string;

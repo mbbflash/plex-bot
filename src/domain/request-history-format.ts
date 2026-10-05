@@ -2,6 +2,7 @@ import { extractImdbId, formatItalianImdbUrl } from './imdb-identity';
 import { formatSeason } from './episode-code';
 import { deliveryPending } from './request-delivery';
 import { formatRequestAge, normalizeSeason, statusLabel } from './request';
+import { goalsFromCell, episodeList, remainingEpisodes } from './episode-goals';
 import {
   REQUEST_HISTORY_PAGE_SIZE,
   RequestHistoryFilter,
@@ -57,10 +58,30 @@ export const formatRequestHistoryPage = (page: RequestHistoryPage): string => {
     const delivery =
       deliveryPending(row) && row.delivery_status
         ? row.delivery_status === 'failed'
-          ? 'Inoltro non riuscito: riprova la conferma.'
+          ? row.episode_goals
+            ? 'Inoltro non riuscito: serve verifica amministrativa.'
+            : 'Inoltro non riuscito: riprova la conferma.'
           : 'Inoltro in attesa.'
         : undefined;
-    return [summary, delivery, titleLine(row.title, row.year), requestUrl(row.id)]
+    const goals = row.episode_goals
+      ? goalsFromCell(row.episode_goals)
+          .map(
+            (goal) =>
+              `${episodeList(goal.episodes)} · ${
+                goal.status === 'satisfied'
+                  ? 'disponibile'
+                  : goal.satisfied.length
+                    ? `parzialmente disponibile; restano ${episodeList(remainingEpisodes(goal))}`
+                    : `restano ${episodeList(remainingEpisodes(goal))}`
+              } · audio ${goal.language === 'it' ? (goal.status === 'satisfied' ? 'italiano verificato' : 'italiano richiesto') : 'qualsiasi'}`
+          )
+          .join('\n')
+      : undefined;
+    const aggregate =
+      row.episode_goals && row.aggregate_status !== row.status
+        ? `Pratica aggregata: ${statusLabel(row.aggregate_status)}`
+        : undefined;
+    return [summary, delivery, titleLine(row.title, row.year), goals, aggregate, requestUrl(row.id)]
       .filter(Boolean)
       .join('\n');
   });
