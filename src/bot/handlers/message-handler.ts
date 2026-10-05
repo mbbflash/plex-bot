@@ -15,6 +15,9 @@ import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import { handleRecoveryCommand } from './recovery-command-handler';
+import { handleTvReply } from './tv-flow-handler';
+import { handleTvAdminReply } from './tv-admin-handler';
+import { prepareTvUpdate } from '../tv-planning';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
   /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
@@ -191,7 +194,16 @@ const confirmSeasonReply = async (
     );
     return;
   }
-  await showSeasonCard(dependencies, { chatId: message.chat.id, imdbId, season });
+  if (dependencies.tvFlowEnabled && message.from) {
+    await prepareTvUpdate(dependencies, {
+      user: message.from.id,
+      chat: message.chat.id,
+      imdb: imdbId,
+      season,
+    });
+  } else {
+    await showSeasonCard(dependencies, { chatId: message.chat.id, imdbId, season });
+  }
 };
 
 const unknownCommand = (message: Message, dependencies: Dependencies): Promise<unknown> =>
@@ -213,6 +225,12 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
     await sendMatflixStatus(message, dependencies);
   } else if (isCommand(text, 'about')) {
     await dependencies.api.sendMessage(message.chat.id, template.about());
+    if (dependencies.tvAttributionLogoUrl) {
+      await dependencies.api.sendPhoto(message.chat.id, dependencies.tvAttributionLogoUrl, {
+        caption:
+          'Crediti · The Movie Database (TMDB)\nThis product uses the TMDB API but is not endorsed or certified by TMDB.\nhttps://www.themoviedb.org',
+      });
+    }
   } else if (isCommand(text, 'start') || isCommand(text, 'help')) {
     await dependencies.api.sendMessage(message.chat.id, template.start, startMenuOptions());
   } else if (isCommand(text, 'resend')) {
@@ -241,6 +259,12 @@ export const createMessageHandler = (handlerDependencies: MessageHandlerDependen
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
     if (await dispatchCommand(message, dependencies)) {
+      return;
+    }
+    if (
+      (await handleTvAdminReply(message, dependencies)) ||
+      (await handleTvReply(message, dependencies))
+    ) {
       return;
     }
     if (text === 'Film' || text === 'Serie TV') {

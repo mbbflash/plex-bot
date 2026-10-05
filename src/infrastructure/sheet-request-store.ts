@@ -19,10 +19,27 @@ import { getSeasonContext, requireSheetHeaders, saveSeasonContexts } from './she
 import { deliveryDue, deliveryPending } from '../domain/request-delivery';
 
 import type { RequestSelector, RequestStore } from './request-store';
+import type { TvState, TvTable } from '../domain/tv-state';
+import { listTvState, putTvState } from './sheet-tv-state';
+import { goalsFromCell } from '../domain/episode-goals';
 export type { RequestSelector, RequestStore } from './request-store';
 
 export class SheetRequestStore implements RequestStore {
   constructor(private readonly doc = createDocument()) {}
+
+  async listTvState(table: TvTable): Promise<TvState[]> {
+    return listTvState(this.doc, table);
+  }
+
+  async putTvState(table: TvTable, state: TvState): Promise<void> {
+    return serializeSheetMutation(() => putTvState(this.doc, table, state));
+  }
+
+  async getEpisodeRequests(): Promise<RequestRecord[]> {
+    return (await this.loadRows())
+      .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>))
+      .filter((row) => !!row.episode_goals);
+  }
 
   async saveSeasonContexts(contexts: SeasonContext[]): Promise<void> {
     return serializeSheetMutation(() => saveSeasonContexts(this.doc, contexts));
@@ -124,6 +141,7 @@ export class SheetRequestStore implements RequestStore {
         throw new Error('Stable request identity required');
       }
       requestActions(request.action_ids);
+      goalsFromCell(request.episode_goals);
       acceptedSeasonIntents(request.season_intents);
       if (request.season_intents) {
         validateCell(request.season_intents);
@@ -131,6 +149,9 @@ export class SheetRequestStore implements RequestStore {
       validateCell(request.users);
       const sheet = await this.loadSheet();
       const rows = await sheet.getRows<RequestRecord>();
+      if (request.episode_goals) {
+        requireSheetHeaders(sheet, ['episode_goals', 'episode_events', 'legacy_verification']);
+      }
       if (request.season_intents) {
         requireSheetHeaders(sheet, ['season_intents', 'action_ids']);
       }
@@ -170,6 +191,16 @@ export class SheetRequestStore implements RequestStore {
     request: RequestSelector,
     update: Partial<RequestRecord>
   ): Promise<void> {
+    if (update.episode_goals !== undefined) {
+      goalsFromCell(update.episode_goals);
+      validateCell(update.episode_goals);
+      const sheet = await this.loadSheet();
+      await sheet.loadHeaderRow();
+      requireSheetHeaders(sheet, ['episode_goals', 'episode_events', 'legacy_verification']);
+    }
+    if (update.episode_events !== undefined) {
+      validateCell(update.episode_events);
+    }
     const rows = await this.loadRows();
     if (!request.request_id && !request.timestamp && !(request.chat_id && request.msg_id)) {
       throw new Error('Stable request identity required');

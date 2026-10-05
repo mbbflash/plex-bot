@@ -5,6 +5,7 @@ import type { LocalizedMetadataProvider } from '../domain/content-metadata';
 import type { PlexServerStatus } from '../domain/plex-server-status';
 import type { RecoveryControl } from './recovery-control';
 import type { RecoveryPanel } from './recovery-panel';
+import type { TvEpisodeCatalog } from '../domain/tv-catalog';
 
 /** Porzione delle API grammY consumata dagli handler. */
 export type TelegramApi = Bot['api'];
@@ -19,6 +20,9 @@ export interface HandlerDependencies {
   metadata?: LocalizedMetadataProvider;
   recovery?: RecoveryControl;
   recoveryPanel?: RecoveryPanel;
+  tvCatalog?: TvEpisodeCatalog;
+  tvAttributionLogoUrl?: string;
+  tvFlowEnabled?: boolean;
 }
 
 /** Dipendenze con i default già applicati, consumate dai flussi interni. */

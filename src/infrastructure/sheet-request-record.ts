@@ -2,6 +2,7 @@ import { normalizeSeason, RequestRecord, requesterIds, sameSeason } from '../dom
 import { extractImdbId } from '../domain/imdb-identity';
 import { requestActions } from '../domain/request-actions';
 import { acceptedSeasonIntents } from '../domain/season-intent';
+import { goalsFromCell } from '../domain/episode-goals';
 
 export const assertSavedInstance = (saved: RequestRecord, request: RequestRecord): void => {
   const matchesId =
@@ -11,6 +12,7 @@ export const assertSavedInstance = (saved: RequestRecord, request: RequestRecord
   if (
     !matchesId ||
     !sameSeason(saved.season, request.season) ||
+    (request.episode_goals !== undefined && saved.episode_goals !== request.episode_goals) ||
     saved.timestamp !== request.timestamp ||
     requesterIds(request.users).some((user) => !requesterIds(saved.users).includes(user)) ||
     requestActions(request.action_ids).some(
@@ -43,6 +45,8 @@ const requestStatus = (value: unknown): RequestRecord['status'] =>
     : undefined;
 
 export const toRequestRecord = (value: Record<string, unknown>): RequestRecord => {
+  const episodeGoals = optionalString(value.episode_goals);
+  goalsFromCell(episodeGoals);
   const contentType = value.content_type;
   const season = normalizeSeason(value.season);
   const deliveryStatus = value.delivery_status;
@@ -64,6 +68,14 @@ export const toRequestRecord = (value: Record<string, unknown>): RequestRecord =
     request_id: optionalString(value.request_id),
     action_ids: optionalString(value.action_ids),
     season_intents: optionalString(value.season_intents),
+    episode_goals: episodeGoals,
+    episode_events: optionalString(value.episode_events),
+    legacy_verification:
+      value.legacy_verification === 'pending' ||
+      value.legacy_verification === 'verified' ||
+      value.legacy_verification === 'denied'
+        ? value.legacy_verification
+        : undefined,
     id: String(value.id ?? ''),
     ...(season === undefined ? {} : { season }),
     madeby: String(value.madeby ?? ''),

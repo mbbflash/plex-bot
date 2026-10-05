@@ -16,6 +16,9 @@ export const requiredHeaders = [
   'log_coverage',
   'log_observed_at',
   'season_intents',
+  'episode_goals',
+  'episode_events',
+  'legacy_verification',
 ];
 export const contextHeaders = ['token', 'chat_id', 'expires_at', 'payload'];
 

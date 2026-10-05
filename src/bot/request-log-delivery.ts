@@ -7,6 +7,7 @@ import { clearInlineKeyboard } from './telegram-messages';
 import { deliveryMetric } from './delivery-metrics';
 import type { HandlerDependencies } from './types';
 import { seasonIntentLog } from '../domain/season-intent';
+import { goalsFromCell, episodeList, remainingEpisodes } from '../domain/episode-goals';
 
 type Dependencies = Pick<HandlerDependencies, 'api' | 'store' | 'logChannel'>;
 interface Options {
@@ -14,15 +15,36 @@ interface Options {
   replace?: boolean;
   now?: number;
 }
+const goalLog = (request: RequestRecord): string | undefined => {
+  if (!request.episode_goals) {
+    return undefined;
+  }
+  const goals = goalsFromCell(request.episode_goals);
+  const lines = goals.slice(0, 6).map((goal) => {
+    const scope = episodeList(goal.episodes);
+    const remaining = episodeList(remainingEpisodes(goal));
+    return `${goal.user}: ${scope.length <= 180 ? scope : `${goal.episodes.length} episodi (dettagli nel pannello)`} · audio ${goal.language} · ${goal.status} · restano ${remaining.length <= 180 ? remaining : `${remainingEpisodes(goal).length} episodi`}`;
+  });
+  if (goals.length > 6) {
+    lines.push(`Altri ${goals.length - 6} obiettivi: apri ATTESTA OBIETTIVI.`);
+  }
+  if (request.legacy_verification === 'pending') {
+    lines.push('Ambito legacy precedente: verifica amministrativa ancora necessaria.');
+  }
+  return lines.join('\n');
+};
 
 export const storedLogText = (request: RequestRecord): string =>
   formatLogMessage(request, {
     users: requesterIds(request.users).length,
-    kind: request.season_intents
-      ? seasonIntentLog(request.season_intents)
-      : request.season === undefined
-        ? request.log_kind
-        : 'Richiesta stagionale generica legacy',
+    goals: goalLog(request),
+    kind: request.episode_goals
+      ? `Episodi selezionati${request.season_intents ? `; ${seasonIntentLog(request.season_intents)}` : ''}`
+      : request.season_intents
+        ? seasonIntentLog(request.season_intents)
+        : request.season === undefined
+          ? request.log_kind
+          : 'Richiesta stagionale generica legacy',
     coverage: request.log_coverage
       ? `${request.log_coverage}${request.log_observed_at ? `\nOsservata il ${request.log_observed_at}` : ''}`
       : request.season === undefined
