@@ -16,18 +16,20 @@ export interface LogMessageDetails {
   kind?: string;
   /** Copertura Plex della stagione al momento della richiesta. */
   coverage?: string;
+  goals?: string;
 }
 
 /** Messaggio di una richiesta aperta, usato da creazione, join e `/resend`. */
 export const formatLogMessage = (
   request: LoggedRequest,
-  { users, kind, coverage }: LogMessageDetails
+  { users, kind, coverage, goals }: LogMessageDetails
 ): string =>
   [
     `Creatore: @${request.madeby}`,
     `Richiede: ${formatItalianImdbUrl(request.id)}`,
     ...(request.season === undefined ? [] : [`Stagione: ${formatSeason(request.season)}`]),
     ...(kind ? [`Tipo: ${kind}`] : []),
+    ...(goals ? [`Obiettivi:\n${goals}`] : []),
     ...(coverage ? [`Copertura Plex:\n${coverage}`] : []),
     `Utenti in attesa: ${users}`,
     `Stato: ${statusLabel(request.status)}`,

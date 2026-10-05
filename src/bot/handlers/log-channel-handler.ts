@@ -119,6 +119,13 @@ export const handleLogChannelCallback = async (
     return;
   }
   await dependencies.api.answerCallbackQuery(query.id);
+  if (request.episode_goals) {
+    await dependencies.api.sendMessage(
+      message.chat.id,
+      'Questa pratica contiene obiettivi episodici. Usa VERIFICA PLEX o ATTESTA OBIETTIVI nel pannello aggiornato.'
+    );
+    return;
+  }
   if (
     await applyStatusChange(query, request, message.text, {
       ...dependencies,

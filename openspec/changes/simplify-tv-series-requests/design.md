@@ -93,3 +93,11 @@ Percorso separato, con serie/stagione/episodi, motivo enumerato (audio, sottotit
 Nessuna preferenza utente blocca la proposta. Le risposte confermano aggiornamento finito, unione nella singola conferma e catalogo con fallback. Il seguito è limitato alla stagione e non richiede acquisizione; l'uscita originale è esplicita e l'italiano è un requisito di servizio non garantito dal catalogo. Restano verifiche tecniche: segnale attendibile di conclusione stagione TMDB, metadati audio Plex effettivamente disponibili e costo/backlog dei tick; quando insufficienti si applicano i fallback definiti.
 
 Fonti provider: https://developer.themoviedb.org/reference/find-by-id, https://developer.themoviedb.org/reference/tv-season-details, https://developer.themoviedb.org/docs/faq.
+
+## Implementation notes (5 October 2026)
+
+La feature implementata usa Sheets con `episode_goals`, `episode_events` e `legacy_verification`. Un join a una pratica pre-v2 registra una verifica legacy separata, senza inventare episodi storici; il pannello richiede attestazione esplicita dell’ambito originale prima della chiusura aggregata. Se tutti gli obiettivi sono terminali ma alcuni sono rifiutati, l’esito aggregato è negativo, distinto dal completamento.
+
+Il catalogo runtime richiede token e URL di un logo approvato per l’attribuzione in `/about`; senza entrambi il percorso manuale rimane operativo. Fixture HTTP e documentazione provider non forniscono una prova affidabile di conclusione della singola stagione. I dati Plex disponibili non attestano audio o qualità, quindi italiano è verificato dall’admin.
+
+Il tick normale conserva un cursore persistente, verifica una serie alla volta dopo il recupero log e usa il budget complessivo di 45 secondi. La release porta il timeout Lambda a 60 secondi. Il batch interattivo ha un budget proprio e conserva il progresso per ripresa. La verifica con dati e configurazione di produzione resta un’attività della release autorizzata, non dell’integrazione in develop. Preparazione e rollback sono descritti in `docs/tv-request-flow.md`.

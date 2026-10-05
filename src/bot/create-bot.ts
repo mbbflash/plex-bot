@@ -11,6 +11,8 @@ import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
 import type { FastRecoveryTick } from '../domain/recovery-control';
 import { handleRecoveryCommand } from './handlers/recovery-command-handler';
 import { RecoveryPanel } from './recovery-panel';
+import { recoverTvSeries } from './tv-progress';
+import { withDefaultDependencies } from './dependencies';
 
 interface BotOptions extends Omit<HandlerDependencies, 'api' | 'store'> {
   token: string;
@@ -73,9 +75,15 @@ export const createPlexBot = ({
   bot.on('callback_query', async (context) => handleCallbackQuery(context.callbackQuery));
   return Object.assign(bot, {
     recoverLogs: () =>
-      serializeBotUpdate(() =>
-        dependencies.recovery ? dependencies.recovery.normalTick() : recover()
-      ),
+      serializeBotUpdate(async () => {
+        const deadline = Date.now() + 45_000;
+        if (dependencies.recovery) {
+          await dependencies.recovery.normalTick();
+        } else {
+          await recover();
+        }
+        await recoverTvSeries(withDefaultDependencies(dependencies), deadline);
+      }),
     fastRecovery: (event: FastRecoveryTick) =>
       serializeBotUpdate(async () => {
         await dependencies.recovery?.fastTick(event);
