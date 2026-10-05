@@ -14,6 +14,7 @@ import { handleRecoveryPanelCallback } from './recovery-panel-handler';
 import { handleTvCallback } from './tv-flow-handler';
 import { handleTvAdminCallback } from './tv-admin-handler';
 import { handleTvIssueAdmin } from '../tv-issues';
+import { acknowledgeCallback, withCallbackFeedback } from '../callback-feedback';
 
 /** Tipo del contenuto che l'utente ha rifiutato come primo risultato IMDb. */
 const retryTypes: Record<string, ContentType> = {
@@ -29,7 +30,7 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
   const dependencies = withDefaultDependencies(handlerDependencies);
   const { api } = dependencies;
 
-  return async (query: CallbackQuery): Promise<void> => {
+  return withCallbackFeedback(api, async (query: CallbackQuery): Promise<void> => {
     const message = query.message;
     const action = query.data;
     if (await handleRecoveryPanelCallback(query, dependencies)) {
@@ -45,7 +46,7 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
       await handleLogChannelCallback(query, dependencies);
       return;
     }
-    await api.answerCallbackQuery(query.id);
+    await acknowledgeCallback(api, query.id);
     if (!message || !action) {
       return;
     }
@@ -91,5 +92,5 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
     if (requestData) {
       await submitRequest(query, requestData, dependencies);
     }
-  };
+  });
 };
