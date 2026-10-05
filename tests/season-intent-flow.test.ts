@@ -45,7 +45,11 @@ it('does not publish an actionable card when persistence fails', async () => {
   jest.mocked(f.store.saveSeasonContexts!).mockRejectedValueOnce(new Error('Sheets unavailable'));
   await expect(f.handler(query(`ss:${IMDB}:1`))).rejects.toThrow('Sheets unavailable');
   expect(f.methods.editMessageText).not.toHaveBeenCalled();
-  expect(f.methods.sendMessage).not.toHaveBeenCalled();
+  expect(f.methods.sendMessage).toHaveBeenCalledWith(
+    10,
+    expect.stringContaining('Non sono riuscito a completare questa azione.')
+  );
+  expect(f.methods.sendMessage.mock.calls[0][2]).toBeUndefined();
 });
 
 it.each([
