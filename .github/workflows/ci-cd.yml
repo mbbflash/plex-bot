@@ -11,7 +11,7 @@ on:
         description: Production operations (requires an authorized release)
         type: choice
         default: checks
-        options: [checks, prepare, verify]
+        options: [checks, prepare, verify, diagnose-callbacks]
 
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
     name: Production operations
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      (inputs.operation == 'prepare' || inputs.operation == 'verify')
+      (inputs.operation == 'prepare' || inputs.operation == 'verify' || inputs.operation == 'diagnose-callbacks')
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -56,7 +56,12 @@ jobs:
       - name: Run production operation
         env:
           OPERATION: ${{ inputs.operation }}
-        run: npx tsx scripts/production-operations.ts "$OPERATION"
+        run: |
+          if [ "$OPERATION" = diagnose-callbacks ]; then
+            npx tsx scripts/diagnose-callbacks.ts
+          else
+            npx tsx scripts/production-operations.ts "$OPERATION"
+          fi
       - name: Restore single writer after preparation
         if: always() && inputs.operation == 'prepare' && steps.aws.outcome == 'success'
         run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1
