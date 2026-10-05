@@ -11,6 +11,9 @@ import { parseRequestData, submitRequest } from './request-submission';
 import { handleSeriesNavigation } from './series-navigation';
 import { handleSeasonIntent } from './season-intent-handler';
 import { handleRecoveryPanelCallback } from './recovery-panel-handler';
+import { handleTvCallback } from './tv-flow-handler';
+import { handleTvAdminCallback } from './tv-admin-handler';
+import { handleTvIssueAdmin } from '../tv-issues';
 
 /** Tipo del contenuto che l'utente ha rifiutato come primo risultato IMDb. */
 const retryTypes: Record<string, ContentType> = {
@@ -33,6 +36,12 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
       return;
     }
     if (message?.chat.id === Number(dependencies.logChannel) && action) {
+      if (
+        (await handleTvAdminCallback(query, dependencies)) ||
+        (await handleTvIssueAdmin(query, dependencies))
+      ) {
+        return;
+      }
       await handleLogChannelCallback(query, dependencies);
       return;
     }
@@ -41,6 +50,9 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
       return;
     }
     const chatId = message.chat.id;
+    if (await handleTvCallback(query, dependencies)) {
+      return;
+    }
     if (await handleRequestHistoryCallback(query, dependencies)) {
       return;
     }

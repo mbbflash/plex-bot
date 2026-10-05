@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
 import { createDocument } from '../src/infrastructure/google-document';
 import { prepareSheets, verifySheets } from './production-sheets';
+import { prepareTvSheets, verifyTvSheets, verifyTvProvider } from './production-tv-sheets';
 import {
   prepareRecoveryControl,
   SheetRecoveryStateStore,
@@ -114,6 +115,7 @@ const withWriterDrained = (timeout: number, work: () => Promise<void>) =>
 const prepare = (doc: GoogleSpreadsheet, timeout: number) =>
   withWriterDrained(timeout, async () => {
     await prepareSheets(doc);
+    await prepareTvSheets(doc);
     await prepareRecoveryControl(doc);
     await prepareRecoveryPanel(doc);
   });
@@ -245,7 +247,9 @@ const main = async () => {
   const { endpoint, stack, alarmStates } = verifyAws(config);
   verifyRecoveryClock(config, recovery.mode);
   console.log('Verifying operational Sheets');
+  verifyTvProvider(env);
   await verifySheets(doc);
+  await verifyTvSheets(doc);
   console.log('Verifying Telegram webhook and command menu');
   const webhook = await telegram(env.TELEGRAM_BOT_TOKEN, 'getWebhookInfo');
   assert(
