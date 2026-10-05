@@ -1,5 +1,6 @@
 module.exports = {
   clearMocks: true,
+  roots: ['<rootDir>/src', '<rootDir>/tests'],
   collectCoverageFrom: ['src/**/*.ts'],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov'],
@@ -11,7 +12,11 @@ module.exports = {
       statements: 55,
     },
   },
-  modulePathIgnorePatterns: ['<rootDir>/.serverless/'],
+  modulePathIgnorePatterns: [
+    '<rootDir>/.serverless/',
+    '<rootDir>/.claude/worktrees/',
+    '<rootDir>/.pnpm-store/',
+  ],
   testEnvironment: 'node',
   testMatch: ['<rootDir>/tests/**/*.test.ts'],
   transform: {
