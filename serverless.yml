@@ -51,7 +51,7 @@ build:
 functions:
   bot:
     handler: src/index.handler
-    timeout: 12
+    timeout: 60
     reservedConcurrency: 1
     events:
       - http:
@@ -76,6 +76,9 @@ functions:
       PLEX_SHOW_LIBRARY_IDS: ${env:PLEX_SHOW_LIBRARY_IDS}
       RECOVERY_CLOCK_RULE: plex-bot-prod-fast-recovery
       RECOVERY_CLOCK_FUNCTION: plex-bot-prod-recovery-clock
+      TMDB_READ_ACCESS_TOKEN: ${env:TMDB_READ_ACCESS_TOKEN, ''}
+      TMDB_ATTRIBUTION_LOGO_URL: ${env:TMDB_ATTRIBUTION_LOGO_URL, ''}
+      TV_FLOW_ENABLED: ${env:TV_FLOW_ENABLED, 'true'}
   recoveryClock:
     name: plex-bot-prod-recovery-clock
     handler: src/recovery-clock.handler

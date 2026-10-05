@@ -11,6 +11,7 @@ import { SheetRecoveryStateStore } from './infrastructure/sheet-recovery-control
 import { SheetRecoveryPanelStore } from './infrastructure/sheet-recovery-panel';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
 import type { FastRecoveryTick } from './domain/recovery-control';
+import { TmdbCatalog } from './infrastructure/tmdb-catalog';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
 const plexServices = (config?: PlexEnvironment) => {
@@ -31,6 +32,11 @@ const bot = createPlexBot({
   logChannel: runtimeEnvironment.logChannel,
   ...plexServices(runtimeEnvironment.plex),
   metadata: imdbMetadataProvider,
+  tvCatalog: new TmdbCatalog(
+    process.env.TMDB_ATTRIBUTION_LOGO_URL ? process.env.TMDB_READ_ACCESS_TOKEN : undefined
+  ),
+  tvAttributionLogoUrl: process.env.TMDB_ATTRIBUTION_LOGO_URL,
+  tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',
   recoveryAdapters:
     process.env.RECOVERY_CLOCK_RULE && process.env.RECOVERY_CLOCK_FUNCTION
       ? {

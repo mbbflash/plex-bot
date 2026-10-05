@@ -1,6 +1,7 @@
 import type { RequestRecord } from '../domain/request';
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
 import type { SeasonContext, SeasonJoin } from '../domain/season-intent';
+import type { TvState, TvTable } from '../domain/tv-state';
 
 export interface RequestSelector {
   action_id?: string;
@@ -13,6 +14,9 @@ export interface RequestSelector {
 }
 
 export interface RequestStore {
+  listTvState?(table: TvTable): Promise<TvState[]>;
+  putTvState?(table: TvTable, state: TvState): Promise<void>;
+  getEpisodeRequests?(): Promise<RequestRecord[]>;
   saveSeasonContexts?(contexts: SeasonContext[]): Promise<void>;
   getSeasonContext?(token: string): Promise<SeasonContext | undefined>;
   getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
