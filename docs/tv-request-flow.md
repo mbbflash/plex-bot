@@ -10,7 +10,20 @@ Dopo l’identificazione IMDb, la scheda propone l’ultima stagione regolare pr
 
 Il riepilogo accetta un insieme finito e consente di cambiarne il requisito audio. Italiano è il default: la presenza su Plex non prova il doppiaggio. L’amministratore deve attestare il requisito italiano; gli obiettivi in qualsiasi lingua possono avanzare automaticamente. TMDB non prova la conclusione della singola stagione: il bot usa «tutti gli episodi usciti risultano su Plex».
 
-Una conferma autorizza la creazione o l’unione nella stessa pratica stagionale. Il controllo finale Plex non amplia l’insieme. Ogni utente conserva il proprio obiettivo e il proprio stato. Le vecchie richieste mantengono il loro ambito: dopo un join v2 occorre anche «ATTESTA AMBITO LEGACY» prima della chiusura aggregata.
+Una conferma autorizza la creazione o l’unione nella stessa pratica stagionale. Il controllo finale Plex non amplia l’insieme. Ogni utente conserva il proprio obiettivo e il proprio stato. Le vecchie richieste mantengono il loro ambito: dopo un join v2 occorre confermare anche la richiesta precedente prima della chiusura aggregata.
+
+## Gestione amministrativa delle serie
+
+Il pannello funziona tramite pulsanti sia nei canali sia nei gruppi. Le azioni a pulsanti sono riservate agli amministratori della chat; la conferma appartiene alla persona che l’ha aperta.
+
+- **Aggiunto**: mostra un riepilogo di tutte le richieste ancora aperte della stagione. «Conferma aggiunta» dichiara che il contenuto e l’audio richiesto sono disponibili. Include esplicitamente l’eventuale richiesta precedente ancora da verificare; le parti già rifiutate restano rifiutate.
+- **Aggiunti alcuni episodi**: disponibile quando esistono richieste con episodi precisi. Scegli una richiesta, seleziona gli episodi aggiunti e conferma. L’avanzamento riguarda soltanto la richiesta selezionata; le altre restano invariate. La selezione è paginata e si conserva cambiando pagina.
+- **Controlla Plex**: aggiorna copertura e data del controllo. Gli episodi precisi in qualsiasi lingua possono avanzare automaticamente. L’audio italiano richiede sempre conferma manuale; una richiesta generica senza episodi specificati resta da verificare anche quando la stagione è presente. Se Plex non risponde, il pannello lo indica e permette la conferma manuale.
+- **In attesa** e **Declina**: mettono in pausa o rifiutano le esigenze ancora aperte.
+
+Una richiesta generica viene indicata come «stagione richiesta, episodi non specificati». I vecchi pulsanti di attestazione aprono le nuove conferme a pulsanti: non occorre rispondere nel canale con `VERIFICATA`. Le risposte a prompt testuali già emessi restano supportate nei gruppi.
+
+Se la richiesta cambia durante una selezione o un riepilogo, la conferma viene invalidata e il pannello invita a rileggere la richiesta. «Annulla» ripristina il pannello senza aggiornare il progresso. Clic ripetuti sulla stessa conferma non generano altri eventi logici. Gli errori callback usano un avviso Telegram senza pubblicare nuovi messaggi di errore nella chat.
 
 «Segui» è un’adesione distinta, limitata alla stagione scelta. Stabilisce una baseline e avvisa delle nuove disponibilità Plex, senza acquisizione automatica. La prima osservazione attendibile dopo un errore non genera notifiche retroattive. La revoca resta disponibile anche con il flusso sospeso. Audio, sottotitoli, file e qualità hanno un percorso separato di segnalazione; la presenza su Plex non risolve una segnalazione.
 

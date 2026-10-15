@@ -29,7 +29,7 @@ export const formatLogMessage = (
     `Richiede: ${formatItalianImdbUrl(request.id)}`,
     ...(request.season === undefined ? [] : [`Stagione: ${formatSeason(request.season)}`]),
     ...(kind ? [`Tipo: ${kind}`] : []),
-    ...(goals ? [`Obiettivi:\n${goals}`] : []),
+    ...(goals ? [`Richieste:\n${goals}`] : []),
     ...(coverage ? [`Copertura Plex:\n${coverage}`] : []),
     `Utenti in attesa: ${users}`,
     `Stato: ${statusLabel(request.status)}`,

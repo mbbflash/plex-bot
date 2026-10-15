@@ -1,35 +1,37 @@
 import { verifyLegacyReply, declinedLegacyRequest } from '../tv-legacy-verification';
-import { type RequestRecord, isClosed } from '../../domain/request';
+import { isClosed } from '../../domain/request';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import type { Message, CallbackQuery } from 'grammy/types';
-import { extractImdbId } from '../../domain/imdb-identity';
-import { episodeList, goalsFromCell, parseEpisodes } from '../../domain/episode-goals';
-import { plexCheckOptions } from '../../domain/plex-availability';
+import { goalsFromCell, parseEpisodes } from '../../domain/episode-goals';
 import { withRequestAction, requestActions } from '../../domain/request-actions';
 import { withDefaultDependencies } from '../dependencies';
 import { storedLogText } from '../request-log-delivery';
 import { adminKeyboard } from '../admin-actions';
-import {
-  createTvContext,
-  ownedTvContext,
-  replyTvToken,
-  saveTvState,
-  tvButton,
-  tvPrompt,
-} from '../tv-common';
-import { deliverGoalEvents, persistGoalProgress, reconcileTvRequest } from '../tv-progress';
+import { acknowledgeCallback } from '../callback-feedback';
+import { handleAdminConfirmation } from '../tv-admin-confirmation';
+import { beginAdminConfirmation, pickAdminGoal } from '../tv-admin-panels';
+import { editAdminPanel, tvAdminAuthorized } from '../tv-admin-view';
+import { checkAdminPlex } from '../tv-admin-plex';
+import { ownedTvContext, replyTvToken, saveTvState, tvPrompt } from '../tv-common';
+import { deliverGoalEvents, persistGoalProgress } from '../tv-progress';
 export const handleTvAdminCallback = async (
   query: CallbackQuery,
   handlerDependencies: HandlerDependencies
 ): Promise<boolean> => {
   const deps = withDefaultDependencies(handlerDependencies);
+  if (await handleAdminConfirmation(query, deps)) {
+    return true;
+  }
   const match = query.data?.match(
-    /^tg:([\da-f-]{36}):(check|pick|pause|deny|legacy|\d+)(?::(\d+))?$/
+    /^tg:([\da-f-]{36}):(all|back|check|pick|pause|deny|legacy|\d+)(?::(\d+))?$/
   );
   if (!match || !query.message || query.message.chat.id !== Number(deps.logChannel)) {
     return false;
   }
-  await deps.api.answerCallbackQuery(query.id);
+  await acknowledgeCallback(deps.api, query.id);
+  if (!(await tvAdminAuthorized(deps, query))) {
+    return true;
+  }
   const request = await deps.store.getRow({
     request_id: match[1],
   });
@@ -42,30 +44,23 @@ export const handleTvAdminCallback = async (
     return true;
   }
   if (!deps.tvFlowEnabled) {
-    await deps.api.sendMessage(
-      deps.logChannel,
-      'Pratica episodica in sola lettura: riattiva il flusso v2 per gestirla.'
+    await editAdminPanel(
+      deps,
+      request,
+      `${storedLogText(request)}\n\nGestione serie temporaneamente sospesa.`,
+      []
     );
     return true;
   }
   if (match[2] === 'check') {
-    const availability = await deps.plex.find(
-      extractImdbId(request.id)!,
-      'series',
-      plexCheckOptions(deps.metadata, extractImdbId(request.id)!, 'series', {
-        skipRecent: true,
-      })
+    await checkAdminPlex(deps, request);
+  } else if (match[2] === 'back') {
+    await editAdminPanel(
+      deps,
+      request,
+      storedLogText(request),
+      adminKeyboard(request).reply_markup.inline_keyboard
     );
-    const changed = await reconcileTvRequest(deps, request, availability);
-    await deliverGoalEvents(deps, changed);
-    if (!isClosed(changed)) {
-      await deps.api.editMessageText(
-        query.message.chat.id,
-        query.message.message_id,
-        `${storedLogText(changed)}\nAudio italiano: richiede attestazione.`,
-        adminKeyboard(changed)
-      );
-    }
   } else if (match[2] === 'pause' || match[2] === 'deny') {
     if (requestActions(request.action_ids).includes(query.id)) {
       return true;
@@ -81,9 +76,9 @@ export const handleTvAdminCallback = async (
     });
     await deliverGoalEvents(deps, changed);
   } else if (match[2] === 'pick') {
-    await pickGoalPanel(deps, query, request, match);
+    await pickAdminGoal(deps, request, Number(match[3] ?? 0));
   } else {
-    await attestGoalPanel(deps, query, request, match);
+    await beginAdminConfirmation(deps, query, request, match[2]);
   }
   return true;
 };
@@ -102,7 +97,7 @@ export const handleTvAdminReply = async (
   if (context?.mode !== 'admin-attest') {
     return false;
   }
-  if (!deps.tvFlowEnabled || context.consumed) {
+  if (!deps.tvFlowEnabled || context.consumed || context.adminAction) {
     return true;
   }
   const request = await deps.store.getRow({
@@ -147,88 +142,4 @@ export const handleTvAdminReply = async (
     'Attestazione registrata per gli episodi e i requisiti selezionati.'
   );
   return true;
-};
-const pickGoalPanel = async (
-  deps: ResolvedDependencies,
-  query: CallbackQuery,
-  request: RequestRecord,
-  match: RegExpMatchArray
-) => {
-  if (!query.message) {
-    return true;
-  }
-  const goals = goalsFromCell(request.episode_goals),
-    page = Number(match[3] ?? 0);
-  const rows = goals
-    .slice(page * 5, page * 5 + 5)
-    .map((goal, offset) => [
-      tvButton(
-        `${goal.user} · ${episodeList(goal.episodes).slice(0, 80)} · ${goal.language}`,
-        `tg:${request.request_id}:${page * 5 + offset}`
-      ),
-    ]);
-  if (
-    request.legacy_verification === 'pending' ||
-    (request.season_intents && request.legacy_verification !== 'verified')
-  ) {
-    rows.push([tvButton('ATTESTA AMBITO LEGACY', `tg:${request.request_id}:legacy`)]);
-  }
-  if (page > 0) {
-    rows.push([tvButton('◀', `tg:${request.request_id}:pick:${page - 1}`)]);
-  }
-  if (page * 5 + 5 < goals.length) {
-    rows.push([tvButton('▶', `tg:${request.request_id}:pick:${page + 1}`)]);
-  }
-  await deps.api.editMessageText(
-    query.message.chat.id,
-    query.message.message_id,
-    `${storedLogText(request)}\nScegli l’obiettivo da verificare, poi indica gli episodi soddisfatti.`,
-    {
-      reply_markup: {
-        inline_keyboard: rows,
-      },
-    }
-  );
-};
-const attestGoalPanel = async (
-  deps: ResolvedDependencies,
-  query: CallbackQuery,
-  request: RequestRecord,
-  match: RegExpMatchArray
-) => {
-  if (!query.message) {
-    return true;
-  }
-  const goalIndex = match[2] === 'legacy' ? -1 : Number(match[2]),
-    goal = goalsFromCell(request.episode_goals)[goalIndex];
-  if (goalIndex !== -1 && (!goal || goal.status === 'satisfied' || goal.status === 'denied')) {
-    return true;
-  }
-  const context = createTvContext(query.from.id, {
-    chat: query.message.chat.id,
-    imdb: extractImdbId(request.id)!,
-    season: request.season ?? 0,
-    mode: 'admin-attest',
-  });
-  Object.assign(context, {
-    requestId: request.request_id,
-    adminMessageId: query.message.message_id,
-    goalIndex,
-  });
-  context.goals =
-    goalIndex === -1
-      ? []
-      : [
-          {
-            season: context.season,
-            goal,
-          },
-        ];
-  await tvPrompt(
-    deps,
-    context,
-    goalIndex === -1
-      ? 'Verifica l’intero ambito della richiesta legacy precedente, come riportato nel log. Scrivi VERIFICATA soltanto quando è soddisfatto. Gli obiettivi episodici nuovi restano distinti.'
-      : `Attesta gli episodi soddisfatti per ${goal.user}. Episodi richiesti: ${episodeList(goal.episodes)}. Requisito audio: ${goal.language === 'it' ? 'italiano' : 'qualsiasi'}.\nScrivi gli episodi (7 oppure 7-8). Per una richiesta generica scrivi VERIFICATA. Questa attestazione conferma che hai verificato anche i requisiti indicati.`
-  );
 };

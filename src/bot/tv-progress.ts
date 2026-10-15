@@ -45,8 +45,9 @@ export const persistGoalProgress = async (
   deps: ResolvedDependencies,
   request: RequestRecord,
   change: (goal: EpisodeGoal, index: number) => void,
-  now = Date.now()
+  options: { force?: boolean } = {}
 ) => {
+  const { force = false } = options;
   const goals = goalsFromCell(request.episode_goals);
   const events = notificationEvents(request.episode_events);
   const before = goals.map((goal) => JSON.stringify(goal));
@@ -70,12 +71,13 @@ export const persistGoalProgress = async (
     events.push({
       ...notification(
         goal.chat,
-        `${formatSeason(request.season ?? 0)} · ${episodeList(goal.episodes)}: ${state}.\n${formatItalianImdbUrl(request.id)}${goal.status === 'satisfied' ? '\nBuona visione! Puoi sostenere il servizio con /dona.' : ''}`
+        `${formatSeason(request.season ?? 0)} · ${goal.generic ? 'stagione richiesta' : episodeList(goal.episodes)}: ${state}.\n${formatItalianImdbUrl(request.id)}${goal.status === 'satisfied' ? '\nBuona visione! Puoi sostenere il servizio con /dona.' : ''}`
       ),
       completion: goal.status === 'satisfied',
     });
   }
   if (
+    !force &&
     goals.every((goal, index) => JSON.stringify(goal) === before[index]) &&
     aggregateGoalStatus(request, goals) === request.status
   ) {
@@ -94,7 +96,6 @@ export const persistGoalProgress = async (
         }
       : {}),
     delivery_next_retry_at: '',
-    log_observed_at: new Date(now).toISOString(),
   };
   await deps.store.updateRequest(request, update);
   const changed = {

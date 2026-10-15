@@ -57,15 +57,20 @@ it('shows recovery instructions and preserves a failed action for webhook retrie
   const error = new Error('external failure secret');
   h.methods.sendMessage.mockRejectedValueOnce(error);
   await expect(h.click('start:series')).rejects.toBe(error);
-  expect(h.methods.sendMessage.mock.calls.at(-1)?.[1]).toContain('Controlla /richieste');
+  expect(h.methods.answerCallbackQuery).toHaveBeenLastCalledWith('query-1', {
+    text: expect.stringContaining('Controlla /richieste'),
+    show_alert: true,
+  });
+  expect(h.methods.sendMessage).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(log.mock.calls)).not.toContain('secret');
 });
 
 it('preserves the original error if sending feedback also fails', async () => {
   const h = tvHarness();
   const error = new Error('first failure');
-  h.methods.sendMessage
-    .mockRejectedValueOnce(error)
+  h.methods.sendMessage.mockRejectedValueOnce(error);
+  h.methods.answerCallbackQuery
+    .mockResolvedValueOnce(true)
     .mockRejectedValueOnce(new Error('feedback failure'));
   await expect(h.click('start:series')).rejects.toBe(error);
   expect(log).toHaveBeenCalledTimes(2);
