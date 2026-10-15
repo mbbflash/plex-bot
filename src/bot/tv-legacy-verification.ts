@@ -10,6 +10,29 @@ import { notification, notificationEvents } from './tv-notifications';
 import { saveTvState, tvPrompt } from './tv-common';
 import { refreshClosedTvLog } from './tv-progress-log';
 import { tryDeliverRequestLog } from './request-log-delivery';
+import { pendingLegacy } from './tv-admin-view';
+
+/** Prepare the legacy event for the same durable write as the selected goal changes. */
+export const verifiedLegacyRequest = (request: RequestRecord): RequestRecord => {
+  if (!pendingLegacy(request)) {
+    return request;
+  }
+  const goals = goalsFromCell(request.episode_goals);
+  const events = notificationEvents(request.episode_events);
+  for (const user of requesterIds(request.users)) {
+    events.push(
+      notification(
+        goals.find((goal) => goal.user === user)?.chat ?? Number(user),
+        `La richiesta precedente è stata verificata, compresi i requisiti indicati.\n${formatItalianImdbUrl(request.id)}`
+      )
+    );
+  }
+  return {
+    ...request,
+    legacy_verification: 'verified',
+    episode_events: validateCell(JSON.stringify(events)),
+  };
+};
 export const verifyLegacyReply = async (
   message: Message,
   deps: ResolvedDependencies,
