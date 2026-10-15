@@ -39,6 +39,7 @@ export const buildStore = mockRequestStore;
 
 export const buildApi = () => {
   const methods = {
+    getChatMember: jest.fn().mockResolvedValue({ status: 'administrator' }),
     answerCallbackQuery: jest.fn().mockResolvedValue(true),
     editMessageReplyMarkup: jest.fn().mockResolvedValue(true),
     editMessageText: jest.fn().mockResolvedValue(true),

@@ -1,4 +1,5 @@
 import { validEpisodes, goalsCell, type EpisodeGoal } from './episode-goals';
+import { requestActions } from './request-actions';
 
 export type TvTable = 'series_request_batches' | 'series_follows' | 'content_issues';
 export type IssueReason = 'audio' | 'subtitles' | 'file' | 'quality' | 'other';
@@ -23,6 +24,10 @@ export interface TvContext {
   requestId?: string;
   adminMessageId?: number;
   goalIndex?: number;
+  adminAction?: 'all' | 'partial' | 'legacy';
+  adminScope?: string;
+  selectedEpisodes?: number[];
+  adminActions?: string;
   goals: { season: number; goal: EpisodeGoal }[];
   issueReason?: IssueReason;
   note?: string;
@@ -116,6 +121,27 @@ const validContextGoals = (context: TvContext): boolean => {
   );
 };
 
+const validAdminContext = (item: TvContext): boolean => {
+  if (item.adminActions !== undefined) {
+    requestActions(item.adminActions);
+  }
+  if (item.adminAction === undefined) {
+    return true;
+  }
+  return (
+    item.mode === 'admin-attest' &&
+    ['all', 'partial', 'legacy'].includes(item.adminAction) &&
+    /^[a-f0-9]{64}$/.test(item.adminScope ?? '') &&
+    typeof item.requestId === 'string' &&
+    Number.isSafeInteger(item.adminMessageId) &&
+    validEpisodes(item.selectedEpisodes) &&
+    (item.adminAction !== 'partial' ||
+      (item.goals.length === 1 &&
+        Number.isSafeInteger(item.goalIndex) &&
+        item.selectedEpisodes.every((n) => item.goals[0].goal.episodes.includes(n))))
+  );
+};
+
 export const parseTvState = (payload: string): TvState => {
   const item = JSON.parse(payload) as TvState;
   if (
@@ -144,6 +170,7 @@ export const parseTvState = (payload: string): TvState => {
       item.goals.length > 20 ||
       !Array.isArray(item.done) ||
       !validContextGoals(item) ||
+      !validAdminContext(item) ||
       (item.consumed !== undefined && typeof item.consumed !== 'boolean') ||
       ![
         'request',

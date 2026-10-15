@@ -74,6 +74,10 @@ it('requires selective Italian attestation and ignores a replaced admin panel', 
   expect(h.contexts().filter((item) => item.mode === 'admin-attest')).toHaveLength(0);
   await handleTvAdminCallback(admin, h.deps);
   const attest = h.contexts().find((item) => item.mode === 'admin-attest')!;
+  // Previously issued text prompts remain usable; newly created contexts use buttons.
+  delete attest.adminAction;
+  delete attest.adminScope;
+  await saveTvState(h.deps, 'series_request_batches', attest);
   await handleTvAdminReply(
     {
       from: admin.from,
