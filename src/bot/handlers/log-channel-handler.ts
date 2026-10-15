@@ -122,7 +122,7 @@ export const handleLogChannelCallback = async (
   if (request.episode_goals) {
     await dependencies.api.sendMessage(
       message.chat.id,
-      'Questa pratica contiene obiettivi episodici. Usa VERIFICA PLEX o ATTESTA OBIETTIVI nel pannello aggiornato.'
+      'Questa richiesta contiene episodi o requisiti da confermare. Usa AGGIUNTO nel pannello aggiornato.'
     );
     return;
   }

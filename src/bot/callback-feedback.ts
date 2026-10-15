@@ -26,15 +26,13 @@ export const withCallbackFeedback =
       await handle(query);
     } catch (error) {
       logCallbackFailure('action', error);
-      if (query.message) {
-        try {
-          await api.sendMessage(
-            query.message.chat.id,
-            'Non sono riuscito a completare questa azione. Controlla /richieste prima di riprovare; per riaprire il menu usa /start.'
-          );
-        } catch (feedbackError) {
-          logCallbackFailure('feedback', feedbackError);
-        }
+      try {
+        await api.answerCallbackQuery(query.id, {
+          text: 'Non sono riuscito a completare questa azione. Controlla /richieste prima di riprovare.',
+          show_alert: true,
+        });
+      } catch (feedbackError) {
+        logCallbackFailure('feedback', feedbackError);
       }
       throw error;
     }
