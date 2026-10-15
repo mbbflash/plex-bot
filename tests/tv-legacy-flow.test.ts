@@ -1,9 +1,8 @@
-import type { Message } from 'grammy/types';
 import { goalsFromCell, newGoal } from '../src/domain/episode-goals';
 import { createTvContext } from '../src/bot/tv-common';
 import { confirmTvRequest } from '../src/bot/tv-request';
 import { reconcileTvRequest } from '../src/bot/tv-progress';
-import { handleTvAdminCallback, handleTvAdminReply } from '../src/bot/handlers/tv-admin-handler';
+import { handleTvAdminCallback } from '../src/bot/handlers/tv-admin-handler';
 import { library, IMDB, query } from './support/present-series';
 import { tvHarness } from './support/tv-flow';
 const goal = (user = '7', episodes = [7, 8], language: 'it' | 'any' = 'any') =>
@@ -71,21 +70,11 @@ it('preserves legacy scope during a v2 join until separate explicit verification
   };
   await handleTvAdminCallback(admin, h.deps);
   const attest = h.contexts().find((item) => item.goalIndex === -1)!;
-  await handleTvAdminReply(
+  await handleTvAdminCallback(
     {
-      from: admin.from,
-      chat: {
-        id: -100,
-        type: 'supergroup',
-      },
-      text: 'VERIFICATA',
-      reply_to_message: {
-        from: {
-          is_bot: true,
-        },
-        text: `Rif. scelta ${attest.id}`,
-      },
-    } as Message,
+      ...admin,
+      data: `ta:${attest.id}:confirm`,
+    },
     h.deps
   );
   row = (await h.store.getRow({
