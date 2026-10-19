@@ -4,7 +4,7 @@ import { requestNotificationEvents } from '../../domain/request-notifications';
 import { legacyStatusEvents, deliverLegacyRequestEffects } from '../request-notifications';
 import { isClosed, sameSeason, RequestRecord, RequestStatus } from '../../domain/request';
 import { extractImdbId } from '../../domain/imdb-identity';
-import { requestActions, withRequestAction, validateCell } from '../../domain/request-actions';
+import { requestActions, withRequestAction } from '../../domain/request-actions';
 import { parseAdminAction, type AdminAction } from '../admin-actions';
 import { requestKeyFromLog } from '../log-message';
 import type { HandlerDependencies } from '../types';
@@ -26,12 +26,10 @@ const applyStatusChange = async (
     request_id: request.request_id ?? randomUUID(),
     status,
     action_ids: withRequestAction(request.action_ids, query.id),
-    episode_events: validateCell(
-      JSON.stringify([
-        ...requestNotificationEvents(request.episode_events),
-        ...legacyStatusEvents(request, dependencies.action),
-      ])
-    ),
+    episode_events: JSON.stringify([
+      ...requestNotificationEvents(request.episode_events),
+      ...legacyStatusEvents(request, dependencies.action),
+    ]),
     delivery_status: 'pending',
     delivery_attempts: 0,
     delivery_next_retry_at: '',

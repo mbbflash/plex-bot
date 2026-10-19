@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { InlineKeyboardButton, Message } from 'grammy/types';
 import { disabledTvCatalog } from '../domain/tv-catalog';
-import { parseTvState, type TvContext, type TvState, type TvTable } from '../domain/tv-state';
-import { goalsFromCell, goalsCell } from '../domain/episode-goals';
+import { validateTvState, type TvContext, type TvState, type TvTable } from '../domain/tv-state';
 import { isMessageNotModified } from './telegram-messages';
 import type { ResolvedDependencies } from './types';
 export const tvCatalog = (deps: ResolvedDependencies) => deps.tvCatalog ?? disabledTvCatalog;
@@ -28,10 +27,7 @@ export const saveTvState = async (deps: ResolvedDependencies, table: TvTable, st
   if (!deps.store.putTvState) {
     throw new Error('TV store unavailable');
   }
-  parseTvState(JSON.stringify(state));
-  if (state.kind === 'context') {
-    state.goals.forEach((item) => goalsFromCell(goalsCell([item.goal])));
-  }
+  validateTvState(state);
   await deps.store.putTvState(table, state);
 };
 export const createTvContext = (

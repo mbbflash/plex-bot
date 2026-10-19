@@ -56,6 +56,7 @@ jobs:
       - name: Run production operation
         env:
           OPERATION: ${{ inputs.operation }}
+          GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
         run: |
           if [ "$OPERATION" = diagnose-callbacks ]; then
             npx tsx scripts/diagnose-callbacks.ts
@@ -159,6 +160,8 @@ jobs:
           aws-region: eu-central-1
 
       - name: Prepare production Sheets before activating new code
+        env:
+          GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
         run: npx tsx scripts/production-operations.ts prepare
 
       - name: Deploy with Serverless Framework
@@ -169,6 +172,7 @@ jobs:
           TELEGRAM_BOT_INFO_JSON: ${{ vars.TELEGRAM_BOT_INFO_JSON }}
           TELEGRAM_LOG_CHANNEL_ID: ${{ secrets.TELEGRAM_LOG_CHANNEL_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
           PLEX_BASE_URL: ${{ secrets.PLEX_BASE_URL }}
           PLEX_TOKEN: ${{ secrets.PLEX_TOKEN }}
           PLEX_DISCOVERY_TOKEN: ${{ secrets.PLEX_DISCOVERY_TOKEN }}

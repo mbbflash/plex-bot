@@ -1,3 +1,5 @@
+import { runWithConcurrency } from '../domain/concurrency';
+import { ExpiringCache } from '../domain/expiring-cache';
 import type { PlexEnvironment } from '../config/environment';
 import type { ContentType } from '../domain/content-type';
 import type {
@@ -45,7 +47,7 @@ export class CachedPlexAvailability implements PlexAvailability {
   private cached?: { value: Inventory; expiresAt: number };
   private refreshPromise?: Promise<Inventory>;
   private unavailable?: { until: number; reason: AvailabilityResult & { status: 'unknown' } };
-  private readonly results = new Map<string, { value: AvailabilityResult; expiresAt: number }>();
+  private readonly results = new ExpiringCache<AvailabilityResult>(256, () => this.now());
   private readonly policy: PlexAvailabilityPolicy;
   private readonly ttlMs: number;
   private readonly now: () => number;
@@ -73,8 +75,8 @@ export class CachedPlexAvailability implements PlexAvailability {
     const trace: CheckTrace = { awaitedRefresh: false };
     const key = `${type}:${imdbId.toLowerCase()}`;
     const recent = this.results.get(key);
-    if (!options?.forceRefresh && !options?.skipRecent && recent && recent.expiresAt > startedAt) {
-      return this.report(recent.value, 'recent', startedAt, trace);
+    if (!options?.forceRefresh && !options?.skipRecent && recent) {
+      return this.report(recent, 'recent', startedAt, trace);
     }
     if (this.unavailable && this.unavailable.until > startedAt) {
       return this.report(this.unavailable.reason, 'cooldown', startedAt, trace);
@@ -95,7 +97,7 @@ export class CachedPlexAvailability implements PlexAvailability {
               entries: await Promise.all(matches.map((item) => this.entry(item, type, signal))),
             };
       this.unavailable = undefined;
-      this.results.set(key, { value: result, expiresAt: this.now() + this.policy.resultTtlMs });
+      this.results.set(key, result, this.policy.resultTtlMs);
       return this.report(result, path, startedAt, trace);
     } catch (error) {
       const result: AvailabilityResult & { status: 'unknown' } = {
@@ -175,7 +177,7 @@ export class CachedPlexAvailability implements PlexAvailability {
         }
       }
     });
-    await this.runWithConcurrency(jobs, 3);
+    await runWithConcurrency(jobs, 3);
     return matches;
   }
 
@@ -238,7 +240,7 @@ export class CachedPlexAvailability implements PlexAvailability {
     const jobs = groups.flatMap(([type, ids]) =>
       ids.map((id) => () => this.loadSection({ inventory, sections, type, signal }, id))
     );
-    await this.runWithConcurrency(jobs, 3);
+    await runWithConcurrency(jobs, 3);
     this.cached = { value: inventory, expiresAt: this.now() + this.ttlMs };
     return inventory;
   }
@@ -313,16 +315,5 @@ export class CachedPlexAvailability implements PlexAvailability {
       ...(result.status === 'unknown' ? { reason: result.reason } : {}),
     });
     return result;
-  }
-
-  private async runWithConcurrency(jobs: (() => Promise<void>)[], limit: number): Promise<void> {
-    let next = 0;
-    const worker = async (): Promise<void> => {
-      while (next < jobs.length) {
-        const job = jobs[next++];
-        await job();
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, worker));
   }
 }
