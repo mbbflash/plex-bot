@@ -3,7 +3,7 @@ import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../../src/bot/types';
 import { seasonContext, seasonIntent } from '../../src/domain/season-intent';
-import type { RequestStore } from '../../src/infrastructure/sheet-request-store';
+import type { RequestStore } from '../../src/infrastructure/request-store';
 import type {
   AvailabilityResult,
   PlexAvailability,

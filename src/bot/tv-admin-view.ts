@@ -1,3 +1,4 @@
+export { pendingLegacy } from '../domain/legacy-request';
 import { createHash } from 'node:crypto';
 import type { InlineKeyboardButton, CallbackQuery } from 'grammy/types';
 import type { RequestRecord } from '../domain/request';
@@ -23,10 +24,6 @@ export const tvAdminAuthorized = async (
     return false;
   }
 };
-
-export const pendingLegacy = (request: RequestRecord): boolean =>
-  request.legacy_verification === 'pending' ||
-  (!!request.season_intents && !['verified', 'denied'].includes(request.legacy_verification ?? ''));
 
 export const adminScope = (request: RequestRecord): string =>
   createHash('sha256')

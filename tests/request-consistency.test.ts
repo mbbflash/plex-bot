@@ -25,6 +25,7 @@ const memory = (initial: RequestRecord[] = []) => {
   let lostAppend = false;
   let failAppend = false;
   const sheet = {
+    headerValues: ['episode_events'],
     getRows: jest.fn(async () =>
       data.map((persisted) => {
         const snapshot = { ...persisted };

@@ -2,7 +2,7 @@ import type { LocalizedMetadataProvider } from '../domain/content-metadata';
 import type { ContentType } from '../domain/content-type';
 import type { RequestRecord } from '../domain/request';
 import { REQUEST_HISTORY_PAGE_SIZE } from '../domain/request-history';
-import type { RequestStore } from '../infrastructure/sheet-request-store';
+import type { RequestStore } from '../infrastructure/request-store';
 import { completeMissingMetadata } from './metadata-lookup';
 
 interface EnrichmentDependencies {

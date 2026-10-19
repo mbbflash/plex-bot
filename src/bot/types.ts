@@ -1,5 +1,5 @@
 import type { Bot } from 'grammy';
-import type { RequestStore } from '../infrastructure/sheet-request-store';
+import type { RequestStore } from '../infrastructure/request-store';
 import type { PlexAvailability } from '../domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../domain/content-metadata';
 import type { PlexServerStatus } from '../domain/plex-server-status';

@@ -14,12 +14,14 @@ export interface RequestSelector {
 }
 
 export interface RequestStore {
+  withReadScope?<Value>(work: () => Promise<Value>): Promise<Value>;
   listTvState?(table: TvTable): Promise<TvState[]>;
   putTvState?(table: TvTable, state: TvState): Promise<void>;
   getEpisodeRequests?(): Promise<RequestRecord[]>;
   saveSeasonContexts?(contexts: SeasonContext[]): Promise<void>;
   getSeasonContext?(token: string): Promise<SeasonContext | undefined>;
   getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
+  getNotificationRequests?(now: number): Promise<RequestRecord[]>;
   hasPendingRecovery?(): Promise<boolean>;
   getRow(request: RequestSelector): Promise<RequestRecord | undefined>;
   getRowsByUser(userId: number | string): Promise<RequestRecord[]>;
@@ -36,3 +38,6 @@ export interface RequestStore {
     seasonJoin?: SeasonJoin
   ): Promise<RequestRecord>;
 }
+
+export const withStoreReads = <Value>(store: RequestStore, work: () => Promise<Value>) =>
+  store.withReadScope ? store.withReadScope(work) : work();
