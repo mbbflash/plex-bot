@@ -1,7 +1,8 @@
 import type { ResolvedDependencies } from '../types';
 import type { CallbackQuery } from 'grammy/types';
 import { ownedTvContext, saveTvState, tvButton, tvPresent } from '../tv-common';
-import { showTvHome, showTvSummary } from '../tv-views';
+import { showTvHome } from '../tv-views';
+import { showTvSummary } from '../tv-planning';
 import { confirmTvRequest } from '../tv-request';
 import { confirmTvFollow } from '../tv-follow';
 import { confirmTvIssue } from '../tv-issues';

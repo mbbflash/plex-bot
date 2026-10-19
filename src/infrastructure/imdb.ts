@@ -1,3 +1,4 @@
+import { ExpiringCache } from '../domain/expiring-cache';
 import nameToImdb from 'name-to-imdb';
 import {
   AvailableLocalizedContentMetadata,
@@ -87,7 +88,9 @@ const metadataFrom = (
 };
 
 export class ImdbAdapter implements LocalizedMetadataProvider {
-  private readonly metadataCache = new Map<string, LocalizedContentMetadata>();
+  private readonly metadataCache = new ExpiringCache<LocalizedContentMetadata>(256, () =>
+    this.now().valueOf()
+  );
 
   constructor(
     private readonly client: NameToImdbClient = nameToImdb,
@@ -102,7 +105,7 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
     }
     const metadata = metadataFrom(result.id, result.info, type, this.now);
     if (metadata.status === 'available') {
-      this.metadataCache.set(result.id, metadata);
+      this.metadataCache.set(result.id, metadata, 24 * 60 * 60_000);
     }
     return result.id;
   }
@@ -127,7 +130,7 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
     }
     const metadata = metadataFrom(id, result.info, type, this.now);
     if (metadata.status === 'available') {
-      this.metadataCache.set(id, metadata);
+      this.metadataCache.set(id, metadata, 24 * 60 * 60_000);
     }
     return metadata;
   }

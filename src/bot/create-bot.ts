@@ -2,7 +2,8 @@ import { Bot } from 'grammy';
 import { serializeBotUpdate } from '../domain/serial-queue';
 import { recoverRequestLogs } from './request-log-delivery';
 import type { UserFromGetMe } from 'grammy/types';
-import { SheetRequestStore, RequestStore } from '../infrastructure/sheet-request-store';
+import { SheetRequestStore } from '../infrastructure/sheet-request-store';
+import { withStoreReads, type RequestStore } from '../infrastructure/request-store';
 import { registerAdminCommands, registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
@@ -41,6 +42,8 @@ export const createPlexBot = ({
     api: bot.api,
     store: store ?? new SheetRequestStore(),
   };
+  const write = <Value>(work: () => Promise<Value>) =>
+    serializeBotUpdate(() => withStoreReads(dependencies.store, work));
   const recover = () => recoverRequestLogs(dependencies);
   if (recoveryAdapters) {
     if (recoveryAdapters.panelStore) {
@@ -67,7 +70,7 @@ export const createPlexBot = ({
   const handleMessage = createMessageHandler(dependencies);
   const handleCallbackQuery = createCallbackQueryHandler(dependencies);
   bot.catch((error) => console.error(error));
-  bot.use((_context, next) => serializeBotUpdate(next));
+  bot.use((_context, next) => write(next));
   bot.on('message', async (context) => handleMessage(context.message));
   bot.on('channel_post', async (context) => {
     await handleRecoveryCommand(context.channelPost, dependencies);
@@ -75,7 +78,7 @@ export const createPlexBot = ({
   bot.on('callback_query', async (context) => handleCallbackQuery(context.callbackQuery));
   return Object.assign(bot, {
     recoverLogs: () =>
-      serializeBotUpdate(async () => {
+      write(async () => {
         const deadline = Date.now() + 45_000;
         if (dependencies.recovery) {
           await dependencies.recovery.normalTick();
