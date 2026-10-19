@@ -3,7 +3,7 @@ import { deliveryPending, deliveryRetryAt } from '../domain/request-delivery';
 import { isClosed, RequestRecord, requesterIds } from '../domain/request';
 import { formatLogMessage } from './log-message';
 import { adminKeyboard } from './admin-actions';
-import { clearInlineKeyboard } from './telegram-messages';
+import { clearInlineKeyboard, isMessageNotModified } from './telegram-messages';
 import { deliveryMetric } from './delivery-metrics';
 import type { HandlerDependencies } from './types';
 import { seasonIntentLog } from '../domain/season-intent';
@@ -82,7 +82,7 @@ const editKnownLog = async (request: RequestRecord, dependencies: Dependencies):
       adminKeyboard(request)
     );
   } catch (error) {
-    if (!/message is not modified/i.test(telegramDescription(error))) {
+    if (!isMessageNotModified(error)) {
       throw error;
     }
   }

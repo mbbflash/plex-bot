@@ -3,6 +3,7 @@ import type { RecoveryState } from '../domain/recovery-control';
 import type { RecoveryPanelReference, RecoveryPanelStore } from '../domain/recovery-panel';
 import type { TelegramApi } from './types';
 import { RecoveryPanelFailure } from './recovery-panel-error';
+import { isMessageNotModified } from './telegram-messages';
 
 export const recoveryPanelContent = (mode: RecoveryState['mode'], warning?: string) => {
   const fast = mode === 'fast';
@@ -85,7 +86,7 @@ export class RecoveryPanel {
     try {
       await this.api.editMessageText(reference.chatId, reference.messageId, text, { reply_markup });
     } catch (error) {
-      if (!/message is not modified/i.test(description(error))) {
+      if (!isMessageNotModified(error)) {
         throw error;
       }
     }
