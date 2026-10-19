@@ -1,0 +1,36 @@
+import type { ContentIssue } from '../domain/tv-state';
+import { tvStates, saveTvState } from './tv-common';
+import { deliverTvIssue } from './tv-issues';
+import { deliverTvEvents } from './tv-notifications';
+import type { ResolvedDependencies } from './types';
+
+const issueDueAt = (issue: ContentIssue): number =>
+  Math.min(
+    ...issue.events
+      .filter((event) => !event.delivered && !event.failed)
+      .map((event) => event.retryAt),
+    !issue.deliveryFailed && !['resolved', 'denied'].includes(issue.status)
+      ? (issue.retryAt ?? 0)
+      : Infinity
+  );
+
+/** Oldest actual work first: completed rows and repeated failures cannot starve later issues. */
+export const recoverOneIssue = async (deps: ResolvedDependencies, deadline: number) => {
+  const now = Date.now();
+  const issue = (await tvStates(deps, 'content_issues'))
+    .filter((item): item is ContentIssue => item.kind === 'issue' && issueDueAt(item) <= now)
+    .toSorted(
+      (left, right) => issueDueAt(left) - issueDueAt(right) || left.id.localeCompare(right.id)
+    )[0];
+  if (!issue || Date.now() >= deadline) {
+    return;
+  }
+  if (!['resolved', 'denied'].includes(issue.status)) {
+    await deliverTvIssue(deps, issue);
+  }
+  await deliverTvEvents(deps, {
+    events: issue.events,
+    save: () => saveTvState(deps, 'content_issues', issue),
+    deadline,
+  });
+};

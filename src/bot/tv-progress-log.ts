@@ -2,9 +2,13 @@ import type { RequestRecord } from '../domain/request';
 import type { ResolvedDependencies } from './types';
 import { storedLogText } from './request-log-delivery';
 import { isMessageNotModified } from './telegram-messages';
+import { deliveryRetryAt } from '../domain/request-delivery';
 /** Reconcile a closed canonical panel without creating a second log. */
 export const refreshClosedTvLog = async (deps: ResolvedDependencies, request: RequestRecord) => {
   if (request.delivery_status === 'delivered' || request.delivery_status === 'failed') {
+    return request;
+  }
+  if (request.delivery_next_retry_at && Date.parse(request.delivery_next_retry_at) > Date.now()) {
     return request;
   }
   const attempts = request.delivery_attempts ?? 0;
@@ -12,7 +16,10 @@ export const refreshClosedTvLog = async (deps: ResolvedDependencies, request: Re
     await deps.store.updateRequest(request, { delivery_status: 'failed' });
     return { ...request, delivery_status: 'failed' as const };
   }
-  const attempt = { delivery_attempts: attempts + 1 };
+  const attempt = {
+    delivery_attempts: attempts + 1,
+    delivery_next_retry_at: deliveryRetryAt(attempts + 1, Date.now()),
+  };
   await deps.store.updateRequest(request, attempt);
   const changed = { ...request, ...attempt };
   try {
