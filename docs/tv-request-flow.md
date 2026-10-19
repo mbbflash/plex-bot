@@ -1,6 +1,6 @@
 # Richieste TV v2: flusso e preparazione della release
 
-La feature usa Google Sheets e non introduce DynamoDB. La versione applicativa è 2.5. L’integrazione in `develop` non attiva il bot di produzione.
+La feature usa Google Sheets e non introduce DynamoDB. La versione applicativa corrente è definita in `src/domain/app-version.ts`. L’integrazione in `develop` non attiva il bot di produzione.
 
 ## Comportamento
 

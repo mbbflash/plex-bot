@@ -1,3 +1,4 @@
+import { pendingLegacy } from '../domain/legacy-request';
 import { refreshClosedTvLog } from './tv-progress-log';
 import {
   goalsFromCell,
@@ -12,20 +13,16 @@ import { isClosed, type RequestRecord } from '../domain/request';
 import { seasonState } from '../domain/series-overview';
 import { plexCheckOptions, type AvailabilityResult } from '../domain/plex-availability';
 import type { SeriesFollow } from '../domain/tv-state';
-import { validateCell } from '../domain/request-actions';
 import { notification, notificationEvents, deliverTvEvents } from './tv-notifications';
 import { tvStates, saveTvState } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
-import { deliverTvIssue } from './tv-issues';
+import { recoverOneIssue } from './tv-issue-recovery';
 import type { ResolvedDependencies } from './types';
 export const aggregateGoalStatus = (
   request: RequestRecord,
   goals: EpisodeGoal[]
 ): RequestRecord['status'] => {
-  const legacyPending =
-    request.legacy_verification === 'pending' ||
-    (!!request.season_intents &&
-      !['verified', 'denied'].includes(request.legacy_verification ?? ''));
+  const legacyPending = pendingLegacy(request);
   if (
     !legacyPending &&
     request.legacy_verification !== 'denied' &&
@@ -86,7 +83,7 @@ export const persistGoalProgress = async (
   const status = aggregateGoalStatus(request, goals);
   const update: Partial<RequestRecord> = {
     episode_goals: goalsCell(goals),
-    episode_events: validateCell(JSON.stringify(events)),
+    episode_events: JSON.stringify(events),
     ...(request.legacy_verification ? { legacy_verification: request.legacy_verification } : {}),
     status,
     delivery_status: 'pending',
@@ -141,7 +138,7 @@ export const deliverGoalEvents = async (
     events: events,
     save: () =>
       deps.store.updateRequest(request, {
-        episode_events: validateCell(JSON.stringify(events)),
+        episode_events: JSON.stringify(events),
       }),
     onBlocked: undefined,
     deadline: deadline,
@@ -258,34 +255,15 @@ const recoverSelectedSeries = async (
     if (Date.now() >= deadline) {
       break;
     }
-    const changed = await reconcileTvRequest(deps, request, availability);
-    const refreshed = isClosed(changed) ? await refreshClosedTvLog(deps, changed) : changed;
-    await deliverGoalEvents(deps, refreshed, deadline);
+    const changed = isClosed(request)
+      ? await refreshClosedTvLog(deps, request)
+      : await reconcileTvRequest(deps, request, availability);
+    await deliverGoalEvents(deps, changed, deadline);
   }
   for (const follow of follows.filter((f) => f.imdb === imdb)) {
     if (Date.now() >= deadline) {
       break;
     }
     await reconcileTvFollow(deps, follow, availability, deadline);
-  }
-};
-const recoverOneIssue = async (deps: ResolvedDependencies, deadline: number) => {
-  const issues = await tvStates(deps, 'content_issues');
-  const issue = issues.find(
-    (item) =>
-      item.kind === 'issue' &&
-      ((!item.deliveryFailed && (item.retryAt ?? 0) <= Date.now()) ||
-        item.events.some((e) => !e.delivered && !e.failed && e.retryAt <= Date.now()))
-  );
-  if (issue?.kind === 'issue') {
-    if (!['resolved', 'denied'].includes(issue.status)) {
-      await deliverTvIssue(deps, issue);
-    }
-    await deliverTvEvents(deps, {
-      events: issue.events,
-      save: () => saveTvState(deps, 'content_issues', issue),
-      onBlocked: undefined,
-      deadline: deadline,
-    });
   }
 };

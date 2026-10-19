@@ -1,3 +1,4 @@
+import { readSheetValue, invalidateSheetReads } from './sheet-read-scope';
 import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { parseSeasonContext, SeasonContext } from '../domain/season-intent';
 import { validateCell } from '../domain/request-actions';
@@ -9,7 +10,7 @@ export const requireSheetHeaders = (sheet: GoogleSpreadsheetWorksheet, headers: 
 };
 
 const contextSheet = async (doc: GoogleSpreadsheet): Promise<GoogleSpreadsheetWorksheet> => {
-  await doc.loadInfo();
+  await readSheetValue(doc, 'info', () => doc.loadInfo());
   const sheet = doc.sheetsByTitle['season_contexts'];
   if (!sheet) {
     throw new Error('Prepare the season_contexts sheet before release');
@@ -33,13 +34,16 @@ export const saveSeasonContexts = async (
     payload: validateCell(JSON.stringify(parseSeasonContext(JSON.stringify(context)))),
   }));
   await (await contextSheet(doc)).addRows(records);
+  invalidateSheetReads(doc, 'season-contexts');
 };
 
 export const getSeasonContext = async (
   doc: GoogleSpreadsheet,
   token: string
 ): Promise<SeasonContext | undefined> => {
-  const rows = await (await contextSheet(doc)).getRows();
+  const rows = await readSheetValue(doc, 'season-contexts', async () =>
+    (await contextSheet(doc)).getRows()
+  );
   const matches = rows.filter((row) => row.get('token') === token);
   if (matches.length > 1) {
     throw new Error('Ambiguous season context');

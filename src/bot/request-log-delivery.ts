@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { deliveryPending, deliveryRetryAt } from '../domain/request-delivery';
-import { isClosed, RequestRecord, requesterIds } from '../domain/request';
-import { formatLogMessage } from './log-message';
+import { isClosed, RequestRecord } from '../domain/request';
 import { adminKeyboard } from './admin-actions';
-import { clearInlineKeyboard } from './telegram-messages';
+import { clearInlineKeyboard, isMessageNotModified } from './telegram-messages';
 import { deliveryMetric } from './delivery-metrics';
 import type { HandlerDependencies } from './types';
-import { seasonIntentLog } from '../domain/season-intent';
-import { goalsFromCell, episodeList, remainingEpisodes } from '../domain/episode-goals';
+import { deliverLegacyRequestEffects } from './request-notifications';
 
 type Dependencies = Pick<HandlerDependencies, 'api' | 'store' | 'logChannel'>;
 interface Options {
@@ -15,60 +13,8 @@ interface Options {
   replace?: boolean;
   now?: number;
 }
-const goalLog = (request: RequestRecord): string | undefined => {
-  if (!request.episode_goals) {
-    return undefined;
-  }
-  const goals = goalsFromCell(request.episode_goals);
-  const states = {
-    active: 'da aggiungere',
-    paused: 'in attesa',
-    satisfied: 'disponibile',
-    denied: 'rifiutata',
-  };
-  const lines = goals.slice(0, 6).map((goal, index) => {
-    const scope = goal.generic
-      ? 'stagione richiesta, episodi non specificati'
-      : episodeList(goal.episodes);
-    const remaining = episodeList(remainingEpisodes(goal));
-    const pending =
-      !goal.generic && remainingEpisodes(goal).length && ['active', 'paused'].includes(goal.status)
-        ? ` · restano ${remaining.length <= 180 ? remaining : `${remainingEpisodes(goal).length} episodi`}`
-        : '';
-    return `Richiesta ${index + 1}: ${scope.length <= 180 ? scope : `${goal.episodes.length} episodi (dettagli nel pannello)`} · audio ${goal.language === 'it' ? 'italiano' : 'qualsiasi lingua'} · ${states[goal.status]}${pending}`;
-  });
-  if (goals.length > 6) {
-    lines.push(`Altre ${goals.length - 6} richieste: apri il pannello delle singole richieste.`);
-  }
-  if (request.legacy_verification === 'pending') {
-    lines.push('Richiesta precedente: disponibilità da confermare separatamente o con Aggiunto.');
-  }
-  return lines.join('\n');
-};
-
-export const storedLogText = (request: RequestRecord): string =>
-  formatLogMessage(request, {
-    users: requesterIds(request.users).length,
-    goals: goalLog(request),
-    kind: request.episode_goals
-      ? `${
-          goalsFromCell(request.episode_goals).every((goal) => goal.generic)
-            ? 'Richiesta stagione, episodi non specificati'
-            : goalsFromCell(request.episode_goals).some((goal) => goal.generic)
-              ? 'Episodi richiesti e verifica della stagione'
-              : 'Episodi richiesti'
-        }${request.season_intents ? `; ${seasonIntentLog(request.season_intents)}` : ''}`
-      : request.season_intents
-        ? seasonIntentLog(request.season_intents)
-        : request.season === undefined
-          ? request.log_kind
-          : 'Richiesta stagionale generica legacy',
-    coverage: request.log_coverage
-      ? `${request.log_coverage}${request.log_observed_at ? `\nOsservata il ${request.log_observed_at}` : ''}`
-      : request.season === undefined
-        ? undefined
-        : 'Copertura osservata non disponibile',
-  });
+import { storedLogText } from './request-log-view';
+export { storedLogText } from './request-log-view';
 
 const telegramDescription = (error: unknown): string =>
   error && typeof error === 'object' && 'description' in error ? String(error.description) : '';
@@ -82,7 +28,7 @@ const editKnownLog = async (request: RequestRecord, dependencies: Dependencies):
       adminKeyboard(request)
     );
   } catch (error) {
-    if (!/message is not modified/i.test(telegramDescription(error))) {
+    if (!isMessageNotModified(error)) {
       throw error;
     }
   }
@@ -199,6 +145,9 @@ export const recoverRequestLogs = async (
     }
     for (const request of await dependencies.store.getRecoverableRequests(now)) {
       await deliverRequestLog(request, dependencies, { now });
+    }
+    for (const request of (await dependencies.store.getNotificationRequests?.(now)) ?? []) {
+      await deliverLegacyRequestEffects(dependencies, request);
     }
   } catch (error) {
     deliveryMetric('RecoveryError');

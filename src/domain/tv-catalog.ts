@@ -1,3 +1,5 @@
+import { romeDay } from './calendar-day';
+export { romeDay } from './calendar-day';
 import type { AvailabilityResult } from './plex-availability';
 import { seasonState } from './series-overview';
 
@@ -33,26 +35,18 @@ export const disabledTvCatalog: TvEpisodeCatalog = {
   season: async () => undefined,
 };
 
-export const romeDay = (now = new Date()): string => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Rome',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const value = (name: string) => parts.find((part) => part.type === name)!.value;
-  return `${value('year')}-${value('month')}-${value('day')}`;
-};
 export const validAirDate = (date: unknown): date is string =>
   typeof date === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(date) &&
   Number.isFinite(Date.parse(date)) &&
   new Date(date).toISOString().slice(0, 10) === date;
 
-export const releasedEpisodes = (catalog: EpisodeCatalog, now = new Date()): number[] =>
-  catalog.episodes
-    .filter((item) => validAirDate(item.airDate) && item.airDate < romeDay(now))
+export const releasedEpisodes = (catalog: EpisodeCatalog, now = new Date()): number[] => {
+  const today = romeDay(now);
+  return catalog.episodes
+    .filter((item) => validAirDate(item.airDate) && item.airDate < today)
     .map((item) => item.episode);
+};
 
 export const episodeCoverage = (
   availability: AvailabilityResult,

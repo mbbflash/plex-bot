@@ -106,20 +106,6 @@ Puoi farlo quando vuoi dalle impostazioni di telegram, poi torna qui e conferma 
 
 Per maggiori informazioni: [Cosa sono gli username e come ne ottengo uno?](https://telegram.org/faq/it#d-cosa-sono-gli-username-come-ne-ottengo-uno)`;
 
-export const keyboards: { log: { reply_markup: InlineKeyboardMarkup } } = {
-  log: {
-    reply_markup: {
-      inline_keyboard: [
-        [
-          { text: 'AGGIUNTO', callback_data: 'success' },
-          { text: 'IN ATTESA', callback_data: 'stall' },
-          { text: 'DECLINA', callback_data: 'deny' },
-        ],
-      ],
-    },
-  },
-};
-
 // Scorciatoia agganciata agli esiti terminali: riapre il menù /start (callback start:new).
 export const newRequestKeyboard: { reply_markup: InlineKeyboardMarkup } = {
   reply_markup: {

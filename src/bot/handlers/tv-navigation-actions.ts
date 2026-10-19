@@ -1,17 +1,12 @@
+import { manualPrompt, issuePrompt } from '../tv-prompts';
 import type { TvContext, IssueReason } from '../../domain/tv-state';
 import type { ResolvedDependencies } from '../types';
 import { formatSeason } from '../../domain/episode-code';
 import { formatItalianImdbUrl } from '../../domain/imdb-identity';
 import { newGoal } from '../../domain/episode-goals';
 import { createTvContext, saveTvState, tvButton, tvPresent, tvPrompt } from '../tv-common';
-import {
-  prepareTvUpdate,
-  prepareTvWhole,
-  showTvHome,
-  showTvOptions,
-  showTvPicker,
-  showTvSummary,
-} from '../tv-views';
+import { showTvHome, showTvOptions, showTvPicker } from '../tv-views';
+import { prepareTvUpdate, prepareTvWhole, showTvSummary } from '../tv-planning';
 type NavigationTarget = {
   mode: string;
   user: number;
@@ -21,10 +16,7 @@ type NavigationTarget = {
   messageId?: number;
   route?: RegExpMatchArray | null;
 };
-const manualPrompt =
-  'Inserisci una stagione (3 o S03), oppure stagione ed episodi: S03: 7-8. Per più stagioni: S01: 1-8; S03: 7-8. Massimo 20 stagioni e 200 episodi.';
-const issuePrompt =
-  'Indica gli episodi e una nota facoltativa, separata da |. Esempio: 7-8 | audio italiano assente. Nota massimo 500 caratteri.';
+
 const followSummary = async (
   deps: ResolvedDependencies,
   context: TvContext,

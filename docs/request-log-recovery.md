@@ -60,3 +60,20 @@ use the approved develop → main release flow.
 
 References: [Serverless schedules](https://www.serverless.com/framework/docs/providers/aws/events/schedule)
 and [CloudWatch embedded metrics](https://docs.aws.amazon.com/en_en/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format_Specification.html).
+
+# Notifiche dopo le transizioni amministrative
+
+La colonna esistente `episode_events` contiene anche le notifiche delle richieste
+senza obiettivi episodici. Stato, azione idempotente ed eventi dei destinatari vengono
+salvati insieme prima di contattare Telegram. Gli eventi legacy conservano
+`parseMode: MarkdownV2` e i testi precedenti; quelli TV restano compatibili.
+
+Il recupero normale e rapido elabora al massimo una richiesta legacy con effetti
+pendenti per giro, anche se già chiusa. Un fallimento del pannello non elimina le
+notifiche e ogni destinatario ha un massimo di cinque tentativi. I 403 diventano
+fallimenti ispezionabili; gli altri destinatari continuano. Gli invii dall'esito
+ambiguo possono essere ripetuti, senza garanzia exactly once.
+
+La preparazione della release deve verificare la colonna `episode_events` già
+prevista dallo schema TV. Non vengono generati eventi retroattivi per transizioni
+avvenute prima di questa correzione.

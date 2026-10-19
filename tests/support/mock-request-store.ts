@@ -2,7 +2,7 @@ import { isClosed, RequestRecord, requesterIds } from '../../src/domain/request'
 import { extractImdbId } from '../../src/domain/imdb-identity';
 import { requestActions, withRequestAction } from '../../src/domain/request-actions';
 import { seasonJoinUpdate } from '../../src/domain/season-join';
-import type { RequestStore } from '../../src/infrastructure/sheet-request-store';
+import type { RequestStore } from '../../src/infrastructure/request-store';
 import { withSeasonContextActions, SeasonContext } from '../../src/domain/season-intent';
 
 export const mockRequestStore = (): jest.Mocked<RequestStore> => {

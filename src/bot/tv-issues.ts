@@ -7,6 +7,7 @@ import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import { notification, deliverTvEvents } from './tv-notifications';
 import { tvStates, saveTvState, tvButton, tvPresent } from './tv-common';
 import type { ResolvedDependencies } from './types';
+import { isMessageNotModified } from './telegram-messages';
 const issueKeyboard = (issue: ContentIssue) => ({
   link_preview_options: { is_disabled: true },
   reply_markup: {
@@ -55,13 +56,7 @@ export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentI
     issue.deliveryAttempts = 0;
     issue.retryAt = Number.MAX_SAFE_INTEGER;
   } catch (error) {
-    if (
-      (
-        error as {
-          description?: string;
-        }
-      ).description?.includes('message is not modified')
-    ) {
+    if (isMessageNotModified(error)) {
       issue.deliveryAttempts = 0;
       issue.retryAt = Number.MAX_SAFE_INTEGER;
     } else if ((issue.deliveryAttempts ?? 0) >= 5) {

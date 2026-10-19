@@ -1,5 +1,5 @@
-import { validEpisodes, goalsCell, type EpisodeGoal } from './episode-goals';
-import { requestActions } from './request-actions';
+import { validEpisodes, assertEpisodeGoals, type EpisodeGoal } from './episode-goals';
+import { validateCell, requestActions } from './request-actions';
 
 export type TvTable = 'series_request_batches' | 'series_follows' | 'content_issues';
 export type IssueReason = 'audio' | 'subtitles' | 'file' | 'quality' | 'other';
@@ -44,6 +44,7 @@ export interface TvNotification {
   delivered: boolean;
   failed?: boolean;
   completion?: boolean;
+  parseMode?: 'MarkdownV2';
 }
 export interface SeriesFollow {
   id: string;
@@ -96,7 +97,8 @@ export const validNotifications = (events: unknown): events is TvNotification[] 
       event.attempts <= 5 &&
       Number.isFinite(event.retryAt) &&
       typeof event.delivered === 'boolean' &&
-      (event.failed === undefined || typeof event.failed === 'boolean')
+      (event.failed === undefined || typeof event.failed === 'boolean') &&
+      (event.parseMode === undefined || event.parseMode === 'MarkdownV2')
   ) &&
   new Set(events.map((event) => event.id)).size === events.length;
 
@@ -110,7 +112,7 @@ const validContextGoals = (context: TvContext): boolean => {
   ) {
     return false;
   }
-  goalsCell(context.goals.map((item) => item.goal));
+  assertEpisodeGoals(context.goals.map((item) => item?.goal));
   return (
     context.goals.reduce((sum, item) => sum + item.goal.episodes.length, 0) <= 200 &&
     context.goals.every(
@@ -142,8 +144,7 @@ const validAdminContext = (item: TvContext): boolean => {
   );
 };
 
-export const parseTvState = (payload: string): TvState => {
-  const item = JSON.parse(payload) as TvState;
+export const validateTvState = (item: TvState): TvState => {
   if (
     !item ||
     typeof item.id !== 'string' ||
@@ -219,3 +220,6 @@ export const parseTvState = (payload: string): TvState => {
   }
   return item;
 };
+
+export const parseTvState = (payload: string): TvState =>
+  validateTvState(JSON.parse(validateCell(payload)) as TvState);

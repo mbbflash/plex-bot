@@ -18,6 +18,7 @@ process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({
   client_email: 'bot@example.iam.gserviceaccount.com',
   private_key: 'fake-key',
 });
+process.env.GOOGLE_SPREADSHEET_ID = 'test-spreadsheet';
 
 // v5 rows expose values through get()/toObject() instead of plain properties.
 const makeRow = (data: Record<string, string>) => ({
