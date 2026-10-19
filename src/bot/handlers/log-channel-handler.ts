@@ -1,82 +1,43 @@
 import type { CallbackQuery } from 'grammy/types';
-import { formatSeason } from '../../domain/episode-code';
-import {
-  isClosed,
-  sameSeason,
-  requesterIds,
-  RequestRecord,
-  RequestStatus,
-} from '../../domain/request';
+import { randomUUID } from 'node:crypto';
+import { requestNotificationEvents } from '../../domain/request-notifications';
+import { legacyStatusEvents, deliverLegacyRequestEffects } from '../request-notifications';
+import { isClosed, sameSeason, RequestRecord, RequestStatus } from '../../domain/request';
 import { extractImdbId } from '../../domain/imdb-identity';
-import { requestActions, withRequestAction } from '../../domain/request-actions';
-import { adminKeyboard, parseAdminAction, type AdminAction } from '../admin-actions';
+import { requestActions, withRequestAction, validateCell } from '../../domain/request-actions';
+import { parseAdminAction, type AdminAction } from '../admin-actions';
 import { requestKeyFromLog } from '../log-message';
-import * as template from '../templates';
 import type { HandlerDependencies } from '../types';
 
 type LogChannelDependencies = Pick<HandlerDependencies, 'api' | 'store'>;
 
-interface StatusTransition {
-  status: RequestStatus;
-  label: string;
-}
-
-const statusTransitions: Record<string, StatusTransition> = {
-  stall: { status: 'attesa', label: '⏸ In attesa' },
-  success: { status: 'completata', label: '✅ completata' },
-  deny: { status: 'declinata', label: '❌ declinata' },
-};
+const statusTransitions = { stall: 'attesa', success: 'completata', deny: 'declinata' } as const;
 
 const applyStatusChange = async (
   query: CallbackQuery,
   request: RequestRecord,
-  currentText: string,
   dependencies: LogChannelDependencies & { action: AdminAction }
-): Promise<boolean> => {
-  const transition = statusTransitions[dependencies.action];
-  const message = query.message;
-  if (
-    !transition ||
-    !message ||
-    request.status === transition.status ||
-    requestActions(request.action_ids).includes(query.id)
-  ) {
-    return false;
-  }
-  const updated = currentText.replace(/📨 nuova|⏸ in attesa/gi, transition.label);
-  const options =
-    transition.status === 'attesa'
-      ? adminKeyboard(request)
-      : { reply_markup: { inline_keyboard: [] } };
-  await dependencies.store.updateRequest(request, {
-    status: transition.status,
-    action_ids: withRequestAction(request.action_ids, query.id),
-  });
-  await dependencies.api.editMessageText(message.chat.id, message.message_id, updated, options);
-  return true;
-};
-
-const notifyRequesters = async (
-  action: string | undefined,
-  request: RequestRecord,
-  dependencies: LogChannelDependencies
 ): Promise<void> => {
-  const messageBuilders: Record<string, (id: string, seasonCode?: string) => string> = {
-    stall: template.stall,
-    deny: template.deny,
+  const status: RequestStatus = statusTransitions[dependencies.action];
+  if (request.status === status) {
+    return;
+  }
+  const update: Partial<RequestRecord> = {
+    request_id: request.request_id ?? randomUUID(),
+    status,
+    action_ids: withRequestAction(request.action_ids, query.id),
+    episode_events: validateCell(
+      JSON.stringify([
+        ...requestNotificationEvents(request.episode_events),
+        ...legacyStatusEvents(request, dependencies.action),
+      ])
+    ),
+    delivery_status: 'pending',
+    delivery_attempts: 0,
+    delivery_next_retry_at: '',
   };
-  const seasonCode = request.season === undefined ? undefined : formatSeason(request.season);
-  const message = (messageBuilders[action ?? ''] ?? template.success)(request.id, seasonCode);
-  // Solo il completamento invita a ripartire: gli esiti negativi restano senza pulsante.
-  const isCompletion = action !== 'stall' && action !== 'deny';
-  const options = isCompletion
-    ? { parse_mode: 'MarkdownV2' as const, ...template.newRequestKeyboard }
-    : { parse_mode: 'MarkdownV2' as const };
-  await Promise.all(
-    requesterIds(request.users).map((userId) =>
-      dependencies.api.sendMessage(Number(userId), message, options)
-    )
-  );
+  await dependencies.store.updateRequest(request, update);
+  await deliverLegacyRequestEffects(dependencies, { ...request, ...update });
 };
 
 /** Pulsanti del pannello admin: aggiorna stato e messaggio di log, poi avvisa i richiedenti. */
@@ -103,9 +64,10 @@ export const handleLogChannelCallback = async (
       throw error;
     }
   }
+  const replay = request && requestActions(request.action_ids).includes(query.id);
   if (
     !request ||
-    isClosed(request) ||
+    (isClosed(request) && !replay) ||
     request.chat_id !== String(message.chat.id) ||
     request.msg_id !== String(message.message_id) ||
     (!parsed.requestId &&
@@ -126,12 +88,9 @@ export const handleLogChannelCallback = async (
     );
     return;
   }
-  if (
-    await applyStatusChange(query, request, message.text, {
-      ...dependencies,
-      action: parsed.action,
-    })
-  ) {
-    await notifyRequesters(parsed.action, request, dependencies);
+  if (replay) {
+    await deliverLegacyRequestEffects(dependencies, request);
+    return;
   }
+  await applyStatusChange(query, request, { ...dependencies, action: parsed.action });
 };

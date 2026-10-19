@@ -44,6 +44,7 @@ export interface TvNotification {
   delivered: boolean;
   failed?: boolean;
   completion?: boolean;
+  parseMode?: 'MarkdownV2';
 }
 export interface SeriesFollow {
   id: string;
@@ -96,7 +97,8 @@ export const validNotifications = (events: unknown): events is TvNotification[] 
       event.attempts <= 5 &&
       Number.isFinite(event.retryAt) &&
       typeof event.delivered === 'boolean' &&
-      (event.failed === undefined || typeof event.failed === 'boolean')
+      (event.failed === undefined || typeof event.failed === 'boolean') &&
+      (event.parseMode === undefined || event.parseMode === 'MarkdownV2')
   ) &&
   new Set(events.map((event) => event.id)).size === events.length;
 

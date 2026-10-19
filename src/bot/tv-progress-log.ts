@@ -1,10 +1,14 @@
-import type { RequestRecord } from '../domain/request';
+import { isClosed, type RequestRecord } from '../domain/request';
 import type { ResolvedDependencies } from './types';
-import { storedLogText } from './request-log-delivery';
+import { storedLogText } from './request-log-view';
 import { isMessageNotModified } from './telegram-messages';
 import { deliveryRetryAt } from '../domain/request-delivery';
+import { adminKeyboard } from './admin-actions';
 /** Reconcile a closed canonical panel without creating a second log. */
-export const refreshClosedTvLog = async (deps: ResolvedDependencies, request: RequestRecord) => {
+export const refreshRequestPanel = async (
+  deps: Pick<ResolvedDependencies, 'api' | 'store'>,
+  request: RequestRecord
+) => {
   if (request.delivery_status === 'delivered' || request.delivery_status === 'failed') {
     return request;
   }
@@ -28,7 +32,12 @@ export const refreshClosedTvLog = async (deps: ResolvedDependencies, request: Re
         request.chat_id,
         Number(request.msg_id),
         storedLogText(request),
-        { reply_markup: { inline_keyboard: [] }, link_preview_options: { is_disabled: true } }
+        {
+          ...(isClosed(request)
+            ? { reply_markup: { inline_keyboard: [] } }
+            : adminKeyboard(request)),
+          link_preview_options: { is_disabled: true },
+        }
       );
     }
   } catch (error) {
@@ -42,3 +51,5 @@ export const refreshClosedTvLog = async (deps: ResolvedDependencies, request: Re
   });
   return { ...changed, delivery_status: 'delivered' as const, delivery_next_retry_at: '' };
 };
+
+export const refreshClosedTvLog = refreshRequestPanel;
