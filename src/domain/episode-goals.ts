@@ -65,16 +65,10 @@ export const episodeList = (episodes: number[]): string => {
   return ranges.join(', ') || 'stagione non verificata';
 };
 
-export const goalsFromCell = (cell?: string): EpisodeGoal[] => {
-  if (!cell) {
-    return [];
-  }
-  const data = JSON.parse(cell) as { version: number; goals: EpisodeGoal[] };
+export function assertEpisodeGoals(goals: unknown): asserts goals is EpisodeGoal[] {
   if (
-    !data ||
-    data.version !== 2 ||
-    !Array.isArray(data.goals) ||
-    data.goals.some(
+    !Array.isArray(goals) ||
+    goals.some(
       (goal) =>
         !goal ||
         typeof goal.id !== 'string' ||
@@ -82,7 +76,7 @@ export const goalsFromCell = (cell?: string): EpisodeGoal[] => {
         !Number.isSafeInteger(goal.chat) ||
         !validEpisodes(goal.episodes) ||
         !validEpisodes(goal.satisfied) ||
-        goal.satisfied.some((n) => !goal.episodes.includes(n)) ||
+        goal.satisfied.some((n: number) => !goal.episodes.includes(n)) ||
         !['it', 'any'].includes(goal.language) ||
         typeof goal.generic !== 'boolean' ||
         (!goal.generic && !goal.episodes.length) ||
@@ -93,15 +87,24 @@ export const goalsFromCell = (cell?: string): EpisodeGoal[] => {
   ) {
     throw new Error('Invalid episode goals');
   }
-  if (new Set(data.goals.map((goal) => goal.id)).size !== data.goals.length) {
+  if (new Set(goals.map((goal) => goal.id)).size !== goals.length) {
     throw new Error('Duplicate episode goals');
   }
+}
+export const goalsFromCell = (cell?: string): EpisodeGoal[] => {
+  if (!cell) {
+    return [];
+  }
+  const data = JSON.parse(cell) as { version: unknown; goals: unknown };
+  if (!data || data.version !== 2) {
+    throw new Error('Invalid episode goals');
+  }
+  assertEpisodeGoals(data.goals);
   return data.goals;
 };
 export const goalsCell = (goals: EpisodeGoal[]): string => {
-  const cell = validateCell(JSON.stringify({ version: 2, goals }));
-  goalsFromCell(cell);
-  return cell;
+  assertEpisodeGoals(goals);
+  return validateCell(JSON.stringify({ version: 2, goals }));
 };
 export const remainingEpisodes = (goal: EpisodeGoal): number[] =>
   goal.episodes.filter((n) => !goal.satisfied.includes(n));

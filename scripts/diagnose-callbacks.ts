@@ -1,21 +1,5 @@
-import { execFileSync } from 'node:child_process';
-
-const aws = (service: string, ...args: string[]): any => {
-  try {
-    return JSON.parse(
-      execFileSync('aws', [service, ...args, '--region', 'eu-central-1', '--output', 'json'], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-    );
-  } catch (error) {
-    const code =
-      String((error as { stderr?: unknown }).stderr ?? '').match(
-        /An error occurred \(([A-Za-z0-9]+)\)/
-      )?.[1] ?? 'CLI_ERROR';
-    throw new Error(`Diagnostic ${service}.${args[0]} failed: ${code}`, { cause: error });
-  }
-};
+import { aws } from './aws-cli';
+import type { LambdaConfiguration, Concurrency } from './production-contracts';
 
 const verifyCallback = async (url: string, botId: number) => {
   // No message/chat: this exercises callback routing and expired acknowledgement only.
@@ -40,13 +24,13 @@ const verifyCallback = async (url: string, botId: number) => {
 };
 
 const main = async () => {
-  const config = aws(
+  const config = aws<LambdaConfiguration>(
     'lambda',
     'get-function-configuration',
     '--function-name',
     'plex-bot-prod-bot'
   );
-  const concurrency = aws(
+  const concurrency = aws<Concurrency>(
     'lambda',
     'get-function-concurrency',
     '--function-name',
@@ -93,7 +77,7 @@ const main = async () => {
 };
 
 const reportLogs = () => {
-  const logs = aws(
+  const logs = aws<{ events: { timestamp: number; message: string }[]; nextToken?: string }>(
     'logs',
     'filter-log-events',
     '--log-group-name',

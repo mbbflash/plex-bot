@@ -1,5 +1,4 @@
 import { requesterIds, type RequestRecord } from '../domain/request';
-import { validateCell } from '../domain/request-actions';
 import { formatSeason } from '../domain/episode-code';
 import { requestNotificationEvents } from '../domain/request-notifications';
 import { notification, deliverNotificationEvents } from './tv-notifications';
@@ -32,7 +31,7 @@ export const deliverLegacyRequestEffects = async (
     events,
     save: () =>
       dependencies.store.updateRequest(request, {
-        episode_events: validateCell(JSON.stringify(events)),
+        episode_events: JSON.stringify(events),
       }),
   });
 };

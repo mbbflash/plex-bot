@@ -10,7 +10,7 @@ import {
   hasCompleteMetadata,
   mergeMissingMetadata,
 } from '../domain/request-metadata';
-import type { RequestStore } from '../infrastructure/sheet-request-store';
+import type { RequestStore } from '../infrastructure/request-store';
 
 interface MetadataDependencies {
   metadata: LocalizedMetadataProvider;

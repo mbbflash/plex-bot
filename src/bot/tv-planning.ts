@@ -7,6 +7,7 @@ import { episodeCoverage, releasedEpisodes, romeDay } from '../domain/tv-catalog
 import { episodeList, newGoal } from '../domain/episode-goals';
 import { tvButton, tvPresent, tvCatalog, createTvContext, saveTvState } from './tv-common';
 import { checkTv, showTvPicker } from './tv-views';
+
 const back = (imdb: string) => tvButton('Indietro', `tv:home:${imdb}`);
 export const showTvSummary = async (
   deps: ResolvedDependencies,

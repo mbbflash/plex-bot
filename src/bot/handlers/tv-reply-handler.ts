@@ -1,3 +1,4 @@
+import { manualPrompt, issuePrompt } from '../tv-prompts';
 import type { TvContext } from '../../domain/tv-state';
 import type { ResolvedDependencies } from '../types';
 import type { Message } from 'grammy/types';
@@ -13,11 +14,8 @@ import {
   tvPrompt,
   tvCatalog,
 } from '../tv-common';
-import { prepareTvUpdate, showTvSummary } from '../tv-views';
-const manualPrompt =
-  'Inserisci una stagione (3 o S03), oppure stagione ed episodi: S03: 7-8. Per più stagioni: S01: 1-8; S03: 7-8. Massimo 20 stagioni e 200 episodi.';
-const issuePrompt =
-  'Indica gli episodi e una nota facoltativa, separata da |. Esempio: 7-8 | audio italiano assente. Nota massimo 500 caratteri.';
+import { prepareTvUpdate, showTvSummary } from '../tv-planning';
+
 export const handleTvReply = async (
   message: Message,
   deps: ResolvedDependencies

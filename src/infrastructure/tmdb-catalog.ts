@@ -5,6 +5,13 @@ import {
   type TvEpisodeCatalog,
 } from '../domain/tv-catalog';
 
+const object = (value: unknown): Record<string, unknown> => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid catalog response');
+  }
+  return value as Record<string, unknown>;
+};
+
 /** Each lookup has at most three requests; failures are a manual-selection fallback. */
 export class TmdbCatalog implements TvEpisodeCatalog {
   private readonly cache = new Map<string, { expires: number; value: unknown }>();
@@ -14,10 +21,10 @@ export class TmdbCatalog implements TvEpisodeCatalog {
     private readonly now = () => Date.now()
   ) {}
 
-  private async read(path: string): Promise<any> {
+  private async read(path: string): Promise<Record<string, unknown>> {
     const cached = this.cache.get(path);
     if (cached && cached.expires > this.now()) {
-      return cached.value;
+      return object(cached.value);
     }
     if (!this.token) {
       throw new Error('Catalog unavailable');
@@ -30,7 +37,7 @@ export class TmdbCatalog implements TvEpisodeCatalog {
     if (!response.ok) {
       throw new Error('Catalog unavailable');
     }
-    const value = await response.json();
+    const value = object(await response.json());
     if (this.cache.size >= 256) {
       this.cache.delete(this.cache.keys().next().value!);
     }
@@ -43,14 +50,14 @@ export class TmdbCatalog implements TvEpisodeCatalog {
       throw new Error('Invalid IMDb');
     }
     const data = await this.read(`find/${imdbId}?external_source=imdb_id`);
-    if (
-      !Array.isArray(data.tv_results) ||
-      data.tv_results.length !== 1 ||
-      !Number.isSafeInteger(data.tv_results[0].id)
-    ) {
+    if (!Array.isArray(data.tv_results) || data.tv_results.length !== 1) {
       throw new Error('Ambiguous catalog identity');
     }
-    return data.tv_results[0].id;
+    const id = object(data.tv_results[0]).id;
+    if (typeof id !== 'number' || !Number.isSafeInteger(id)) {
+      throw new Error('Invalid catalog identity');
+    }
+    return id;
   }
 
   async series(imdbId: string): Promise<CatalogSeries | undefined> {
@@ -60,12 +67,14 @@ export class TmdbCatalog implements TvEpisodeCatalog {
       if (!Array.isArray(data.seasons) || typeof data.name !== 'string') {
         return undefined;
       }
-      const seasons = data.seasons.map((item: any) => {
-        if (!Number.isSafeInteger(item.season_number) || item.season_number < 0) {
+      const seasons = data.seasons.map((value: unknown) => {
+        const item = object(value);
+        const season = item.season_number;
+        if (typeof season !== 'number' || !Number.isSafeInteger(season) || season < 0) {
           throw new Error('Invalid season');
         }
         return {
-          season: item.season_number,
+          season,
           ...(validAirDate(item.air_date) ? { airDate: item.air_date } : {}),
         };
       });
@@ -84,22 +93,30 @@ export class TmdbCatalog implements TvEpisodeCatalog {
     }
   }
 
-  private parseSeason(imdbId: string, season: number, data: any): EpisodeCatalog | undefined {
+  private parseSeason(
+    imdbId: string,
+    season: number,
+    payload: unknown
+  ): EpisodeCatalog | undefined {
+    const data = object(payload);
     if (data.season_number !== season || !Array.isArray(data.episodes)) {
       return undefined;
     }
     const episodes = data.episodes
-      .map((item: any) => {
+      .map((value: unknown) => {
+        const item = object(value);
+        const episode = item.episode_number;
         if (
           item.season_number !== season ||
-          !Number.isSafeInteger(item.episode_number) ||
-          item.episode_number < 1 ||
-          item.episode_number > 10_000
+          typeof episode !== 'number' ||
+          !Number.isSafeInteger(episode) ||
+          episode < 1 ||
+          episode > 10_000
         ) {
           throw new Error('Invalid episode numbering');
         }
         return {
-          episode: item.episode_number,
+          episode,
           ...(validAirDate(item.air_date) ? { airDate: item.air_date } : {}),
         };
       })

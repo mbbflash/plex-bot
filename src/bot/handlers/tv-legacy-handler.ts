@@ -1,7 +1,9 @@
 import type { ResolvedDependencies } from '../types';
 import type { CallbackQuery } from 'grammy/types';
 import { tvButton, tvPresent } from '../tv-common';
-import { prepareTvUpdate, prepareTvWhole, showTvHome, showTvPicker } from '../tv-views';
+import { showTvHome, showTvPicker } from '../tv-views';
+
+import { prepareTvUpdate, prepareTvWhole } from '../tv-planning';
 export const handleTvLegacy = async (query: CallbackQuery, deps: ResolvedDependencies) => {
   if (!query.message) {
     return false;

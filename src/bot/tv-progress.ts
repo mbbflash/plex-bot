@@ -1,3 +1,4 @@
+import { pendingLegacy } from '../domain/legacy-request';
 import { refreshClosedTvLog } from './tv-progress-log';
 import {
   goalsFromCell,
@@ -12,7 +13,6 @@ import { isClosed, type RequestRecord } from '../domain/request';
 import { seasonState } from '../domain/series-overview';
 import { plexCheckOptions, type AvailabilityResult } from '../domain/plex-availability';
 import type { SeriesFollow } from '../domain/tv-state';
-import { validateCell } from '../domain/request-actions';
 import { notification, notificationEvents, deliverTvEvents } from './tv-notifications';
 import { tvStates, saveTvState } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
@@ -22,10 +22,7 @@ export const aggregateGoalStatus = (
   request: RequestRecord,
   goals: EpisodeGoal[]
 ): RequestRecord['status'] => {
-  const legacyPending =
-    request.legacy_verification === 'pending' ||
-    (!!request.season_intents &&
-      !['verified', 'denied'].includes(request.legacy_verification ?? ''));
+  const legacyPending = pendingLegacy(request);
   if (
     !legacyPending &&
     request.legacy_verification !== 'denied' &&
@@ -86,7 +83,7 @@ export const persistGoalProgress = async (
   const status = aggregateGoalStatus(request, goals);
   const update: Partial<RequestRecord> = {
     episode_goals: goalsCell(goals),
-    episode_events: validateCell(JSON.stringify(events)),
+    episode_events: JSON.stringify(events),
     ...(request.legacy_verification ? { legacy_verification: request.legacy_verification } : {}),
     status,
     delivery_status: 'pending',
@@ -141,7 +138,7 @@ export const deliverGoalEvents = async (
     events: events,
     save: () =>
       deps.store.updateRequest(request, {
-        episode_events: validateCell(JSON.stringify(events)),
+        episode_events: JSON.stringify(events),
       }),
     onBlocked: undefined,
     deadline: deadline,

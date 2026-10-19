@@ -228,8 +228,9 @@ locally with:
 npm run check
 ```
 
-The checks enforce a 300-line ceiling for TypeScript and JavaScript files, function length,
-cyclomatic complexity, nesting depth, parameter count, statement count, and a
+The checks enforce a 300-line ceiling for TypeScript and JavaScript files,
+excluding blank lines and comments, plus limits on function length, nesting depth,
+nested callbacks and parameter count, and a
 50 KiB limit for text/source files. Other tracked files are limited to 250 KiB;
 generated `package-lock.json` is exempt. All source files and handlers use the
 same strict limits.
@@ -241,7 +242,7 @@ src/
 ├── bot/             Telegram composition, handlers, and message templates
 ├── config/          Environment selection and runtime configuration
 ├── domain/          Request state and domain formatting rules
-├── infrastructure/  Google Sheets and IMDb adapters
+├── infrastructure/  Google Sheets, IMDb, TMDB and Plex adapters
 └── index.ts         Thin polling and AWS Lambda entry point
 ```
 
@@ -289,7 +290,13 @@ Sheets remains operational. Bot updates and row mutations are serialized, and th
 
 ### Recoverable admin logs
 
-Registered requests retain admin delivery state on their Sheets row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. A minute schedule uses the same bot writer to recover one due row with bounded retries, and explicit confirmation or resend can restart exhausted delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for headers, legacy repair, CloudWatch monitoring and rollout.
+Registered requests retain admin delivery state on their Sheets row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery uses a separate minute clock that invokes the writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for headers, legacy repair, CloudWatch monitoring and rollout.
+
+Completed notification outcomes are archived without deleting their history.
+Context cleanup is planned offline and preserves incomplete batches. Read reuse is
+limited to a single writer operation; caches have explicit capacity and lifetime.
+See [maintenance and archive policies](docs/codebase-maintenance.md), including the
+required explicit spreadsheet ID before the next production release.
 
 ### Seasonal request intent
 
