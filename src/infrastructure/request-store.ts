@@ -20,6 +20,7 @@ export interface RequestStore {
   saveSeasonContexts?(contexts: SeasonContext[]): Promise<void>;
   getSeasonContext?(token: string): Promise<SeasonContext | undefined>;
   getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
+  getNotificationRequests?(now: number): Promise<RequestRecord[]>;
   hasPendingRecovery?(): Promise<boolean>;
   getRow(request: RequestSelector): Promise<RequestRecord | undefined>;
   getRowsByUser(userId: number | string): Promise<RequestRecord[]>;

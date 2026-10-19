@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { validNotifications, type TvNotification } from '../domain/tv-state';
-import type { ResolvedDependencies } from './types';
+import type { TvNotification } from '../domain/tv-state';
+import { requestNotificationEvents } from '../domain/request-notifications';
+import type { HandlerDependencies } from './types';
 export const notification = (chat: number, text: string): TvNotification => ({
   id: randomUUID(),
   chat,
@@ -9,16 +10,10 @@ export const notification = (chat: number, text: string): TvNotification => ({
   retryAt: 0,
   delivered: false,
 });
-export const notificationEvents = (cell?: string): TvNotification[] => {
-  const events = cell ? JSON.parse(cell) : [];
-  if (!validNotifications(events)) {
-    throw new Error('Invalid notification events');
-  }
-  return events;
-};
+export const notificationEvents = requestNotificationEvents;
 /** Persist attempt before Telegram, then outcome. An unknown send may be repeated. */
-export const deliverTvEvents = async (
-  deps: ResolvedDependencies,
+export const deliverNotificationEvents = async (
+  deps: Pick<HandlerDependencies, 'api'>,
   target: {
     events: TvNotification[];
     save: () => Promise<void>;
@@ -43,6 +38,11 @@ export const deliverTvEvents = async (
     await save();
     try {
       await deps.api.sendMessage(event.chat, event.text, {
+        ...(event.parseMode
+          ? { parse_mode: event.parseMode }
+          : {
+              link_preview_options: { is_disabled: true },
+            }),
         ...(event.completion
           ? {
               reply_markup: {
@@ -52,9 +52,6 @@ export const deliverTvEvents = async (
               },
             }
           : {}),
-        link_preview_options: {
-          is_disabled: true,
-        },
       });
       event.delivered = true;
     } catch (error) {
@@ -73,3 +70,5 @@ export const deliverTvEvents = async (
     await save();
   }
 };
+
+export const deliverTvEvents = deliverNotificationEvents;
