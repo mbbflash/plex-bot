@@ -49,7 +49,7 @@ jobs:
         run: npm ci
       - name: Configure AWS credentials
         id: aws
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-central-1
@@ -154,7 +154,7 @@ jobs:
 
       - name: Configure AWS credentials
         id: production_aws
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-central-1
