@@ -12,6 +12,27 @@ export const start = `Ciao\\! Sono l\\'assistente del server di Plex di Matteo, 
 
 Quale tipo di contenuto ti interessa richiedere\\? \\(Premi un pulsante\\)`;
 
+// Accesso al bot: testi brevi, senza Markdown, usati anche negli avvisi dei pulsanti (max 200).
+export const accessRequested =
+  'Ciao! Per usare il bot serve l’ok di Matteo. L’ho appena avvisato; ti scrivo io appena sei dentro, non devi fare altro.';
+
+export const accessRegistered =
+  'Ciao! Per usare il bot serve l’ok di Matteo. La tua richiesta è registrata; ti scrivo io appena sei dentro.';
+
+export const accessPending =
+  'Matteo non ha ancora risposto alla tua richiesta di accesso. Ti scrivo io appena sei dentro, non devi fare altro.';
+
+export const accessDenied =
+  'Matteo non ha approvato la tua richiesta di accesso. Se pensi sia un errore, scrivigli su t.me/CptCarisma';
+
+export const accessRevoked =
+  'Il tuo accesso al bot non è più attivo. Se pensi sia un errore, scrivi a Matteo su t.me/CptCarisma';
+
+export const accessPrivateOnly =
+  'Per usare il bot scrivimi in privato e premi Avvia; qui nel gruppo non posso darti l’accesso.';
+
+export const accessApproved = `Matteo ti ha dato l’accesso 🎉\n\n${start}`;
+
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 

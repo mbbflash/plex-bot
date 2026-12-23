@@ -66,3 +66,11 @@ export const isAdministratorMessage = async (
     isChatAdministrator(dependencies.api, dependencies.logChannel, message.from)
   );
 };
+
+/** Amministratore del canale di log, ovunque stia scrivendo o premendo un pulsante. */
+export const isBotAdministrator = async (
+  user: User,
+  { api, logChannel }: Pick<HandlerDependencies, 'api' | 'logChannel'>
+): Promise<boolean> =>
+  !user.is_bot &&
+  (String(user.id) === logChannel || (await isChatAdministrator(api, logChannel, user)));

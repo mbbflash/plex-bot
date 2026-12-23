@@ -8,6 +8,12 @@ import { registerAdminCommands, registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
 import type { HandlerDependencies } from './types';
+import { SheetUserAccessStore } from '../infrastructure/sheet-user-access';
+import type { UserAccessStore } from '../domain/user-access';
+import { createAccessGate } from './access-gate';
+import { recoverAccessCards, type AccessDependencies } from './access-decisions';
+import { withCallbackFeedback } from './callback-feedback';
+import { handleAccessCallback, handleAccessMessage } from './handlers/access-panel-handler';
 import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
 import type { FastRecoveryTick } from '../domain/recovery-control';
 import { handleRecoveryCommand } from './handlers/recovery-command-handler';
@@ -20,6 +26,7 @@ interface BotOptions extends Omit<HandlerDependencies, 'api' | 'store'> {
   token: string;
   botInfo?: UserFromGetMe;
   store?: RequestStore;
+  access?: UserAccessStore;
   recoveryAdapters?: RecoveryAdapters;
 }
 
@@ -29,10 +36,44 @@ export type PlexBot = Bot & {
   fastRecovery(event: FastRecoveryTick): Promise<void>;
 };
 
+/** Le azioni admin verificano da sé i permessi; tutto il resto passa dal controllo accessi. */
+const registerUpdates = (
+  bot: Bot,
+  dependencies: HandlerDependencies,
+  access: AccessDependencies
+): void => {
+  const gate = createAccessGate(access);
+  const handleMessage = createMessageHandler(dependencies);
+  const handleCallbackQuery = createCallbackQueryHandler(dependencies);
+  bot.on('message', async ({ message }) => {
+    if (!(await handleAccessMessage(message, access)) && (await gate.message(message))) {
+      await handleMessage(message);
+    }
+  });
+  bot.on('channel_post', async ({ channelPost }) => {
+    if (
+      !(await handleAccessMessage(channelPost, access)) &&
+      !(await handleRecoveryCommand(channelPost, dependencies))
+    ) {
+      await handleResendCommand(channelPost, dependencies);
+    }
+  });
+  bot.on('callback_query', async ({ callbackQuery }) => {
+    let admitted = false;
+    await withCallbackFeedback(bot.api, async (query) => {
+      admitted = !(await handleAccessCallback(query, access)) && (await gate.callback(query));
+    })(callbackQuery);
+    if (admitted) {
+      await handleCallbackQuery(callbackQuery);
+    }
+  });
+};
+
 export const createPlexBot = ({
   token,
   botInfo,
   store,
+  access,
   recoveryAdapters,
   ...options
 }: BotOptions): PlexBot => {
@@ -42,6 +83,11 @@ export const createPlexBot = ({
     ...options,
     api: bot.api,
     store: store ?? new SheetRequestStore(),
+  };
+  const accessDependencies = {
+    api: bot.api,
+    logChannel: options.logChannel,
+    access: access ?? new SheetUserAccessStore(),
   };
   const write = <Value>(work: () => Promise<Value>) =>
     serializeBotUpdate(() => withStoreReads(dependencies.store, work));
@@ -68,17 +114,9 @@ export const createPlexBot = ({
     );
   }
 
-  const handleMessage = createMessageHandler(dependencies);
-  const handleCallbackQuery = createCallbackQueryHandler(dependencies);
   bot.catch((error) => console.error(error));
   bot.use((_context, next) => write(next));
-  bot.on('message', async (context) => handleMessage(context.message));
-  bot.on('channel_post', async (context) => {
-    if (!(await handleRecoveryCommand(context.channelPost, dependencies))) {
-      await handleResendCommand(context.channelPost, dependencies);
-    }
-  });
-  bot.on('callback_query', async (context) => handleCallbackQuery(context.callbackQuery));
+  registerUpdates(bot, dependencies, accessDependencies);
   return Object.assign(bot, {
     recoverLogs: () =>
       write(async () => {
@@ -88,6 +126,7 @@ export const createPlexBot = ({
         } else {
           await recover();
         }
+        await recoverAccessCards(accessDependencies);
         await recoverTvSeries(withDefaultDependencies(dependencies), deadline);
       }),
     fastRecovery: (event: FastRecoveryTick) =>
