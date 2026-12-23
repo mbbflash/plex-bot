@@ -1,4 +1,5 @@
 import type { UserFromGetMe } from 'grammy/types';
+import { validWebhookSecret } from '../domain/webhook-secret';
 
 /** Configurazione già validata consumata dal resto dell'applicazione. */
 export interface Environment {
@@ -6,6 +7,8 @@ export interface Environment {
   logChannel: string;
   polling: boolean;
   botInfo?: UserFromGetMe;
+  /** Assente solo in locale, dove il polling non espone alcun endpoint. */
+  webhookSecret?: string;
   plex?: PlexEnvironment;
 }
 
@@ -148,12 +151,21 @@ const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
   );
 };
 
+const webhookSecret = (): string => {
+  const value = requiredEnvironmentVariable('TELEGRAM_WEBHOOK_SECRET');
+  if (!validWebhookSecret(value)) {
+    throw new Error('TELEGRAM_WEBHOOK_SECRET must be 32-256 characters among A-Z a-z 0-9 _ -');
+  }
+  return value;
+};
+
 const environmentConfig = {
   production: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_BOT_TOKEN'),
     botInfo: telegramBotInfo(),
     logChannel: requiredEnvironmentVariable('TELEGRAM_LOG_CHANNEL_ID'),
     polling: false,
+    webhookSecret: webhookSecret(),
     plex: plexEnvironment('PLEX', true),
   }),
   development: (): Environment => ({

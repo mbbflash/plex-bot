@@ -12,6 +12,9 @@ export const runtimeEnvironment = isDevelopment
   ? environmentConfig.development()
   : environmentConfig.production();
 
+/** Rifiuto di un update privo del segreto condiviso con Telegram; il corpo non dà dettagli. */
+export const lambdaUnauthorizedResponse = { statusCode: 401, body: JSON.stringify({ ok: false }) };
+
 /** Risposta costante restituita ad API Gateway dopo ogni update gestito. */
 export const lambdaOkResponse = {
   statusCode: 200,

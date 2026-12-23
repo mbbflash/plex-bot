@@ -153,7 +153,8 @@ valid with an empty cell, and the IMDb link in `id` must never include the
 season.
 
 All request operations use `(id, season)` as their logical key. To rebuild an
-administrative log message for a season, use `/resend tt1234567 S03`. The legacy
+administrative log message for a season, an administrator of the log channel can post
+`/resend tt1234567 S03` in that channel or send it to the bot privately. The legacy
 form `/resend tt1234567` selects only a whole-content request and never chooses a
 seasonal row implicitly.
 

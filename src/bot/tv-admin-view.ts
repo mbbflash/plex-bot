@@ -1,29 +1,11 @@
 export { pendingLegacy } from '../domain/legacy-request';
 import { createHash } from 'node:crypto';
-import type { InlineKeyboardButton, CallbackQuery } from 'grammy/types';
+import type { InlineKeyboardButton } from 'grammy/types';
 import type { RequestRecord } from '../domain/request';
 import { episodeList, remainingEpisodes, type EpisodeGoal } from '../domain/episode-goals';
 import type { ResolvedDependencies } from './types';
 import { isMessageNotModified } from './telegram-messages';
 import { seasonIntentLog } from '../domain/season-intent';
-
-export const tvAdminAuthorized = async (
-  deps: ResolvedDependencies,
-  query: CallbackQuery
-): Promise<boolean> => {
-  if (!query.message || query.from.is_bot) {
-    return false;
-  }
-  if (query.message.chat.type === 'private') {
-    return query.message.chat.id === query.from.id;
-  }
-  try {
-    const member = await deps.api.getChatMember(query.message.chat.id, query.from.id);
-    return member.status === 'creator' || member.status === 'administrator';
-  } catch {
-    return false;
-  }
-};
 
 export const adminScope = (request: RequestRecord): string =>
   createHash('sha256')

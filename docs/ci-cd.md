@@ -38,13 +38,22 @@ policy is restricted to this repository's `production` GitHub environment:
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:duckyb/plex-bot:environment:production"
+          "token.actions.githubusercontent.com:sub": [
+            "repo:mbbflash@47750135/plex-bot@310419606:environment:production",
+            "repo:mbbflash/plex-bot:environment:production"
+          ]
         }
       }
     }
   ]
 }
 ```
+
+The repository moved from `duckyb` to `mbbflash`, so a trust policy that still names
+`duckyb/plex-bot` rejects every deployment. GitHub moves repositories transferred
+after 15 July 2026 to an immutable subject containing the numeric owner and
+repository IDs (first value). The second value is the previous format; remove it
+once a deployment has succeeded and CloudTrail shows which subject was presented.
 
 Replace `<AWS_ACCOUNT_ID>`. Attach a permissions policy that allows the role to
 manage this service's CloudFormation stack and its Lambda, API Gateway, IAM,
@@ -71,6 +80,7 @@ Add these environment secrets:
 | ----------------------------- | --------------------------------- |
 | `SERVERLESS_ACCESS_KEY`       | Serverless Framework access key   |
 | `TELEGRAM_BOT_TOKEN`          | Production bot token              |
+| `TELEGRAM_WEBHOOK_SECRET`     | Random webhook secret, see below  |
 | `TELEGRAM_LOG_CHANNEL_ID`     | Production log channel/chat ID    |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Complete service-account JSON     |
 | `PLEX_BASE_URL`               | Direct HTTPS URL of Matflix       |
@@ -81,6 +91,17 @@ Add these environment secrets:
 
 Paste the complete Google JSON document as the secret value. GitHub supports
 multiline secret values; the workflow passes it directly to Serverless.
+
+### Webhook secret
+
+`TELEGRAM_WEBHOOK_SECRET` authenticates every update: Telegram repeats it in the
+`X-Telegram-Bot-Api-Secret-Token` header and the Lambda answers 401 without it. It
+must contain 32 to 256 characters among `A-Z a-z 0-9 _ -`; generate it with
+`openssl rand -hex 32`. The workflow stops before touching production when it is
+missing or malformed, and registers it with Telegram right after the deployment.
+Updates sent in the few seconds between the two steps are refused and redelivered by
+Telegram. To rotate it, replace the secret and release again. A later manual
+`setWebhook` call must repeat `secret_token`, otherwise Telegram stops sending it.
 
 ## 4. Branch and release model
 

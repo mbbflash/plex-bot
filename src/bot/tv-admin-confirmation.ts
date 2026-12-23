@@ -3,13 +3,14 @@ import { isClosed, type RequestRecord } from '../domain/request';
 import type { TvContext } from '../domain/tv-state';
 import type { ResolvedDependencies } from './types';
 import { ownedTvContext, saveTvState } from './tv-common';
-import { adminScope, editAdminPanel, openGoal, tvAdminAuthorized } from './tv-admin-view';
+import { adminScope, editAdminPanel, openGoal } from './tv-admin-view';
 import { showAdminConfirmation } from './tv-admin-panels';
 import { goalsFromCell, remainingEpisodes } from '../domain/episode-goals';
 import { verifiedLegacyRequest } from './tv-legacy-verification';
 import { persistGoalProgress, deliverGoalEvents } from './tv-progress';
 import { adminKeyboard } from './admin-actions';
 import { storedLogText } from './request-log-delivery';
+import { isCallbackAdministrator } from './admin-access';
 import { acknowledgeCallback } from './callback-feedback';
 import { requestActions, withRequestAction } from '../domain/request-actions';
 
@@ -19,7 +20,7 @@ export const handleAdminConfirmation = async (query: CallbackQuery, deps: Resolv
     return false;
   }
   await acknowledgeCallback(deps.api, query.id);
-  if (!(await tvAdminAuthorized(deps, query))) {
+  if (!(await isCallbackAdministrator(deps.api, query))) {
     return true;
   }
   const context = await ownedTvContext(deps, match[1], query.from.id, query.message.chat.id);

@@ -6,6 +6,8 @@ import { isClosed, sameSeason, RequestRecord, RequestStatus } from '../../domain
 import { extractImdbId } from '../../domain/imdb-identity';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
 import { parseAdminAction, type AdminAction } from '../admin-actions';
+import { isCallbackAdministrator } from '../admin-access';
+import { rejectNonAdministrator } from '../callback-feedback';
 import { requestKeyFromLog } from '../log-message';
 import type { HandlerDependencies } from '../types';
 
@@ -47,6 +49,10 @@ export const handleLogChannelCallback = async (
   const parsed = parseAdminAction(query.data ?? '');
   if (!parsed || !message || !('text' in message) || !message.text) {
     await dependencies.api.answerCallbackQuery(query.id);
+    return;
+  }
+  if (!(await isCallbackAdministrator(dependencies.api, query))) {
+    await rejectNonAdministrator(dependencies.api, query.id);
     return;
   }
   const requestKey = requestKeyFromLog(message.text);

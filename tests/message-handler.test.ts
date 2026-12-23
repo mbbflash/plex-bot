@@ -20,7 +20,11 @@ const buildApi = () => {
   const sendMessage = jest.fn().mockResolvedValue({ chat: { id: -100 }, message_id: 99 });
   const editMessageText = jest.fn().mockResolvedValue(undefined);
   return {
-    api: { sendMessage, editMessageText } as unknown as TelegramApi,
+    api: {
+      sendMessage,
+      editMessageText,
+      getChatMember: jest.fn().mockResolvedValue({ status: 'administrator' }),
+    } as unknown as TelegramApi,
     sendMessage,
     editMessageText,
   };
@@ -524,7 +528,11 @@ describe('message handler season selection and administration', () => {
     });
     const { api, sendMessage } = buildApi();
     const handler = createMessageHandler({ api, store, logChannel: '-100' });
-    await handler(message('/resend tt7654321 S03'));
+    await handler({
+      ...message('/resend tt7654321 S03'),
+      chat: { id: 7, type: 'private', first_name: 'Admin' },
+      from: { id: 7, is_bot: false, first_name: 'Admin' },
+    });
     expect(store.getRow).toHaveBeenCalledWith({
       id: 'imdb.com/title/tt7654321',
       season: 3,

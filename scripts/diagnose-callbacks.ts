@@ -1,11 +1,12 @@
+import { webhookSecretHeader } from '../src/domain/webhook-secret';
 import { aws } from './aws-cli';
 import type { LambdaConfiguration, Concurrency } from './production-contracts';
 
-const verifyCallback = async (url: string, botId: number) => {
+const verifyCallback = async (url: string, botId: number, secret: string) => {
   // No message/chat: this exercises callback routing and expired acknowledgement only.
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', [webhookSecretHeader]: secret },
     body: JSON.stringify({
       update_id: 0,
       callback_query: {
@@ -72,7 +73,8 @@ const main = async () => {
   reportLogs();
   await verifyCallback(
     webhook.url,
-    JSON.parse(config.Environment.Variables.TELEGRAM_BOT_INFO_JSON).id
+    JSON.parse(config.Environment.Variables.TELEGRAM_BOT_INFO_JSON).id,
+    config.Environment.Variables.TELEGRAM_WEBHOOK_SECRET ?? ''
   );
 };
 

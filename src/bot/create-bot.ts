@@ -11,6 +11,7 @@ import type { HandlerDependencies } from './types';
 import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
 import type { FastRecoveryTick } from '../domain/recovery-control';
 import { handleRecoveryCommand } from './handlers/recovery-command-handler';
+import { handleResendCommand } from './handlers/resend-command-handler';
 import { RecoveryPanel } from './recovery-panel';
 import { recoverTvSeries } from './tv-progress';
 import { withDefaultDependencies } from './dependencies';
@@ -73,7 +74,9 @@ export const createPlexBot = ({
   bot.use((_context, next) => write(next));
   bot.on('message', async (context) => handleMessage(context.message));
   bot.on('channel_post', async (context) => {
-    await handleRecoveryCommand(context.channelPost, dependencies);
+    if (!(await handleRecoveryCommand(context.channelPost, dependencies))) {
+      await handleResendCommand(context.channelPost, dependencies);
+    }
   });
   bot.on('callback_query', async (context) => handleCallbackQuery(context.callbackQuery));
   return Object.assign(bot, {

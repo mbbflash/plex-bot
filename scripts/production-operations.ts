@@ -13,6 +13,7 @@ import {
   prepareRecoveryControl,
   SheetRecoveryStateStore,
 } from '../src/infrastructure/sheet-recovery-control';
+import { webhookSecretHeader } from '../src/domain/webhook-secret';
 import { version } from '../src/domain/app-version';
 import { prepareRecoveryPanel } from '../src/infrastructure/sheet-recovery-panel';
 import { productionRecoveryPanel, verifyRecoveryPanel } from './production-recovery-panel';
@@ -171,6 +172,24 @@ const productionDocument = (env: Record<string, string>) => {
   return createDocument(JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON), documentId);
 };
 
+const postEmptyUpdate = (endpoint: string, headers: Record<string, string> = {}) =>
+  fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ update_id: 0 }),
+    signal: AbortSignal.timeout(20000),
+  });
+
+const verifyApi = async (endpoint: string, secret: string) => {
+  console.log('Verifying API Gateway authentication with message-free updates');
+  const anonymous = await postEmptyUpdate(endpoint);
+  assert(anonymous.status === 401, 'API accepts updates without the webhook secret');
+  const smoke = await postEmptyUpdate(endpoint, { [webhookSecretHeader]: secret });
+  const body = (await smoke.json()) as { ok?: boolean };
+  assert(smoke.ok && body.ok, 'API smoke failed');
+  return smoke.status;
+};
+
 const main = async () => {
   const operation = process.argv[2];
   assert(
@@ -224,15 +243,7 @@ const main = async () => {
     verifyRecoveryPanel(doc, env, webhook.allowed_updates)
   );
   const count = await verifyBuild();
-  console.log('Verifying API Gateway with a message-free update');
-  const smoke = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ update_id: 0 }),
-    signal: AbortSignal.timeout(20000),
-  });
-  const smokeBody = (await smoke.json()) as { ok?: boolean };
-  assert(smoke.ok && smokeBody.ok, 'API smoke failed');
+  const apiStatus = await verifyApi(endpoint, env.TELEGRAM_WEBHOOK_SECRET ?? '');
   console.log(
     JSON.stringify({
       verified: true,
@@ -246,7 +257,7 @@ const main = async () => {
       webhookPending: webhook.pending_update_count,
       webhookLastErrorDate: webhook.last_error_date ?? null,
       buildNumber: Number(count),
-      apiStatus: smoke.status,
+      apiStatus,
     })
   );
 };

@@ -16,6 +16,7 @@
     "test:coverage": "jest --coverage --runInBand",
     "test:watch": "jest --watch",
     "telegram:register-commands": "tsx scripts/register-telegram-commands.ts",
+    "telegram:register-webhook": "tsx scripts/register-webhook.ts",
     "build:metadata": "tsx scripts/generate-build-metadata.ts",
     "check:version": "tsx scripts/check-version-bump.ts",
     "start": "tsx watch src/index.ts dev",
