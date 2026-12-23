@@ -7,6 +7,8 @@ import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { imdbMetadataProvider } from './infrastructure/imdb';
 import { PlexClient } from './infrastructure/plex-client';
 import { LivePlexServerStatus } from './infrastructure/plex-server-status';
+import { createDocument } from './infrastructure/google-document';
+import { prepareUserAccess } from './infrastructure/sheet-user-access';
 import { SheetRecoveryStateStore } from './infrastructure/sheet-recovery-control';
 import { SheetRecoveryPanelStore } from './infrastructure/sheet-recovery-panel';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
@@ -53,7 +55,9 @@ const bot = createPlexBot({
 
 if (runtimeEnvironment.polling) {
   // Non blocchiamo il caricamento del modulo mentre grammY avvia il polling locale.
-  void startPolling(bot, runtimeEnvironment.logChannel);
+  void prepareUserAccess(createDocument()).then(() =>
+    startPolling(bot, runtimeEnvironment.logChannel)
+  );
 }
 
 /** Adatta il body di API Gateway al formato Update atteso da grammY. */

@@ -23,6 +23,7 @@ import {
   prepareNotificationArchive,
   verifyNotificationArchive,
 } from '../src/infrastructure/notification-archive';
+import { prepareUserAccess, verifyUserAccess } from '../src/infrastructure/sheet-user-access';
 import { spreadsheetId } from '../src/config/spreadsheet';
 
 const functionName = 'plex-bot-prod-bot';
@@ -109,6 +110,7 @@ const prepare = (doc: GoogleSpreadsheet, timeout: number) =>
     await prepareSheets(doc);
     await prepareNotificationArchive(doc);
     await prepareTvSheets(doc);
+    await prepareUserAccess(doc);
     await prepareRecoveryControl(doc);
     await prepareRecoveryPanel(doc);
   });
@@ -221,6 +223,7 @@ const main = async () => {
   await verifySheets(doc);
   await verifyNotificationArchive(doc);
   await verifyTvSheets(doc);
+  await verifyUserAccess(doc);
   console.log('Verifying Telegram webhook and command menu');
   const webhook = await telegram<Webhook>(env.TELEGRAM_BOT_TOKEN, 'getWebhookInfo');
   assert(

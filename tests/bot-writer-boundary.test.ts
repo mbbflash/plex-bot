@@ -5,6 +5,7 @@ import { createPlexBot } from '../src/bot/create-bot';
 import type { Transformer } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import { buildStore } from './support/present-series';
+import { accessUser, memoryUserAccess } from './support/user-access';
 
 const update = (id: number) => ({
   update_id: id,
@@ -26,6 +27,7 @@ it('wires backlog inspection into automatic fast recovery stop', async () => {
   const bot = createPlexBot({
     token: '1:test',
     logChannel: '-100',
+    access: memoryUserAccess(accessUser('7')).store,
     store,
     recoveryAdapters: {
       store: {
@@ -66,6 +68,7 @@ it('queues fast recovery behind an ongoing Telegram update before reading contro
     token: '1:test',
     botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
     logChannel: '-100',
+    access: memoryUserAccess(accessUser('7')).store,
     store,
     recoveryAdapters: {
       store: controlStore,
@@ -110,6 +113,7 @@ it('routes admin channel posts through recovery command handling', async () => {
     token: '1:test',
     botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
     logChannel: '-100',
+    access: memoryUserAccess(accessUser('7')).store,
     store: buildStore(),
     recoveryAdapters: {
       store: { read, write: jest.fn() },
@@ -151,6 +155,7 @@ it('runs scheduled recovery and Telegram middleware through the same writer queu
     token: '1:test',
     botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
     logChannel: '-100',
+    access: memoryUserAccess(accessUser('7')).store,
     store,
   });
   let started!: () => void;

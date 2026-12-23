@@ -1,4 +1,5 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import { userAccessHeaders } from '../../src/infrastructure/sheet-user-access';
 
 export const sheetMemory = (requests: Record<string, unknown>[] = []) => {
   const faults = { save: false, append: false };
@@ -41,10 +42,19 @@ export const sheetMemory = (requests: Record<string, unknown>[] = []) => {
   const requestSheet = makeSheet(requests, ['episode_events']);
   const archive = makeSheet([], ['id', 'owner', 'payload']);
   const follows = makeSheet([], ['id', 'payload']);
+  const users = makeSheet([], userAccessHeaders);
   const raw = {
     loadInfo: jest.fn(async () => {}),
     sheetsById: { 0: requestSheet },
-    sheetsByTitle: { notification_archive: archive, series_follows: follows },
+    sheetsByTitle: { notification_archive: archive, series_follows: follows, bot_users: users },
   };
-  return { doc: raw as unknown as GoogleSpreadsheet, raw, requestSheet, archive, follows, faults };
+  return {
+    doc: raw as unknown as GoogleSpreadsheet,
+    raw,
+    requestSheet,
+    archive,
+    follows,
+    users,
+    faults,
+  };
 };
