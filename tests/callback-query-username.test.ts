@@ -19,6 +19,7 @@ const api = () => {
     answerCallbackQuery: jest.fn().mockResolvedValue(true),
     deleteMessage: jest.fn().mockResolvedValue(true),
     editMessageText: jest.fn().mockResolvedValue(true),
+    getChatMember: jest.fn().mockResolvedValue({ status: 'administrator' }),
     sendMessage: jest.fn().mockResolvedValue({ chat: { id: -100 }, message_id: 99 }),
   };
   return { telegram: methods as unknown as TelegramApi, methods };

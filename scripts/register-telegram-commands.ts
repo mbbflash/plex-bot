@@ -19,18 +19,6 @@ const main = async (): Promise<void> => {
     throw new Error('Missing admin chat for command registration');
   }
   const scope = await registerAdminCommands(bot, adminChat);
-  const webhook = await bot.api.getWebhookInfo();
-  const requiredUpdates = ['channel_post', 'callback_query'] as const;
-  if (
-    webhook.url &&
-    webhook.allowed_updates &&
-    requiredUpdates.some((update) => !webhook.allowed_updates!.includes(update))
-  ) {
-    await bot.api.setWebhook(webhook.url, {
-      allowed_updates: [...new Set([...webhook.allowed_updates, ...requiredUpdates])],
-      max_connections: webhook.max_connections,
-    });
-  }
   console.log(JSON.stringify({ adminCommands: scope }));
   console.log(`Registered ${telegramCommands.length} Telegram commands.`);
 };

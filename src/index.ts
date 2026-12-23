@@ -2,7 +2,7 @@ import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import type { Update } from 'grammy/types';
 import { createPlexBot, startPolling } from './bot/create-bot';
 import type { PlexEnvironment } from './config/environment';
-import { lambdaOkResponse, runtimeEnvironment } from './config/runtime';
+import { lambdaOkResponse, lambdaUnauthorizedResponse, runtimeEnvironment } from './config/runtime';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { imdbMetadataProvider } from './infrastructure/imdb';
 import { PlexClient } from './infrastructure/plex-client';
@@ -11,6 +11,7 @@ import { SheetRecoveryStateStore } from './infrastructure/sheet-recovery-control
 import { SheetRecoveryPanelStore } from './infrastructure/sheet-recovery-panel';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
 import type { FastRecoveryTick } from './domain/recovery-control';
+import { authenticWebhook } from './domain/webhook-secret';
 import { TmdbCatalog } from './infrastructure/tmdb-catalog';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
@@ -69,6 +70,10 @@ export const handler = async (
   }
   if (!('body' in event)) {
     throw new Error('Unknown bot event');
+  }
+  // Ogni controllo successivo si fida dell'identità scritta nell'update: va autenticato prima.
+  if (!authenticWebhook(event.headers, runtimeEnvironment.webhookSecret)) {
+    return lambdaUnauthorizedResponse;
   }
   const update = JSON.parse(event.body ?? '{}') as Update;
   await bot.handleUpdate(update);

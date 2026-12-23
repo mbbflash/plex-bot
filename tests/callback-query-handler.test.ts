@@ -21,6 +21,7 @@ const buildApi = () => {
     editMessageReplyMarkup: jest.fn().mockResolvedValue(true),
     editMessageText: jest.fn().mockResolvedValue(true),
     sendMessage: jest.fn().mockResolvedValue({ chat: { id: -100 }, message_id: 99 }),
+    getChatMember: jest.fn().mockResolvedValue({ status: 'administrator' }),
   };
   return { api: methods as unknown as TelegramApi, methods };
 };

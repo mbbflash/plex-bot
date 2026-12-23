@@ -125,6 +125,7 @@ const productionBotInfo = {
 const originalProduction = {
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
   TELEGRAM_BOT_INFO_JSON: process.env.TELEGRAM_BOT_INFO_JSON,
+  TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
   TELEGRAM_LOG_CHANNEL_ID: process.env.TELEGRAM_LOG_CHANNEL_ID,
   PLEX_DISCOVERY_TOKEN: process.env.PLEX_DISCOVERY_TOKEN,
   PLEX_ALLOW_RELAY: process.env.PLEX_ALLOW_RELAY,
@@ -140,6 +141,7 @@ const restoreProduction = (): void => {
 const setValidProduction = (): void => {
   process.env.TELEGRAM_BOT_TOKEN = 'production-token';
   process.env.TELEGRAM_BOT_INFO_JSON = JSON.stringify(productionBotInfo);
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'w'.repeat(32);
   process.env.TELEGRAM_LOG_CHANNEL_ID = '-1009876543210';
   Object.assign(process.env, productionPlexValues);
   delete process.env.PLEX_DISCOVERY_TOKEN;
@@ -159,6 +161,7 @@ describe('production config values', () => {
       botInfo: productionBotInfo,
       logChannel: '-1009876543210',
       polling: false,
+      webhookSecret: 'w'.repeat(32),
       plex: {
         baseUrl: 'https://plex.example.invalid:32400',
         token: 'production-plex-token',
@@ -173,6 +176,15 @@ describe('production config values', () => {
 });
 
 describe('production config validation', () => {
+  it.each([undefined, 'too-short', `${'w'.repeat(32)}!`])(
+    'refuses to start with webhook secret %s',
+    (value) => {
+      setValidProduction();
+      restoreEnvironmentVariable('TELEGRAM_WEBHOOK_SECRET', value);
+      expect(() => config.production()).toThrow('TELEGRAM_WEBHOOK_SECRET');
+    }
+  );
+
   afterEach(restoreProduction);
 
   it('fails fast when production credentials are missing', () => {

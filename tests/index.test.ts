@@ -9,11 +9,13 @@ jest.mock('../src/bot/create-bot', () => ({
 }));
 
 jest.mock('../src/config/runtime', () => ({
+  lambdaUnauthorizedResponse: { statusCode: 401, body: '{"ok":false}' },
   lambdaOkResponse: { statusCode: 200, body: '{"ok":true}' },
   runtimeEnvironment: {
     token: 'production-token',
     botInfo: { id: 1, is_bot: true, first_name: 'Plex Bot', username: 'plex_bot' },
     logChannel: '-100123',
+    webhookSecret: 'test-webhook-secret-of-32-chars-x',
     polling: false,
     plex: {
       baseUrl: 'https://plex.test',
@@ -57,8 +59,32 @@ const availabilityArguments = jest.mocked(CachedPlexAvailability).mock.calls[0];
 const statusArguments = jest.mocked(LivePlexServerStatus).mock.calls[0];
 const botOptions = jest.mocked(createPlexBot).mock.calls[0][0];
 
-const event = (body: unknown): APIGatewayProxyEvent =>
-  ({ body: JSON.stringify(body) }) as APIGatewayProxyEvent;
+const secretHeaders = { 'X-Telegram-Bot-Api-Secret-Token': 'test-webhook-secret-of-32-chars-x' };
+const event = (
+  body: unknown,
+  headers: Record<string, string> | null = secretHeaders
+): APIGatewayProxyEvent => ({ body: JSON.stringify(body), headers }) as APIGatewayProxyEvent;
+
+it.each<Record<string, string> | null>([
+  null,
+  {},
+  { 'X-Telegram-Bot-Api-Secret-Token': '' },
+  { 'X-Telegram-Bot-Api-Secret-Token': 'test-webhook-secret-of-32-chars-y' },
+])('rejects updates without the webhook secret: %j', async (headers) => {
+  const response = await handler(event({ update_id: 1, message: { text: '/start' } }, headers));
+  expect(response.statusCode).toBe(401);
+  expect(handleUpdate).not.toHaveBeenCalled();
+});
+
+it('does not let an HTTP body impersonate a scheduled task', async () => {
+  await handler(event({ task: 'recover-request-logs' }, {}));
+  expect(bot.recoverLogs).not.toHaveBeenCalled();
+});
+
+it('accepts the secret header regardless of its case', async () => {
+  const headers = { 'x-telegram-bot-api-secret-token': 'test-webhook-secret-of-32-chars-x' };
+  expect((await handler(event({ update_id: 1 }, headers))).statusCode).toBe(200);
+});
 
 it('uses cached bot info and handles Lambda updates without runtime initialization', async () => {
   const firstUpdate = { update_id: 1, message: { text: '/start' } };

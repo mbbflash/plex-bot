@@ -22,7 +22,7 @@ Il bot SHALL riconoscere tutti i comandi supportati prima di interpretare rispos
 
 #### Scenario: Resend come risposta a prompt stagione
 
-- **WHEN** l'utente invia `/resend tt1234567 S03` in risposta a un prompt stagionale
+- **WHEN** un amministratore invia `/resend tt1234567 S03` in risposta a un prompt stagionale
 - **THEN** il bot esegue il percorso resend con gli argomenti e non interpreta il comando come numero di stagione
 
 #### Scenario: Suffisso e maiuscole
@@ -34,6 +34,24 @@ Il bot SHALL riconoscere tutti i comandi supportati prima di interpretare rispos
 
 - **WHEN** arriva `/start`, `/help` o `/matflixstatus` con o senza reply
 - **THEN** il comportamento del comando resta invariato
+
+### Requirement: Autenticità degli update
+
+L'endpoint HTTP SHALL elaborare un update soltanto se l'header `X-Telegram-Bot-Api-Secret-Token` coincide con il segreto configurato. In caso contrario SHALL rispondere 401 senza leggere il contenuto né eseguire azioni.
+
+#### Scenario: Update privo di segreto
+
+- **WHEN** arriva una richiesta HTTP senza header o con un segreto diverso
+- **THEN** l'endpoint risponde 401 e nessun handler viene eseguito
+
+### Requirement: Resend riservato agli amministratori
+
+`/resend` SHALL essere eseguito soltanto nel canale di log o in una chat privata da un suo amministratore. Un errore nella verifica SHALL equivalere a un accesso negato.
+
+#### Scenario: Utente ordinario
+
+- **WHEN** un utente che non amministra il canale invia `/resend tt1234567` al bot
+- **THEN** il bot segnala che il comando è riservato e non legge né ripubblica la richiesta
 
 ### Requirement: Fallback dei comandi separato dalle risposte
 

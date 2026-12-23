@@ -7,6 +7,8 @@ import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import { notification, deliverTvEvents } from './tv-notifications';
 import { tvStates, saveTvState, tvButton, tvPresent } from './tv-common';
 import type { ResolvedDependencies } from './types';
+import { isCallbackAdministrator } from './admin-access';
+import { rejectNonAdministrator } from './callback-feedback';
 import { isMessageNotModified } from './telegram-messages';
 const issueKeyboard = (issue: ContentIssue) => ({
   link_preview_options: { is_disabled: true },
@@ -144,6 +146,10 @@ export const handleTvIssueAdmin = async (
   const match = query.data?.match(/^ti:([\da-f-]{36}):(resolved|paused|denied)$/);
   if (!match || !query.message || query.message.chat.id !== Number(deps.logChannel)) {
     return false;
+  }
+  if (!(await isCallbackAdministrator(deps.api, query))) {
+    await rejectNonAdministrator(deps.api, query.id);
+    return true;
   }
   await deps.api.answerCallbackQuery(query.id);
   const issue = (await tvStates(deps, 'content_issues')).find((item) => item.id === match[1]);

@@ -12,7 +12,7 @@ const prompts = [
 const message = (text: string, prompt?: string): Message =>
   ({
     text,
-    chat: { id: 10 },
+    chat: { id: 7, type: 'private' },
     from: { id: 7 },
     ...(prompt ? { reply_to_message: { text: prompt, from: { is_bot: true } } } : {}),
   }) as Message;
@@ -61,7 +61,7 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
       expect(methods.sendMessage).not.toHaveBeenCalled();
     } else if (command === '/about') {
       expect(methods.sendMessage).toHaveBeenCalledWith(
-        10,
+        7,
         expect.stringContaining('Matflix bot ver')
       );
     } else {

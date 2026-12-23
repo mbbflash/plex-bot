@@ -1,13 +1,8 @@
 import type { Message } from 'grammy/types';
 import { parseSeason } from '../../domain/request';
-import {
-  extractImdbId,
-  formatItalianImdbUrl,
-  formatLegacyRequestId,
-} from '../../domain/imdb-identity';
+import { extractImdbId, formatItalianImdbUrl } from '../../domain/imdb-identity';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
 import { withDefaultDependencies } from '../dependencies';
-import { deliverRequestLog } from '../request-log-delivery';
 import { buildRequestHistoryView } from '../request-history';
 import { showSeasonCard } from '../series-card';
 import { callbacks } from '../series-card-view';
@@ -15,6 +10,7 @@ import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import { handleRecoveryCommand } from './recovery-command-handler';
+import { handleResendCommand } from './resend-command-handler';
 import { handleTvReply } from './tv-flow-handler';
 import { handleTvAdminReply } from './tv-admin-handler';
 import { prepareTvUpdate } from '../tv-planning';
@@ -125,23 +121,6 @@ const sendSearchResult = async (
   );
 };
 
-const resendToLogChannel = async (text: string, dependencies: Dependencies): Promise<void> => {
-  const match = text.match(/^\/resend(?:@\w+)?\s+(tt\d+)(?:\s+(.+?))?\s*$/i);
-  if (!match) {
-    return;
-  }
-  const imdbId = match[1];
-  const season = match[2] === undefined ? undefined : parseSeason(match[2]);
-  if (match[2] !== undefined && season === undefined) {
-    return;
-  }
-  const id = formatLegacyRequestId(imdbId);
-  const found = await dependencies.store.getRow({ id, season });
-  if (found) {
-    await deliverRequestLog(found, dependencies, { replace: true, explicit: true });
-  }
-};
-
 /** Invia la cronologia dell'utente senza esporre dettagli dello storage. */
 const listRequests = async (message: Message, dependencies: Dependencies): Promise<void> => {
   if (!message.from) {
@@ -215,7 +194,10 @@ const unknownCommand = (message: Message, dependencies: Dependencies): Promise<u
 /** Ogni comando, anche futuro, viene gestito prima delle risposte ai prompt. */
 const dispatchCommand = async (message: Message, dependencies: Dependencies): Promise<boolean> => {
   const text = message.text ?? '';
-  if (await handleRecoveryCommand(message, dependencies)) {
+  if (
+    (await handleRecoveryCommand(message, dependencies)) ||
+    (await handleResendCommand(message, dependencies))
+  ) {
     return true;
   }
   if (!/^\/\w+(?:@\w+)?(?:\s|$)/.test(text)) {
@@ -233,8 +215,6 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
     }
   } else if (isCommand(text, 'start') || isCommand(text, 'help')) {
     await dependencies.api.sendMessage(message.chat.id, template.start, startMenuOptions());
-  } else if (isCommand(text, 'resend')) {
-    await resendToLogChannel(text, dependencies);
   } else if (isCommand(text, 'richieste')) {
     await listRequests(message, dependencies);
   } else if (isCommand(text, 'dona')) {

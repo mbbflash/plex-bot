@@ -19,6 +19,17 @@ export const acknowledgeCallback = async (api: TelegramApi, id: string) => {
   }
 };
 
+export const rejectNonAdministrator = async (api: TelegramApi, id: string) => {
+  try {
+    await api.answerCallbackQuery(id, {
+      text: 'Solo gli amministratori del canale possono usare questo pulsante.',
+      show_alert: true,
+    });
+  } catch (error) {
+    logCallbackFailure('reject', error);
+  }
+};
+
 export const withCallbackFeedback =
   (api: TelegramApi, handle: (query: CallbackQuery) => Promise<void>) =>
   async (query: CallbackQuery): Promise<void> => {

@@ -143,7 +143,11 @@ it('allows only one terminal transition and one round of notifications', async (
   const action = (code: string, id: string) => ({
     ...query(`rq:${uuid}:${code}`),
     id,
-    message: { ...query('').message!, text: 'Stato: 📨 nuova' },
+    message: {
+      ...query('').message!,
+      chat: { id: 10, type: 'supergroup' as const, title: 'Admin' },
+      text: 'Stato: 📨 nuova',
+    },
   });
   await Promise.all([
     serializeBotUpdate(() =>

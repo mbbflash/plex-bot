@@ -7,10 +7,11 @@ import { withRequestAction, requestActions } from '../../domain/request-actions'
 import { withDefaultDependencies } from '../dependencies';
 import { storedLogText } from '../request-log-delivery';
 import { adminKeyboard } from '../admin-actions';
+import { isCallbackAdministrator } from '../admin-access';
 import { acknowledgeCallback } from '../callback-feedback';
 import { handleAdminConfirmation } from '../tv-admin-confirmation';
 import { beginAdminConfirmation, pickAdminGoal } from '../tv-admin-panels';
-import { editAdminPanel, tvAdminAuthorized } from '../tv-admin-view';
+import { editAdminPanel } from '../tv-admin-view';
 import { checkAdminPlex } from '../tv-admin-plex';
 import { ownedTvContext, replyTvToken, saveTvState, tvPrompt } from '../tv-common';
 import { deliverGoalEvents, persistGoalProgress } from '../tv-progress';
@@ -29,7 +30,7 @@ export const handleTvAdminCallback = async (
     return false;
   }
   await acknowledgeCallback(deps.api, query.id);
-  if (!(await tvAdminAuthorized(deps, query))) {
+  if (!(await isCallbackAdministrator(deps.api, query))) {
     return true;
   }
   const request = await deps.store.getRow({

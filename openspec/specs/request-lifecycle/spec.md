@@ -375,7 +375,7 @@ Ogni nuova istanza SHALL avere un `request_id` immutabile e univoco, distinto da
 
 ### Requirement: Validazione del messaggio amministrativo corrente
 
-Prima di applicare una transizione il bot SHALL verificare che l'istanza sia aperta e che chat e messaggio della callback coincidano con il riferimento amministrativo corrente. Un mismatch SHALL NOT modificare richieste o notificare richiedenti. `/resend` SHALL sostituire il riferimento della stessa istanza; dopo la sostituzione i pulsanti precedenti SHALL essere innocui anche se ancora visibili. Una callback su uno stato già applicato SHALL NOT ripetere la transizione.
+Prima di applicare una transizione il bot SHALL verificare che chi ha premuto il pulsante amministri la chat e che l'istanza sia aperta e che chat e messaggio della callback coincidano con il riferimento amministrativo corrente. Un mismatch SHALL NOT modificare richieste o notificare richiedenti. `/resend` SHALL sostituire il riferimento della stessa istanza; dopo la sostituzione i pulsanti precedenti SHALL essere innocui anche se ancora visibili. Una callback su uno stato già applicato SHALL NOT ripetere la transizione.
 
 #### Scenario: Messaggio sostituito da resend
 

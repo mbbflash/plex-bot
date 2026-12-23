@@ -1,0 +1,68 @@
+import type { CallbackQuery, Message, User } from 'grammy/types';
+import type { HandlerDependencies, TelegramApi } from './types';
+
+/** Chi amministra la chat; un errore di Telegram equivale sempre a un accesso negato. */
+const isChatAdministrator = async (
+  api: Pick<TelegramApi, 'getChatMember'>,
+  chatId: number | string,
+  user: User
+): Promise<boolean> => {
+  try {
+    const member = await api.getChatMember(chatId, user.id);
+    return member.status === 'creator' || member.status === 'administrator';
+  } catch {
+    return false;
+  }
+};
+
+/** Un pulsante amministrativo vale solo per chi amministra la chat in cui si trova. */
+export const isCallbackAdministrator = async (
+  api: Pick<TelegramApi, 'getChatMember'>,
+  query: CallbackQuery
+): Promise<boolean> => {
+  const chat = query.message?.chat;
+  if (!chat || query.from.is_bot) {
+    return false;
+  }
+  return chat.type === 'private'
+    ? chat.id === query.from.id
+    : isChatAdministrator(api, chat.id, query.from);
+};
+
+/** Messaggi scritti nella chat admin: post del canale, admin anonimi o amministratori. */
+export const isAdminChatMessage = async (
+  message: Message,
+  { api, logChannel }: Pick<HandlerDependencies, 'api' | 'logChannel'>
+): Promise<boolean> => {
+  if (String(message.chat.id) !== logChannel) {
+    return false;
+  }
+  if (
+    message.sender_chat?.id === message.chat.id &&
+    ['channel', 'supergroup'].includes(message.chat.type)
+  ) {
+    return true;
+  }
+  if (!message.from || message.from.is_bot) {
+    return false;
+  }
+  return message.chat.type === 'private'
+    ? message.from.id === message.chat.id
+    : isChatAdministrator(api, message.chat.id, message.from);
+};
+
+/** Come sopra, ma accetta anche un amministratore del canale che scrive al bot in privato. */
+export const isAdministratorMessage = async (
+  message: Message,
+  dependencies: Pick<HandlerDependencies, 'api' | 'logChannel'>
+): Promise<boolean> => {
+  if (String(message.chat.id) === dependencies.logChannel) {
+    return isAdminChatMessage(message, dependencies);
+  }
+  return (
+    message.chat.type === 'private' &&
+    !!message.from &&
+    !message.from.is_bot &&
+    isChatAdministrator(dependencies.api, dependencies.logChannel, message.from)
+  );
+};
