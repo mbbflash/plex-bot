@@ -1,11 +1,11 @@
-import type { GoogleSpreadsheetRow } from 'google-spreadsheet';
+import type { TableRow } from './table-document';
 import { extractImdbId } from '../domain/imdb-identity';
-import { isClosed, sameSeason, type RequestRecord } from '../domain/request';
+import { isClosed, sameSeason } from '../domain/request';
 import { requestActions } from '../domain/request-actions';
 import { optionalString } from './sheet-request-record';
 import type { RequestSelector } from './request-store';
 
-export const matchesRequestId = (row: GoogleSpreadsheetRow<RequestRecord>, id: string): boolean => {
+export const matchesRequestId = (row: TableRow, id: string): boolean => {
   const expected = extractImdbId(id);
   const rowId = String(row.get('id') ?? '');
   const candidate = extractImdbId(rowId);
@@ -14,9 +14,9 @@ export const matchesRequestId = (row: GoogleSpreadsheetRow<RequestRecord>, id: s
 
 /** Cerca una riga ancora modificabile, ignorando lo storico chiuso. */
 export const findRequestRow = (
-  rows: GoogleSpreadsheetRow<RequestRecord>[],
+  rows: TableRow[],
   request: RequestSelector
-): GoogleSpreadsheetRow<RequestRecord> | undefined => {
+): TableRow | undefined => {
   const matches = rows.filter((row) => {
     if (request.action_id) {
       return requestActions(optionalString(row.get('action_ids'))).includes(request.action_id);

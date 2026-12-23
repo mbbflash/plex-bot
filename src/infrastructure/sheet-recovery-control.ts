@@ -1,4 +1,4 @@
-import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import type { TableDocument } from './table-document';
 import {
   initialRecoveryState,
   parseRecoveryState,
@@ -17,7 +17,7 @@ const record = (state: RecoveryState) => ({
   last_tick_at: String(state.lastTickAt),
 });
 
-const controlSheet = async (doc: GoogleSpreadsheet) => {
+const controlSheet = async (doc: TableDocument) => {
   await doc.loadInfo();
   const sheet = doc.sheetsByTitle.bot_control;
   if (!sheet) {
@@ -28,7 +28,7 @@ const controlSheet = async (doc: GoogleSpreadsheet) => {
   return sheet;
 };
 
-const controlRow = async (doc: GoogleSpreadsheet) => {
+const controlRow = async (doc: TableDocument) => {
   const rows = (await (await controlSheet(doc)).getRows()).filter(
     (row) => row.get('key') === 'recovery'
   );
@@ -38,7 +38,7 @@ const controlRow = async (doc: GoogleSpreadsheet) => {
   return rows[0];
 };
 
-export const prepareRecoveryControl = async (doc: GoogleSpreadsheet): Promise<void> => {
+export const prepareRecoveryControl = async (doc: TableDocument): Promise<void> => {
   await doc.loadInfo();
   if (!doc.sheetsByTitle.bot_control) {
     await doc.addSheet({ title: 'bot_control', headerValues: recoveryControlHeaders });
@@ -52,7 +52,7 @@ export const prepareRecoveryControl = async (doc: GoogleSpreadsheet): Promise<vo
 };
 
 export class SheetRecoveryStateStore implements RecoveryStateStore {
-  constructor(private readonly doc = createDocument()) {}
+  constructor(private readonly doc: TableDocument = createDocument()) {}
 
   async read(): Promise<RecoveryState> {
     return parseRecoveryState((await controlRow(this.doc)).toObject());

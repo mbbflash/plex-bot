@@ -1,6 +1,7 @@
 # Operational Sheets writer
 
-Google Sheets remains the request source of truth. `reservedConcurrency: 1` on
+Google Sheets is the source of truth until the bot moves to DynamoDB; the
+single-writer rules below apply to both (see `dynamodb-storage.md`). `reservedConcurrency: 1` on
 the single bot Lambda and process-wide serialization prevent overlapping bot
 updates. A separate shared queue protects each store read-modify-write operation.
 This is a supported single-writer topology, not a Sheets transaction or a

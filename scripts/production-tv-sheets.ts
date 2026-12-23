@@ -1,4 +1,5 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import type { TableDocument } from '../src/infrastructure/table-document';
 import { tvHeaders, tvTables, listTvState } from '../src/infrastructure/sheet-tv-state';
 import { goalsFromCell } from '../src/domain/episode-goals';
 import { notificationEvents } from '../src/bot/tv-notifications';
@@ -21,7 +22,7 @@ export const prepareTvSheets = async (doc: GoogleSpreadsheet) => {
   }
   await verifyTvSheets(doc);
 };
-export const verifyTvSheets = async (doc: GoogleSpreadsheet) => {
+export const verifyTvSheets = async (doc: TableDocument) => {
   for (const table of tvTables) {
     await listTvState(doc, table);
   }

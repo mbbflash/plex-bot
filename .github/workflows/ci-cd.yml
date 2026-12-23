@@ -11,7 +11,7 @@ on:
         description: Production operations (requires an authorized release)
         type: choice
         default: checks
-        options: [checks, prepare, verify, diagnose-callbacks]
+        options: [checks, prepare, verify, diagnose-callbacks, migrate-dynamodb, return-to-sheets]
 
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
     name: Production operations
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      (inputs.operation == 'prepare' || inputs.operation == 'verify' || inputs.operation == 'diagnose-callbacks')
+      inputs.operation != 'checks'
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -56,6 +56,7 @@ jobs:
       - name: Run production operation
         env:
           OPERATION: ${{ inputs.operation }}
+          DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
           GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
         run: |
           if [ "$OPERATION" = diagnose-callbacks ]; then
@@ -64,7 +65,7 @@ jobs:
             npx tsx scripts/production-operations.ts "$OPERATION"
           fi
       - name: Restore single writer after preparation
-        if: always() && inputs.operation == 'prepare' && steps.aws.outcome == 'success'
+        if: always() && inputs.operation != 'diagnose-callbacks' && steps.aws.outcome == 'success'
         run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1
 
   release-policy:
@@ -166,6 +167,7 @@ jobs:
 
       - name: Prepare production Sheets before activating new code
         env:
+          DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
           GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
         run: npx tsx scripts/production-operations.ts prepare
 
@@ -179,6 +181,7 @@ jobs:
           TELEGRAM_LOG_CHANNEL_ID: ${{ secrets.TELEGRAM_LOG_CHANNEL_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
+          DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
           PLEX_BASE_URL: ${{ secrets.PLEX_BASE_URL }}
           PLEX_TOKEN: ${{ secrets.PLEX_TOKEN }}
           PLEX_DISCOVERY_TOKEN: ${{ secrets.PLEX_DISCOVERY_TOKEN }}

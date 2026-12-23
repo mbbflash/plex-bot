@@ -1,11 +1,11 @@
 import { Bot } from 'grammy';
-import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import type { TableDocument } from '../src/infrastructure/table-document';
 import { SheetRecoveryPanelStore } from '../src/infrastructure/sheet-recovery-panel';
 import { SheetRecoveryStateStore } from '../src/infrastructure/sheet-recovery-control';
 import { RecoveryPanel } from '../src/bot/recovery-panel';
 import { RecoveryPanelFailure } from '../src/bot/recovery-panel-error';
 
-export const productionRecoveryPanel = (doc: GoogleSpreadsheet, env: Record<string, string>) => {
+export const productionRecoveryPanel = (doc: TableDocument, env: Record<string, string>) => {
   try {
     return new RecoveryPanel(
       new Bot(env.TELEGRAM_BOT_TOKEN).api,
@@ -19,7 +19,7 @@ export const productionRecoveryPanel = (doc: GoogleSpreadsheet, env: Record<stri
 };
 
 export const verifyRecoveryPanel = async (
-  doc: GoogleSpreadsheet,
+  doc: TableDocument,
   env: Record<string, string>,
   allowedUpdates?: string[]
 ) => {

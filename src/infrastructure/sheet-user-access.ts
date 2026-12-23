@@ -1,4 +1,4 @@
-import type { GoogleSpreadsheet, GoogleSpreadsheetRow } from 'google-spreadsheet';
+import type { TableDocument, TableRow } from './table-document';
 import { requesterIds } from '../domain/request';
 import {
   accessStatus,
@@ -37,9 +37,9 @@ const toRow = (user: AccessUser) => ({
   card_message_id: user.cardMessageId === undefined ? '' : String(user.cardMessageId),
 });
 
-const rowId = (row: Pick<GoogleSpreadsheetRow, 'get'>) => String(row.get('user_id') ?? '').trim();
+const rowId = (row: Pick<TableRow, 'get'>) => String(row.get('user_id') ?? '').trim();
 
-const fromRow = (row: Pick<GoogleSpreadsheetRow, 'get'>): AccessUser => {
+const fromRow = (row: Pick<TableRow, 'get'>): AccessUser => {
   const cell = (key: string) => String(row.get(key) ?? '').trim() || undefined;
   const card = Number(cell('card_message_id'));
   return {
@@ -54,7 +54,7 @@ const fromRow = (row: Pick<GoogleSpreadsheetRow, 'get'>): AccessUser => {
   };
 };
 
-const accessSheet = async (doc: GoogleSpreadsheet) => {
+const accessSheet = async (doc: TableDocument) => {
   if (!doc.sheetsByTitle?.bot_users) {
     await doc.loadInfo();
   }
@@ -71,7 +71,7 @@ export class SheetUserAccessStore implements UserAccessStore {
   private cached?: { users: Map<string, AccessUser>; expiresAt: number };
 
   constructor(
-    private readonly doc = createDocument(),
+    private readonly doc: TableDocument = createDocument(),
     private readonly now = Date.now
   ) {}
 
@@ -137,7 +137,7 @@ export class SheetUserAccessStore implements UserAccessStore {
 }
 
 /** Chi compare in richieste, stagioni seguite o segnalazioni usa già il bot. */
-const historicalUsers = async (doc: GoogleSpreadsheet) => {
+const historicalUsers = async (doc: TableDocument) => {
   const known = new Map<string, string | undefined>();
   let skipped = 0;
   const remember = (id: string, username?: string) => {
@@ -167,7 +167,7 @@ const historicalUsers = async (doc: GoogleSpreadsheet) => {
 };
 
 /** Crea il foglio e approva chi usa già il bot. Chi ha già una riga, anche esclusa, non cambia. */
-export const prepareUserAccess = async (doc: GoogleSpreadsheet): Promise<void> => {
+export const prepareUserAccess = async (doc: TableDocument): Promise<void> => {
   await doc.loadInfo();
   if (!doc.sheetsByTitle.bot_users) {
     await doc.addSheet({ title: 'bot_users', headerValues: userAccessHeaders });
@@ -196,7 +196,7 @@ export const prepareUserAccess = async (doc: GoogleSpreadsheet): Promise<void> =
   );
 };
 
-export const verifyUserAccess = async (doc: GoogleSpreadsheet): Promise<void> => {
+export const verifyUserAccess = async (doc: TableDocument): Promise<void> => {
   await accessSheet(doc);
   console.log(JSON.stringify({ accessSheetVerified: true }));
 };

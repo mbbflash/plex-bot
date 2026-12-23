@@ -4,16 +4,13 @@ These instructions apply to every automated agent working in this repository.
 
 ## Current storage decision
 
-- As confirmed by the user on 4 October 2026, keeping Google Sheets as the
-  operational request store and not using DynamoDB for now is an intentional
-  project decision. The absence of DynamoDB is not itself a codebase defect.
-- Scope current fixes and plans to this architecture. Document any limits of
-  Sheets accurately without assuming a database migration is required or agreed.
-- Existing OpenSpec designs that introduce or depend on DynamoDB describe future
-  options, not an approved implementation plan. Before applying those tasks or
-  syncing their delta specs, revise them to work with Sheets or obtain an explicit
-  new project decision to adopt DynamoDB. Do not infer that decision from the
-  earlier request to create proposals.
+- On 23 December 2026 the user chose AWS Lambda with DynamoDB. DynamoDB replaces
+  Google Sheets as the operational store; Sheets stays as a live, read-only copy.
+  This supersedes the decision of 4 October 2026 to keep Sheets.
+- Hosting and database must stay inside the always-free AWS quotas. Do not add
+  on-demand capacity, autoscaling or other billed services without a new decision.
+- Until the `migrate-dynamodb` operation has run in production, Sheets is still the
+  active database. Keep both paths working. See `docs/dynamodb-storage.md`.
 
 ## Protect `main`
 

@@ -29,8 +29,10 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
     "@aws-sdk/client-eventbridge": "^3.1146.0",
     "@aws-sdk/client-lambda": "^3.1146.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0",
     "date-fns": "^4.1.0",
     "dotenv": "^17.4.2",
     "fast-xml-parser": "^5.10.1",
