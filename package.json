@@ -42,7 +42,7 @@
     "@fission-ai/openspec": "^1.6.0",
     "@swc/core": "^1.15.46",
     "@swc/jest": "^0.2.39",
-    "@types/aws-lambda": "^8.10.162",
+    "@types/aws-lambda": "^8.10.166",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.1.2",
     "husky": "^9.1.7",
