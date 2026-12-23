@@ -9,7 +9,8 @@
         "lambda:GetFunctionConfiguration",
         "lambda:GetFunctionConcurrency",
         "lambda:PutFunctionConcurrency",
-        "lambda:DeleteFunctionConcurrency"
+        "lambda:DeleteFunctionConcurrency",
+        "lambda:UpdateFunctionConfiguration"
       ],
       "Resource": "arn:aws:lambda:eu-central-1:956203682632:function:plex-bot-prod-bot"
     },
@@ -31,6 +32,25 @@
         "cloudwatch:UntagResource"
       ],
       "Resource": "arn:aws:cloudwatch:eu-central-1:956203682632:alarm:plex-bot-prod-*"
+    },
+    {
+      "Sid": "BotDatabase",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:CreateTable",
+        "dynamodb:DescribeTable",
+        "dynamodb:UpdateTable",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:TagResource",
+        "dynamodb:UntagResource",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:DeleteItem"
+      ],
+      "Resource": "arn:aws:dynamodb:eu-central-1:956203682632:table/plex-bot-prod"
     },
     {
       "Sid": "RecoverySchedule",

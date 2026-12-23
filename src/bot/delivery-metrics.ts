@@ -1,5 +1,5 @@
 export const deliveryMetric = (
-  name: 'Delivered' | 'Pending' | 'Failed' | 'RecoveryError'
+  name: 'Delivered' | 'Pending' | 'Failed' | 'RecoveryError' | 'MirrorError'
 ): void => {
   process.stdout.write(
     JSON.stringify({

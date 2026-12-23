@@ -5,28 +5,21 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { GoogleSpreadsheet } from 'google-spreadsheet';
 import { createDocument } from '../src/infrastructure/google-document';
-import { prepareSheets, verifySheets } from './production-sheets';
-import { prepareTvSheets, verifyTvSheets, verifyTvProvider } from './production-tv-sheets';
-import {
-  prepareRecoveryControl,
-  SheetRecoveryStateStore,
-} from '../src/infrastructure/sheet-recovery-control';
+import { verifySheets } from './production-sheets';
+import { verifyTvSheets, verifyTvProvider } from './production-tv-sheets';
+import { SheetRecoveryStateStore } from '../src/infrastructure/sheet-recovery-control';
 import { webhookSecretHeader } from '../src/domain/webhook-secret';
 import { version } from '../src/domain/app-version';
-import { prepareRecoveryPanel } from '../src/infrastructure/sheet-recovery-panel';
 import { productionRecoveryPanel, verifyRecoveryPanel } from './production-recovery-panel';
-import { withDrainedWriter } from './production-writer';
+import { changeDatabase, functionName, prepare, withWriterDrained } from './production-database';
 import { RecoveryPanelFailure } from '../src/bot/recovery-panel-error';
-import {
-  prepareNotificationArchive,
-  verifyNotificationArchive,
-} from '../src/infrastructure/notification-archive';
-import { prepareUserAccess, verifyUserAccess } from '../src/infrastructure/sheet-user-access';
+import { verifyNotificationArchive } from '../src/infrastructure/notification-archive';
+import { verifyUserAccess } from '../src/infrastructure/sheet-user-access';
 import { spreadsheetId } from '../src/config/spreadsheet';
+import { dynamoDocument } from '../src/infrastructure/dynamo-document';
+import type { TableDocument } from '../src/infrastructure/table-document';
 
-const functionName = 'plex-bot-prod-bot';
 const telegram = async <Value = unknown>(
   token: string,
   method: string,
@@ -89,32 +82,6 @@ const verifyAdminMenu = async (token: string, chatId: string, allowedUpdates?: s
   console.log(JSON.stringify({ adminCommandAccess: scope.type, adminCommandsVerified: true }));
 };
 
-const withWriterDrained = (timeout: number, work: () => Promise<void>) =>
-  withDrainedWriter(
-    timeout,
-    (value) => {
-      aws(
-        'lambda',
-        'put-function-concurrency',
-        '--function-name',
-        functionName,
-        '--reserved-concurrent-executions',
-        String(value)
-      );
-    },
-    work
-  );
-
-const prepare = (doc: GoogleSpreadsheet, timeout: number) =>
-  withWriterDrained(timeout, async () => {
-    await prepareSheets(doc);
-    await prepareNotificationArchive(doc);
-    await prepareTvSheets(doc);
-    await prepareUserAccess(doc);
-    await prepareRecoveryControl(doc);
-    await prepareRecoveryPanel(doc);
-  });
-
 const verifyBuild = async () => {
   console.log('Verifying deployed build metadata');
   const code = aws<{ Code: { Location: string } }>(
@@ -140,7 +107,7 @@ const verifyBuild = async () => {
 };
 
 const synchronizeRecovery = async (
-  doc: GoogleSpreadsheet,
+  doc: TableDocument,
   env: Record<string, string>,
   timeout: number
 ) =>
@@ -195,8 +162,10 @@ const verifyApi = async (endpoint: string, secret: string) => {
 const main = async () => {
   const operation = process.argv[2];
   assert(
-    ['prepare', 'verify', 'sync-recovery'].includes(operation),
-    'Choose prepare, verify or sync-recovery'
+    ['prepare', 'verify', 'sync-recovery', 'migrate-dynamodb', 'return-to-sheets'].includes(
+      operation
+    ),
+    'Choose prepare, verify, sync-recovery, migrate-dynamodb or return-to-sheets'
   );
   console.log('Reading protected Lambda configuration');
   const config = aws<LambdaConfiguration>(
@@ -206,9 +175,15 @@ const main = async () => {
     functionName
   );
   const env = config.Environment.Variables;
-  const doc = productionDocument(env);
+  const sheets = productionDocument(env);
+  const database = dynamoDocument(env.DYNAMODB_TABLE ?? '');
+  if (await changeDatabase(operation, sheets, database, config)) {
+    return;
+  }
+  // Da qui in poi doc è il database in uso, qualunque sia.
+  const doc: TableDocument = database ?? sheets;
   if (operation === 'prepare') {
-    await prepare(doc, config.Timeout);
+    await prepare(sheets, doc, config.Timeout);
     return;
   }
   if (operation === 'sync-recovery') {
@@ -218,7 +193,7 @@ const main = async () => {
   const recovery = await new SheetRecoveryStateStore(doc).read();
   const { endpoint, stack, alarmStates } = verifyAws(config);
   verifyRecoveryClock(config, recovery.mode);
-  console.log('Verifying operational Sheets');
+  console.log(`Verifying operational ${database ? 'DynamoDB table' : 'Sheets'}`);
   verifyTvProvider(env);
   await verifySheets(doc);
   await verifyNotificationArchive(doc);

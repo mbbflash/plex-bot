@@ -13,6 +13,13 @@ provider:
     role:
       statements:
         - Effect: Allow
+          Action:
+            - dynamodb:Query
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+          Resource:
+            Fn::GetAtt: [BotTable, Arn]
+        - Effect: Allow
           Action: events:PutRule
           Resource:
             Fn::Join:
@@ -69,6 +76,8 @@ functions:
       TELEGRAM_LOG_CHANNEL_ID: ${env:TELEGRAM_LOG_CHANNEL_ID}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${env:GOOGLE_SERVICE_ACCOUNT_JSON}
       GOOGLE_SPREADSHEET_ID: ${env:GOOGLE_SPREADSHEET_ID}
+      # Vuota: il database resta Google Sheets. Si attiva con l'operazione migrate-dynamodb.
+      DYNAMODB_TABLE: ${env:DYNAMODB_TABLE, ''}
       PLEX_BASE_URL: ${env:PLEX_BASE_URL, ''}
       PLEX_TOKEN: ${env:PLEX_TOKEN}
       PLEX_DISCOVERY_TOKEN: ${env:PLEX_DISCOVERY_TOKEN, ''}
@@ -97,6 +106,29 @@ functions:
 
 resources:
   Resources:
+    # Capacità fissa entro la quota sempre gratuita (25/25 e 25 GB): oltre il limite DynamoDB
+    # rallenta le richieste, non le addebita. Non aggiungere autoscaling o on-demand.
+    BotTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        TableName: plex-bot-prod
+        BillingMode: PROVISIONED
+        ProvisionedThroughput:
+          ReadCapacityUnits: 25
+          WriteCapacityUnits: 25
+        DeletionProtectionEnabled: true
+        AttributeDefinitions:
+          - AttributeName: table
+            AttributeType: S
+          - AttributeName: id
+            AttributeType: S
+        KeySchema:
+          - AttributeName: table
+            KeyType: HASH
+          - AttributeName: id
+            KeyType: RANGE
     RequestDeliveryFailureAlarm:
       Type: AWS::CloudWatch::Alarm
       Properties:

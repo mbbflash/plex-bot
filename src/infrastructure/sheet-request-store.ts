@@ -1,5 +1,5 @@
+import type { Table, TableDocument, TableRow } from './table-document';
 import { findRequestRow, matchesRequestId } from './sheet-request-selector';
-import { GoogleSpreadsheetRow, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { createDocument } from './google-document';
 import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/request';
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
@@ -32,7 +32,7 @@ import { compactRequestEvents } from './notification-archive';
 export type { RequestSelector, RequestStore } from './request-store';
 
 export class SheetRequestStore implements RequestStore {
-  constructor(private readonly doc = createDocument()) {}
+  constructor(private readonly doc: TableDocument = createDocument()) {}
 
   withReadScope = withSheetReadScope;
 
@@ -59,16 +59,14 @@ export class SheetRequestStore implements RequestStore {
   }
 
   /** Carica il primo foglio, che costituisce l'archivio storico delle richieste. */
-  async loadSheet(): Promise<GoogleSpreadsheetWorksheet> {
+  async loadSheet(): Promise<Table> {
     await readSheetValue(this.doc, 'info', () => this.doc.loadInfo());
     return this.doc.sheetsById[0];
   }
 
-  private async loadRows(
-    requiredHeaders: string[] = []
-  ): Promise<GoogleSpreadsheetRow<RequestRecord>[]> {
+  private async loadRows(requiredHeaders: string[] = []): Promise<TableRow[]> {
     const sheet = await this.loadSheet();
-    const rows = await readSheetValue(this.doc, 'requests', () => sheet.getRows<RequestRecord>());
+    const rows = await readSheetValue(this.doc, 'requests', () => sheet.getRows());
     if (requiredHeaders.length) {
       requireSheetHeaders(sheet, requiredHeaders);
     }
@@ -124,7 +122,7 @@ export class SheetRequestStore implements RequestStore {
       }
       validateCell(request.users);
       const sheet = await this.loadSheet();
-      const rows = await readSheetValue(this.doc, 'requests', () => sheet.getRows<RequestRecord>());
+      const rows = await readSheetValue(this.doc, 'requests', () => sheet.getRows());
       if (request.episode_goals) {
         requireSheetHeaders(sheet, ['episode_goals', 'episode_events', 'legacy_verification']);
       }

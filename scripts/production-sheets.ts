@@ -1,4 +1,5 @@
 import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
+import type { TableDocument } from '../src/infrastructure/table-document';
 import { planRequestIdBackfill } from '../src/domain/request-id-backfill';
 import { requestConsistencyReport } from '../src/domain/request-consistency-report';
 
@@ -127,7 +128,7 @@ export const prepareSheets = async (doc: GoogleSpreadsheet) => {
   console.log(JSON.stringify({ prepared: true, rows: after.length, requestHeaders: nextHeaders }));
 };
 
-export const verifySheets = async (doc: GoogleSpreadsheet) => {
+export const verifySheets = async (doc: TableDocument) => {
   await doc.loadInfo();
   const sheet = doc.sheetsById[0];
   await sheet.loadHeaderRow();

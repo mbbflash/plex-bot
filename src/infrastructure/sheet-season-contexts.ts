@@ -1,15 +1,15 @@
+import type { Table, TableDocument } from './table-document';
 import { readSheetValue, invalidateSheetReads } from './sheet-read-scope';
-import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { parseSeasonContext, SeasonContext } from '../domain/season-intent';
 import { validateCell } from '../domain/request-actions';
 
-export const requireSheetHeaders = (sheet: GoogleSpreadsheetWorksheet, headers: string[]): void => {
+export const requireSheetHeaders = (sheet: Table, headers: string[]): void => {
   if (headers.some((header) => !sheet.headerValues.includes(header))) {
     throw new Error('Prepare required Sheet headers before release');
   }
 };
 
-const contextSheet = async (doc: GoogleSpreadsheet): Promise<GoogleSpreadsheetWorksheet> => {
+const contextSheet = async (doc: TableDocument): Promise<Table> => {
   await readSheetValue(doc, 'info', () => doc.loadInfo());
   const sheet = doc.sheetsByTitle['season_contexts'];
   if (!sheet) {
@@ -21,7 +21,7 @@ const contextSheet = async (doc: GoogleSpreadsheet): Promise<GoogleSpreadsheetWo
 };
 
 export const saveSeasonContexts = async (
-  doc: GoogleSpreadsheet,
+  doc: TableDocument,
   contexts: SeasonContext[]
 ): Promise<void> => {
   if (!contexts.length) {
@@ -38,7 +38,7 @@ export const saveSeasonContexts = async (
 };
 
 export const getSeasonContext = async (
-  doc: GoogleSpreadsheet,
+  doc: TableDocument,
   token: string
 ): Promise<SeasonContext | undefined> => {
   const rows = await readSheetValue(doc, 'season-contexts', async () =>

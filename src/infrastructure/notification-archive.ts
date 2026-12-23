@@ -1,4 +1,4 @@
-import type { GoogleSpreadsheet, GoogleSpreadsheetRow } from 'google-spreadsheet';
+import type { TableDocument, TableRow } from './table-document';
 import { requestNotificationEvents } from '../domain/request-notifications';
 import type { TvNotification } from '../domain/tv-state';
 import { requireSheetHeaders } from './sheet-season-contexts';
@@ -7,7 +7,7 @@ import { readSheetValue, invalidateSheetReads } from './sheet-read-scope';
 export const notificationArchiveHeaders = ['id', 'owner', 'payload'];
 
 type ArchiveEntry = { id: string; owner: string; payload: string };
-const archiveIndex = (rows: Pick<GoogleSpreadsheetRow, 'get'>[]) => {
+const archiveIndex = (rows: Pick<TableRow, 'get'>[]) => {
   const index = new Map<string, ArchiveEntry>();
   for (const row of rows) {
     const item = {
@@ -23,7 +23,7 @@ const archiveIndex = (rows: Pick<GoogleSpreadsheetRow, 'get'>[]) => {
   return index;
 };
 
-export const prepareNotificationArchive = async (doc: GoogleSpreadsheet) => {
+export const prepareNotificationArchive = async (doc: TableDocument) => {
   await doc.loadInfo();
   if (!doc.sheetsByTitle.notification_archive) {
     await doc.addSheet({ title: 'notification_archive', headerValues: notificationArchiveHeaders });
@@ -31,7 +31,7 @@ export const prepareNotificationArchive = async (doc: GoogleSpreadsheet) => {
   await verifyNotificationArchive(doc);
 };
 
-export const verifyNotificationArchive = async (doc: GoogleSpreadsheet) => {
+export const verifyNotificationArchive = async (doc: TableDocument) => {
   await doc.loadInfo();
   const sheet = doc.sheetsByTitle.notification_archive;
   if (!sheet) {
@@ -43,7 +43,7 @@ export const verifyNotificationArchive = async (doc: GoogleSpreadsheet) => {
 
 /** Archive only terminal outcomes already persisted, so a failed compaction cannot resend them. */
 export const compactNotificationEvents = async (
-  doc: GoogleSpreadsheet,
+  doc: TableDocument,
   owner: string,
   incoming: TvNotification[],
   persisted: TvNotification[]
@@ -99,7 +99,7 @@ export const compactNotificationEvents = async (
 };
 
 export const compactRequestEvents = async (
-  doc: GoogleSpreadsheet,
+  doc: TableDocument,
   owner: string,
   incoming?: string,
   persisted?: string

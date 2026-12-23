@@ -57,7 +57,7 @@ once a deployment has succeeded and CloudTrail shows which subject was presented
 
 Replace `<AWS_ACCOUNT_ID>`. Attach a permissions policy that allows the role to
 manage this service's CloudFormation stack and its Lambda, API Gateway, IAM,
-CloudWatch Logs, and Serverless deployment-bucket resources. Reuse the policy of
+CloudWatch Logs, DynamoDB, and Serverless deployment-bucket resources. Reuse the policy of
 an existing least-privilege Serverless deployment role if one is already
 available. Avoid long-lived AWS access keys in GitHub.
 
@@ -69,10 +69,11 @@ required reviewers.
 
 Add this environment variable:
 
-| Variable                 | Value                                     |
-| ------------------------ | ----------------------------------------- |
-| `AWS_ROLE_ARN`           | ARN of the AWS OIDC deployment role       |
-| `TELEGRAM_BOT_INFO_JSON` | JSON object from the `getMe` result field |
+| Variable                 | Value                                           |
+| ------------------------ | ----------------------------------------------- |
+| `AWS_ROLE_ARN`           | ARN of the AWS OIDC deployment role             |
+| `TELEGRAM_BOT_INFO_JSON` | JSON object from the `getMe` result field       |
+| `DYNAMODB_TABLE`         | Empty until the migration, then `plex-bot-prod` |
 
 Add these environment secrets:
 

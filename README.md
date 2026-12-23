@@ -285,9 +285,13 @@ Series coverage reconciles all copies in the valid inventory with any newer exac
 
 Feature PRs increment the application minor and update its fallback date; CI checks both conventional feature subjects and PR titles against the actual base/head version. Fixes and dependency updates retain the version. See AGENTS.md for the required workflow.
 
-### Sheets write consistency
+### Storage
 
-Sheets remains operational. Bot updates and row mutations are serialized, and the production bot function reserves one simultaneous invocation. Callback IDs are stored with row changes so redelivery can be recognized after cold starts and closure. User counts come from distinct persisted membership. This requires a single writer and excludes simultaneous manual edits; it does not provide distributed Sheets transactions. Preparation, offline collision checks, throttling and ambiguous-write limits are documented in [the writer guide](docs/sheets-writer.md).
+DynamoDB is the target database and Google Sheets its live, read-only copy. Without `DYNAMODB_TABLE`, as in local development, the bot uses Google Sheets directly. See [the DynamoDB guide](docs/dynamodb-storage.md) for cost limits, migration and rollback.
+
+### Write consistency
+
+Bot updates and row mutations are serialized, and the production bot function reserves one simultaneous invocation. Callback IDs are stored with row changes so redelivery can be recognized after cold starts and closure. User counts come from distinct persisted membership. This requires a single writer and excludes simultaneous manual edits; it does not provide distributed Sheets transactions. Preparation, offline collision checks, throttling and ambiguous-write limits are documented in [the writer guide](docs/sheets-writer.md).
 
 ### User approval
 

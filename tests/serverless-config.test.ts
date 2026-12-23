@@ -25,3 +25,13 @@ it('isolates the fast clock from bot credentials and keeps its schedule disabled
   expect(provider).toContain('Action: events:PutRule');
   expect(provider).toContain(':rule/plex-bot-prod-fast-recovery');
 });
+
+it('keeps the database inside the always-free quota and safe from stack removal', () => {
+  const configuration = readFileSync('serverless.yml', 'utf8');
+  const table = configuration.split('    BotTable:')[1].split('RequestDeliveryFailureAlarm:')[0];
+  expect(table).toContain('DeletionPolicy: Retain');
+  expect(table).toContain('DeletionProtectionEnabled: true');
+  expect(table).toContain('BillingMode: PROVISIONED');
+  expect(table).toMatch(/ReadCapacityUnits: 25\s+WriteCapacityUnits: 25/);
+  expect(configuration).not.toMatch(/PAY_PER_REQUEST|ScalableTarget|dynamodb:(DeleteItem|\*)/);
+});

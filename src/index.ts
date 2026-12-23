@@ -8,7 +8,10 @@ import { imdbMetadataProvider } from './infrastructure/imdb';
 import { PlexClient } from './infrastructure/plex-client';
 import { LivePlexServerStatus } from './infrastructure/plex-server-status';
 import { createDocument } from './infrastructure/google-document';
-import { prepareUserAccess } from './infrastructure/sheet-user-access';
+import { dynamoDocument } from './infrastructure/dynamo-document';
+import { SheetMirror } from './infrastructure/sheet-mirror';
+import { SheetRequestStore } from './infrastructure/sheet-request-store';
+import { prepareUserAccess, SheetUserAccessStore } from './infrastructure/sheet-user-access';
 import { SheetRecoveryStateStore } from './infrastructure/sheet-recovery-control';
 import { SheetRecoveryPanelStore } from './infrastructure/sheet-recovery-panel';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
@@ -28,11 +31,19 @@ const plexServices = (config?: PlexEnvironment) => {
   };
 };
 
+// Con DYNAMODB_TABLE il database è DynamoDB e Google Sheets ne riceve solo una copia.
+const database = dynamoDocument();
+const mirror = database && new SheetMirror(database, createDocument);
+
 // Il bot viene creato una volta per container Lambda e riutilizzato nelle invocazioni successive.
 const bot = createPlexBot({
   token: runtimeEnvironment.token,
   botInfo: runtimeEnvironment.botInfo,
   logChannel: runtimeEnvironment.logChannel,
+  ...(database && {
+    store: new SheetRequestStore(database),
+    access: new SheetUserAccessStore(database),
+  }),
   ...plexServices(runtimeEnvironment.plex),
   metadata: imdbMetadataProvider,
   tvCatalog: new TmdbCatalog(
@@ -43,8 +54,8 @@ const bot = createPlexBot({
   recoveryAdapters:
     process.env.RECOVERY_CLOCK_RULE && process.env.RECOVERY_CLOCK_FUNCTION
       ? {
-          store: new SheetRecoveryStateStore(),
-          panelStore: new SheetRecoveryPanelStore(),
+          store: new SheetRecoveryStateStore(database),
+          panelStore: new SheetRecoveryPanelStore(database),
           scheduler: new AwsRecoveryScheduler(
             process.env.RECOVERY_CLOCK_RULE,
             process.env.RECOVERY_CLOCK_FUNCTION
@@ -55,7 +66,7 @@ const bot = createPlexBot({
 
 if (runtimeEnvironment.polling) {
   // Non blocchiamo il caricamento del modulo mentre grammY avvia il polling locale.
-  void prepareUserAccess(createDocument()).then(() =>
+  void prepareUserAccess(database ?? createDocument()).then(() =>
     startPolling(bot, runtimeEnvironment.logChannel)
   );
 }
@@ -69,7 +80,11 @@ export const handler = async (
     return lambdaOkResponse;
   }
   if ('task' in event && event.task === 'recover-request-logs') {
-    await bot.recoverLogs();
+    try {
+      await bot.recoverLogs();
+    } finally {
+      await mirror?.copyAll();
+    }
     return lambdaOkResponse;
   }
   if (!('body' in event)) {
@@ -80,6 +95,10 @@ export const handler = async (
     return lambdaUnauthorizedResponse;
   }
   const update = JSON.parse(event.body ?? '{}') as Update;
-  await bot.handleUpdate(update);
+  try {
+    await bot.handleUpdate(update);
+  } finally {
+    await mirror?.copyChanges();
+  }
   return lambdaOkResponse;
 };

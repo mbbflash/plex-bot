@@ -1,4 +1,4 @@
-import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import type { TableDocument } from './table-document';
 import {
   parseRecoveryPanelReference,
   type RecoveryPanelReference,
@@ -10,7 +10,7 @@ import { requireSheetHeaders } from './sheet-season-contexts';
 
 export const recoveryPanelHeaders = ['key', 'chat_id', 'message_id'];
 
-const panelSheet = async (doc: GoogleSpreadsheet) => {
+const panelSheet = async (doc: TableDocument) => {
   await doc.loadInfo();
   const sheet = doc.sheetsByTitle.bot_panels;
   if (!sheet) {
@@ -21,7 +21,7 @@ const panelSheet = async (doc: GoogleSpreadsheet) => {
   return sheet;
 };
 
-const panelRow = async (doc: GoogleSpreadsheet) => {
+const panelRow = async (doc: TableDocument) => {
   const rows = (await (await panelSheet(doc)).getRows()).filter(
     (row) => row.get('key') === 'recovery'
   );
@@ -31,7 +31,7 @@ const panelRow = async (doc: GoogleSpreadsheet) => {
   return rows[0];
 };
 
-export const prepareRecoveryPanel = async (doc: GoogleSpreadsheet): Promise<void> => {
+export const prepareRecoveryPanel = async (doc: TableDocument): Promise<void> => {
   await doc.loadInfo();
   if (!doc.sheetsByTitle.bot_panels) {
     await doc.addSheet({ title: 'bot_panels', headerValues: recoveryPanelHeaders });
@@ -44,7 +44,7 @@ export const prepareRecoveryPanel = async (doc: GoogleSpreadsheet): Promise<void
 };
 
 export class SheetRecoveryPanelStore implements RecoveryPanelStore {
-  constructor(private readonly doc = createDocument()) {}
+  constructor(private readonly doc: TableDocument = createDocument()) {}
 
   async read(): Promise<RecoveryPanelReference | undefined> {
     return parseRecoveryPanelReference((await panelRow(this.doc)).toObject());

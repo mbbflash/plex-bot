@@ -1,5 +1,5 @@
+import type { TableDocument } from './table-document';
 import { readSheetValue, invalidateSheetReads } from './sheet-read-scope';
-import type { GoogleSpreadsheet } from 'google-spreadsheet';
 import { validateCell } from '../domain/request-actions';
 import { parseTvState, validateTvState, type TvState, type TvTable } from '../domain/tv-state';
 import { requireSheetHeaders } from './sheet-season-contexts';
@@ -18,7 +18,7 @@ const assertTable = (table: TvTable, state: TvState) => {
     throw new Error('TV state stored in wrong worksheet');
   }
 };
-const rows = async (doc: GoogleSpreadsheet, table: TvTable) => {
+const rows = async (doc: TableDocument, table: TvTable) => {
   await readSheetValue(doc, 'info', () => doc.loadInfo());
   const sheet = doc.sheetsByTitle[table];
   if (!sheet) {
@@ -28,7 +28,7 @@ const rows = async (doc: GoogleSpreadsheet, table: TvTable) => {
   requireSheetHeaders(sheet, tvHeaders);
   return { sheet, rows: await readSheetValue(doc, `tv:${table}`, () => sheet.getRows()) };
 };
-export const listTvState = async (doc: GoogleSpreadsheet, table: TvTable): Promise<TvState[]> => {
+export const listTvState = async (doc: TableDocument, table: TvTable): Promise<TvState[]> => {
   const loaded = await rows(doc, table);
   const states = loaded.rows.map((row) => {
     const state = parseTvState(String(row.get('payload')));
@@ -43,7 +43,7 @@ export const listTvState = async (doc: GoogleSpreadsheet, table: TvTable): Promi
   }
   return states;
 };
-export const putTvState = async (doc: GoogleSpreadsheet, table: TvTable, state: TvState) => {
+export const putTvState = async (doc: TableDocument, table: TvTable, state: TvState) => {
   validateTvState(state);
   assertTable(table, state);
   const loaded = await rows(doc, table);
