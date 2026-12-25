@@ -1,6 +1,6 @@
 ## Context
 
-canale admin is the configured Telegram channel and the human administrator cannot post there. The existing serialized Lambda already handles inline request actions and durable recovery mode. Commands remain a secondary path for administrators with posting access.
+The admin channel is the configured Telegram channel and the human administrator cannot post there. The existing serialized Lambda already handles inline request actions and durable recovery mode. Commands remain a secondary path for administrators with posting access.
 
 ## Goals / Non-Goals
 

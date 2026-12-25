@@ -1,6 +1,6 @@
 # Controllo admin del recupero schede
 
-Il bot pubblica in **canale admin** una scheda **⚙️ Controllo recupero schede**.
+Il bot pubblica nel canale admin una scheda **⚙️ Controllo recupero schede**.
 Non occorre poter scrivere nel canale: gli amministratori usano i pulsanti della
 scheda. In modalità normale compaiono **▶️ Avvia verifica rapida** e
 **🔄 Aggiorna stato**; in modalità rapida il primo diventa **⏹ Ferma verifica rapida**.
