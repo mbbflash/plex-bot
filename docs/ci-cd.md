@@ -1,5 +1,10 @@
 # CI/CD setup
 
+> AWS releases and production operations are switched off in this repository: those jobs
+> run only when the repository variable `AWS_RELEASE_ENABLED` is `true`. Production is
+> moving to Cloudflare, so leave it unset. Everything below about AWS describes the
+> previous setup.
+
 The workflow in `.github/workflows/ci-cd.yml` validates pushes to `main` and
 `develop`, plus every pull request. Feature pull requests merge into `develop`
 without deploying. Production deploys from the push to `main` created when a
