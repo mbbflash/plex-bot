@@ -45,12 +45,14 @@ npm run deploy:cloudflare
 ```
 
 `whoami` must list the account that has to host staging. The first deployment of an
-account asks for a `workers.dev` subdomain. The same command performs every update and
+account asks for a `workers.dev` subdomain, or picks one from the package name when the
+terminal is not interactive. The same command performs every update and
 creates a new webhook secret each time.
 
 The command stops before changing anything when:
 
 - Wrangler is signed in to accounts that do not include `CLOUDFLARE_ACCOUNT_ID`;
+- the bot is not an administrator of the channel, or the channel ID is wrong;
 - the Telegram bot already has a webhook on another server, which could be the live bot.
   If it is certainly the staging bot, including one moved from the AWS staging, run
   `npm run deploy:cloudflare -- --take-over-webhook`.

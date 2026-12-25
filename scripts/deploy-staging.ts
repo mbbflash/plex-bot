@@ -7,7 +7,13 @@ import { assert, aws, awsText, CheckFailure } from './aws-cli';
 import type { Stacks } from './production-contracts';
 import { stackName, stackParameters, stagingConfig } from './staging-config';
 import { packageBot } from './staging-package';
-import { assertFreeBot, connectTelegram, reportFailure, verifyUrl } from './staging-telegram';
+import {
+  assertFreeBot,
+  assertLogChannel,
+  connectTelegram,
+  reportFailure,
+  verifyUrl,
+} from './staging-telegram';
 
 const botFunction = `${stackName}-bot`;
 
@@ -107,6 +113,7 @@ const main = async () => {
   const me = await bot.api.getMe();
   const ownUrl = stackUrl(currentStack());
   await assertFreeBot(bot.api, (url) => url === ownUrl);
+  await assertLogChannel(bot.api, config.logChannel, me.id);
   const quota = aws<{ AccountLimit: { ConcurrentExecutions: number } }>(
     'lambda',
     'get-account-settings'

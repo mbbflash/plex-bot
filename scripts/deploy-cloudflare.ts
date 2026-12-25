@@ -4,20 +4,31 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parse } from 'dotenv';
 import { Bot } from 'grammy';
+import { CheckFailure } from './aws-cli';
 import { deployedUrl, deployWorker, signedInAccount } from './cloudflare-cli';
 import { isStagingWorker, stagingConfig, workerSecrets } from './staging-config';
-import { assertFreeBot, connectTelegram, reportFailure, verifyUrl } from './staging-telegram';
+import {
+  assertFreeBot,
+  assertLogChannel,
+  connectTelegram,
+  reportFailure,
+  verifyUrl,
+} from './staging-telegram';
 
-const ATTEMPTS = 24;
+const ATTEMPTS = 60;
 const RETRY_MS = 5_000;
 
-/** Un sottodominio nuovo e i segreti appena caricati impiegano fino a un paio di minuti. */
+/** Un sottodominio nuovo e i segreti appena caricati impiegano qualche minuto. */
 const waitForWorker = async (url: string, secret: string, attempt = 1): Promise<void> => {
   try {
     await verifyUrl(url, secret);
   } catch (error) {
     if (attempt === ATTEMPTS) {
-      throw error;
+      throw error instanceof CheckFailure
+        ? error
+        : new CheckFailure(
+            'The bot is published but its address does not respond yet; repeat the command in a few minutes'
+          );
     }
     await wait(RETRY_MS);
     await waitForWorker(url, secret, attempt + 1);
@@ -43,6 +54,7 @@ const main = async () => {
   const bot = new Bot(config.token);
   const me = await bot.api.getMe();
   await assertFreeBot(bot.api, isStagingWorker);
+  await assertLogChannel(bot.api, config.logChannel, me.id);
   const url = deploy(config.accountId, workerSecrets(config, me));
   console.log('Waiting for the bot to answer, up to a few minutes on the first deployment');
   await waitForWorker(url, config.webhookSecret);
