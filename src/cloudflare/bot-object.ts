@@ -132,6 +132,7 @@ export class PlexBotObject extends DurableObject {
         tick: Math.floor(now / FAST_RECOVERY_MS),
       });
     },
+    plex: () => this.bot.refreshPlex(),
     series: async () => {
       if (await this.bot.recoverSeries(this.round)) {
         await this.jobs.schedule('series', Date.now());
@@ -162,9 +163,10 @@ export class PlexBotObject extends DurableObject {
   private async scheduleRound(): Promise<void> {
     this.round = newSeriesRound();
     const now = Date.now();
-    await this.jobs.schedule('series', now);
-    await this.jobs.schedule('sheets-check', now + 1);
-    await this.jobs.schedule('guard', now + 2);
+    await this.jobs.schedule('plex', now);
+    await this.jobs.schedule('series', now + 1);
+    await this.jobs.schedule('sheets-check', now + 2);
+    await this.jobs.schedule('guard', now + 3);
   }
 
   /** Google accetta 60 scritture al minuto: una copia lunga prosegue dopo un minuto. */

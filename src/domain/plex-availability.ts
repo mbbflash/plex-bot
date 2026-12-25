@@ -51,6 +51,8 @@ export interface PlexCheckOptions {
 
 export interface PlexAvailability {
   find(imdbId: string, type: ContentType, options?: PlexCheckOptions): Promise<AvailabilityResult>;
+  /** Rilegge la libreria in anticipo, così chi cerca non la aspetta. Non lancia mai. */
+  refresh?(): Promise<void>;
 }
 
 export const disabledPlexAvailability: PlexAvailability = {

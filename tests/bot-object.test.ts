@@ -13,6 +13,7 @@ jest.mock(
 );
 const bot = {
   recoverLogs: jest.fn(async (_options: object) => {}),
+  refreshPlex: jest.fn(async () => {}),
   recoverSeries: jest.fn(async (_round: SeriesRound) => false),
   fastRecovery: jest.fn(async () => {}),
   handleUpdate: jest.fn(async (_update: object) => {}),
@@ -55,9 +56,11 @@ it('gives every job of the round its own execution', async () => {
   await instance.recover();
   expect(bot.recoverLogs).toHaveBeenCalledWith({ series: false });
   expect(bot.recoverSeries).not.toHaveBeenCalled();
-  await alarms(instance, 5);
+  await alarms(instance, 6);
+  expect(bot.refreshPlex).toHaveBeenCalledTimes(1);
   expect(operations().slice(1).toSorted()).toEqual([
     'guard',
+    'plex',
     'series',
     'series',
     'sheets-check',
@@ -66,7 +69,7 @@ it('gives every job of the round its own execution', async () => {
   const [[first], [second]] = bot.recoverSeries.mock.calls;
   expect(second).toBe(first);
   await instance.recover();
-  await alarms(instance, 1);
+  await alarms(instance, 2);
   expect(bot.recoverSeries.mock.calls[2][0]).not.toBe(first);
 });
 
@@ -75,9 +78,9 @@ it('goes on with the other jobs when one fails', async () => {
   bot.recoverLogs.mockRejectedValueOnce(new Error('offline'));
   await expect(instance.recover()).rejects.toThrow();
   bot.recoverSeries.mockRejectedValueOnce(new Error('offline'));
-  await expect(alarms(instance, 1)).rejects.toThrow();
+  await expect(alarms(instance, 2)).rejects.toThrow();
   await alarms(instance, 2);
-  expect(operations().slice(1)).toEqual(['series', 'sheets-check', 'guard']);
+  expect(operations().slice(1)).toEqual(['plex', 'series', 'sheets-check', 'guard']);
 });
 
 it('says that backups are not configured', async () => {
@@ -111,6 +114,6 @@ it('runs no background job while waiting and starts again afterwards', async () 
     delete process.env.BOT_STANDBY;
   }
   await instance.recover();
-  await alarms(instance, 1);
+  await alarms(instance, 2);
   expect(bot.recoverSeries).toHaveBeenCalledTimes(1);
 });

@@ -19,8 +19,8 @@ plan allows 10 ms for each HTTP request.
   the Worker first, as explained below, when the old data is not needed.
 - One alarm serves all background jobs and runs one of them each time, so every job has its own
   CPU and its own 50 external calls, the Workers Free limit. The jobs are the thirty-second
-  recovery, only while it is enabled, the copy on Google Sheets, the check of the TV series, the
-  checks described in "Alerts and backups" and the nightly backup.
+  recovery, only while it is enabled, the copy on Google Sheets, the read of the Plex library, the
+  check of the TV series, the checks described in "Alerts and backups" and the nightly backup.
 - Every thirty minutes the bot checks on Plex all the followed series and the open requests that
   need it, five series for each execution, one execution after the other. With many series the
   round takes longer, but none has to wait for the next one.
@@ -188,7 +188,8 @@ operations never contain titles, names or Telegram IDs.
 
 Measured on 25 December 2026 with a library of about 3,000 titles: 1-5 ms for ordinary
 operations, 3-9 ms after the bot was unloaded, 99 ms for the full read of the Plex library.
-That read happens at most every ten minutes, when a series is searched.
+That read happens every thirty minutes in the background. A search answers from the last one,
+up to a day old, and starts a new one when it is older than forty minutes.
 
 ## Two bots in one channel
 

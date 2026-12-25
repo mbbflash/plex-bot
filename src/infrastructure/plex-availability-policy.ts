@@ -14,6 +14,10 @@ export interface PlexAvailabilityPolicy {
   /** Cooldown dopo un timeout senza aggiornamento dell'inventario in corso. */
   timeoutCooldownMs: number;
   resultTtlMs: number;
+  /** Oltre questa età l'inventario si usa ancora, ma intanto se ne legge uno nuovo. */
+  freshMs: number;
+  /** Età oltre la quale una scheda illeggibile fa rileggere l'inventario. */
+  staleTitleMs: number;
 }
 
 export interface PlexAvailabilityDiagnostic {
@@ -36,6 +40,7 @@ export interface PlexInventoryRefreshDiagnostic {
 export interface CachedPlexAvailabilityOptions {
   /** Assente in locale, dove il processo resta vivo più a lungo. */
   storage?: InventoryStorage;
+  /** Età massima dell'inventario usato mentre Plex non si lascia rileggere. */
   ttlMs?: number;
   now?: () => number;
   policy?: Partial<PlexAvailabilityPolicy>;
@@ -49,10 +54,14 @@ export interface CheckTrace {
 
 export const defaultPolicy: PlexAvailabilityPolicy = {
   budgetMs: 8_000,
-  refreshBudgetMs: 9_000,
+  // Una libreria grande può richiedere più di `budgetMs`, ma chi cerca non aspetta oltre quello.
+  refreshBudgetMs: 25_000,
   cooldownMs: 60_000,
   timeoutCooldownMs: 15_000,
   resultTtlMs: 2 * 60_000,
+  // Poco più dei 30 minuti tra una lettura anticipata e l'altra.
+  freshMs: 40 * 60_000,
+  staleTitleMs: 10 * 60_000,
 };
 
 export const defaultLogger = (event: PlexAvailabilityDiagnostic): void => {

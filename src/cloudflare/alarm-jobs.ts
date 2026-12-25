@@ -2,7 +2,7 @@ import type { RecoveryScheduler } from '../domain/recovery-control';
 import type { SqlDatabase } from '../infrastructure/bot-database';
 
 export type JobName =
-  'fast-recovery' | 'sheets-copy' | 'sheets-check' | 'series' | 'guard' | 'backup';
+  'fast-recovery' | 'sheets-copy' | 'sheets-check' | 'plex' | 'series' | 'guard' | 'backup';
 export interface AlarmStorage {
   sql: SqlDatabase;
   setAlarm(time: number): Promise<void>;

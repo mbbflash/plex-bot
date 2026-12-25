@@ -7,6 +7,17 @@ import {
   settle,
 } from './support/plex-availability';
 
+const HOUR = 3_600_000;
+const memory = () => {
+  let saved: string | undefined;
+  return {
+    load: () => saved,
+    save: (value: string) => {
+      saved = value;
+    },
+  };
+};
+
 it('enforces one overall deadline and lets later checks join the pending refresh', async () => {
   const client = fakeClient();
   client.verifyServer.mockImplementation(hangUntilAborted);
@@ -156,4 +167,59 @@ it('still fails when the fast path cannot validate the libraries', async () => {
     reason: 'invalid-library',
   });
   expect(client.searchSection).not.toHaveBeenCalled();
+});
+
+it('answers from the last inventory while reading a new one', async () => {
+  let time = 0;
+  const client = fakeClient();
+  const options = { now: () => time, ttlMs: 24 * HOUR, storage: memory() };
+  await buildAvailability(client, options).refresh();
+  // Dopo un riavvio l'ultima lettura è nel database.
+  const availability = buildAvailability(client, options);
+  time = HOUR / 2;
+  await availability.find('tt7654321', 'series');
+  expect(client.sectionItems).toHaveBeenCalledTimes(3);
+
+  time = HOUR;
+  const plex = gate();
+  client.validateSections.mockImplementationOnce(() => plex.promise);
+  await expect(availability.find('tt9999999', 'movie')).resolves.toEqual({ status: 'absent' });
+  await expect(availability.find('tt1234567', 'movie')).resolves.toMatchObject({
+    status: 'present',
+  });
+  expect(client.validateSections).toHaveBeenCalledTimes(2);
+  plex.fail(new PlexClientError('timeout'));
+  await settle();
+
+  time = 25 * HOUR;
+  client.verifyServer.mockRejectedValue(new PlexClientError('network'));
+  await expect(availability.find('tt5555555', 'movie')).resolves.toMatchObject({
+    status: 'unknown',
+  });
+});
+
+it('reads the library again when a known title disappeared', async () => {
+  let time = 0;
+  const client = fakeClient();
+  const availability = buildAvailability(client, { now: () => time, ttlMs: HOUR });
+  await availability.refresh();
+  client.episodes.mockRejectedValue(new PlexClientError('http'));
+  time = 60_000;
+  await expect(availability.find('tt7654321', 'series')).resolves.toMatchObject({
+    status: 'unknown',
+  });
+  expect(client.verifyServer).toHaveBeenCalledTimes(1);
+  time = 9 * 60_000;
+  const strict = { skipRecent: true };
+  await availability.find('tt7654321', 'series', strict);
+  expect(client.verifyServer).toHaveBeenCalledTimes(1);
+  time = 11 * 60_000;
+  await availability.find('tt7654321', 'series', strict);
+  expect(client.verifyServer).toHaveBeenCalledTimes(2);
+});
+
+it('never throws when the early read fails', async () => {
+  const client = fakeClient();
+  client.verifyServer.mockRejectedValue(new PlexClientError('network'));
+  await expect(buildAvailability(client).refresh()).resolves.toBeUndefined();
 });

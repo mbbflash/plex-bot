@@ -246,7 +246,7 @@ not lower them for new changes.
 
 ## Plex copy coverage
 
-Series coverage reconciles all copies in the valid inventory with any newer exact IMDb title matches, deduplicating by library and rating key. Every selected copy must provide its episodes; otherwise the check returns unknown instead of inferring missing episodes from partial data. The inventory TTL still bounds freshness. Movie fast-path details list the copies found by that search and do not promise an exhaustive list.
+Series coverage reconciles all copies in the valid inventory with any newer exact IMDb title matches, deduplicating by library and rating key. Every selected copy must provide its episodes; otherwise the check returns unknown instead of inferring missing episodes from partial data. The inventory is read again in the background every thirty minutes; searches answer from the last one, never older than a day, together with a live search by title. Movie fast-path details list the copies found by that search and do not promise an exhaustive list.
 
 ### Bot version
 

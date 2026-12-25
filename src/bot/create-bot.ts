@@ -45,6 +45,8 @@ export type PlexBot = Bot & {
   fastRecovery(event: FastRecoveryTick): Promise<void>;
   /** Assente quando Plex non è configurato. */
   plexReachable?: () => Promise<boolean>;
+  /** Rilegge la libreria di Plex prima che qualcuno la cerchi. */
+  refreshPlex(): Promise<void>;
 };
 
 /** Le azioni admin verificano da sé i permessi; tutto il resto passa dal controllo accessi. */
@@ -212,6 +214,7 @@ export const createPlexBot = ({
     },
     recoverSeries: (round: SeriesRound) => recoverSeries(round),
     plexReachable: plexCheck(options),
+    refreshPlex: async () => options.plex?.refresh?.(),
     fastRecovery: (event: FastRecoveryTick) =>
       serializeBotUpdate(async () => {
         await dependencies.recovery?.fastTick(event);
