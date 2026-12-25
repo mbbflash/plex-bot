@@ -1,12 +1,12 @@
 import type { Message } from 'grammy/types';
-import { aboutMessage } from '../src/bot/about';
+import { creditsMessage } from '../src/bot/credits';
 import { disabledPlexAvailability } from '../src/domain/plex-availability';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import { appVersion } from '../src/domain/app-version';
 import { buildApi, buildStore } from './support/present-series';
 import { assertRelease, buildDefines } from '../scripts/build-metadata';
 
-it.each(['/about', '/ABOUT@plex_bot'])(
+it.each(['/credits', '/CREDITS@plex_bot', '/about'])(
   'reports local metadata as plain text for %s',
   async (text) => {
     const { api, methods } = buildApi();
@@ -53,7 +53,7 @@ it('makes consumers use the generated production values', () => {
   jest.dontMock('../src/domain/app-build');
   jest.resetModules();
 });
-it('shows the TMDB credit notice and configured logo in /about', async () => {
+it('shows the TMDB credit notice and configured logo in /credits', async () => {
   const { api, methods } = buildApi();
   const sendPhoto = jest.fn().mockResolvedValue(true);
   api.sendPhoto = sendPhoto;
@@ -63,7 +63,7 @@ it('shows the TMDB credit notice and configured logo in /about', async () => {
     logChannel: '-100',
     tvAttributionLogoUrl: 'https://example.test/approved-logo.png',
   });
-  await handler({ text: '/about', chat: { id: 10 } } as Message);
+  await handler({ text: '/credits', chat: { id: 10 } } as Message);
   expect(sendPhoto).toHaveBeenCalledWith(10, 'https://example.test/approved-logo.png', {
     caption: expect.stringContaining(
       'This product uses the TMDB API but is not endorsed or certified by TMDB.'
@@ -77,17 +77,19 @@ it('shows the TMDB credit notice and configured logo in /about', async () => {
   );
 });
 
-const credited = (options: Omit<Parameters<typeof aboutMessage>[0], 'api'> = {}) => {
+const credited = async (
+  options: Omit<Parameters<typeof creditsMessage>[0], 'api' | 'logChannel'> = {}
+) => {
   const { api } = buildApi();
-  const { text, entities } = aboutMessage({ api, ...options });
+  const { text, entities } = await creditsMessage({ api, logChannel: '-100', ...options });
   return entities.map(({ offset, length }) => text.slice(offset, offset + length));
 };
 
-it('credits only the services that this configuration really uses', () => {
-  expect(credited()).toEqual(['IMDb', 'grammY', 'Claude']);
-  expect(credited({ plex: disabledPlexAvailability })).not.toContain('Plex');
+it('credits only the services that this configuration really uses', async () => {
+  expect(await credited()).toEqual(['IMDb', 'grammY', 'Claude']);
+  expect(await credited({ plex: disabledPlexAvailability })).not.toContain('Plex');
   expect(
-    credited({
+    await credited({
       plex: { find: jest.fn() },
       tvAttributionLogoUrl: 'https://example.test/logo.png',
       onCloudflare: true,
@@ -95,8 +97,8 @@ it('credits only the services that this configuration really uses', () => {
   ).toEqual(['Plex', 'IMDb', 'TMDB', 'Cloudflare', 'grammY', 'Claude']);
 });
 
-it('links every service over HTTPS and claims no endorsement', () => {
-  const { text, entities } = aboutMessage({ api: buildApi().api });
+it('links every service over HTTPS and claims no endorsement', async () => {
+  const { text, entities } = await creditsMessage({ api: buildApi().api, logChannel: '-100' });
   expect(entities.every((item) => 'url' in item && item.url.startsWith('https://'))).toBe(true);
   expect(text).toContain('non sponsorizzano né approvano questo bot');
 });

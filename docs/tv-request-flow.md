@@ -33,8 +33,8 @@ Le colonne `episode_goals`, `episode_events` e `legacy_verification` delle richi
 
 Prima di un rilascio:
 
-1. Impostare insieme `TMDB_READ_ACCESS_TOKEN` e `TMDB_ATTRIBUTION_LOGO_URL`. L’URL deve essere pubblico HTTPS, PNG/JPEG e mostrare un [logo approvato TMDB](https://www.themoviedb.org/about/logos-attribution), senza alterazioni. `/about` mostra logo e avviso di attribuzione richiesto dalle [FAQ ufficiali](https://developer.themoviedb.org/docs/faq). Senza entrambe le impostazioni il runtime usa il fallback manuale. Il comando di pubblicazione controlla token e logo.
-2. Verificare `/about` sul bot di prova. Non stampare il token e non inserirlo nell’URL.
+1. Impostare insieme `TMDB_READ_ACCESS_TOKEN` e `TMDB_ATTRIBUTION_LOGO_URL`. L’URL deve essere pubblico HTTPS, PNG/JPEG e mostrare un [logo approvato TMDB](https://www.themoviedb.org/about/logos-attribution), senza alterazioni. `/credits` mostra logo e avviso di attribuzione richiesto dalle [FAQ ufficiali](https://developer.themoviedb.org/docs/faq). Senza entrambe le impostazioni il runtime usa il fallback manuale. Il comando di pubblicazione controlla token e logo.
+2. Verificare `/credits` sul bot di prova. Non stampare il token e non inserirlo nell’URL.
 3. Provare E01–E06 presenti contro E01–E08 usciti, unione a pratica aperta, arrivo E07, attestazione italiana E07/E08, revoca follow e una segnalazione. Controllare che ogni giro visiti tutte le serie dovute e che un errore provider non blocchi le altre.
 
 Il batch interattivo conserva il progresso e propone la ripresa quando esaurisce il tempo previsto. `TV_FLOW_ENABLED=false` sospende il flusso.

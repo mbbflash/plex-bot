@@ -35,9 +35,9 @@ film cards; titles are often in English. TMDB needs `TMDB_READ_ACCESS_TOKEN` tog
 
 IMDb results carry no votes, so with namesakes the bot always lets the person choose.
 
-An administrator of the log channel turns TMDB off and on with `/tmdb` in private. The choice is
-the `tmdb` row of `bot_control`, applies at once and survives a release; without the row TMDB is
-on. While off the bot behaves as if it had no key, and `/about` drops the TMDB credit. Cards
+An administrator of the log channel turns TMDB off and on with the button at the end of
+`/credits`, in private. The choice is the `tmdb` row of `bot_control`, applies at once and
+survives a release; without the row TMDB is on. While off the bot behaves as if it had no key, and `/credits` drops the TMDB credit. Cards
 sent before the change keep working: a result that only has a TMDB ID is found again on IMDb by
 type and year.
 

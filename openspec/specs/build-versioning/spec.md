@@ -12,7 +12,7 @@ Il progetto SHALL esporre i metadati di versione da un modulo unico (`src/domain
 
 Ogni valore SHALL avere un fallback definito nel codice, usato in sviluppo/locale quando non viene iniettato al build.
 
-I consumatori (comando `/about`, eventuali log) SHALL leggere questi valori solo da questo modulo e non da `.git` o `package.json` a runtime, perché nessuno dei due è presente nel codice pubblicato.
+I consumatori (comando `/credits`, eventuali log) SHALL leggere questi valori solo da questo modulo e non da `.git` o `package.json` a runtime, perché nessuno dei due è presente nel codice pubblicato.
 
 #### Scenario: Valori di fallback in locale
 

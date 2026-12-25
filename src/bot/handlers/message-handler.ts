@@ -2,7 +2,7 @@ import type { Message } from 'grammy/types';
 import { parseSeason } from '../../domain/request';
 import { extractImdbId, formatItalianImdbUrl } from '../../domain/imdb-identity';
 import { findContent, FindContent, ContentType } from '../../infrastructure/imdb';
-import { sendAbout } from '../about';
+import { sendCredits } from '../credits';
 import { withDefaultDependencies } from '../dependencies';
 import { buildRequestHistoryView } from '../request-history';
 import { showSeasonCard } from '../series-card';
@@ -208,8 +208,9 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
   }
   if (isCommand(text, 'matflixstatus')) {
     await sendMatflixStatus(message, dependencies);
-  } else if (isCommand(text, 'about')) {
-    await sendAbout(dependencies, message.chat.id);
+  } else if (isCommand(text, 'credits') || isCommand(text, 'about')) {
+    // `/about` è il nome di prima: funziona ancora, ma non è più nel menu.
+    await sendCredits(message, dependencies);
   } else if (isCommand(text, 'start') || isCommand(text, 'help')) {
     await dependencies.api.sendMessage(message.chat.id, template.start, startMenuOptions());
   } else if (isCommand(text, 'richieste')) {

@@ -18,7 +18,7 @@ import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
 import type { FastRecoveryTick } from '../domain/recovery-control';
 import { handleRecoveryCommand } from './handlers/recovery-command-handler';
 import { handleResendCommand } from './handlers/resend-command-handler';
-import { handleTmdbCallback, handleTmdbMessage } from './handlers/tmdb-panel-handler';
+import { handleCreditsCallback } from './handlers/credits-handler';
 import { RecoveryPanel } from './recovery-panel';
 import { newSeriesRound, recoverSeriesPass, type SeriesRound } from './tv-recovery';
 import { recoverOneIssue } from './tv-issue-recovery';
@@ -60,11 +60,7 @@ const registerUpdates = (
   const handleMessage = createMessageHandler(dependencies);
   const handleCallbackQuery = createCallbackQueryHandler(dependencies);
   bot.on('message', async ({ message }) => {
-    if (
-      !(await handleAccessMessage(message, access)) &&
-      !(await handleTmdbMessage(message, dependencies)) &&
-      (await gate.message(message))
-    ) {
+    if (!(await handleAccessMessage(message, access)) && (await gate.message(message))) {
       await handleMessage(message);
     }
   });
@@ -74,7 +70,6 @@ const registerUpdates = (
     }
     if (
       !(await handleAccessMessage(channelPost, access)) &&
-      !(await handleTmdbMessage(channelPost, dependencies)) &&
       !(await handleRecoveryCommand(channelPost, dependencies))
     ) {
       await handleResendCommand(channelPost, dependencies);
@@ -85,7 +80,7 @@ const registerUpdates = (
     await withCallbackFeedback(bot.api, async (query) => {
       admitted =
         !(await handleAccessCallback(query, access)) &&
-        !(await handleTmdbCallback(query, dependencies)) &&
+        !(await handleCreditsCallback(query, dependencies)) &&
         (await gate.callback(query));
     })(callbackQuery);
     if (admitted) {

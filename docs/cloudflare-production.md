@@ -70,7 +70,7 @@ If it is interrupted, run it again; until it finishes Telegram keeps the updates
 
 `--without-comparison` skips the comparison, for a first installation without a previous bot.
 
-Afterwards check `/about`, a request, its message in the admin channel and a button under an old
+Afterwards check `/credits`, a request, its message in the admin channel and a button under an old
 message. Within thirty minutes `npm run database:production -- copy` must succeed.
 
 ## Going back

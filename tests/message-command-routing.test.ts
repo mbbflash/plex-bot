@@ -45,6 +45,7 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     '/resend tt1234567 S03',
     '/resend tt1234567 tre',
     '/inesistente',
+    '/credits',
     '/about',
   ])('routes %s before interpreting replies', async (command) => {
     const { handler, store, methods, findContent, plex, plexStatus } = setup(
@@ -62,7 +63,7 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     } else if (command.endsWith('tre')) {
       expect(store.getRow).not.toHaveBeenCalled();
       expect(methods.sendMessage).not.toHaveBeenCalled();
-    } else if (command === '/about') {
+    } else if (['/credits', '/about'].includes(command)) {
       expect(methods.sendMessage).toHaveBeenCalledWith(
         7,
         expect.stringContaining('Matflix bot ver'),

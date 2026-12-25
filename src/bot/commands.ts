@@ -6,12 +6,11 @@ export const telegramCommands: BotCommand[] = [
   { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
   { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
   { command: 'matflixstatus', description: 'Verifica se Matflix è raggiungibile.' },
-  { command: 'about', description: 'Mostra versione del bot e servizi che usa.' },
+  { command: 'credits', description: 'Mostra versione del bot e servizi che usa.' },
 ];
 
 export const adminRecoveryCommands: BotCommand[] = [
   { command: 'utenti', description: 'Gestisci chi può usare il bot.' },
-  { command: 'tmdb', description: 'Attiva o disattiva TMDB.' },
   { command: 'verifica_avvia', description: 'Avvia recupero rapido, circa ogni 30 secondi.' },
   { command: 'verifica_ferma', description: 'Torna al recupero ogni 30 minuti.' },
   { command: 'verifica_stato', description: 'Mostra la modalità di recupero attiva.' },

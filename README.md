@@ -250,7 +250,7 @@ Series coverage reconciles all copies in the valid inventory with any newer exac
 
 ### Bot version
 
-`/about` shows the three-part application version, build count and release date as plain text. The deployment commands insert the last two in the published code: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. No file changes. Locally the bot shows build 0 and the date in the source. Runtime needs neither git nor package.json.
+`/credits` shows the three-part application version, build count and release date as plain text. The deployment commands insert the last two in the published code: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. No file changes. Locally the bot shows build 0 and the date in the source. Runtime needs neither git nor package.json.
 
 Every feature and fix adds an entry to [CHANGELOG.md](CHANGELOG.md), whose first section holds the version being prepared; CI checks that its number suits the changes since the last release. See AGENTS.md for the rules.
 

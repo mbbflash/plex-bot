@@ -41,10 +41,10 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Pubblicazione della produzione su Cloudflare, separata dalle prove. Il bot nuovo resta fermo
   finché un comando apposito non gli passa i messaggi di Telegram, dopo aver confrontato i dati, e
   un altro comando torna al server precedente (Claude per @mbbflash).
-- `/about` elenca i servizi e le tecnologie che il bot usa davvero, con i relativi link (Claude per
-  @mbbflash).
-- `/tmdb`, per gli amministratori, attiva o disattiva TMDB senza ripubblicare il bot; da spento la
-  ricerca usa solo IMDb (Claude per @mbbflash).
+- `/credits` prende il posto di `/about`; mostra versione, servizi e tecnologie che il bot usa davvero,
+  con i relativi link. `/about` continua a funzionare (Claude per @mbbflash).
+- In fondo a `/credits` gli amministratori trovano il pulsante che attiva o disattiva TMDB senza
+  ripubblicare il bot; da spento la ricerca usa solo IMDb (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 
 ### Modificato
@@ -64,7 +64,7 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Richieste, stagioni seguite e segnalazioni hanno un massimo per persona, molto sopra l'uso
   normale; il bot lo spiega in chat (Claude per @mbbflash).
 - L'indirizzo fisso di Plex, facoltativo, deve iniziare con `https://` (Claude per @mbbflash).
-- `/about` mostra il numero di build e la data della pubblicazione senza modificare i file del
+- `/credits` mostra il numero di build e la data della pubblicazione senza modificare i file del
   progetto (Claude per @mbbflash).
 - Versioni a tre numeri, con questo changelog e controlli automatici (Claude per @mbbflash).
 

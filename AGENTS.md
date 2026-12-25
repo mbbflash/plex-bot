@@ -84,7 +84,7 @@ the user's explicit authorization.
 5. Merge the release pull request; do not bypass or cancel checks.
 6. After the user's go-ahead publish the released `main` commit with
    `npm run deploy:production`.
-7. Verify the Worker, the Telegram webhook status, the `/about` version and any user-visible
+7. Verify the Worker, the Telegram webhook status, the `/credits` version and any user-visible
    behavior changed by the release.
 8. Tag the released `main` commit as `vX.Y.Z`.
 

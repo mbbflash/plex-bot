@@ -1,14 +1,16 @@
 import { prepareRecoveryControl } from '../src/infrastructure/sql-recovery-control';
 import { SqlTmdbSwitch } from '../src/infrastructure/sql-tmdb-switch';
 import { accessBot, ADMIN } from './support/access-bot';
+import { accessUser } from './support/user-access';
 import { memoryDatabase } from './support/memory-database';
 
 const LOGO = 'https://example.test/logo.png';
 const PERSON = 42;
 const setup = () => {
+  const users = [accessUser(String(PERSON))];
   const { database, rows } = memoryDatabase();
   const tmdb = new SqlTmdbSwitch(database);
-  return { database, rows, tmdb, ...accessBot({ tmdb, tvAttributionLogoUrl: LOGO }) };
+  return { database, rows, tmdb, ...accessBot({ users, tmdb, tvAttributionLogoUrl: LOGO }) };
 };
 const labels = (payload?: Record<string, unknown>) =>
   (payload?.reply_markup as { inline_keyboard: { text: string }[][] } | undefined)?.inline_keyboard
@@ -29,55 +31,51 @@ it('starts on, stores the choice and keeps the recovery row', async () => {
   expect(rows('bot_control')).toHaveLength(2);
 });
 
-it('shows the state in private and changes it with one tap', async () => {
+it('shows the state under the credits and changes it with one tap', async () => {
   const chat = setup();
-  await chat.write(ADMIN, '/tmdb');
+  await chat.write(ADMIN, '/credits');
   expect(chat.last('sendMessage')?.text).toContain('TMDB è attivo');
-  expect(labels(chat.last('sendMessage'))).toEqual(['Disattiva TMDB', 'Chiudi']);
+  expect(labels(chat.last('sendMessage'))).toEqual(['Disattiva TMDB']);
   await chat.press(ADMIN, 'tm:off');
   await chat.press(ADMIN, 'tm:off');
   expect(await chat.tmdb.enabled()).toBe(false);
   expect(chat.last('editMessageText')?.text).toContain('TMDB è disattivato');
-  expect(labels(chat.last('editMessageText'))).toEqual(['Attiva TMDB', 'Chiudi']);
+  expect(chat.last('editMessageText')?.text).not.toContain('• TMDB');
+  expect(labels(chat.last('editMessageText'))).toEqual(['Attiva TMDB']);
+  await chat.press(ADMIN, 'tm:on');
   await chat.press(ADMIN, 'tm:on');
   expect(await chat.tmdb.enabled()).toBe(true);
-  await chat.press(ADMIN, 'tm:close');
-  expect(chat.last('deleteMessage')).toBeDefined();
+  expect(chat.last('editMessageText')?.text).toContain('• TMDB');
+  // Un logo con /credits e uno alla riaccensione; il tocco ripetuto non ne aggiunge altri.
+  expect(chat.calls.filter(({ method }) => method === 'sendPhoto')).toHaveLength(2);
 });
 
-it('refuses who is not an administrator', async () => {
+it('shows the credits to everyone and the switch only to administrators', async () => {
   const chat = setup();
-  await chat.write(PERSON, '/tmdb');
+  await chat.write(PERSON, '/credits');
+  expect(chat.last('sendMessage')?.text).toContain('• TMDB');
+  expect(chat.last('sendMessage')?.text).not.toContain('amministratori');
+  expect(labels(chat.last('sendMessage'))).toBeUndefined();
   await chat.press(PERSON, 'tm:off');
   expect(await chat.tmdb.enabled()).toBe(true);
-  expect(chat.calls.some(({ payload }) => String(payload.text).includes('TMDB è'))).toBe(false);
+  expect(chat.last('editMessageText')).toBeUndefined();
 });
 
-it('only links to the private chat from the channel', async () => {
-  const chat = setup();
-  await chat.post('/tmdb');
-  expect(JSON.stringify(chat.last('sendMessage'))).toContain('?start=tmdb');
-  await chat.write(ADMIN, '/start tmdb');
-  expect(chat.last('sendMessage')?.text).toContain('TMDB è attivo');
-});
-
-it('says when TMDB is not configured and offers no switch', async () => {
+it('offers no switch when TMDB is not configured', async () => {
   const chat = accessBot();
-  await chat.write(ADMIN, '/tmdb');
-  expect(chat.last('sendMessage')?.text).toContain('non è configurato');
-  expect(labels(chat.last('sendMessage'))).toEqual(['Chiudi']);
-  await chat.press(ADMIN, 'tm:on');
-  expect(chat.last('editMessageText')?.text).toContain('non è configurato');
+  await chat.write(ADMIN, '/credits');
+  expect(chat.last('sendMessage')?.text).not.toContain('TMDB');
+  expect(labels(chat.last('sendMessage'))).toBeUndefined();
 });
 
-it('credits TMDB in /about only while it is on', async () => {
+it('credits TMDB only while it is on', async () => {
   const chat = setup();
   await chat.tmdb.set(false);
-  await chat.write(ADMIN, '/about');
-  expect(chat.last('sendMessage')?.text).not.toContain('TMDB');
+  await chat.write(ADMIN, '/credits');
+  expect(chat.last('sendMessage')?.text).not.toContain('• TMDB');
   expect(chat.last('sendPhoto')).toBeUndefined();
   await chat.tmdb.set(true);
-  await chat.write(ADMIN, '/about');
-  expect(chat.last('sendMessage')?.text).toContain('TMDB');
+  await chat.write(ADMIN, '/credits');
+  expect(chat.last('sendMessage')?.text).toContain('• TMDB');
   expect(chat.last('sendPhoto')?.photo).toBe(LOGO);
 });
