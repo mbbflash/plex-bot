@@ -8,15 +8,14 @@ import {
   type EpisodeGoal,
 } from '../domain/episode-goals';
 import { formatSeason } from '../domain/episode-code';
-import { extractImdbId, formatItalianImdbUrl } from '../domain/imdb-identity';
+import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import { isClosed, type RequestRecord } from '../domain/request';
 import { seasonState } from '../domain/series-overview';
-import { plexCheckOptions, type AvailabilityResult } from '../domain/plex-availability';
+import type { AvailabilityResult } from '../domain/plex-availability';
 import type { SeriesFollow } from '../domain/tv-state';
 import { notification, notificationEvents, deliverTvEvents } from './tv-notifications';
-import { tvStates, saveTvState } from './tv-common';
+import { saveTvState } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
-import { recoverOneIssue } from './tv-issue-recovery';
 import { followNotice, goalNotice } from './ask/notices';
 import type { ResolvedDependencies } from './types';
 export const aggregateGoalStatus = (
@@ -112,6 +111,16 @@ export const persistGoalProgress = async (
 
   return changed;
 };
+/** Poco meno del giro di 30 minuti, così il giro successivo trova sempre la serie da controllare. */
+const CHECK_AGAIN_MS = 25 * 60_000;
+
+/** Solo gli episodi in qualsiasi lingua si chiudono da soli; l'audio italiano lo conferma chi gestisce. */
+const reconcilable = (goal: EpisodeGoal): boolean =>
+  !goal.generic && goal.language === 'any' && goal.status === 'active';
+
+export const needsPlexCheck = (request: RequestRecord): boolean =>
+  !isClosed(request) && goalsFromCell(request.episode_goals).some(reconcilable);
+
 export const reconcileTvRequest = (
   deps: ResolvedDependencies,
   request: RequestRecord,
@@ -125,7 +134,7 @@ export const reconcileTvRequest = (
     return Promise.resolve(request);
   }
   return persistGoalProgress(deps, request, (goal) => {
-    if (goal.generic || goal.language !== 'any' || goal.status !== 'active') {
+    if (!reconcilable(goal)) {
       return;
     }
     goal.satisfied = [
@@ -137,9 +146,9 @@ export const deliverGoalEvents = async (
   deps: ResolvedDependencies,
   request: RequestRecord,
   deadline?: number
-) => {
+): Promise<number> => {
   const events = notificationEvents(request.episode_events);
-  await deliverTvEvents(deps, {
+  return deliverTvEvents(deps, {
     events: events,
     save: () =>
       deps.store.updateRequest(request, {
@@ -154,9 +163,9 @@ export const reconcileTvFollow = async (
   follow: SeriesFollow,
   availability: AvailabilityResult,
   deadline?: number
-) => {
+): Promise<number> => {
   if (!follow.active) {
-    return;
+    return 0;
   }
   const state = seasonState(availability, follow.season);
   if (availability.status !== 'unknown' && state.kind !== 'unnumbered') {
@@ -175,9 +184,9 @@ export const reconcileTvFollow = async (
     follow.seen = [...new Set([...follow.seen, ...present])].toSorted((a, b) => a - b);
     follow.baselineKnown = true;
   }
-  follow.nextCheck = Date.now() + 30 * 60_000;
+  follow.nextCheck = Date.now() + CHECK_AGAIN_MS;
   await saveTvState(deps, 'series_follows', follow);
-  await deliverTvEvents(deps, {
+  return deliverTvEvents(deps, {
     events: follow.events,
     save: () => saveTvState(deps, 'series_follows', follow),
     onBlocked: () => {
@@ -185,96 +194,4 @@ export const reconcileTvFollow = async (
     },
     deadline: deadline,
   });
-};
-
-/** One series per tick. Cursor is saved first, preventing a failing series starving others. */
-export const recoverTvSeries = async (
-  deps: ResolvedDependencies,
-  deadline = Date.now() + 35_000
-) => {
-  if (!deps.tvFlowEnabled || !deps.store.getEpisodeRequests || Date.now() >= deadline) {
-    return;
-  }
-  try {
-    const [requests, states, batches] = await Promise.all([
-      deps.store.getEpisodeRequests(),
-      tvStates(deps, 'series_follows'),
-      tvStates(deps, 'series_request_batches'),
-    ]);
-    const follows = states.filter(
-      (item): item is SeriesFollow =>
-        item.kind === 'follow' && item.active && item.nextCheck <= Date.now()
-    );
-    const dueRequests = requests.filter(
-      (request) =>
-        !isClosed(request) ||
-        request.delivery_status === 'pending' ||
-        notificationEvents(request.episode_events).some(
-          (event) => !event.delivered && !event.failed && event.retryAt <= Date.now()
-        )
-    );
-    const ids = [
-      ...new Set([
-        ...dueRequests.map((r) => extractImdbId(r.id)).filter((id): id is string => !!id),
-        ...follows.map((f) => f.imdb),
-      ]),
-    ].toSorted();
-    const cursor = batches.find((item) => item.kind === 'cursor');
-    const imdb = ids.find((id) => id > (cursor?.kind === 'cursor' ? cursor.after : '')) ?? ids[0];
-    if (imdb && Date.now() < deadline) {
-      await recoverSelectedSeries(deps, {
-        imdb,
-        dueRequests,
-        follows,
-        deadline,
-      });
-    }
-    if (Date.now() < deadline) {
-      await recoverOneIssue(deps, deadline);
-    }
-  } catch {
-    console.error('TV reconciliation failed; inspect persisted TV state and worksheet schema.');
-  }
-};
-const recoverSelectedSeries = async (
-  deps: ResolvedDependencies,
-  target: {
-    imdb: string;
-    dueRequests: RequestRecord[];
-    follows: SeriesFollow[];
-    deadline: number;
-  }
-) => {
-  const { imdb, dueRequests, follows, deadline } = target;
-  await saveTvState(deps, 'series_request_batches', {
-    id: 'cursor',
-    kind: 'cursor',
-    after: imdb,
-  });
-  const availability = await deps.plex.find(
-    imdb,
-    'series',
-    plexCheckOptions(deps.metadata, imdb, 'series', {
-      skipRecent: true,
-    })
-  );
-  for (const request of dueRequests.filter((r) => extractImdbId(r.id) === imdb)) {
-    if (Date.now() >= deadline) {
-      break;
-    }
-    const changed = isClosed(request)
-      ? await refreshClosedTvLog(deps, request)
-      : await reconcileTvRequest(deps, request, availability);
-    await deliverGoalEvents(deps, changed, deadline);
-  }
-  for (const follow of follows.filter((f) => f.imdb === imdb)) {
-    if (Date.now() >= deadline) {
-      break;
-    }
-    if (await deps.excluded?.(follow.user)) {
-      await saveTvState(deps, 'series_follows', { ...follow, active: false });
-      continue;
-    }
-    await reconcileTvFollow(deps, follow, availability, deadline);
-  }
 };

@@ -20,7 +20,8 @@ import type { FastRecoveryTick } from '../domain/recovery-control';
 import { handleRecoveryCommand } from './handlers/recovery-command-handler';
 import { handleResendCommand } from './handlers/resend-command-handler';
 import { RecoveryPanel } from './recovery-panel';
-import { recoverTvSeries } from './tv-progress';
+import { newSeriesRound, recoverSeriesPass, type SeriesRound } from './tv-recovery';
+import { recoverOneIssue } from './tv-issue-recovery';
 import { withDefaultDependencies } from './dependencies';
 
 interface BotOptions extends Omit<HandlerDependencies, 'api'> {
@@ -33,11 +34,17 @@ interface BotOptions extends Omit<HandlerDependencies, 'api'> {
 
 /** Nessuno arriva a tanto con le dita; oltre, gli update si scartano prima di toccare i dati. */
 const UPDATES_PER_MINUTE = 40;
+const RECOVERY_BUDGET_MS = 45_000;
 
 /** Costruisce il bot e collega gli adapter esterni ai due handler applicativi. */
 export type PlexBot = Bot & {
-  recoverLogs(): Promise<void>;
+  /** Il giro dei 30 minuti; `series: false` quando le serie hanno un'esecuzione tutta loro. */
+  recoverLogs(options?: { series?: boolean }): Promise<void>;
+  /** Controlla qualche serie seguita o richiesta; `true` se conviene richiamarlo subito. */
+  recoverSeries(round: SeriesRound): Promise<boolean>;
   fastRecovery(event: FastRecoveryTick): Promise<void>;
+  /** Assente quando Plex non è configurato. */
+  plexReachable?: () => Promise<boolean>;
 };
 
 /** Le azioni admin verificano da sé i permessi; tutto il resto passa dal controllo accessi. */
@@ -105,6 +112,23 @@ const tidyContexts = async ({ store }: HandlerDependencies): Promise<void> => {
   }
 };
 
+const recoverIssues = async (
+  dependencies: HandlerDependencies,
+  deadline: number
+): Promise<void> => {
+  if (!dependencies.tvFlowEnabled || !dependencies.store.listTvState) {
+    return;
+  }
+  try {
+    await recoverOneIssue(withDefaultDependencies(dependencies), deadline);
+  } catch (error) {
+    logCallbackFailure('issue-recovery', error);
+  }
+};
+
+const plexCheck = ({ plexStatus }: Pick<BotOptions, 'plexStatus'>) =>
+  plexStatus && (async () => (await plexStatus.check()) === 'up');
+
 export const createPlexBot = ({
   token,
   botInfo,
@@ -156,22 +180,31 @@ export const createPlexBot = ({
     );
   }
 
+  const recoverSeries = (round: SeriesRound, deadline = Date.now() + RECOVERY_BUDGET_MS) =>
+    recoverSeriesPass(withDefaultDependencies(dependencies), { round, deadline, turn: write });
+
   bot.catch((error) => console.error(safeError(error)));
   bot.use(updateBoundary(write));
   registerUpdates(bot, dependencies, accessDependencies, label);
   return Object.assign(bot, {
-    recoverLogs: () =>
-      write(async () => {
-        const deadline = Date.now() + 45_000;
+    recoverLogs: async ({ series = true } = {}) => {
+      const deadline = Date.now() + RECOVERY_BUDGET_MS;
+      await write(async () => {
         if (dependencies.recovery) {
           await dependencies.recovery.normalTick();
         } else {
           await recover();
         }
         await recoverAccessCards(accessDependencies);
-        await recoverTvSeries(withDefaultDependencies(dependencies), deadline);
+        await recoverIssues(dependencies, deadline);
         await tidyContexts(dependencies);
-      }),
+      });
+      if (series) {
+        await recoverSeries(newSeriesRound(), deadline);
+      }
+    },
+    recoverSeries: (round: SeriesRound) => recoverSeries(round),
+    plexReachable: plexCheck(options),
     fastRecovery: (event: FastRecoveryTick) =>
       serializeBotUpdate(async () => {
         await dependencies.recovery?.fastTick(event);

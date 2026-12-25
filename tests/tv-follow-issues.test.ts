@@ -1,6 +1,7 @@
 import { confirmTvFollow } from '../src/bot/tv-follow';
 import { confirmTvIssue, handleTvIssueAdmin } from '../src/bot/tv-issues';
-import { reconcileTvFollow, recoverTvSeries } from '../src/bot/tv-progress';
+import { reconcileTvFollow } from '../src/bot/tv-progress';
+import { recoverTvSeries } from './support/recover-series';
 import { deliverTvEvents, notification } from '../src/bot/tv-notifications';
 import { createTvContext, saveTvState } from '../src/bot/tv-common';
 import type { SeriesFollow, ContentIssue } from '../src/domain/tv-state';
@@ -111,7 +112,7 @@ it('persists attempts before send and bounds an unknown outcome at five attempts
   expect(events[0].failed).toBe(true);
   expect(h.methods.sendMessage).toHaveBeenCalledTimes(1);
 });
-it('checks one series per tick and advances the durable cursor before provider failure', async () => {
+it('goes on with the other series after a provider failure and saves the cursor first', async () => {
   const h = tvHarness();
   for (const imdb of ['tt0001', 'tt0002']) {
     const ctx = createTvContext(7, {
@@ -124,15 +125,16 @@ it('checks one series per tick and advances the durable cursor before provider f
   }
   h.plex.find.mockClear().mockRejectedValueOnce(new Error('offline'));
   const logging = jest.spyOn(console, 'error').mockImplementation(() => {});
-  await recoverTvSeries(h.deps);
-  expect(h.plex.find).toHaveBeenCalledTimes(1);
-  expect(
-    [...h.states.get('series_request_batches')!.values()].find((s) => s.kind === 'cursor')
-  ).toMatchObject({
-    after: 'tt0001',
+  const cursor = () =>
+    [...h.states.get('series_request_batches')!.values()].find((s) => s.kind === 'cursor');
+  const cursors: unknown[] = [];
+  h.plex.find.mockImplementationOnce(async () => {
+    cursors.push(cursor());
+    return present([1]);
   });
   await recoverTvSeries(h.deps);
-  expect(h.plex.find.mock.calls.at(-1)?.[0]).toBe('tt0002');
+  expect(h.plex.find.mock.calls.map(([imdb]) => imdb)).toEqual(['tt0001', 'tt0002']);
+  expect(cursors).toEqual([expect.objectContaining({ after: 'tt0002' })]);
   logging.mockRestore();
 });
 it('does no scheduled reconciliation when suspended or out of budget', async () => {

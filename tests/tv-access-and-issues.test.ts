@@ -1,7 +1,8 @@
 import { confirmTvFollow } from '../src/bot/tv-follow';
 import { confirmTvIssue } from '../src/bot/tv-issues';
 import { recoverOneIssue } from '../src/bot/tv-issue-recovery';
-import { reconcileTvFollow, recoverTvSeries } from '../src/bot/tv-progress';
+import { reconcileTvFollow } from '../src/bot/tv-progress';
+import { recoverTvSeries } from './support/recover-series';
 import { createTvContext, saveTvState } from '../src/bot/tv-common';
 import type { ContentIssue, SeriesFollow } from '../src/domain/tv-state';
 import { tvHarness } from './support/tv-flow';

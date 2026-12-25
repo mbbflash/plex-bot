@@ -11,7 +11,10 @@ export const notification = (chat: number, text: string): TvNotification => ({
   delivered: false,
 });
 export const notificationEvents = requestNotificationEvents;
-/** Persist attempt before Telegram, then outcome. An unknown send may be repeated. */
+/**
+ * Persist attempt before Telegram, then outcome. An unknown send may be repeated.
+ * Returns how many messages it tried to send.
+ */
 export const deliverNotificationEvents = async (
   deps: Pick<HandlerDependencies, 'api' | 'excluded'>,
   target: {
@@ -20,7 +23,8 @@ export const deliverNotificationEvents = async (
     onBlocked?: () => void;
     deadline?: number;
   }
-) => {
+): Promise<number> => {
+  let sent = 0;
   const { events, save, onBlocked, deadline = Date.now() + 10_000 } = target;
   for (const event of events
     .filter((item) => !item.delivered && !item.failed && item.retryAt <= Date.now())
@@ -40,6 +44,7 @@ export const deliverNotificationEvents = async (
     event.attempts++;
     event.retryAt = Date.now() + Math.min(8, 2 ** (event.attempts - 1)) * 60_000;
     await save();
+    sent += 1;
     try {
       await deps.api.sendMessage(event.chat, event.text, {
         ...(event.parseMode
@@ -82,6 +87,7 @@ export const deliverNotificationEvents = async (
     }
     await save();
   }
+  return sent;
 };
 
 export const deliverTvEvents = deliverNotificationEvents;

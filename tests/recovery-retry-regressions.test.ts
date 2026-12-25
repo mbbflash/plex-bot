@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { recoverTvSeries } from '../src/bot/tv-progress';
+import { recoverTvSeries } from './support/recover-series';
 import { recoverOneIssue } from '../src/bot/tv-issue-recovery';
 import { deliverTvIssue } from '../src/bot/tv-issues';
 import { goalsCell, newGoal } from '../src/domain/episode-goals';

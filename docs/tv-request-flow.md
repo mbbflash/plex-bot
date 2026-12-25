@@ -37,15 +37,15 @@ Prima della prima release autorizzata:
 2. Verificare lo schema e mantenere Lambda con un solo writer. I check ordinari non usano Serverless autenticato e non modificano i fogli reali.
 3. Configurare `TMDB_READ_ACCESS_TOKEN` come secret dell’environment `production` e `TMDB_ATTRIBUTION_LOGO_URL` come variable. L’URL deve essere pubblico HTTPS, PNG/JPEG e mostrare un [logo approvato TMDB](https://www.themoviedb.org/about/logos-attribution), senza alterazioni. `/about` mostra logo e avviso di attribuzione richiesto dalle [FAQ ufficiali](https://developer.themoviedb.org/docs/faq). Senza entrambe le impostazioni il runtime usa il fallback manuale.
 4. Verificare `/about` sul bot di prova, la raggiungibilità del logo e una risposta TMDB per IMDb esatto. Non stampare il token e non inserirlo nell’URL.
-5. Impostare `TV_FLOW_ENABLED=true` solo con schema verificato. Il timeout bot è 60 secondi: il tick ha un budget di 45 secondi complessivo, con recupero log prioritario e al massimo una serie per tick normale. Il batch interattivo conserva il progresso e propone ripresa al raggiungimento del budget.
+5. Impostare `TV_FLOW_ENABLED=true` solo con schema verificato. Il timeout bot è 60 secondi: il tick ha un budget di 45 secondi complessivo, con recupero log prioritario e poi fino a cinque serie. Il batch interattivo conserva il progresso e propone ripresa al raggiungimento del budget.
 6. Rilasciare esclusivamente tramite PR `develop` → `main`, attendendo le policy e CI/CD. Verificare Lambda `eu-central-1`, endpoint API Gateway, webhook e menu Telegram come da AGENTS.md. Nessun deploy locale.
-7. Provare E01–E06 presenti contro E01–E08 usciti, unione a pratica aperta, arrivo E07, attestazione italiana E07/E08, revoca follow e una segnalazione. Controllare che il cursore dei tick avanzi tra serie dovute e che un errore provider non blocchi le altre.
+7. Provare E01–E06 presenti contro E01–E08 usciti, unione a pratica aperta, arrivo E07, attestazione italiana E07/E08, revoca follow e una segnalazione. Controllare che ogni giro visiti tutte le serie dovute e che un errore provider non blocchi le altre.
 
 ## Retry e limiti
 
 Sheets non offre una transazione multiriga. Ogni stagione ha un’azione idempotente, il batch salva il progresso e il retry riprende solo le parti pendenti. Le celle hanno il limite operativo di 40.000 caratteri e vengono validate prima della scrittura; non vengono troncate. Le notifiche persistono il tentativo prima dell’invio e l’esito dopo, con massimo cinque tentativi. Un esito Telegram sconosciuto può produrre una copia al retry. Un 403 disabilita il follow interessato. Gli stati falliti rimangono ispezionabili nei payload operativi.
 
-Con N serie dovute, il tick normale non promette aggiornamento di tutte entro 30 minuti: il cursore round robin visita una serie per esecuzione. Il tick rapido del recupero log non riconcilia le serie. Monitorare crescita di celle e backlog prima di aumentare frequenza o volume.
+Ogni 30 minuti su Cloudflare si controllano tutte le serie dovute, cinque per esecuzione e con esecuzioni consecutive; ogni esecuzione invia al massimo 15 avvisi. Una serie si interroga su Plex solo se qualcuno la segue o se una sua richiesta può cambiare senza un amministratore. Su AWS c’è una sola esecuzione per tick, quindi con più di cinque serie il cursore round robin riprende al tick successivo. Il tick rapido del recupero log non riconcilia le serie. Monitorare crescita di celle e backlog prima di aumentare frequenza o volume.
 
 ## Sospensione e rollback
 
