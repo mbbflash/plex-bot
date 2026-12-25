@@ -55,7 +55,9 @@ export const configuredBot = (
     ...plexServices(environment.plex, inventoryStorage),
     metadata: imdbMetadataProvider,
     tvCatalog: new TmdbCatalog(tmdbToken()),
-    tvAttributionLogoUrl: process.env.TMDB_ATTRIBUTION_LOGO_URL,
+    tvAttributionLogoUrl: tmdbToken() && process.env.TMDB_ATTRIBUTION_LOGO_URL,
+    // Gli allarmi che fanno da orologio esistono solo su Cloudflare, mai in locale.
+    onCloudflare: scheduler !== undefined,
     tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',
     recoveryAdapters: scheduler && {
       store: new SqlRecoveryStateStore(database),

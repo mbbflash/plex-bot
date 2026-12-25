@@ -39,6 +39,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Pubblicazione della produzione su Cloudflare, separata dalle prove. Il bot nuovo resta fermo
   finché un comando apposito non gli passa i messaggi di Telegram, dopo aver confrontato i dati, e
   un altro comando torna al server precedente (Claude per @mbbflash).
+- `/about` elenca i servizi e le tecnologie che il bot usa davvero, con i relativi link (Claude per
+  @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 
 ### Modificato

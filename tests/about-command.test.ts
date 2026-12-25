@@ -1,4 +1,6 @@
 import type { Message } from 'grammy/types';
+import { aboutMessage } from '../src/bot/about';
+import { disabledPlexAvailability } from '../src/domain/plex-availability';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import { appVersion } from '../src/domain/app-version';
 import { buildApi, buildStore } from './support/present-series';
@@ -13,7 +15,8 @@ it.each(['/about', '/ABOUT@plex_bot'])(
     expect(appVersion).toEqual({ version: '3.0.0', buildNumber: 0, releaseDate: '2026-12-25' });
     expect(methods.sendMessage).toHaveBeenCalledWith(
       10,
-      'Matflix bot ver 3.0.0 build 0\nrilasciato il 25/12/2026'
+      expect.stringMatching(/^Matflix bot ver 3\.0\.0 build 0\nrilasciato il 25\/12\/2026\n\n/),
+      expect.objectContaining({ link_preview_options: { is_disabled: true } })
     );
   }
 );
@@ -65,9 +68,35 @@ it('shows the TMDB credit notice and configured logo in /about', async () => {
     caption: expect.stringContaining(
       'This product uses the TMDB API but is not endorsed or certified by TMDB.'
     ),
+    disable_notification: true,
   });
   expect(methods.sendMessage).toHaveBeenCalledWith(
     10,
-    expect.stringContaining('Matflix bot ver 3.0.0')
+    expect.stringContaining('Matflix bot ver 3.0.0'),
+    expect.anything()
   );
+});
+
+const credited = (options: Omit<Parameters<typeof aboutMessage>[0], 'api'> = {}) => {
+  const { api } = buildApi();
+  const { text, entities } = aboutMessage({ api, ...options });
+  return entities.map(({ offset, length }) => text.slice(offset, offset + length));
+};
+
+it('credits only the services that this configuration really uses', () => {
+  expect(credited()).toEqual(['IMDb', 'grammY', 'Claude']);
+  expect(credited({ plex: disabledPlexAvailability })).not.toContain('Plex');
+  expect(
+    credited({
+      plex: { find: jest.fn() },
+      tvAttributionLogoUrl: 'https://example.test/logo.png',
+      onCloudflare: true,
+    })
+  ).toEqual(['Plex', 'IMDb', 'TMDB', 'Cloudflare', 'grammY', 'Claude']);
+});
+
+it('links every service over HTTPS and claims no endorsement', () => {
+  const { text, entities } = aboutMessage({ api: buildApi().api });
+  expect(entities.every((item) => 'url' in item && item.url.startsWith('https://'))).toBe(true);
+  expect(text).toContain('non sponsorizzano né approvano questo bot');
 });

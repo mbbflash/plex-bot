@@ -22,7 +22,10 @@ export interface HandlerDependencies {
   recovery?: RecoveryControl;
   recoveryPanel?: RecoveryPanel;
   tvCatalog?: TvEpisodeCatalog;
+  /** Presente solo quando TMDB è attivo: il logo è la condizione per usarlo. */
   tvAttributionLogoUrl?: string;
+  /** Vero quando il bot gira su Cloudflare e non sul computer di chi sviluppa. */
+  onCloudflare?: boolean;
   tvFlowEnabled?: boolean;
   /** Se manca, `/dona` non esiste e le notifiche non la citano. */
   donationUrl?: string;
