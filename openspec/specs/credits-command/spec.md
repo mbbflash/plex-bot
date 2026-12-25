@@ -43,6 +43,15 @@ La versione SHALL essere mostrata come `major.minor.patch`. La data SHALL essere
 - **WHEN** un utente invia `/about`
 - **THEN** il bot risponde come a `/credits`
 
+### Requirement: Autori del bot
+
+La risposta SHALL riportare, dopo versione e data, chi ha realizzato il bot, con un link per ogni contatto presente nella configurazione. Un profilo Telegram SHALL comparire come `@nome`, ricavato dall'indirizzo. Senza contatti la riga SHALL mancare.
+
+#### Scenario: Contatti non configurati
+
+- **WHEN** la configurazione non contiene contatti
+- **THEN** la risposta non contiene la riga `Realizzato da`
+
 ### Requirement: Interruttore di TMDB per gli amministratori
 
 Quando TMDB è configurato, la risposta a `/credits` SHALL mostrare lo stato di TMDB e il pulsante per cambiarlo solo a chi amministra il canale di log. Il ruolo SHALL essere verificato di nuovo a ogni pressione.

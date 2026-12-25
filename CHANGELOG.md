@@ -42,7 +42,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   finché un comando apposito non gli passa i messaggi di Telegram, dopo aver confrontato i dati, e
   un altro comando torna al server precedente (Claude per @mbbflash).
 - `/credits` prende il posto di `/about`; mostra versione, servizi e tecnologie che il bot usa davvero,
-  con i relativi link. `/about` continua a funzionare (Claude per @mbbflash).
+  con i relativi link, e i contatti di chi lo ha realizzato, presi dalla configurazione. `/about`
+  continua a funzionare (Claude per @mbbflash).
 - In fondo a `/credits` gli amministratori trovano il pulsante che attiva o disattiva TMDB senza
   ripubblicare il bot; da spento la ricerca usa solo IMDb (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).

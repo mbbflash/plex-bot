@@ -1,4 +1,5 @@
 import type { Message } from 'grammy/types';
+import { setContacts } from '../src/bot/contact';
 import { creditsMessage } from '../src/bot/credits';
 import { disabledPlexAvailability } from '../src/domain/plex-availability';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
@@ -101,4 +102,40 @@ it('links every service over HTTPS and claims no endorsement', async () => {
   const { text, entities } = await creditsMessage({ api: buildApi().api, logChannel: '-100' });
   expect(entities.every((item) => 'url' in item && item.url.startsWith('https://'))).toBe(true);
   expect(text).toContain('non sponsorizzano né approvano questo bot');
+});
+
+const authorsLine = async () => {
+  const { text, entities } = await creditsMessage({ api: buildApi().api, logChannel: '-100' });
+  return {
+    line: text.split('\n').find((line) => line.startsWith('Realizzato da')),
+    links: entities.map((item) => [
+      text.slice(item.offset, item.offset + item.length),
+      'url' in item && item.url,
+    ]),
+  };
+};
+
+describe('authors', () => {
+  afterEach(() => setContacts({}));
+
+  it('links the Telegram profiles found in the configuration', async () => {
+    setContacts({
+      owner: 'https://t.me/primo_esempio',
+      second: { name: 'Anna', url: 'https://t.me/secondo_esempio' },
+    });
+    const { line, links } = await authorsLine();
+    expect(line).toBe('Realizzato da @secondo_esempio e @primo_esempio');
+    expect(links.slice(0, 3)).toEqual([
+      ['@secondo_esempio', 'https://t.me/secondo_esempio'],
+      ['@primo_esempio', 'https://t.me/primo_esempio'],
+      ['IMDb', 'https://www.imdb.com'],
+    ]);
+  });
+
+  it('uses the name for other pages and leaves out who is not configured', async () => {
+    setContacts({ owner: 'https://example.test/contatti' });
+    expect((await authorsLine()).line).toBe('Realizzato da Matteo');
+    setContacts({});
+    expect((await authorsLine()).line).toBeUndefined();
+  });
 });

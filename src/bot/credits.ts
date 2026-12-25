@@ -1,6 +1,7 @@
 import type { InlineKeyboardMarkup, Message, MessageEntity } from 'grammy/types';
 import { disabledPlexAvailability } from '../domain/plex-availability';
 import { isAdministratorMessage } from './admin-access';
+import { authors } from './contact';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
 
@@ -77,11 +78,20 @@ export const creditsMessage = async (
 }> => {
   const tmdbOn = await usesTmdb(deps);
   const entities: MessageEntity[] = [];
-  let text = `${template.about()}\n\nIl bot usa\n`;
-  for (const { name, url, role } of activeCredits(deps, tmdbOn)) {
-    text += '• ';
+  let text = `${template.about()}\n\n`;
+  const link = ({ name, url }: { name: string; url: string }) => {
     entities.push({ type: 'text_link', offset: text.length, length: name.length, url });
-    text += `${name}, ${role}\n`;
+    text += name;
+  };
+  authors().forEach((author, index) => {
+    text += index ? ' e ' : 'Realizzato da ';
+    link(author);
+  });
+  text += entities.length ? '\n\nIl bot usa\n' : 'Il bot usa\n';
+  for (const credit of activeCredits(deps, tmdbOn)) {
+    text += '• ';
+    link(credit);
+    text += `, ${credit.role}\n`;
   }
   text += `\n${disclaimer}`;
   const message = { text, entities, link_preview_options: { is_disabled: true } as const };
