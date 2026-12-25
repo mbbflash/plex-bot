@@ -6,12 +6,14 @@ private admin channel, where administrators handle it with buttons, and tells th
 when it is ready.
 
 The bot is a personal project of a few friends, published so that others can read it and
-adapt it. It runs locally with Telegram polling and in production on AWS Lambda. To run
-your own you need a Telegram bot, a private channel, a Google Sheets document and,
-optionally, access to a Plex server; no data or credentials are included here.
+adapt it. It runs locally with Telegram polling; hosted, it runs on Cloudflare Workers
+Free or on AWS Lambda. The live bot is moving from AWS to Cloudflare. To run your own you
+need a Telegram bot, a private channel, a Google Sheets document for local development
+and, optionally, access to a Plex server; no data or credentials are included here.
 
 - [Run it locally](#windows-11-setup); the steps are written for Windows and work on macOS
   and Linux with the equivalent shell commands.
+- [Put your own copy online with Cloudflare](docs/cloudflare-staging.md).
 - [How the code is organized](#project-structure).
 - Most guides in `docs/` and the specifications in `openspec/` are in Italian.
 
