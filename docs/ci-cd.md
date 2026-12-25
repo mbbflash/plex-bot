@@ -58,7 +58,8 @@ GitHub gives recent repositories an immutable subject containing the numeric own
 and repository IDs (first value). The second value is the previous format; remove it
 once a deployment has succeeded and CloudTrail shows which subject was presented.
 
-Replace `<AWS_ACCOUNT_ID>`. Attach a permissions policy that allows the role to
+Replace `<AWS_ACCOUNT_ID>`, and `<REPOSITORY_ID>` with the `id` returned by
+`gh api repos/mbbflash/plex-bot`. Attach a permissions policy that allows the role to
 manage this service's CloudFormation stack and its Lambda, API Gateway, IAM,
 CloudWatch Logs, DynamoDB, and Serverless deployment-bucket resources. Reuse the policy of
 an existing least-privilege Serverless deployment role if one is already
