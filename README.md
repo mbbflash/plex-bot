@@ -1,7 +1,21 @@
 # plex-bot
 
-A Telegram bot for managing Plex requests. The bot runs locally with Telegram
-polling and deploys to AWS Lambda and API Gateway through Serverless Framework.
+A Telegram bot, in Italian, that lets the people you share a Plex server with ask for
+films and series. It checks whether a title is already on Plex, sends each request to a
+private admin channel, where administrators handle it with buttons, and tells the person
+when it is ready.
+
+The bot is a personal project of a few friends, published so that others can read it and
+adapt it. It runs locally with Telegram polling and in production on AWS Lambda. To run
+your own you need a Telegram bot, a private channel, a Google Sheets document and,
+optionally, access to a Plex server; no data or credentials are included here.
+
+- [Run it locally](#windows-11-setup); the steps are written for Windows and work on macOS
+  and Linux with the equivalent shell commands.
+- [How the code is organized](#project-structure).
+- Most guides in `docs/` and the specifications in `openspec/` are in Italian.
+
+Licensed under the [MIT License](LICENSE).
 
 ## Windows 11 setup
 
@@ -14,7 +28,6 @@ Install the following tools before cloning the repository:
   version manager such as `fnm` or `nvm-windows` is recommended if you work on
   projects that require different Node.js versions.
 - Windows Terminal or PowerShell.
-- An agentic coding client, such as Codex, and access to this GitHub repository.
 - An editor such as Visual Studio Code is optional but useful.
 
 Verify the core tools from PowerShell:
@@ -165,11 +178,10 @@ deploy also needs:
 - An AWS account and [AWS CLI v2](https://aws.amazon.com/cli/).
 - An AWS profile with the Lambda, API Gateway, CloudFormation, IAM, S3, and
   CloudWatch permissions needed by Serverless Framework.
-- Access to the Serverless Dashboard organization declared in `serverless.yml`,
-  or an approved replacement for that configuration.
 - A Serverless Framework account. Run
   `npx --yes serverless@4.39.0 login` once, or provide a
-  `SERVERLESS_ACCESS_KEY` in the deployment environment.
+  `SERVERLESS_ACCESS_KEY` in the deployment environment. Set `SERVERLESS_ORG_NAME` to
+  stop the deployment when the key belongs to another organization.
 
 Confirm the intended AWS identity before deploying:
 
