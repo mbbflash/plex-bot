@@ -1,4 +1,6 @@
 import type { ContentType } from '../domain/content-type';
+import type { PlexMetadata, PlexSection } from './plex-client';
+import { toDate } from './plex-metadata';
 
 export interface InventoryItem {
   ratingKey: string;
@@ -18,6 +20,20 @@ export interface InventoryStorage {
   load(): string | undefined;
   save(value: string): void;
 }
+
+export const inventoryItem = (
+  metadata: PlexMetadata,
+  libraryId: string,
+  sections: Map<string, PlexSection>
+): InventoryItem | undefined =>
+  metadata.ratingKey
+    ? {
+        ratingKey: metadata.ratingKey,
+        addedAt: toDate(metadata.addedAt),
+        libraryId,
+        libraryTitle: sections.get(libraryId)?.title ?? libraryId,
+      }
+    : undefined;
 
 type Row = [
   imdbId: string,

@@ -28,7 +28,12 @@ export const contextSnapshot = (value: unknown): Snapshot => {
   return data as Snapshot;
 };
 
-const disposition = (table: ContextTable, row: Record<string, string>, now: number): string => {
+/** Che cosa fare di una scelta salvata; quelle illeggibili o a metà non si toccano mai. */
+export const contextDisposition = (
+  table: ContextTable,
+  row: Record<string, string>,
+  now: number
+): string => {
   try {
     if (table === 'season_contexts') {
       const context = parseSeasonContext(row.payload);
@@ -75,7 +80,7 @@ export const planContextMaintenance = (snapshot: Snapshot, now: number) => {
   const tables = (['season_contexts', 'series_request_batches'] as const).map((table) => {
     const decisions = snapshot[table].map((row, index) => ({
       exportIndex: index,
-      reason: disposition(table, row, now),
+      reason: contextDisposition(table, row, now),
       row,
     }));
     return {

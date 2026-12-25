@@ -1,6 +1,7 @@
 import { TmdbCatalog } from '../src/infrastructure/tmdb-catalog';
 import { IMDB } from './support/present-series';
-const response = (data: unknown, ok = true) => ({ ok, json: async () => data }) as Response;
+const response = (data: unknown, ok = true) =>
+  Response.json(data ?? null, { status: ok ? 200 : 503 });
 const episodeData = (season = 3) => ({
   season_number: season,
   episodes: [

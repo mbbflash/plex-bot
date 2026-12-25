@@ -19,8 +19,14 @@ export class AlarmJobs implements RecoveryScheduler {
     storage.sql.exec('CREATE TABLE IF NOT EXISTS bot_jobs (name TEXT PRIMARY KEY, due INTEGER)');
   }
 
-  /** Un lavoro già in attesa non viene rimandato. */
+  /** Un lavoro già in attesa non viene rimandato né riscritto; uno rimasto indietro sì. */
   async schedule(name: JobName, due: number): Promise<void> {
+    const [waiting] = this.storage.sql
+      .exec('SELECT due FROM bot_jobs WHERE name = ?', name)
+      .toArray();
+    if (typeof waiting?.due === 'number' && waiting.due <= due && waiting.due > this.now()) {
+      return;
+    }
     this.storage.sql.exec(
       'INSERT INTO bot_jobs (name, due) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET due = min(due, excluded.due)',
       name,

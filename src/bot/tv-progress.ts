@@ -271,6 +271,10 @@ const recoverSelectedSeries = async (
     if (Date.now() >= deadline) {
       break;
     }
+    if (await deps.excluded?.(follow.user)) {
+      await saveTvState(deps, 'series_follows', { ...follow, active: false });
+      continue;
+    }
     await reconcileTvFollow(deps, follow, availability, deadline);
   }
 };

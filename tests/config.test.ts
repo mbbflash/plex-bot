@@ -84,6 +84,7 @@ describe('development config', () => {
 
   it.each([
     ['ftp://plex.test', '1', '2'],
+    ['http://plex.test', '1', '2'],
     ['https://user:password@plex.test', '1', '2'],
     ['https://plex.test', '', '2'],
     ['https://plex.test', 'movie', '2'],

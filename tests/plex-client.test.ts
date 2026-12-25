@@ -295,3 +295,19 @@ describe('PlexClient endpoint HTTP recovery', () => {
     ]);
   });
 });
+
+it('refuses an answer too large to fit in memory', async () => {
+  let sent = 0;
+  const endless = () =>
+    new Response(
+      new ReadableStream({
+        pull(controller) {
+          sent += 1;
+          controller.enqueue(new Uint8Array(1024 * 1024).fill(32));
+        },
+      })
+    );
+  const client = buildClient(jest.fn().mockImplementation(async () => endless()));
+  await expect(client.verifyServer()).rejects.toMatchObject({ reason: 'invalid-response' });
+  expect(sent).toBeLessThan(12);
+});

@@ -1,4 +1,4 @@
-import type { TableDocument } from './table-document';
+import { asText, type TableDocument } from './table-document';
 import {
   initialRecoveryState,
   parseRecoveryState,
@@ -45,7 +45,7 @@ export const prepareRecoveryControl = async (doc: TableDocument): Promise<void> 
   const sheet = await controlSheet(doc);
   const rows = (await sheet.getRows()).filter((row) => row.get('key') === 'recovery');
   if (!rows.length) {
-    await sheet.addRow(record(initialRecoveryState()));
+    await sheet.addRow(record(initialRecoveryState()), asText);
   }
   await new SheetRecoveryStateStore(doc).read();
 };
@@ -65,7 +65,7 @@ export class SheetRecoveryStateStore implements RecoveryStateStore {
       for (const [key, value] of Object.entries(values)) {
         row.set(key, value);
       }
-      await row.save();
+      await row.save(asText);
     });
   }
 }

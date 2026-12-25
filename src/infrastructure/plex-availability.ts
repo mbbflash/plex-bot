@@ -22,7 +22,9 @@ import {
   untilAborted,
 } from './plex-availability-policy';
 import { PlexClient, PlexMetadata, PlexSection } from './plex-client';
+import { PlexClientError } from './plex-client-error';
 import {
+  inventoryItem,
   loadInventory,
   saveInventory,
   type Inventory,
@@ -30,7 +32,7 @@ import {
   type InventoryStorage,
   type TimedInventory,
 } from './plex-inventory';
-import { imdbIdFromMetadata, summarizeEpisodes, toDate } from './plex-metadata';
+import { imdbIdFromMetadata, summarizeEpisodes } from './plex-metadata';
 
 export type {
   PlexAvailabilityDiagnostic,
@@ -81,12 +83,14 @@ export class CachedPlexAvailability implements PlexAvailability {
     }
     const signal = AbortSignal.timeout(this.policy.budgetMs);
     let path: AvailabilityPath = options?.title ? 'fast' : 'inventory';
+    let readingTitle = false;
     try {
       const quick = options?.title
         ? await this.fastMatches(imdbId, options.title, type, signal)
         : [];
       path = type === 'movie' && quick.length > 0 ? 'fast' : 'inventory';
       const matches = await this.selectMatches({ imdbId, type, options, signal, trace }, quick);
+      readingTitle = true;
       const result: AvailabilityResult =
         matches.length === 0
           ? { status: 'absent' }
@@ -102,7 +106,12 @@ export class CachedPlexAvailability implements PlexAvailability {
         status: 'unknown',
         reason: failureReason(error),
       };
-      this.remember(result);
+      if (readingTitle && error instanceof PlexClientError && !error.endpointFailure) {
+        // Il server risponde, è questa scheda a non leggersi: gli altri titoli restano verificabili.
+        this.results.set(key, result, this.policy.cooldownMs);
+      } else {
+        this.remember(result);
+      }
       return this.report(result, path, startedAt, trace);
     }
   }
@@ -168,7 +177,7 @@ export class CachedPlexAvailability implements PlexAvailability {
       }
       for (const metadata of items) {
         if (imdbIdFromMetadata(metadata) === imdbId.toLowerCase()) {
-          const item = this.inventoryItem(metadata, libraryId, sections);
+          const item = inventoryItem(metadata, libraryId, sections);
           if (item) {
             matches.push(item);
           }
@@ -262,28 +271,12 @@ export class CachedPlexAvailability implements PlexAvailability {
     const items = await this.client.sectionItems(libraryId, signal);
     for (const metadata of items) {
       const imdbId = imdbIdFromMetadata(metadata);
-      const entry = this.inventoryItem(metadata, libraryId, sections);
+      const entry = inventoryItem(metadata, libraryId, sections);
       if (!imdbId || !entry) {
         continue;
       }
       inventory[type].set(imdbId, [...(inventory[type].get(imdbId) ?? []), entry]);
     }
-  }
-
-  private inventoryItem(
-    metadata: PlexMetadata,
-    libraryId: string,
-    sections: Map<string, PlexSection>
-  ): InventoryItem | undefined {
-    if (!metadata.ratingKey) {
-      return undefined;
-    }
-    return {
-      ratingKey: metadata.ratingKey,
-      addedAt: toDate(metadata.addedAt),
-      libraryId,
-      libraryTitle: sections.get(libraryId)?.title ?? libraryId,
-    };
   }
 
   private async entry(

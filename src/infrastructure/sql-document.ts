@@ -42,6 +42,11 @@ export class SqlDocument implements StoredDocument {
     throw new Error(`Unknown storage table ${title}`);
   }
 
+  /** Un update che non ha scritto nulla non deve programmare una copia. */
+  hasChanges(): boolean {
+    return this.changed.size > 0;
+  }
+
   takeChanged(): TableName[] {
     const names = [...this.changed];
     this.changed.clear();
@@ -113,6 +118,16 @@ export class SqlDocument implements StoredDocument {
     return next;
   }
 
+  private remove(name: TableName, current: StoredRow): void {
+    const rows = this.rows(name);
+    this.sql.exec('DELETE FROM bot_rows WHERE name = ? AND id = ?', name, current.id);
+    this.loaded.set(
+      name,
+      rows.filter((row) => row.id !== current.id)
+    );
+    this.changed.add(name);
+  }
+
   private nextRevision(): string {
     this.revision += 1;
     return String(this.revision);
@@ -124,7 +139,10 @@ export class SqlDocument implements StoredDocument {
       loadHeaderRow: async () => {},
       getRows: async () =>
         this.rows(name).map((stored) =>
-          storedRow(name, stored, async (current, data) => this.update(name, current, data))
+          storedRow(name, stored, {
+            save: async (current, data) => this.update(name, current, data),
+            remove: async (current) => this.remove(name, current),
+          })
         ),
       addRow: async (values) => this.insert(name, values),
       addRows: async (items) => items.forEach((values) => this.insert(name, values)),

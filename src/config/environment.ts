@@ -132,12 +132,19 @@ const plexEnvironment = (
   if (values.baseUrl) {
     try {
       const parsed = new URL(values.baseUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+      // Il token viaggia in ogni richiesta: in chiaro solo verso questo stesso computer.
+      const local =
+        prefix === 'PLEX_DEV' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+      if (
+        !(parsed.protocol === 'https:' || (local && parsed.protocol === 'http:')) ||
+        parsed.username ||
+        parsed.password
+      ) {
         throw new Error('unsupported protocol');
       }
       baseUrl = parsed.toString().replace(/\/$/, '');
     } catch {
-      throw new Error(`${names.baseUrl} must be a valid HTTP(S) URL.`);
+      throw new Error(`${names.baseUrl} must be a valid HTTPS URL.`);
     }
   }
   return {

@@ -1,4 +1,6 @@
 import type { ContentType } from '../domain/content-type';
+import { boundedText } from './bounded-body';
+import { MAX_SUGGESTIONS_BYTES, parseJsonp } from './imdb-suggestions';
 import type { TitleCatalog, TitleDetails, TitleMatch, TitleRef } from '../domain/title-catalog';
 
 const TIMEOUT_MS = 5_000;
@@ -60,11 +62,7 @@ export class ImdbTitles implements TitleCatalog {
       if (!response.ok) {
         return undefined;
       }
-      // La risposta è JSONP: il JSON sta tra la prima e l'ultima parentesi graffa.
-      const body = await response.text();
-      const data = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)) as {
-        d?: unknown;
-      };
+      const data = parseJsonp(await boundedText(response, MAX_SUGGESTIONS_BYTES));
       return (Array.isArray(data.d) ? data.d : [])
         .map(toMatch)
         .filter((match) => match !== undefined)

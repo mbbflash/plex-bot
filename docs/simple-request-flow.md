@@ -17,6 +17,8 @@ unchanged. Buttons of older messages keep working in both modes.
 - Usernames are optional. Without one, `madeby` holds the name and the Telegram ID.
 - Requests from here still ask for Italian audio, so the admin confirms them as before.
 - Newcomers are asked for their name, which is shown on the pending access card.
+- Each person has generous limits on open and daily requests, follows, reports and the text
+  added to a report. The bot explains them in the chat when they are reached.
 
 The first line of every message about a title is the title itself. Buttons read it from
 there, so a tap needs no extra catalogue call. Keep this rule when adding messages.

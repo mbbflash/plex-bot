@@ -3,6 +3,7 @@ import { isTimeoutError, PlexClientError } from './plex-client-error';
 import { CachedPlexEndpointResolver } from './plex-endpoint-resolver';
 import type { PlexEndpointResolver, ResolvedPlexEndpoint } from './plex-endpoint';
 import { PlexResourceClient } from './plex-resource-client';
+import { boundedText } from './bounded-body';
 import { globalFetch } from './global-fetch';
 
 export interface PlexGuid {
@@ -53,6 +54,8 @@ interface PlexRequestOptions {
 
 /** Pagine più grandi fanno meno richieste: Cloudflare Free ne ammette 50 per operazione. */
 const PAGE_SIZE = 300;
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+const MAX_ITEMS = 50_000;
 /** L'inventario usa solo ID, titolo e data: il resto costerebbe rete e tempo di lettura. */
 const lightItems = {
   excludeFields: 'summary,tagline',
@@ -159,6 +162,9 @@ export class PlexClient {
       );
       const pageItems = page.Metadata ?? [];
       items.push(...pageItems);
+      if (items.length > MAX_ITEMS) {
+        throw new PlexClientError('invalid-response');
+      }
       const size = page.size ?? pageItems.length;
       const nextOffset = (page.offset ?? offset) + size;
       const total = page.totalSize ?? items.length;
@@ -266,8 +272,11 @@ export class PlexClient {
       }
       let body: PlexResponse<T>;
       try {
-        body = (await response.json()) as PlexResponse<T>;
-      } catch {
+        body = JSON.parse(await boundedText(response, MAX_RESPONSE_BYTES)) as PlexResponse<T>;
+      } catch (error) {
+        if (isTimeoutError(error)) {
+          throw error;
+        }
         throw new PlexClientError('invalid-response');
       }
       if (!body.MediaContainer || typeof body.MediaContainer !== 'object') {

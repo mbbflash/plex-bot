@@ -9,6 +9,7 @@ import { callbacks } from '../series-card-view';
 import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
+import { explainLimits } from '../user-limits';
 import { handleRecoveryCommand } from './recovery-command-handler';
 import { handleResendCommand } from './resend-command-handler';
 import { handleTvReply } from './tv-flow-handler';
@@ -237,7 +238,7 @@ export const createMessageHandler = (handlerDependencies: MessageHandlerDependen
   const dependencies = withDefaultDependencies(handlerDependencies);
   const { api } = dependencies;
 
-  return async (message: Message): Promise<void> => {
+  const handle = async (message: Message): Promise<void> => {
     const text = message.text ?? '';
     if (
       (await handleAskCommand(message, dependencies)) ||
@@ -279,4 +280,5 @@ export const createMessageHandler = (handlerDependencies: MessageHandlerDependen
     }
     await unknownCommand(message, dependencies);
   };
+  return explainLimits(api, (message: Message) => message.chat.id, handle);
 };

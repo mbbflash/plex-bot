@@ -1,4 +1,4 @@
-import type { TableDocument, TableRow } from './table-document';
+import { asText, type TableDocument, type TableRow } from './table-document';
 import { requestNotificationEvents } from '../domain/request-notifications';
 import type { TvNotification } from '../domain/tv-state';
 import { requireSheetHeaders } from './sheet-season-contexts';
@@ -73,7 +73,7 @@ export const compactNotificationEvents = async (
     .map((event) => ({ id: event.id, owner, payload: JSON.stringify(event) }));
   if (additions.length) {
     try {
-      await sheet.addRows(additions);
+      await sheet.addRows(additions, asText);
     } catch (error) {
       invalidateSheetReads(doc);
       const saved = archiveIndex(await load());

@@ -1,6 +1,7 @@
 jest.mock('google-spreadsheet', () => ({ GoogleSpreadsheet: jest.fn() }));
 jest.mock('google-auth-library', () => ({ JWT: jest.fn() }));
 
+import type { Transformer } from 'grammy';
 import * as template from '../src/bot/templates';
 import { ADMIN, LOG, accessBot } from './support/access-bot';
 import { accessUser, memoryUserAccess } from './support/user-access';
@@ -117,4 +118,57 @@ it('retries a card the channel did not receive', async () => {
   await test.bot.recoverLogs();
   expect(test.users.get('20')?.cardMessageId).toEqual(expect.any(Number));
   expect(test.sentTo(LOG)).toHaveLength(2);
+});
+
+it('answers someone without access only a few times', async () => {
+  const test = accessBot({ users: [accessUser('20', { status: 'pending', cardMessageId: 3 })] });
+  for (let count = 0; count < 15; count++) {
+    await test.write(20, 'ciao');
+    await test.press(20, 'start:new');
+  }
+  expect(test.sentTo(20).length).toBeLessThanOrEqual(6);
+  expect(test.calls.length).toBeLessThanOrEqual(6);
+  await test.write(21, '/start');
+  expect(test.sentTo(21)).toEqual([template.accessRequested]);
+});
+
+it('drops a flood from an approved person before any work', async () => {
+  const test = accessBot({ users: [accessUser('20')] });
+  for (let count = 0; count < 60; count++) {
+    await test.write(20, '/start');
+  }
+  expect(test.sentTo(20)).toHaveLength(40);
+});
+
+it('does not make Telegram repeat a message when the sender blocked the bot', async () => {
+  const test = accessBot({ users: [accessUser('20'), accessUser('21', { status: 'revoked' })] });
+  test.unreachable.add(20).add(21);
+  await expect(test.write(20, '/start')).resolves.toBeUndefined();
+  await expect(test.write(21, '/start')).resolves.toBeUndefined();
+});
+
+it('withdraws the automatic access of someone who no longer runs the channel', async () => {
+  const automatic = { decidedBy: 'amministratore del canale' };
+  const test = accessBot({
+    users: [accessUser('20', automatic), accessUser('21'), accessUser(String(ADMIN), automatic)],
+  });
+  await test.write(20, '/start');
+  await test.write(21, '/start');
+  await test.write(ADMIN, '/start');
+  expect(test.users.get('20')?.status).toBe('pending');
+  expect(test.sentTo(LOG)).toEqual([expect.stringContaining('ID: 20')]);
+  expect(test.users.get('21')?.status).toBe('approved');
+  expect(test.users.get(String(ADMIN))?.status).toBe('approved');
+});
+
+it('keeps the automatic access while Telegram does not answer', async () => {
+  const test = accessBot({
+    users: [accessUser('20', { decidedBy: 'amministratore del canale' })],
+  });
+  test.bot.api.config.use((async (previous, method, payload, signal) =>
+    method === 'getChatMember'
+      ? { ok: false, error_code: 502, description: 'Bad Gateway' }
+      : previous(method, payload, signal)) as Transformer);
+  await test.write(20, '/start');
+  expect(test.users.get('20')?.status).toBe('approved');
 });

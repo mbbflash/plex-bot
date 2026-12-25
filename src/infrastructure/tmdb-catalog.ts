@@ -1,3 +1,4 @@
+import { boundedText } from './bounded-body';
 import {
   validAirDate,
   type CatalogSeries,
@@ -38,7 +39,7 @@ export class TmdbCatalog implements TvEpisodeCatalog {
     if (!response.ok) {
       throw new Error('Catalog unavailable');
     }
-    const value = object(await response.json());
+    const value = object(JSON.parse(await boundedText(response, 4 * 1024 * 1024)));
     if (this.cache.size >= 256) {
       this.cache.delete(this.cache.keys().next().value!);
     }

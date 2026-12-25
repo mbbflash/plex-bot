@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CallbackQuery } from 'grammy/types';
-import type { ContentIssue, TvContext } from '../domain/tv-state';
+import { MAX_NOTE, type ContentIssue, type TvContext } from '../domain/tv-state';
+import { singleLine } from '../domain/user-text';
 import { episodeList } from '../domain/episode-goals';
 import { formatSeason } from '../domain/episode-code';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
@@ -8,6 +9,7 @@ import { notification, deliverTvEvents } from './tv-notifications';
 import { tvStates, saveTvState, tvButton, tvPresent } from './tv-common';
 import { issueNotice, issueScope } from './ask/notices';
 import type { ResolvedDependencies } from './types';
+import { assertCanReport } from './user-limits';
 import { isCallbackAdministrator } from './admin-access';
 import { rejectNonAdministrator } from './callback-feedback';
 import { isMessageNotModified } from './telegram-messages';
@@ -23,8 +25,16 @@ const issueKeyboard = (issue: ContentIssue) => ({
     ],
   },
 });
+/** Le parole di chi segnala restano riconoscibili e non possono sembrare campi della scheda. */
+const noteLines = ({ note }: ContentIssue): string =>
+  note
+    .split('\n')
+    .map((line) => singleLine(line, MAX_NOTE))
+    .filter(Boolean)
+    .map((line) => `Nota di chi segnala: “${line}”\n`)
+    .join('');
 const issueText = (issue: ContentIssue) =>
-  `Segnalazione: ${issue.reason}\n${issue.title ? `${issue.title}\n` : ''}${formatItalianImdbUrl(issue.imdb)}\n${issue.title ? issueScope(issue) : `${formatSeason(issue.season)} · ${episodeList(issue.episodes)}`}\n${issue.note}\nInteressati: ${issue.users.length}\nStato: ${issue.status}\nRiferimento: ${issue.id}`;
+  `Segnalazione: ${issue.reason}\n${issue.title ? `${issue.title}\n` : ''}${formatItalianImdbUrl(issue.imdb)}\n${issue.title ? issueScope(issue) : `${formatSeason(issue.season)} · ${episodeList(issue.episodes)}`}\n${noteLines(issue)}Interessati: ${issue.users.length}\nStato: ${issue.status}\nRiferimento: ${issue.id}`;
 export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentIssue) => {
   if (issue.deliveryFailed || (issue.retryAt ?? 0) > Date.now()) {
     return;
@@ -104,6 +114,12 @@ export const confirmTvIssue = async (
     await saveTvState(deps, 'series_request_batches', context);
     return;
   }
+  if (!issue?.users.some((item) => item.user === context.user)) {
+    assertCanReport(
+      issues.filter((item): item is ContentIssue => item.kind === 'issue'),
+      context.user
+    );
+  }
   if (!issue) {
     issue = {
       id: randomUUID(),
@@ -124,12 +140,10 @@ export const confirmTvIssue = async (
       user: context.user,
       chat: context.chat,
     });
-  }
-  if (!issue.actions.includes(context.id)) {
     issue.actions.push(context.id);
+    issue.retryAt = 0;
+    await saveTvState(deps, 'content_issues', issue);
   }
-  issue.retryAt = 0;
-  await saveTvState(deps, 'content_issues', issue);
   context.consumed = true;
   await saveTvState(deps, 'series_request_batches', context);
   await deliverTvIssue(deps, issue);

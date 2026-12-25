@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Message } from 'grammy/types';
-import type { ContentIssue, IssueReason } from '../../domain/tv-state';
+import { MAX_NOTE, type ContentIssue, type IssueReason } from '../../domain/tv-state';
+import { singleLine } from '../../domain/user-text';
 import { saveTvState, tvStates } from '../tv-common';
 import { deliverTvIssue } from '../tv-issues';
+import { assertCanReport } from '../user-limits';
 import { askButton, showCard, type AskDependencies, type Asker, type KnownTitle } from './card';
 
 const reasons: { reason: IssueReason; label: string }[] = [
@@ -13,7 +15,8 @@ const reasons: { reason: IssueReason; label: string }[] = [
   { reason: 'other', label: 'Altro' },
 ];
 
-const NOTE_LIMIT = 500;
+/** Una persona può aggiungere più dettagli, ma non occupare lo spazio di tutti. */
+const PERSONAL_NOTE = 400;
 const thanks = 'Grazie, l’ho detto a Matteo.';
 
 export const showProblems = (
@@ -56,7 +59,8 @@ export const reportProblem = async (
   const reason = reasons.find((item) => item.reason === code)?.reason ?? 'other';
   const user = { user: String(asker.user.id), chat: asker.chat };
   const season = Number(seasonText ?? 0);
-  const prior = (await openIssues(deps)).find(
+  const open = await openIssues(deps);
+  const prior = open.find(
     (item) =>
       item.imdb === known.ref.imdb &&
       item.season === season &&
@@ -79,6 +83,7 @@ export const reportProblem = async (
     actions: [],
   };
   if (!issue.users.some((item) => item.user === user.user)) {
+    assertCanReport(open, user.user);
     issue.users.push(user);
     issue.retryAt = 0;
     await deliverTvIssue(deps, issue);
@@ -107,10 +112,31 @@ export const addProblemNote = async (deps: AskDependencies, message: Message): P
   if (!issue) {
     return false;
   }
-  issue.note = [issue.note, message.text].filter(Boolean).join('\n').slice(0, NOTE_LIMIT);
+  const person = issue.users.find((item) => item.user === user)!;
+  const room = Math.min(
+    PERSONAL_NOTE - (person.noted ?? 0),
+    MAX_NOTE - issue.note.length - (issue.note ? 1 : 0)
+  );
+  const whole = singleLine(message.text, Infinity);
+  // Il limite conta le unità di testo salvate, quindi un'emoji può valere più di uno.
+  const note = singleLine(whole.slice(0, Math.max(0, room)), PERSONAL_NOTE);
+  if (!note) {
+    await deps.api.sendMessage(
+      message.chat.id,
+      'Per questo problema non c’è più spazio; quello che hai già scritto è arrivato.'
+    );
+    return true;
+  }
+  issue.note = [issue.note, note].filter(Boolean).join('\n');
+  person.noted = (person.noted ?? 0) + note.length;
   issue.retryAt = 0;
   await saveTvState(deps, 'content_issues', issue);
   await deliverTvIssue(deps, issue);
-  await deps.api.sendMessage(message.chat.id, 'Aggiunto. Ti scrivo io quando è sistemato.');
+  await deps.api.sendMessage(
+    message.chat.id,
+    note.length < whole.length
+      ? 'Ho aggiunto solo la prima parte, il resto era troppo lungo. Ti scrivo io quando è sistemato.'
+      : 'Aggiunto. Ti scrivo io quando è sistemato.'
+  );
   return true;
 };

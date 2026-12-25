@@ -7,7 +7,7 @@ import { deliveryMetric } from './delivery-metrics';
 import type { HandlerDependencies } from './types';
 import { deliverLegacyRequestEffects } from './request-notifications';
 
-type Dependencies = Pick<HandlerDependencies, 'api' | 'store' | 'logChannel'>;
+type Dependencies = Pick<HandlerDependencies, 'api' | 'store' | 'logChannel' | 'excluded'>;
 interface Options {
   explicit?: boolean;
   replace?: boolean;

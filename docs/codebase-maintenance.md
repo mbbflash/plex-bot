@@ -76,18 +76,28 @@ eliminano elementi scaduti e aggiornano l'ordine d'uso; gli inserimenti espellon
 gli elementi scaduti e poi quello meno recentemente utilizzato. La cache TMDB
 mantiene il limite e il TTL già previsti.
 
+## Limiti e log
+
+I limiti stanno in `src/domain/user-limits.ts` e servono solo contro gli abusi: molto sopra
+l'uso normale, con una spiegazione in chat quando scattano. `src/domain/rate-limit.ts` conta
+in memoria i messaggi di ogni persona prima di toccare i dati. Le risposte dei servizi esterni
+si leggono con `boundedText`, che si ferma oltre una misura massima.
+
+Gli errori non gestiti passano da `withSafeErrors`: nei log restano tipo, codice e righe di
+codice. Usare la stessa forma per ogni nuovo errore da registrare.
+
 ## Documento per ambiente e preparazione della release
 
 Lo sviluppo richiede `GOOGLE_DEV_SPREADSHEET_ID` in `.env`; non ripiega mai sul
 documento di produzione. Il runtime Lambda richiede `GOOGLE_SPREADSHEET_ID`.
 L'ID deve essere quello di un documento già condiviso con il service account.
 
-Prima della prossima release autorizzata configurare la variable GitHub
+Prima della prossima release autorizzata configurare il secret GitHub
 `GOOGLE_SPREADSHEET_ID` nell'environment `production`, mantenendo esattamente il
 documento operativo attuale. Non creare un nuovo documento per soddisfare la
 configurazione.
 
-La preparazione della prima release può ricevere l'ID dalla variable protetta
+La preparazione della prima release può ricevere l'ID dal secret protetto
 prima che sia presente nella vecchia configurazione Lambda. Se l'ID fornito e
 quello già distribuito sono entrambi presenti ma diversi, la preparazione si
 ferma. La configurazione e i dati di produzione non vengono modificati dai check

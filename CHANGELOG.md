@@ -39,16 +39,23 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Google Sheets diventa una copia in sola lettura del database (Claude per @mbbflash).
 - Link per le donazioni e persone da contattare si scelgono nella configurazione; senza,
   il bot funziona e non mostra link (Claude per @mbbflash).
+- Richieste, stagioni seguite e segnalazioni hanno un massimo per persona, molto sopra l'uso
+  normale; il bot lo spiega in chat (Claude per @mbbflash).
+- L'indirizzo fisso di Plex, facoltativo, deve iniziare con `https://` (Claude per @mbbflash).
 - Versioni a tre numeri, con questo changelog e controlli automatici (Claude per @mbbflash).
 
 ### Sicurezza
 
-- Rafforzati i controlli di sicurezza del bot (Claude per @mbbflash).
+- Rafforzati i controlli di sicurezza del bot, dell'archivio, dei comandi di rilascio e dei
+  controlli automatici (Claude per @mbbflash).
 
 ### Dipendenze
 
-- Aggiornate alcune librerie (Claude per @mbbflash) e l'azione di accesso ad AWS usata nei
-  rilasci (@dependabot).
+- Tutte le librerie e gli strumenti di sviluppo sono all'ultima versione disponibile
+  (Claude per @mbbflash); aggiornata anche l'azione di accesso ad AWS usata nei rilasci
+  (@dependabot).
+- Wrangler, lo strumento di Cloudflare, si installa con `npm ci` alla versione fissata nel
+  progetto (Claude per @mbbflash).
 
 ## [2.6.1] - 2026-10-19 (ricostruita)
 

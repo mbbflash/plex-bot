@@ -5,6 +5,7 @@ import * as template from '../templates';
 import { searchQuestion, startMenuOptions, startSelection } from '../start-menu';
 import { clearInlineKeyboard } from '../telegram-messages';
 import type { HandlerDependencies } from '../types';
+import { explainLimits } from '../user-limits';
 import { handleLogChannelCallback } from './log-channel-handler';
 import { handleRequestHistoryCallback } from './request-history-handler';
 import { parseRequestData, submitRequest } from './request-submission';
@@ -31,7 +32,7 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
   const dependencies = withDefaultDependencies(handlerDependencies);
   const { api } = dependencies;
 
-  return withCallbackFeedback(api, async (query: CallbackQuery): Promise<void> => {
+  const handle = async (query: CallbackQuery): Promise<void> => {
     const message = query.message;
     const action = query.data;
     if (await handleRecoveryPanelCallback(query, dependencies)) {
@@ -96,5 +97,9 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
     if (requestData) {
       await submitRequest(query, requestData, dependencies);
     }
-  });
+  };
+  return withCallbackFeedback(
+    api,
+    explainLimits(api, (query: CallbackQuery) => query.message?.chat.id, handle)
+  );
 };

@@ -19,6 +19,8 @@ export interface RequestStore {
   putTvState?(table: TvTable, state: TvState): Promise<void>;
   getEpisodeRequests?(): Promise<RequestRecord[]>;
   saveSeasonContexts?(contexts: SeasonContext[]): Promise<void>;
+  /** Toglie le scelte scadute, che nessun pulsante può più usare. */
+  removeExpiredContexts?(now: number): Promise<void>;
   getSeasonContext?(token: string): Promise<SeasonContext | undefined>;
   getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
   getNotificationRequests?(now: number): Promise<RequestRecord[]>;

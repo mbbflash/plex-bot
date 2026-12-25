@@ -12,6 +12,7 @@ import type { FastRecoveryTick } from './domain/recovery-control';
 import { operationName } from './bot/operation-name';
 import { measured } from './infrastructure/lambda-measure';
 import { authenticWebhook } from './domain/webhook-secret';
+import { withSafeErrors } from './domain/safe-error';
 
 // Con DYNAMODB_TABLE il database è DynamoDB e Google Sheets ne riceve solo una copia.
 const database = dynamoDocument();
@@ -51,11 +52,11 @@ const prepareStorage = async (): Promise<void> => {
   }
 };
 
+type BotEvent =
+  APIGatewayProxyEvent | { task: 'recover-request-logs' | 'prepare-storage' } | FastRecoveryTick;
+
 /** Adatta il body di API Gateway o della Function URL al formato Update atteso da grammY. */
-export const handler = async (
-  event:
-    APIGatewayProxyEvent | { task: 'recover-request-logs' | 'prepare-storage' } | FastRecoveryTick
-): Promise<APIGatewayProxyResult> => {
+const handle = async (event: BotEvent): Promise<APIGatewayProxyResult> => {
   if ('task' in event && event.task === 'fast-recover-request-logs') {
     await measure('recupero rapido', () => bot.fastRecovery(event));
     return lambdaOkResponse;
@@ -87,3 +88,7 @@ export const handler = async (
   }
   return lambdaOkResponse;
 };
+
+/** Un errore non gestito esce da qui solo nella forma adatta ai log. */
+export const handler = (event: BotEvent): Promise<APIGatewayProxyResult> =>
+  withSafeErrors(() => handle(event));

@@ -1,5 +1,8 @@
 import type { TvTable } from '../domain/tv-state';
 
+/** Ogni valore si salva come testo, esattamente com'è. */
+export const asText = { raw: true };
+
 /** Riga di una tabella: le modifiche restano in memoria finché non viene chiamato `save`. */
 export interface TableRow {
   get(key: string): any;
@@ -7,6 +10,7 @@ export interface TableRow {
   assign(values: object): void;
   toObject(): Record<string, any>;
   save(options?: { raw?: boolean }): Promise<void>;
+  delete(): Promise<void>;
 }
 
 export interface Table {

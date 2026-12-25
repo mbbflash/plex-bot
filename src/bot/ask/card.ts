@@ -119,8 +119,12 @@ const cardTitle = (query?: CallbackQuery): { title: string; year?: number } | un
     .flat()
     .find((button) => 'callback_data' in button && button.callback_data === query?.data);
   // Nell'elenco dei risultati il titolo sta sul pulsante, nelle altre schede sulla prima riga.
-  const choice = pressed?.text.match(/^(.+?)(?: \((\d{4})\))?(?:, serie TV)?$/);
-  if (parseAskAction(query?.data)?.verb === 'view' && choice && pressed?.text !== 'Indietro') {
+  if (!pressed) {
+    // Un pulsante che non è su questo messaggio non dice nulla del titolo mostrato.
+    return undefined;
+  }
+  const choice = pressed.text.match(/^(.+?)(?: \((\d{4})\))?(?:, serie TV)?$/);
+  if (parseAskAction(query?.data)?.verb === 'view' && choice && pressed.text !== 'Indietro') {
     return { title: choice[1], ...(choice[2] ? { year: Number(choice[2]) } : {}) };
   }
   const [title, line] = message?.text?.split('\n') ?? [];

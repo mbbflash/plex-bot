@@ -1,4 +1,4 @@
-import type { TableDocument, TableRow } from './table-document';
+import { asText, type TableDocument, type TableRow } from './table-document';
 import { requesterIds } from '../domain/request';
 import {
   accessStatus,
@@ -22,8 +22,6 @@ export const userAccessHeaders = [
   'card_message_id',
 ];
 const CACHE_MS = 30_000;
-// Nomi e username arrivano da sconosciuti: raw impedisce a Sheets di eseguirli come formule.
-const raw = { raw: true };
 
 const toRow = (user: AccessUser) => ({
   user_id: user.id,
@@ -114,7 +112,7 @@ export class SheetUserAccessStore implements UserAccessStore {
       if (saved) {
         return fromRow(saved);
       }
-      await sheet.addRow(toRow(user), raw);
+      await sheet.addRow(toRow(user), asText);
       return user;
     });
   }
@@ -129,7 +127,7 @@ export class SheetUserAccessStore implements UserAccessStore {
       }
       const user = { ...fromRow(row), ...changes };
       row.assign(toRow(user));
-      await row.save(raw);
+      await row.save(asText);
       return user;
     });
   }
@@ -188,7 +186,7 @@ export const prepareUserAccess = async (doc: TableDocument): Promise<void> => {
       })
     );
   if (additions.length) {
-    await sheet.addRows(additions, raw);
+    await sheet.addRows(additions, asText);
   }
   console.log(
     JSON.stringify({ accessPrepared: true, approvedFromHistory: additions.length, skipped })

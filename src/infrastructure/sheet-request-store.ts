@@ -1,8 +1,13 @@
-import type { Table, TableDocument, TableRow } from './table-document';
+import { asText, type Table, type TableDocument, type TableRow } from './table-document';
 import { findRequestRow, matchesRequestId } from './sheet-request-selector';
 import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/request';
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
-import { requestActions, validateCell, withRequestAction } from '../domain/request-actions';
+import {
+  keepsRequestActions,
+  requestActions,
+  validateCell,
+  withRequestAction,
+} from '../domain/request-actions';
 import {
   readSheetValue,
   invalidateSheetReads,
@@ -28,6 +33,7 @@ import { listTvState, putTvState } from './sheet-tv-state';
 import { goalsFromCell } from '../domain/episode-goals';
 import { legacyRecoveryPending } from '../domain/request-notifications';
 import { compactRequestEvents } from './notification-archive';
+import { removeExpiredContexts } from './context-retention';
 export type { RequestSelector, RequestStore } from './request-store';
 
 export class SheetRequestStore implements RequestStore {
@@ -51,6 +57,10 @@ export class SheetRequestStore implements RequestStore {
 
   async saveSeasonContexts(contexts: SeasonContext[]): Promise<void> {
     return mutateSheets(this.doc, () => saveSeasonContexts(this.doc, contexts));
+  }
+
+  async removeExpiredContexts(now: number): Promise<void> {
+    return mutateSheets(this.doc, () => removeExpiredContexts(this.doc, now));
   }
 
   async getSeasonContext(token: string): Promise<SeasonContext | undefined> {
@@ -145,7 +155,7 @@ export class SheetRequestStore implements RequestStore {
         throw new Error('Open request already exists');
       }
       try {
-        await sheet.addRow({ ...request });
+        await sheet.addRow({ ...request }, asText);
         invalidateSheetReads(this.doc, 'requests');
       } catch (error) {
         invalidateSheetReads(this.doc);
@@ -192,12 +202,7 @@ export class SheetRequestStore implements RequestStore {
         validateCell(update.users);
       }
       if (update.action_ids !== undefined) {
-        requestActions(update.action_ids);
-        if (
-          requestActions(optionalString(row.get('action_ids'))).some(
-            (id) => !requestActions(update.action_ids).includes(id)
-          )
-        ) {
+        if (!keepsRequestActions(optionalString(row.get('action_ids')), update.action_ids)) {
           throw new Error('Request action history is immutable');
         }
       }
@@ -220,7 +225,7 @@ export class SheetRequestStore implements RequestStore {
         );
       }
       row.assign(changes);
-      await row.save();
+      await row.save(asText);
       return;
     }
     throw new Error('Request instance not found');
@@ -244,7 +249,7 @@ export class SheetRequestStore implements RequestStore {
     );
     if (row) {
       row.assign(update);
-      await row.save();
+      await row.save(asText);
     }
   }
 
@@ -301,7 +306,7 @@ export class SheetRequestStore implements RequestStore {
         delivery_status: 'pending',
         delivery_next_retry_at: '',
       });
-      await row.save();
+      await row.save(asText);
       return toRequestRecord(row.toObject() as Record<string, unknown>);
     });
   }

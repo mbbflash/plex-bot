@@ -1,4 +1,6 @@
-import { Bot } from 'grammy';
+import { Bot, type Context, type NextFunction } from 'grammy';
+import { RateLimit } from '../domain/rate-limit';
+import { isPermanentTelegramFailure, safeError } from '../domain/safe-error';
 import { serializeBotUpdate } from '../domain/serial-queue';
 import { recoverRequestLogs } from './request-log-delivery';
 import type { BotFullInfo } from 'grammy/types';
@@ -11,7 +13,7 @@ import { isAddressedTo, labelChannelMessages } from './channel-label';
 import type { UserAccessStore } from '../domain/user-access';
 import { createAccessGate } from './access-gate';
 import { recoverAccessCards, type AccessDependencies } from './access-decisions';
-import { withCallbackFeedback } from './callback-feedback';
+import { logCallbackFailure, withCallbackFeedback } from './callback-feedback';
 import { handleAccessCallback, handleAccessMessage } from './handlers/access-panel-handler';
 import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
 import type { FastRecoveryTick } from '../domain/recovery-control';
@@ -28,6 +30,9 @@ interface BotOptions extends Omit<HandlerDependencies, 'api'> {
   recoveryAdapters?: RecoveryAdapters;
   label?: string;
 }
+
+/** Nessuno arriva a tanto con le dita; oltre, gli update si scartano prima di toccare i dati. */
+const UPDATES_PER_MINUTE = 40;
 
 /** Costruisce il bot e collega gli adapter esterni ai due handler applicativi. */
 export type PlexBot = Bot & {
@@ -72,6 +77,34 @@ const registerUpdates = (
   });
 };
 
+/** Primo passaggio di ogni update, prima della coda e di qualsiasi scrittura. */
+const updateBoundary = (write: (work: () => Promise<void>) => Promise<void>) => {
+  const senders = new RateLimit(UPDATES_PER_MINUTE, 60_000);
+  return async ({ from }: Context, next: NextFunction): Promise<void> => {
+    if (from && !senders.allows(String(from.id))) {
+      return;
+    }
+    try {
+      await write(next);
+    } catch (error) {
+      // Rispondere con un errore farebbe solo ripetere a Telegram un update che fallirà ancora.
+      if (!isPermanentTelegramFailure(error)) {
+        throw error;
+      }
+      logCallbackFailure('refused', error);
+    }
+  };
+};
+
+/** Pulizia non urgente: se non riesce, riprova al giro successivo. */
+const tidyContexts = async ({ store }: HandlerDependencies): Promise<void> => {
+  try {
+    await store.removeExpiredContexts?.(Date.now());
+  } catch (error) {
+    logCallbackFailure('context-retention', error);
+  }
+};
+
 export const createPlexBot = ({
   token,
   botInfo,
@@ -89,6 +122,8 @@ export const createPlexBot = ({
     ...options,
     api: bot.api,
     store,
+    excluded: async (user) =>
+      ['denied', 'revoked'].includes((await access.get(user))?.status ?? ''),
   };
   const accessDependencies = {
     api: bot.api,
@@ -121,8 +156,8 @@ export const createPlexBot = ({
     );
   }
 
-  bot.catch((error) => console.error(error));
-  bot.use((_context, next) => write(next));
+  bot.catch((error) => console.error(safeError(error)));
+  bot.use(updateBoundary(write));
   registerUpdates(bot, dependencies, accessDependencies, label);
   return Object.assign(bot, {
     recoverLogs: () =>
@@ -135,6 +170,7 @@ export const createPlexBot = ({
         }
         await recoverAccessCards(accessDependencies);
         await recoverTvSeries(withDefaultDependencies(dependencies), deadline);
+        await tidyContexts(dependencies);
       }),
     fastRecovery: (event: FastRecoveryTick) =>
       serializeBotUpdate(async () => {

@@ -1,4 +1,4 @@
-import type { TableDocument } from './table-document';
+import { asText, type TableDocument } from './table-document';
 import {
   parseRecoveryPanelReference,
   type RecoveryPanelReference,
@@ -37,7 +37,7 @@ export const prepareRecoveryPanel = async (doc: TableDocument): Promise<void> =>
   }
   const sheet = await panelSheet(doc);
   if (!(await sheet.getRows()).some((row) => row.get('key') === 'recovery')) {
-    await sheet.addRow({ key: 'recovery', chat_id: '', message_id: '' });
+    await sheet.addRow({ key: 'recovery', chat_id: '', message_id: '' }, asText);
   }
   await new SheetRecoveryPanelStore(doc).read();
 };
@@ -58,7 +58,7 @@ export class SheetRecoveryPanelStore implements RecoveryPanelStore {
       const row = await panelRow(this.doc);
       row.set('chat_id', values.chat_id);
       row.set('message_id', values.message_id);
-      await row.save();
+      await row.save(asText);
     });
   }
 }

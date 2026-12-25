@@ -85,8 +85,14 @@ export const obviousMatch = (text: string, matches: TitleMatch[]): TitleMatch | 
 
 /** Anno scritto in coda al titolo, come in "Dune 1984" o "Dune (1984)". */
 export const splitYear = (text: string): { name: string; year: number } | undefined => {
-  const match = text.trim().match(/^(.+?)[\s,]+\(?((?:19|20)\d{2})\)?$/);
-  return match ? { name: match[1], year: Number(match[2]) } : undefined;
+  const typed = text.trim();
+  const match = typed.match(/[\s,]\(?((?:19|20)\d{2})\)?$/);
+  // Un ciclo e non un'espressione regolare: con molti spazi quella impiegherebbe secondi.
+  let end = match?.index ?? 0;
+  while (end > 0 && /[\s,]/.test(typed[end - 1])) {
+    end -= 1;
+  }
+  return match && end ? { name: typed.slice(0, end), year: Number(match[1]) } : undefined;
 };
 
 /** Cerca il testo com'è; solo se non trova nulla prova a leggere l'anno in coda. */

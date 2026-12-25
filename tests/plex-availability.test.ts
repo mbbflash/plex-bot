@@ -152,3 +152,17 @@ it('skips recent results without reloading a valid inventory', async () => {
   expect(client.episodes).toHaveBeenCalledTimes(2);
   expect(client.sectionItems).toHaveBeenCalledTimes(inventoryLoads);
 });
+
+it('keeps checking other titles when one title cannot be read', async () => {
+  const client = fakeClient();
+  client.episodes.mockRejectedValue(new PlexClientError('invalid-response'));
+  const availability = buildAvailability(client);
+  await expect(availability.find('tt7654321', 'series')).resolves.toMatchObject({
+    status: 'unknown',
+  });
+  await expect(availability.find('tt1234567', 'movie')).resolves.toMatchObject({
+    status: 'present',
+  });
+  await availability.find('tt7654321', 'series');
+  expect(client.episodes).toHaveBeenCalledTimes(1);
+});

@@ -1,5 +1,6 @@
 import type { ContentType } from '../domain/content-type';
 import { ExpiringCache } from '../domain/expiring-cache';
+import { boundedText } from './bounded-body';
 import type {
   ReleasedSeason,
   TitleCatalog,
@@ -13,6 +14,7 @@ type Json = Record<string, unknown>;
 const TIMEOUT_MS = 5_000;
 const CACHE_MS = 15 * 60_000;
 const MAX_MATCHES = 6;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 const get: typeof fetch = (...request) => fetch(...request);
 const record = (value: unknown): Json =>
@@ -84,7 +86,7 @@ export class TmdbTitles implements TitleCatalog {
     if (!response.ok) {
       throw new Error('Title catalog unavailable');
     }
-    const value = record(await response.json());
+    const value = record(JSON.parse(await boundedText(response, MAX_BYTES)));
     this.cache.set(path, value, CACHE_MS);
     return value;
   }

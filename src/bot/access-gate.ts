@@ -1,8 +1,17 @@
 import type { CallbackQuery, Message, User } from 'grammy/types';
 import { accessProfile, type AccessUser } from '../domain/user-access';
 import { introduceUser, publishAccessCard, type AccessDependencies } from './access-decisions';
-import { isAdminChatMessage, isBotAdministrator } from './admin-access';
+import { isAdminChatMessage, isBotAdministrator, lostAdministratorRole } from './admin-access';
+import { logCallbackFailure } from './callback-feedback';
+import { RateLimit } from '../domain/rate-limit';
 import * as template from './templates';
+
+/** Chi non ha accesso riceve poche risposte: insistere non deve riempire il canale né le quote. */
+const REPLIES = 6;
+const REPLIES_WINDOW_MS = 10 * 60_000;
+/** Chi è entrato da solo perché amministra il canale; il ruolo si ricontrolla ogni ora. */
+const CHANNEL_ADMINISTRATOR = 'amministratore del canale';
+const ROLE_CHECK_MS = 60 * 60_000;
 
 const refreshProfile = async (
   deps: AccessDependencies,
@@ -24,7 +33,7 @@ const register = async (deps: AccessDependencies, from: User): Promise<AccessUse
     ...accessProfile(from),
     requestedAt: now,
     ...(administrator
-      ? { status: 'approved', decidedAt: now, decidedBy: 'amministratore del canale' }
+      ? { status: 'approved', decidedAt: now, decidedBy: CHANNEL_ADMINISTRATOR }
       : { status: 'pending' }),
   });
 };
@@ -53,14 +62,42 @@ const blockedText = (user: AccessUser, known: boolean): string => {
   return known ? template.accessPending : template.accessRequested;
 };
 
+/** Tolto il ruolo, l'accesso automatico finisce e la persona aspetta una decisione vera. */
+const roleGuard = (deps: AccessDependencies) => {
+  const checks = new RateLimit(1, ROLE_CHECK_MS);
+  return async (user: AccessUser, from: User): Promise<AccessUser> =>
+    user.status === 'approved' &&
+    user.decidedBy === CHANNEL_ADMINISTRATOR &&
+    checks.allows(user.id) &&
+    (await lostAdministratorRole(from, deps))
+      ? deps.access.update(user.id, {
+          status: 'pending',
+          decidedAt: undefined,
+          decidedBy: undefined,
+          cardMessageId: undefined,
+        })
+      : user;
+};
+
+/** La risposta è solo una cortesia: chi ha bloccato il bot non deve far fallire l'update. */
+const reply = async (send: () => Promise<unknown>): Promise<void> => {
+  try {
+    await send();
+  } catch (error) {
+    logCallbackFailure('access-reply', error);
+  }
+};
+
 /**
  * Unico varco verso i flussi del bot. Ogni messaggio e pulsante passa da qui, quindi una nuova
  * funzione è protetta senza dover ripetere il controllo. Un errore dell'archivio blocca l'update.
  */
 export const createAccessGate = (deps: AccessDependencies) => {
+  const strangers = new RateLimit(REPLIES, REPLIES_WINDOW_MS);
+  const confirmRole = roleGuard(deps);
   const lookup = async (from: User): Promise<AccessUser | undefined> => {
     const user = await deps.access.get(String(from.id));
-    return user && refreshProfile(deps, user, from);
+    return user && refreshProfile(deps, await confirmRole(user, from), from);
   };
 
   return {
@@ -76,10 +113,13 @@ export const createAccessGate = (deps: AccessDependencies) => {
       if (known?.status === 'approved') {
         return true;
       }
+      if (!strangers.allows(String(from.id))) {
+        return false;
+      }
       if (chat.type !== 'private') {
         // Nei gruppi non si aprono richieste di accesso: l'esito arriva sempre in privato.
         if (message.text?.startsWith('/')) {
-          await deps.api.sendMessage(chat.id, template.accessPrivateOnly);
+          await reply(() => deps.api.sendMessage(chat.id, template.accessPrivateOnly));
         }
         return false;
       }
@@ -92,17 +132,15 @@ export const createAccessGate = (deps: AccessDependencies) => {
         if (introduction) {
           await introduceUser(deps, user, introduction);
         }
-        await deps.api.sendMessage(
-          chat.id,
-          introduction
-            ? template.accessIntroduced
-            : known
-              ? template.accessPending
-              : template.accessAskName
-        );
+        const text = introduction
+          ? template.accessIntroduced
+          : known
+            ? template.accessPending
+            : template.accessAskName;
+        await reply(() => deps.api.sendMessage(chat.id, text));
         return false;
       }
-      await deps.api.sendMessage(chat.id, blockedText(user, !!known));
+      await reply(() => deps.api.sendMessage(chat.id, blockedText(user, !!known)));
       return false;
     },
 
@@ -112,15 +150,22 @@ export const createAccessGate = (deps: AccessDependencies) => {
         return true;
       }
       const known = await lookup(query.from);
-      const user =
-        known?.status === 'approved' ? known : await requestAccess(deps, known, query.from);
+      if (known?.status === 'approved') {
+        return true;
+      }
+      if (!strangers.allows(String(query.from.id))) {
+        return false;
+      }
+      const user = await requestAccess(deps, known, query.from);
       if (user.status === 'approved') {
         return true;
       }
-      await deps.api.answerCallbackQuery(query.id, {
-        text: blockedText(user, !!known),
-        show_alert: true,
-      });
+      await reply(() =>
+        deps.api.answerCallbackQuery(query.id, {
+          text: blockedText(user, !!known),
+          show_alert: true,
+        })
+      );
       return false;
     },
   };

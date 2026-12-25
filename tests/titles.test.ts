@@ -1,4 +1,4 @@
-import { obviousMatch, parseTitleRef, searchTitles } from '../src/domain/title-catalog';
+import { obviousMatch, parseTitleRef, searchTitles, splitYear } from '../src/domain/title-catalog';
 import { seasonNeed, seriesPlan } from '../src/domain/series-plan';
 import { ImdbTitles } from '../src/infrastructure/imdb-titles';
 import { createTitleCatalog } from '../src/infrastructure/titles';
@@ -6,11 +6,12 @@ import { releasedSeasons, TmdbTitles } from '../src/infrastructure/tmdb-titles';
 import { film, onPlex, upTo } from './support/ask-titles';
 
 const respond = (body: unknown, ok = true) =>
-  jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockResolvedValue({
-    ok,
-    json: async () => body,
-    text: async () => String(body),
-  } as Response);
+  jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockImplementation(
+    async () =>
+      new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+        status: ok ? 200 : 503,
+      })
+  );
 
 describe('obviousMatch', () => {
   it('trusts a single result or a title far more famous than its namesakes', () => {
@@ -128,4 +129,16 @@ describe('series plan', () => {
   it('does not call episodes missing when the numbering does not match', () => {
     expect(seasonNeed(onPlex({ 1: upTo(20) }), 1, released).kind).toBe('present');
   });
+});
+
+it('separates the year in linear time', () => {
+  expect(splitYear('Dune (2021)')).toEqual({ name: 'Dune', year: 2021 });
+  expect(splitYear('Blade Runner, 2049')).toEqual({ name: 'Blade Runner', year: 2049 });
+  expect(splitYear('1917')).toBeUndefined();
+  expect(splitYear(' (2021)')).toBeUndefined();
+  const startedAt = performance.now();
+  const spaces = ' '.repeat(50_000);
+  expect(splitYear(`a${spaces}b`)).toBeUndefined();
+  expect(splitYear(`a${spaces}2021`)).toEqual({ name: 'a', year: 2021 });
+  expect(performance.now() - startedAt).toBeLessThan(500);
 });

@@ -77,11 +77,16 @@ export class DynamoDocument implements StoredDocument {
     await this.put({ table: name, id, position, revision: randomUUID(), data });
   }
 
-  /** Solo per la migrazione: il ruolo della Lambda non ha il permesso di cancellare. */
+  /** Solo per la migrazione: la Lambda può cancellare soltanto le scelte temporanee. */
   async clear(name: TableName): Promise<void> {
-    for (const { table, id } of await this.read(name)) {
-      await this.client.send(new DeleteCommand({ TableName: this.tableName, Key: { table, id } }));
+    for (const row of await this.read(name)) {
+      await this.remove(row);
     }
+  }
+
+  private async remove({ table, id }: StoredRow): Promise<void> {
+    this.changed.add(table as TableName);
+    await this.client.send(new DeleteCommand({ TableName: this.tableName, Key: { table, id } }));
   }
 
   private nextPosition(): number {
@@ -129,10 +134,13 @@ export class DynamoDocument implements StoredDocument {
       loadHeaderRow: async () => {},
       getRows: async () =>
         (await this.read(name)).map((stored) =>
-          storedRow(name, stored, async (current, data) => {
-            const next = { ...current, revision: randomUUID(), data };
-            await this.put(next, current.revision);
-            return next;
+          storedRow(name, stored, {
+            save: async (current, data) => {
+              const next = { ...current, revision: randomUUID(), data };
+              await this.put(next, current.revision);
+              return next;
+            },
+            remove: (current) => this.remove(current),
           })
         ),
       addRow: (values) => this.insert(name, values),

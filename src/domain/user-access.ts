@@ -1,3 +1,5 @@
+import { singleLine } from './user-text';
+
 export type AccessStatus = 'pending' | 'approved' | 'denied' | 'revoked';
 
 /** Persona che ha chiesto o ricevuto l'accesso. L'identità è l'ID Telegram; lo username cambia. */
@@ -39,8 +41,7 @@ export const accessStatus = (value: unknown): AccessStatus =>
 export const isTelegramUserId = (value: string): boolean => /^[1-9]\d{0,15}$/.test(value);
 
 /** Il nome è scelto dall'utente: niente a capo o caratteri invisibili nelle schede admin. */
-export const cleanName = (value: string): string =>
-  [...value.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, 64).join('').trim();
+export const cleanName = (value: string): string => singleLine(value, 64);
 
 export const accessProfile = (profile: TelegramProfile): Pick<AccessUser, 'name' | 'username'> => ({
   name: cleanName([profile.first_name, profile.last_name].filter(Boolean).join(' ')) || undefined,

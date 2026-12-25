@@ -3,6 +3,7 @@ import { seasonState } from '../../domain/series-overview';
 import { plexSeasons } from '../../domain/series-plan';
 import type { SeriesFollow } from '../../domain/tv-state';
 import { saveTvState, tvStates } from '../tv-common';
+import { assertCanFollow } from '../user-limits';
 import {
   askButton,
   kindLine,
@@ -31,10 +32,12 @@ export const followSeries = async (
   const { imdb } = known.ref;
   const availability = await deps.plex.find(imdb, 'series', { title: known.title });
   const latest = plexSeasons(availability).at(-1);
-  const active = (await activeFollows(deps, asker.user.id)).filter((item) => item.imdb === imdb);
+  const follows = await activeFollows(deps, asker.user.id);
+  const active = follows.filter((item) => item.imdb === imdb);
   const wanted = (latest === undefined ? [1] : [latest, latest + 1]).filter(
     (season) => !active.some((item) => item.season === season)
   );
+  assertCanFollow(follows, wanted.length);
   for (const season of wanted) {
     const state = seasonState(availability, season);
     await saveTvState(deps, 'series_follows', {

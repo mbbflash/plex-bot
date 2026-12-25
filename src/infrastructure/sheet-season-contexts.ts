@@ -1,7 +1,8 @@
-import type { Table, TableDocument } from './table-document';
+import { asText, type Table, type TableDocument } from './table-document';
 import { readSheetValue, invalidateSheetReads } from './sheet-read-scope';
 import { parseSeasonContext, SeasonContext } from '../domain/season-intent';
 import { validateCell } from '../domain/request-actions';
+import { makeRoomForContexts } from './context-retention';
 
 export const requireSheetHeaders = (sheet: Table, headers: string[]): void => {
   if (headers.some((header) => !sheet.headerValues.includes(header))) {
@@ -33,7 +34,16 @@ export const saveSeasonContexts = async (
     expires_at: new Date(context.expiresAt).toISOString(),
     payload: validateCell(JSON.stringify(parseSeasonContext(JSON.stringify(context)))),
   }));
-  await (await contextSheet(doc)).addRows(records);
+  const sheet = await contextSheet(doc);
+  const chat = records[0].chat_id;
+  const rows = await readSheetValue(doc, 'season-contexts', () => sheet.getRows());
+  await makeRoomForContexts(
+    doc,
+    'season_contexts',
+    rows.filter((row) => String(row.get('chat_id')) === chat),
+    records.length
+  );
+  await sheet.addRows(records, asText);
   invalidateSheetReads(doc, 'season-contexts');
 };
 

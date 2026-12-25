@@ -23,6 +23,10 @@ A table is read whole, as it was with Sheets. On 23 December 2026 the 89 request
 took about 60 KB, or 15 read units. This is fine for hundreds of requests; add
 targeted reads before the history reaches several thousand rows.
 
+Temporary choices are the only rows the bot deletes: expired ones in the thirty-minute job,
+and the oldest of a person who has more than 40. The role of the bot cannot delete requests,
+people or notices.
+
 ## Cost
 
 The table has 20 read and 20 write units, provisioned, without autoscaling. The

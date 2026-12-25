@@ -29,6 +29,8 @@ export interface HandlerDependencies {
   /** Percorso semplificato: si scrive il titolo e si chiede con un tocco. */
   simpleFlow?: boolean;
   titles?: TitleCatalog;
+  /** Vero per chi è stato escluso o rifiutato: non deve ricevere più nessun avviso. */
+  excluded?: (user: string) => Promise<boolean>;
 }
 
 /** Dipendenze con i default già applicati, consumate dai flussi interni. */

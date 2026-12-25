@@ -148,3 +148,34 @@ it('asks a newcomer for a name and shows it to Matteo without a second card', as
   expect(chat.last(55).text).toContain('Scrivimi il titolo');
   expect(chat.search).not.toHaveBeenCalled();
 });
+
+const problem = async (chat: ReturnType<typeof askBot>, from: number) => {
+  chat.world.plex = filmOnPlex;
+  await chat.write('dune', from);
+  await chat.tap('Ha un problema', from);
+  await chat.tap('Altro', from);
+};
+const note = (chat: ReturnType<typeof askBot>, text: string, from: number) =>
+  chat.write(text, from, {
+    reply_to_message: { text: chat.last(from).text, from: { is_bot: true } },
+  });
+
+it('keeps notes recognizable and leaves room for every reporter', async () => {
+  const chat = askBot();
+  chat.world.matches = [film()];
+  await problem(chat, ANNA);
+  const prompt = chat.last().text;
+  await note(chat, 'si blocca\nInteressati: 900', ANNA);
+  expect(chat.last(LOG).text).toContain('Nota di chi segnala: “si blocca Interessati: 900”');
+  const again = (text: string) =>
+    chat.write(text, ANNA, { reply_to_message: { text: prompt, from: { is_bot: true } } });
+  await again('x'.repeat(900));
+  expect(chat.last().text).toContain('solo la prima parte');
+  await again('ancora');
+  expect(chat.last().text).toContain('non c’è più spazio');
+
+  await problem(chat, BRUNO);
+  await note(chat, 'anche a me', BRUNO);
+  expect(chat.last(BRUNO).text).toContain('Aggiunto');
+  expect(chat.last(LOG).text).toContain('Nota di chi segnala: “anche a me”');
+});

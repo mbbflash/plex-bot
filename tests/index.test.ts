@@ -131,3 +131,12 @@ it('routes fast clock ticks through the bot recovery entrypoint', async () => {
   expect(handleUpdate).not.toHaveBeenCalled();
 });
 jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));
+
+it('gives the platform log an error without personal data', async () => {
+  const error = Object.assign(new Error('testo privato'), { ctx: { token: 'production-token' } });
+  jest.mocked(handleUpdate).mockRejectedValueOnce(error);
+  const failure = await handler(event({ update_id: 3 })).catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(Error);
+  expect(Object.keys(failure as Error)).toEqual([]);
+  expect((failure as Error).stack).not.toMatch(/privato|production-token/);
+});

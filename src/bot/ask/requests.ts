@@ -17,6 +17,7 @@ import { createTvContext } from '../tv-common';
 import { aggregateGoalStatus } from '../tv-progress';
 import { refreshRequestPanel } from '../tv-progress-log';
 import { registerTvGoal } from '../tv-request';
+import { assertCanRequest } from '../user-limits';
 import type { AskDependencies, Asker, KnownTitle } from './card';
 
 /** Chi non ha uno username resta riconoscibile da nome e ID, senza doverne creare uno. */
@@ -52,11 +53,13 @@ export const requestWhole = async (
   const existing = await deps.store.getRow({ id: known.ref.imdb });
   if (existing) {
     if (!requesterIds(existing.users).includes(String(asker.user.id))) {
+      await assertCanRequest(deps, asker.user.id);
       const joined = await deps.store.addUser(existing, asker.user.id, asker.query?.id);
       await tryDeliverRequestLog(joined, deps, { explicit: true });
     }
     return;
   }
+  await assertCanRequest(deps, asker.user.id);
   const request: RequestRecord = {
     ...buildRequestRecord(
       {

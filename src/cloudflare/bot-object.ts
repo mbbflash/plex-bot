@@ -4,6 +4,7 @@ import type { PlexBot } from '../bot/create-bot';
 import { operationName } from '../bot/operation-name';
 import environmentConfig from '../config/environment';
 import { configuredBot, prepareTables } from '../configured-bot';
+import { withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
 import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { SqlDocument } from '../infrastructure/sql-document';
@@ -18,6 +19,7 @@ import { maintenance, type MaintenanceRequest, type MaintenanceResult } from './
 export class PlexBotObject extends DurableObject {
   private readonly bot: PlexBot;
   private readonly jobs: AlarmJobs;
+  private readonly database: SqlDocument;
   private readonly mirror?: SheetMirror;
   private cold = true;
 
@@ -25,6 +27,7 @@ export class PlexBotObject extends DurableObject {
     super(ctx, env);
     resetSerialQueues();
     const database = new SqlDocument(ctx.storage.sql);
+    this.database = database;
     this.jobs = new AlarmJobs(ctx.storage);
     this.bot = configuredBot(
       environmentConfig.production(),
@@ -50,20 +53,24 @@ export class PlexBotObject extends DurableObject {
   async update(body: string): Promise<void> {
     const update = JSON.parse(body) as Update;
     this.measure(operationName(update));
-    try {
-      await this.bot.handleUpdate(update);
-    } finally {
-      await this.scheduleCopy();
-    }
+    await withSafeErrors(async () => {
+      try {
+        await this.bot.handleUpdate(update);
+      } finally {
+        await this.scheduleCopy();
+      }
+    });
   }
 
   async recover(): Promise<void> {
     this.measure('recupero ogni 30 minuti');
-    try {
-      await this.bot.recoverLogs();
-    } finally {
-      await this.mirror?.copyAll();
-    }
+    await withSafeErrors(async () => {
+      try {
+        await this.bot.recoverLogs();
+      } finally {
+        await this.mirror?.copyAll();
+      }
+    });
   }
 
   async maintain(request: MaintenanceRequest): Promise<MaintenanceResult> {
@@ -72,7 +79,7 @@ export class PlexBotObject extends DurableObject {
       const ok = Boolean(await this.mirror?.copyAll());
       return { report: { ok, ...(!ok && { problem: 'copy-incomplete' }) }, restart: false };
     }
-    return maintenance(this.ctx, request, prepareTables);
+    return withSafeErrors(() => maintenance(this.ctx, request, prepareTables));
   }
 
   /** Chiude questa istanza; la prossima chiamata riparte dai dati appena importati o ripristinati. */
@@ -92,11 +99,13 @@ export class PlexBotObject extends DurableObject {
     if (due.includes('fast-recovery')) {
       const now = Date.now();
       await this.jobs.schedule('fast-recovery', now + FAST_RECOVERY_MS);
-      await this.bot.fastRecovery({
-        task: 'fast-recover-request-logs',
-        time: new Date(now).toISOString(),
-        tick: Math.floor(now / FAST_RECOVERY_MS),
-      });
+      await withSafeErrors(() =>
+        this.bot.fastRecovery({
+          task: 'fast-recover-request-logs',
+          time: new Date(now).toISOString(),
+          tick: Math.floor(now / FAST_RECOVERY_MS),
+        })
+      );
     }
     if (due.includes('sheets-copy')) {
       await this.mirror?.copyChanges();
@@ -105,7 +114,7 @@ export class PlexBotObject extends DurableObject {
 
   /** La copia ha una sua esecuzione: chi usa il bot non la aspetta e non ne paga la CPU. */
   private async scheduleCopy(): Promise<void> {
-    if (this.mirror) {
+    if (this.mirror && this.database.hasChanges()) {
       await this.jobs.schedule('sheets-copy', Date.now() + 1_000);
     }
   }

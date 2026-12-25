@@ -27,7 +27,7 @@ The system SHALL keep Google Sheets authoritative and serialize whole bot update
 
 ### Requirement: Durable callback action recognition
 
-The system SHALL persist callback IDs in action_ids on the same row write as create, join or status change and SHALL look them up across closed history. Blank legacy cells SHALL mean no recorded actions. Invalid cells or size limits SHALL fail without truncation. An already recorded action SHALL NOT create another instance, add another user or repeat a transition after cold start or closure. A distinct click SHALL remain a distinct action.
+The system SHALL persist callback IDs in action_ids on the same row write as create, join or status change and SHALL look them up across closed history. Blank legacy cells SHALL mean no recorded actions. Each request SHALL keep its last 200 actions, dropping only the oldest. Invalid cells or size limits SHALL fail without any other truncation. An already recorded action SHALL NOT create another instance, add another user or repeat a transition after cold start or closure. A distinct click SHALL remain a distinct action.
 
 #### Scenario: Redelivery after closure
 

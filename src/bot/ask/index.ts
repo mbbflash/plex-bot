@@ -61,8 +61,12 @@ const showChoices = (deps: AskDependencies, asker: Asker, matches: TitleMatch[])
     ],
   });
 
+/** Lo stesso testo deve dare gli stessi risultati anche quando si preme "Non è questo". */
+const searchQuery = (typed: string): string =>
+  extractImdbId(typed) ?? typed.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
+
 const search = async (deps: AskDependencies, asker: Asker, typed: string): Promise<void> => {
-  const query = extractImdbId(typed) ?? typed.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
+  const query = searchQuery(typed);
   const matches = await searchTitles(deps.titles, query);
   const obvious = matches && obviousMatch(query, matches);
   if (obvious) {
@@ -81,7 +85,7 @@ const showOthers = async (
   { ref }: AskAction
 ): Promise<void> => {
   const typed = searchedText(asker.query);
-  const matches = ref && typed ? ((await searchTitles(deps.titles, typed.trim())) ?? []) : [];
+  const matches = ref && typed ? ((await searchTitles(deps.titles, searchQuery(typed))) ?? []) : [];
   const others = matches.filter((match) => !sameTitle(match.ref, ref!));
   if (others.length) {
     await showChoices(deps, asker, others);

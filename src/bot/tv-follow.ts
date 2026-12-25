@@ -8,6 +8,7 @@ import { checkTv } from './tv-views';
 
 import { saveTvState, tvStates, tvPresent, tvButton } from './tv-common';
 import type { ResolvedDependencies } from './types';
+import { assertCanFollow } from './user-limits';
 export const confirmTvFollow = async (
   deps: ResolvedDependencies,
   context: TvContext,
@@ -17,7 +18,8 @@ export const confirmTvFollow = async (
     .update(`${context.user}:${context.imdb}:${context.season}`)
     .digest('hex')
     .slice(0, 32);
-  const existing = (await tvStates(deps, 'series_follows')).find((item) => item.id === id);
+  const follows = await tvStates(deps, 'series_follows');
+  const existing = follows.find((item) => item.id === id);
   if (context.consumed) {
     await tvPresent(deps, {
       chat: context.chat,
@@ -28,6 +30,13 @@ export const confirmTvFollow = async (
     return;
   }
   if (!context.consumed && !(existing?.kind === 'follow' && existing.active)) {
+    assertCanFollow(
+      follows.filter(
+        (item): item is SeriesFollow =>
+          item.kind === 'follow' && item.active && item.user === context.user
+      ),
+      1
+    );
     const availability = await checkTv(deps, context.imdb);
     const state = seasonState(availability, context.season);
     const follow: SeriesFollow = {

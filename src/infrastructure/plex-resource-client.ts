@@ -1,5 +1,6 @@
 import type { PlexFailureReason } from '../domain/plex-availability';
 import { isTimeoutError, PlexClientError } from './plex-client-error';
+import { boundedText, OversizedBodyError } from './bounded-body';
 import { globalFetch } from './global-fetch';
 
 export interface PlexResourceConnection {
@@ -74,11 +75,13 @@ export class PlexResourceClient implements PlexResourceSource {
     }
     let xml: string;
     try {
-      xml = await response.text();
+      xml = await boundedText(response, MAX_RESOURCES_BYTES);
     } catch (error) {
-      throw new PlexClientError(failureReason(error));
+      throw new PlexClientError(
+        error instanceof OversizedBodyError ? 'invalid-response' : failureReason(error)
+      );
     }
-    if (Buffer.byteLength(xml) > MAX_RESOURCES_BYTES || unsafeXml.test(xml)) {
+    if (unsafeXml.test(xml)) {
       throw new PlexClientError('invalid-response');
     }
     let document: ResourcesDocument | undefined;

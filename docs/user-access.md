@@ -5,6 +5,11 @@ Only approved people can use the bot. The check is a single gate in
 covered without extra work. Admin buttons in the log channel verify the
 administrator on their own.
 
+Administrators of the log channel are approved on first contact. While they use the bot
+their role is checked again about every hour; without it they go back to `pending`, and a
+new card asks for a decision. Someone denied or excluded gets no more notices, and their
+follows are turned off.
+
 ## Storage
 
 The `bot_users` worksheet holds one row per Telegram ID with plain columns:

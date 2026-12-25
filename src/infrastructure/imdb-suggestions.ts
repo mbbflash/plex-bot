@@ -1,5 +1,6 @@
 import { remove as removeDiacritics } from 'diacritics';
 import type { ContentType } from '../domain/content-type';
+import { boundedText } from './bounded-body';
 
 /** Voce dei suggerimenti pubblici di IMDb, con i nomi leggibili usati dal resto del bot. */
 export interface ImdbMeta {
@@ -96,6 +97,12 @@ export const bestSuggestion = (
   return closest && (closest.contains || !containing) ? closest.meta : (containing ?? first);
 };
 
+export const MAX_SUGGESTIONS_BYTES = 1024 * 1024;
+
+/** La risposta è JSONP, `imdb$titolo({...})`: il JSON sta tra la prima e l'ultima graffa. */
+export const parseJsonp = (body: string): { d?: unknown } =>
+  JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)) as { d?: unknown };
+
 /** Una sola richiesta HTTP con `fetch`, disponibile sia su Node sia su Cloudflare. */
 export const searchImdbSuggestions: ImdbSearch = async (name, type, signal) => {
   // Gli alfabeti non latini e le emoji non sono ammessi nei suggerimenti.
@@ -110,8 +117,6 @@ export const searchImdbSuggestions: ImdbSearch = async (name, type, signal) => {
   if (response.status !== 200) {
     return undefined;
   }
-  // JSONP: imdb$titolo({...})
-  const body = (await response.text()).match(/{.*}/)?.[0];
-  const results = body && (JSON.parse(body) as { d?: unknown }).d;
+  const { d: results } = parseJsonp(await boundedText(response, MAX_SUGGESTIONS_BYTES));
   return Array.isArray(results) ? bestSuggestion(results, term, type) : undefined;
 };

@@ -22,6 +22,7 @@ import { showSeasonCard, showSeriesCard } from '../series-card';
 import * as template from '../templates';
 import { clearInlineKeyboard } from '../telegram-messages';
 import type { ResolvedDependencies } from '../types';
+import { assertCanRequest } from '../user-limits';
 
 export interface RequestData {
   imdbId: string;
@@ -131,13 +132,18 @@ const joinExistingRequest = async (
   dependencies: ResolvedDependencies
 ): Promise<void> => {
   const already = requesterIds(prior.users).includes(String(query.from.id));
+  if (!already) {
+    await assertCanRequest(dependencies, query.from.id);
+  }
   const existing = context.seasonContext
     ? await dependencies.store.addUser(prior, query.from.id, query.id, {
         context: context.seasonContext,
         coverage: context.coverage!,
         observedAt: new Date().toISOString(),
       })
-    : await dependencies.store.addUser(prior, query.from.id, query.id);
+    : already
+      ? prior
+      : await dependencies.store.addUser(prior, query.from.id, query.id);
   const delivered = await tryDeliverRequestLog(existing, dependencies, { explicit: true });
   const requestedAgo = formatRequestAge(existing.timestamp);
   if (!already) {
@@ -262,6 +268,7 @@ export const submitRequest = async (
     await joinExistingRequest(query, existing, context, dependencies);
     return;
   }
+  await assertCanRequest(dependencies, query.from.id);
   const found = await findMetadata(metadata, imdbId, [type]);
   const enrichedRequest = availableMetadata(found)
     ? { ...request, ...metadataToRequestUpdate(found) }

@@ -1,19 +1,26 @@
 import type { CallbackQuery, Message, User } from 'grammy/types';
 import type { HandlerDependencies, TelegramApi } from './types';
 
+/** Indefinito quando Telegram non risponde: non sapere non vuol dire che il ruolo è stato tolto. */
+const administratorRole = async (
+  api: Pick<TelegramApi, 'getChatMember'>,
+  chatId: number | string,
+  user: User
+): Promise<boolean | undefined> => {
+  try {
+    const member = await api.getChatMember(chatId, user.id);
+    return member.status === 'creator' || member.status === 'administrator';
+  } catch (error) {
+    return (error as { error_code?: unknown } | null)?.error_code === 400 ? false : undefined;
+  }
+};
+
 /** Chi amministra la chat; un errore di Telegram equivale sempre a un accesso negato. */
 const isChatAdministrator = async (
   api: Pick<TelegramApi, 'getChatMember'>,
   chatId: number | string,
   user: User
-): Promise<boolean> => {
-  try {
-    const member = await api.getChatMember(chatId, user.id);
-    return member.status === 'creator' || member.status === 'administrator';
-  } catch {
-    return false;
-  }
-};
+): Promise<boolean> => (await administratorRole(api, chatId, user)) === true;
 
 /** Un pulsante amministrativo vale solo per chi amministra la chat in cui si trova. */
 export const isCallbackAdministrator = async (
@@ -74,3 +81,10 @@ export const isBotAdministrator = async (
 ): Promise<boolean> =>
   !user.is_bot &&
   (String(user.id) === logChannel || (await isChatAdministrator(api, logChannel, user)));
+
+/** Vero solo quando Telegram conferma che la persona non amministra più il canale. */
+export const lostAdministratorRole = async (
+  user: User,
+  { api, logChannel }: Pick<HandlerDependencies, 'api' | 'logChannel'>
+): Promise<boolean> =>
+  String(user.id) !== logChannel && (await administratorRole(api, logChannel, user)) === false;

@@ -20,6 +20,11 @@ export const imdbIdFromMetadata = (metadata: PlexMetadata): string | undefined =
   return undefined;
 };
 
+/** Un numero assurdo arriva da un file con il nome sbagliato, non da un episodio vero. */
+const MAX_INDEX = 10_000;
+const validIndex = (value: unknown): value is number =>
+  typeof value === 'number' && value >= 0 && value <= MAX_INDEX;
+
 const latestEpisode = (episodes: PlexMetadata[]): PlexMetadata | undefined =>
   episodes.reduce<PlexMetadata | undefined>((latest, item) => {
     const order = latest
@@ -31,7 +36,7 @@ const latestEpisode = (episodes: PlexMetadata[]): PlexMetadata | undefined =>
 export const summarizeEpisodes = (episodes: PlexMetadata[]): PlexShowDetails => {
   const grouped = new Map<number, PlexMetadata[]>();
   for (const episode of episodes) {
-    if (typeof episode.parentIndex === 'number' && episode.parentIndex >= 0) {
+    if (validIndex(episode.parentIndex)) {
       let group = grouped.get(episode.parentIndex);
       if (!group) {
         group = [];
@@ -42,7 +47,7 @@ export const summarizeEpisodes = (episodes: PlexMetadata[]): PlexShowDetails => 
   }
   const seasonProgress = [...grouped.entries()]
     .map(([season, candidates]) => {
-      const numbered = candidates.filter(({ index }) => typeof index === 'number' && index >= 0);
+      const numbered = candidates.filter(({ index }) => validIndex(index));
       const latest = latestEpisode(numbered);
       return {
         season,
@@ -55,8 +60,7 @@ export const summarizeEpisodes = (episodes: PlexMetadata[]): PlexShowDetails => 
     })
     .toSorted((left, right) => left.season - right.season);
   const regular = episodes.filter(
-    ({ parentIndex, index }) =>
-      typeof parentIndex === 'number' && parentIndex > 0 && typeof index === 'number' && index >= 0
+    ({ parentIndex, index }) => validIndex(parentIndex) && parentIndex > 0 && validIndex(index)
   );
   const latest = latestEpisode(regular);
   return {

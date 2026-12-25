@@ -91,12 +91,14 @@ const blanks = Object.fromEntries(
   ])
 ) as Record<TableName, Data>;
 
-/** Riga modificabile in memoria; `save` riceve la versione letta e restituisce quella scritta. */
-export const storedRow = (
-  name: TableName,
-  stored: StoredRow,
-  save: (current: StoredRow, data: Data) => Promise<StoredRow>
-): TableRow => {
+interface RowWriter {
+  /** Riceve la versione letta e restituisce quella scritta. */
+  save(current: StoredRow, data: Data): Promise<StoredRow>;
+  remove(current: StoredRow): Promise<void>;
+}
+
+/** Riga modificabile in memoria finché non viene salvata. */
+export const storedRow = (name: TableName, stored: StoredRow, writer: RowWriter): TableRow => {
   let current = stored;
   let data = stored.data;
   return {
@@ -113,7 +115,8 @@ export const storedRow = (
       if (data[tableSchemas[name].key] !== current.id) {
         throw new Error(`The ${name} row identity is immutable`);
       }
-      current = await save(current, data);
+      current = await writer.save(current, data);
     },
+    delete: () => writer.remove(current),
   };
 };

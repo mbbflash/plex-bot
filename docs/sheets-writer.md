@@ -33,8 +33,8 @@ setting. Telegram must redeliver failed webhook calls. Monitor webhook errors,
 Lambda throttles and latency; throughput is intentionally limited. Scheduled log
 recovery must use the same bot function and serialization boundary.
 
-`action_ids` stores callback IDs without expiry on the same row write as state or
-membership. Mutable history/users cells are limited to 40000 characters. Limits
+`action_ids` stores the last 200 callback IDs of a request, without expiry, on the same row
+write as state or membership; older ones leave first, so nobody can fill the cell. Mutable history/users cells are limited to 40000 characters. Limits
 or corrupt history cause an error, never silent truncation. Membership is an
 exact ID set. A closed instance cannot gain users or change terminal state.
 

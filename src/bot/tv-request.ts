@@ -12,6 +12,8 @@ import { availableMetadata, metadataToRequestUpdate } from '../domain/request-me
 import { tryDeliverRequestLog } from './request-log-delivery';
 import { saveTvState, tvButton, tvPresent } from './tv-common';
 import type { ResolvedDependencies } from './types';
+import { assertCanRequest } from './user-limits';
+import { UserLimitError } from '../domain/user-limits';
 interface RegistrationTarget {
   context: TvContext;
   season: number;
@@ -45,6 +47,9 @@ export const registerTvGoal = async (deps: ResolvedDependencies, target: Registr
     id: context.imdb,
     season,
   });
+  if (!request || !requesterIds(request.users).includes(context.user)) {
+    await assertCanRequest(deps, context.user);
+  }
   const coverage =
     state.kind === 'present'
       ? episodeList(state.episodes)
@@ -150,7 +155,7 @@ export const confirmTvRequest = async (
       await notifyOversizedTvCell(deps, context, error, item.season);
       await tvPresent(deps, {
         chat: context.chat,
-        text: `${lines.join('\n')}\nNon ho completato la registrazione delle altre stagioni. Riprendi questa stessa scelta; le parti già registrate non verranno duplicate.`,
+        text: `${lines.join('\n')}\n${error instanceof UserLimitError ? `${error.message}\n` : ''}Non ho completato la registrazione delle altre stagioni. Riprendi questa stessa scelta; le parti già registrate non verranno duplicate.`,
         keyboard: [
           [tvButton('Riprendi registrazione', `tc:${context.id}`)],
           [tvButton('Le mie richieste', 'requests:active:0')],

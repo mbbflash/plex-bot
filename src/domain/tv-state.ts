@@ -1,6 +1,9 @@
 import { validEpisodes, assertEpisodeGoals, type EpisodeGoal } from './episode-goals';
 import { validateCell, requestActions } from './request-actions';
 
+/** Spazio della nota comune: ogni persona ne usa solo una parte. */
+export const MAX_NOTE = 2_000;
+
 export type TvTable = 'series_request_batches' | 'series_follows' | 'content_issues';
 export type IssueReason = 'audio' | 'subtitles' | 'file' | 'quality' | 'other';
 export interface TvContext {
@@ -70,7 +73,8 @@ export interface ContentIssue {
   episodes: number[];
   reason: IssueReason;
   note: string;
-  users: { user: string; chat: number }[];
+  /** `noted` conta i caratteri aggiunti alla nota comune da ogni persona. */
+  users: { user: string; chat: number; noted?: number }[];
   status: 'active' | 'paused' | 'resolved' | 'denied';
   log?: { chat: number; message: number };
   events: TvNotification[];
@@ -216,7 +220,7 @@ export const validateTvState = (item: TvState): TvState => {
     !validNotifications(item.events) ||
     !['audio', 'subtitles', 'file', 'quality', 'other'].includes(item.reason) ||
     typeof item.note !== 'string' ||
-    item.note.length > 500 ||
+    item.note.length > MAX_NOTE ||
     !Array.isArray(item.actions) ||
     item.actions.some((action) => typeof action !== 'string') ||
     (item.log !== undefined &&

@@ -27,7 +27,7 @@ export const legacyStatusEvents = (
 
 /** Panel failure cannot discard notifications already committed with the status transition. */
 export const deliverLegacyRequestEffects = async (
-  dependencies: Pick<HandlerDependencies, 'api' | 'store'>,
+  dependencies: Pick<HandlerDependencies, 'api' | 'store' | 'excluded'>,
   request: RequestRecord
 ) => {
   await refreshRequestPanel(dependencies, request);

@@ -1,15 +1,14 @@
 import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { deliveryMetric } from '../bot/delivery-metrics';
 import { tableNames, tableSchemas, type StoredDocument, type StoredRow } from './stored-tables';
-import type { TableName } from './table-document';
+import { asText, type TableName } from './table-document';
 
 const RETRY_MS = 5 * 60_000;
 /** Google accetta 60 scritture al minuto: il resto passa al giro successivo. */
 const MAX_WRITES = 40;
-// I nomi arrivano da sconosciuti: raw impedisce a Sheets di eseguirli come formule.
-const raw = { raw: true };
 
 const copyTable = async (
+  name: TableName,
   sheet: GoogleSpreadsheetWorksheet,
   rows: StoredRow[]
 ): Promise<boolean> => {
@@ -17,8 +16,19 @@ const copyTable = async (
   const headers = sheet.headerValues;
   const cells = ({ data }: StoredRow) =>
     Object.fromEntries(headers.map((header) => [header, data[header] ?? '']));
-  const copied = await sheet.getRows();
   let writes = 0;
+  // Prima le righe che non esistono più: le altre tornano al loro posto senza essere riscritte.
+  const { key } = tableSchemas[name];
+  const ids = new Set(rows.map(({ id }) => id));
+  const saved = await sheet.getRows();
+  const copied = saved.filter((row) => ids.has(String(row.get(key))));
+  for (const row of saved.filter((item) => !copied.includes(item)).toReversed()) {
+    if (writes === MAX_WRITES) {
+      return false;
+    }
+    await row.delete();
+    writes += 1;
+  }
   for (const [index, row] of copied.slice(0, rows.length).entries()) {
     const expected = cells(rows[index]);
     if (headers.every((header) => String(row.get(header) ?? '') === expected[header])) {
@@ -28,11 +38,11 @@ const copyTable = async (
       return false;
     }
     row.assign(expected);
-    await row.save(raw);
+    await row.save(asText);
     writes += 1;
   }
   if (rows.length > copied.length) {
-    await sheet.addRows(rows.slice(copied.length).map(cells), raw);
+    await sheet.addRows(rows.slice(copied.length).map(cells), asText);
   }
   // Dal fondo, così gli indici delle righe ancora da togliere non si spostano.
   for (const row of copied.slice(rows.length).toReversed()) {
@@ -137,7 +147,7 @@ export class SheetMirror {
         if (!sheet) {
           throw new Error(`Missing ${name} worksheet`);
         }
-        if (await copyTable(sheet, await this.source.read(name))) {
+        if (await copyTable(name, sheet, await this.source.read(name))) {
           this.pending.delete(name);
         }
       }

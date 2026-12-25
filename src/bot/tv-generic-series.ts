@@ -4,6 +4,7 @@ import { withRequestAction } from '../domain/request-actions';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import type { TvContext } from '../domain/tv-state';
 import type { ResolvedDependencies } from './types';
+import { assertCanRequest } from './user-limits';
 import { createTvContext, saveTvState, tvButton, tvPresent } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
 export const prepareGenericSeries = async (query: CallbackQuery, deps: ResolvedDependencies) => {
@@ -57,6 +58,9 @@ export const confirmGenericSeries = async (
   let request = await deps.store.getRow({ action_id: action });
   if (!request) {
     request = await deps.store.getRow({ id: context.imdb });
+    if (!request || !requesterIds(request.users).includes(context.user)) {
+      await assertCanRequest(deps, context.user);
+    }
     if (request) {
       const update = {
         users: [...new Set([...requesterIds(request.users), context.user])].join('&'),

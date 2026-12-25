@@ -1,9 +1,10 @@
-import type { TableDocument } from './table-document';
+import { asText, type TableDocument, type TableRow } from './table-document';
 import { readSheetValue, invalidateSheetReads } from './sheet-read-scope';
 import { validateCell } from '../domain/request-actions';
 import { parseTvState, validateTvState, type TvState, type TvTable } from '../domain/tv-state';
 import { requireSheetHeaders } from './sheet-season-contexts';
 import { compactNotificationEvents } from './notification-archive';
+import { makeRoomForContexts } from './context-retention';
 
 export const tvHeaders = ['id', 'payload'];
 export const tvTables: TvTable[] = ['series_request_batches', 'series_follows', 'content_issues'];
@@ -43,6 +44,12 @@ export const listTvState = async (doc: TableDocument, table: TvTable): Promise<T
   }
   return states;
 };
+const contextsOf = (saved: TableRow[], user: string): TableRow[] =>
+  saved.filter((row) => {
+    const state = parseTvState(String(row.get('payload')));
+    return state.kind === 'context' && state.user === user;
+  });
+
 export const putTvState = async (doc: TableDocument, table: TvTable, state: TvState) => {
   validateTvState(state);
   assertTable(table, state);
@@ -67,10 +74,13 @@ export const putTvState = async (doc: TableDocument, table: TvTable, state: TvSt
   const payload = validateCell(JSON.stringify(prepared));
   if (matches[0]) {
     matches[0].assign({ payload });
-    await matches[0].save();
+    await matches[0].save(asText);
   } else {
+    if (state.kind === 'context') {
+      await makeRoomForContexts(doc, 'series_request_batches', contextsOf(loaded.rows, state.user));
+    }
     try {
-      await loaded.sheet.addRow({ id: state.id, payload });
+      await loaded.sheet.addRow({ id: state.id, payload }, asText);
       invalidateSheetReads(doc, `tv:${table}`);
     } catch (error) {
       invalidateSheetReads(doc);

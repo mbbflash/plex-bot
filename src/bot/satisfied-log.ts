@@ -6,6 +6,28 @@ import { withRequestAction } from '../domain/request-actions';
 import { formatSatisfiedLogMessage } from './log-message';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
+import { extractImdbId } from '../domain/imdb-identity';
+import { assertCanRequest } from './user-limits';
+
+/** Ripetere la conferma dello stesso film, o farne moltissime, non deve riempire il canale. */
+const alreadyLogged = async (
+  dependencies: HandlerDependencies,
+  user: number,
+  imdbId: string
+): Promise<boolean> => {
+  try {
+    await assertCanRequest(dependencies, user);
+    return (await dependencies.store.getRowsByUser(user)).some(
+      (row) =>
+        row.status === 'completata' &&
+        row.season === undefined &&
+        extractImdbId(row.id) === imdbId &&
+        Date.parse(row.timestamp) > Date.now() - 24 * 60 * 60_000
+    );
+  } catch {
+    return true;
+  }
+};
 
 /**
  * Registra come completata la richiesta di un film già presente e la annuncia nel canale di log
@@ -23,6 +45,9 @@ export const logSatisfiedRequest = async (
     return;
   }
   const { api, logChannel, store } = dependencies;
+  if (await alreadyLogged(dependencies, query.from.id, imdbId)) {
+    return;
+  }
   const record: RequestRecord = {
     ...buildRequestRecord(
       {
