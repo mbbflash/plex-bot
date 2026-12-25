@@ -125,8 +125,13 @@ starts, once a day while it lasts and once when it is solved:
 | Telegram cannot deliver updates to the bot                | about 30 min   |
 | The Google Sheets copy does not complete                  | 2 hours        |
 | The Google script does not answer                         | 6 hours        |
-| Plex cannot be reached (only when Plex is configured)     | 12 hours       |
 | The backup on Google Drive fails                          | 2 days         |
+
+When Plex is configured the bot also checks every five minutes that it can reach it, with one or
+two calls. After two failed checks in a row the channel receives "Plex è offline"; when Plex answers
+again it receives "Plex è tornato online" with the duration, and the bot reads the library again.
+There is nothing in between. A restart shorter than that goes unnoticed. The bot only sees
+that it cannot connect, so a computer that is off or a home line that is down look the same.
 
 These alerts need no configuration. A bot that is completely stopped cannot write, though, and
 a backup kept by Cloudflare is lost with the account. A small script in a Google account covers

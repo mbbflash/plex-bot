@@ -2,7 +2,14 @@ import type { RecoveryScheduler } from '../domain/recovery-control';
 import type { SqlDatabase } from '../infrastructure/bot-database';
 
 export type JobName =
-  'fast-recovery' | 'sheets-copy' | 'sheets-check' | 'plex' | 'series' | 'guard' | 'backup';
+  | 'fast-recovery'
+  | 'sheets-copy'
+  | 'sheets-check'
+  | 'plex'
+  | 'plex-check'
+  | 'series'
+  | 'guard'
+  | 'backup';
 export interface AlarmStorage {
   sql: SqlDatabase;
   setAlarm(time: number): Promise<void>;
@@ -10,6 +17,7 @@ export interface AlarmStorage {
 }
 
 export const FAST_RECOVERY_MS = 30_000;
+export const PLEX_CHECK_MS = 5 * 60_000;
 
 /** Un Durable Object ha una sola sveglia: qui la condividono più lavori, anche dopo un riavvio. */
 export class AlarmJobs implements RecoveryScheduler {

@@ -14,6 +14,7 @@ jest.mock(
 const bot = {
   recoverLogs: jest.fn(async (_options: object) => {}),
   refreshPlex: jest.fn(async () => {}),
+  plexReachable: undefined as (() => Promise<boolean>) | undefined,
   recoverSeries: jest.fn(async (_round: SeriesRound) => false),
   fastRecovery: jest.fn(async () => {}),
   handleUpdate: jest.fn(async (_update: object) => {}),
@@ -116,4 +117,34 @@ it('runs no background job while waiting and starts again afterwards', async () 
   await instance.recover();
   await alarms(instance, 2);
   expect(bot.recoverSeries).toHaveBeenCalledTimes(1);
+});
+
+it('checks Plex every five minutes and reads the library when it is back', async () => {
+  const start = Date.now();
+  let now = start;
+  const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+  const answers = [true, false, true];
+  bot.plexReachable = async () => answers.shift() ?? true;
+  try {
+    const instance = object();
+    await instance.recover();
+    now += 10;
+    await alarms(instance, 5);
+    expect(operations().at(-1)).toBe('plex-check');
+    bot.refreshPlex.mockClear();
+    for (let check = 0; check < 2; check += 1) {
+      now += 299_000;
+      await instance.alarm();
+      expect(operations().at(-1)).toBe('sveglia');
+      now += 1_000;
+      await instance.alarm();
+      expect(operations().at(-1)).toBe('plex-check');
+      expect(bot.refreshPlex).not.toHaveBeenCalled();
+    }
+    await instance.alarm();
+    expect(bot.refreshPlex).toHaveBeenCalledTimes(1);
+  } finally {
+    bot.plexReachable = undefined;
+    clock.mockRestore();
+  }
 });

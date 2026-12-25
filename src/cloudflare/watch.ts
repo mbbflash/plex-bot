@@ -6,7 +6,14 @@ const REMIND_MS = 24 * HOUR_MS;
 export type Problem = 'delivery' | 'telegram' | 'sheets' | 'plex' | 'backup' | 'watchdog';
 
 /** `wait` è quanto deve durare un problema prima di disturbare qualcuno. */
-const problems: Record<Problem, { wait: number; text: string; solved: string }> = {
+interface Rule {
+  wait: number;
+  text: string;
+  solved: string;
+  /** Solo inizio e fine, ciascuno in un messaggio a sé, con la durata e senza promemoria. */
+  transition?: boolean;
+}
+const problems: Record<Problem, Rule> = {
   delivery: {
     wait: 0,
     text: 'Almeno un messaggio non è partito dopo cinque tentativi. Se riguarda una richiesta, usa /resend',
@@ -24,9 +31,11 @@ const problems: Record<Problem, { wait: number; text: string; solved: string }> 
     solved: 'La copia su Google Sheets è di nuovo aggiornata',
   },
   plex: {
-    wait: 12 * HOUR_MS,
-    text: 'Il bot non raggiunge Plex da almeno 12 ore. Le richieste arrivano, ma senza sapere cosa c’è già',
-    solved: 'Il bot raggiunge di nuovo Plex',
+    // Si controlla ogni 5 minuti: un riavvio veloce non deve disturbare.
+    wait: 4 * 60_000,
+    transition: true,
+    text: 'Plex è offline. Il bot non riesce più a collegarsi; può essere spento Plex o il PC che lo ospita, oppure c’è un guasto della linea di casa o di plex.tv. Le richieste arrivano lo stesso, ma senza sapere cosa c’è già',
+    solved: 'Plex è tornato online dopo circa',
   },
   backup: {
     wait: 47 * HOUR_MS,
@@ -42,11 +51,29 @@ const problems: Record<Problem, { wait: number; text: string; solved: string }> 
 
 interface WatchRow {
   name: Problem;
-  /** Inizio del problema; 0 se è risolto e resta solo da dirlo. */
+  /** Inizio del problema; se è risolto e resta solo da dirlo, la durata con il segno meno. */
   since: number;
   /** Ultimo messaggio inviato; 0 se nessuno lo sa ancora. */
   told: number;
 }
+
+const counted = (count: number, one: string, many: string) =>
+  count ? [`${count} ${count === 1 ? one : many}`] : [];
+
+const duration = (ms: number): string => {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return [
+    ...counted(Math.floor(hours / 24), 'giorno', 'giorni'),
+    ...counted(hours % 24, 'ora', 'ore'),
+    ...counted(minutes % 60, 'minuto', 'minuti'),
+  ]
+    .slice(0, 2)
+    .join(' e ');
+};
+
+const isTransition = ({ name }: WatchRow) => Boolean(problems[name].transition);
+const lasting = (row: WatchRow) => !isTransition(row);
 
 const lines = (title: string, items: string[]) =>
   items.length ? [`${title}\n${items.map((item) => `• ${item}`).join('\n')}`] : [];
@@ -62,11 +89,12 @@ export class Watch {
     );
   }
 
-  /** `undefined` quando non si è potuto controllare: lo stato resta quello di prima. */
-  observe(name: Problem, broken: boolean | undefined): void {
+  /** `undefined` se non si è potuto controllare, e nulla cambia. `true` se il problema è finito. */
+  observe(name: Problem, broken: boolean | undefined): boolean {
     const row = this.rows().find((item) => item.name === name);
-    if (broken === undefined || broken === Boolean(row?.since)) {
-      return;
+    const since = row?.since ?? 0;
+    if (broken === undefined || broken === since > 0) {
+      return false;
     }
     if (broken) {
       this.sql.exec(
@@ -75,10 +103,11 @@ export class Watch {
         this.now()
       );
     } else if (row?.told) {
-      this.sql.exec('UPDATE bot_watch SET since = 0 WHERE name = ?', name);
+      this.sql.exec('UPDATE bot_watch SET since = ? WHERE name = ?', since - this.now(), name);
     } else {
       this.sql.exec('DELETE FROM bot_watch WHERE name = ?', name);
     }
+    return !broken;
   }
 
   /** Il messaggio da mandare adesso, se c'è qualcosa di nuovo o da ricordare. */
@@ -88,12 +117,16 @@ export class Watch {
       [
         ...lines(
           '⚠️ Il bot ha un problema',
-          open.map(({ name }) => problems[name].text)
+          open.filter(lasting).map(({ name }) => problems[name].text)
         ),
         ...lines(
           '✅ Problema risolto',
-          solved.map(({ name }) => problems[name].solved)
+          solved.filter(lasting).map(({ name }) => problems[name].solved)
         ),
+        ...open.filter(isTransition).map(({ name }) => `🔴 ${problems[name].text}`),
+        ...solved
+          .filter(isTransition)
+          .map(({ name, since }) => `🟢 ${problems[name].solved} ${duration(-since)}`),
       ].join('\n\n') || undefined
     );
   }
@@ -122,9 +155,11 @@ export class Watch {
     return {
       open: rows.filter(
         ({ name, since, told }) =>
-          since && now - since >= problems[name].wait && (!told || now - told >= REMIND_MS)
+          since > 0 &&
+          now - since >= problems[name].wait &&
+          (!told || (!problems[name].transition && now - told >= REMIND_MS))
       ),
-      solved: rows.filter(({ since }) => !since),
+      solved: rows.filter(({ since }) => since <= 0),
     };
   }
 

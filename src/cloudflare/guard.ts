@@ -59,21 +59,21 @@ export class Guard {
   /** Non lancia mai: un controllo che non riesce non deve fermare gli altri. */
   async check(): Promise<void> {
     this.watch.observe('telegram', await this.telegramFailing());
-    this.watch.observe('plex', await this.plexMissing());
     this.watch.observe('delivery', await this.attempt('delivery-check', () => this.undelivered()));
-    const message = this.watch.message();
-    if (message) {
-      await this.attempt('alert', async () => {
-        await this.options.tell(message);
-        this.watch.confirm();
-      });
-    }
+    await this.report();
     if (this.options.watchdog) {
       this.watch.observe(
         'watchdog',
         !(await this.send({ kind: 'heartbeat', problems: this.watch.untold() }))
       );
     }
+  }
+
+  /** Una sola chiamata, ogni 5 minuti. `true` se Plex è appena tornato raggiungibile. */
+  async checkPlex(): Promise<boolean> {
+    const back = this.watch.observe('plex', await this.plexMissing());
+    await this.report();
+    return back;
   }
 
   backupDue(): boolean {
@@ -103,6 +103,17 @@ export class Guard {
     }
     this.watch.observe('backup', !ok);
     return ok;
+  }
+
+  /** Se il canale non risponde, si riprova al controllo successivo. */
+  private async report(): Promise<void> {
+    const message = this.watch.message();
+    if (message) {
+      await this.attempt('alert', async () => {
+        await this.options.tell(message);
+        this.watch.confirm();
+      });
+    }
   }
 
   private async send(message: WatchdogMessage): Promise<boolean> {

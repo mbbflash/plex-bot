@@ -101,22 +101,69 @@ it('does not guess about what it could not check', async () => {
   const h = setup();
   h.webhook.mockRejectedValue(new Error('offline'));
   h.plexReachable.mockRejectedValue(new Error('offline'));
+  await h.guard.checkPlex();
   await after(h, 0);
   await after(h, 48);
+  await h.guard.checkPlex();
   expect(h.tell).not.toHaveBeenCalled();
 });
 
 it('hands to the script the problems it cannot write in the channel', async () => {
   const h = setup();
-  h.plexReachable.mockResolvedValue(false);
   h.tell.mockRejectedValue(new Error('channel deleted'));
+  h.guard.sheetsCopied(false);
   await after(h, 0);
-  await after(h, 12);
-  expect(h.script.messages[1].problems).toEqual([expect.stringContaining('non raggiunge Plex')]);
+  await after(h, 2);
+  expect(h.script.messages[1].problems).toEqual([expect.stringContaining('Google Sheets è ferma')]);
   h.tell.mockResolvedValue();
   await after(h, 0.5);
   expect(h.script.messages[2].problems).toEqual([]);
   expect(h.tell).toHaveBeenCalledTimes(2);
+});
+
+/** Un controllo ogni 5 minuti; restituisce quante volte Plex è tornato. */
+const plexChecks = async (h: Setup, count: number, up: boolean) => {
+  h.plexReachable.mockResolvedValue(up);
+  let returned = 0;
+  for (let index = 0; index < count; index += 1) {
+    now += HOUR / 12;
+    returned += Number(await h.guard.checkPlex());
+  }
+  return returned;
+};
+
+it('says once that Plex is offline and once that it is back', async () => {
+  const h = setup();
+  await plexChecks(h, 1, true);
+  await plexChecks(h, 1, false);
+  expect(h.tell).not.toHaveBeenCalled();
+  await plexChecks(h, 1, false);
+  expect(texts(h)).toEqual([expect.stringMatching(/^🔴 Plex è offline\./)]);
+  // Trenta ore, compresi i controlli generali: nessun promemoria.
+  await plexChecks(h, 359, false);
+  await h.guard.check();
+  expect(h.tell).toHaveBeenCalledTimes(1);
+  expect(await plexChecks(h, 3, true)).toBe(1);
+  expect(texts(h).slice(1)).toEqual(['🟢 Plex è tornato online dopo circa 1 giorno e 6 ore']);
+});
+
+it('ignores a quick restart of Plex but notices that it is back', async () => {
+  const h = setup();
+  await plexChecks(h, 1, false);
+  expect(await plexChecks(h, 2, true)).toBe(1);
+  expect(h.tell).not.toHaveBeenCalled();
+});
+
+it('tells that Plex is back later when the channel does not answer', async () => {
+  const h = setup();
+  await plexChecks(h, 2, false);
+  h.tell.mockRejectedValueOnce(new Error('offline'));
+  expect(await plexChecks(h, 1, true)).toBe(1);
+  expect(await plexChecks(h, 2, true)).toBe(0);
+  expect(texts(h).slice(1)).toEqual([
+    '🟢 Plex è tornato online dopo circa 10 minuti',
+    '🟢 Plex è tornato online dopo circa 10 minuti',
+  ]);
 });
 
 const event = (changes: object) =>

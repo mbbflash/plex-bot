@@ -10,7 +10,7 @@ import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { BotDatabase } from '../infrastructure/bot-database';
 import { savedInventory } from './saved-inventory';
 import { newSeriesRound } from '../bot/tv-recovery';
-import { AlarmJobs, FAST_RECOVERY_MS, type JobName } from './alarm-jobs';
+import { AlarmJobs, FAST_RECOVERY_MS, PLEX_CHECK_MS, type JobName } from './alarm-jobs';
 import { Guard } from './guard';
 import { watchdogConfig } from './watchdog';
 import { maintenance, type MaintenanceRequest, type MaintenanceResult } from './maintenance';
@@ -133,6 +133,12 @@ export class PlexBotObject extends DurableObject {
       });
     },
     plex: () => this.bot.refreshPlex(),
+    'plex-check': async () => {
+      await this.jobs.schedule('plex-check', Date.now() + PLEX_CHECK_MS);
+      if (await this.guard.checkPlex()) {
+        await this.jobs.schedule('plex', Date.now());
+      }
+    },
     series: async () => {
       if (await this.bot.recoverSeries(this.round)) {
         await this.jobs.schedule('series', Date.now());
@@ -167,6 +173,10 @@ export class PlexBotObject extends DurableObject {
     await this.jobs.schedule('series', now + 1);
     await this.jobs.schedule('sheets-check', now + 2);
     await this.jobs.schedule('guard', now + 3);
+    if (this.bot.plexReachable) {
+      // Da qui si ripete da solo; il giro lo rimette in moto se si fosse interrotto.
+      await this.jobs.schedule('plex-check', now + 4);
+    }
   }
 
   /** Google accetta 60 scritture al minuto: una copia lunga prosegue dopo un minuto. */

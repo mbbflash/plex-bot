@@ -31,8 +31,10 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Bot e database su Cloudflare Workers, con dati nell'Unione europea e comandi per copiare,
   esportare, importare e ripristinare il database (Claude per @mbbflash).
 - Avvisi nel canale degli amministratori quando qualcosa non funziona; messaggi non consegnati,
-  Telegram, Plex, copia su Google Sheets e backup. Uno all'inizio, uno al giorno finché dura e
+  Telegram, copia su Google Sheets e backup. Uno all'inizio, uno al giorno finché dura e
   uno quando è risolto (Claude per @mbbflash).
+- Messaggio nel canale degli amministratori quando Plex va offline e quando torna online, con la
+  durata dell'interruzione (Claude per @mbbflash).
 - Backup cifrato ogni notte su Google Drive, conservato 30 giorni, ed email se il bot smette di
   rispondere; facoltativo, con uno script gratuito nel proprio account Google (Claude per
   @mbbflash).
