@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { UserFromGetMe } from 'grammy/types';
+import { parseContacts } from '../src/domain/contact-url';
 import { parseDonationUrl } from '../src/domain/donation-url';
 import { assert } from './aws-cli';
 
@@ -55,6 +56,7 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
   const region = value('AWS_REGION') || 'eu-central-1';
   assert(/^[a-z]{2}-[a-z]+-\d$/.test(region), 'AWS_REGION must look like eu-west-1');
   const google = value('GOOGLE_SERVICE_ACCOUNT_JSON');
+  const contacts = parseContacts(values);
   return {
     accountId: value(account.name),
     region,
@@ -71,6 +73,9 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
     plexMovies: value('PLEX_MOVIE_LIBRARY_IDS'),
     plexShows: value('PLEX_SHOW_LIBRARY_IDS'),
     donationUrl: parseDonationUrl(value('DONATION_URL')) ?? '',
+    contactUrl: contacts.owner ?? '',
+    secondContactName: contacts.second?.name ?? '',
+    secondContactUrl: contacts.second?.url ?? '',
     simpleFlow: value('SIMPLE_FLOW_ENABLED'),
     tmdbToken: value('TMDB_READ_ACCESS_TOKEN'),
     tmdbLogo: value('TMDB_ATTRIBUTION_LOGO_URL'),
@@ -106,6 +111,9 @@ export const stackParameters = (
     PlexMovieLibraryIds: config.plexMovies,
     PlexShowLibraryIds: config.plexShows,
     DonationUrl: config.donationUrl,
+    ContactUrl: config.contactUrl,
+    SecondContactName: config.secondContactName,
+    SecondContactUrl: config.secondContactUrl,
     SimpleFlow: config.simpleFlow,
     TmdbToken: config.tmdbToken,
     TmdbLogo: config.tmdbLogo,
@@ -134,6 +142,9 @@ export const workerSecrets = (config: StagingConfig, me: UserFromGetMe): Record<
     PLEX_MOVIE_LIBRARY_IDS: config.plexMovies,
     PLEX_SHOW_LIBRARY_IDS: config.plexShows,
     DONATION_URL: config.donationUrl,
+    CONTACT_URL: config.contactUrl,
+    SECOND_CONTACT_NAME: config.secondContactName,
+    SECOND_CONTACT_URL: config.secondContactUrl,
     BOT_LABEL: 'Cloudflare',
     SIMPLE_FLOW_ENABLED: config.simpleFlow,
     TMDB_READ_ACCESS_TOKEN: config.tmdbToken,

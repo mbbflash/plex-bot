@@ -47,6 +47,14 @@ Parameters:
   DonationUrl:
     Type: String
     NoEcho: true
+  ContactUrl:
+    Type: String
+    NoEcho: true
+  SecondContactName:
+    Type: String
+  SecondContactUrl:
+    Type: String
+    NoEcho: true
   SimpleFlow:
     Type: String
   TmdbToken:
@@ -173,6 +181,9 @@ Resources:
           PLEX_MOVIE_LIBRARY_IDS: !Ref PlexMovieLibraryIds
           PLEX_SHOW_LIBRARY_IDS: !Ref PlexShowLibraryIds
           DONATION_URL: !Ref DonationUrl
+          CONTACT_URL: !Ref ContactUrl
+          SECOND_CONTACT_NAME: !Ref SecondContactName
+          SECOND_CONTACT_URL: !Ref SecondContactUrl
           SIMPLE_FLOW_ENABLED: !Ref SimpleFlow
           TMDB_READ_ACCESS_TOKEN: !Ref TmdbToken
           TMDB_ATTRIBUTION_LOGO_URL: !Ref TmdbLogo

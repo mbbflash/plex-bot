@@ -1,3 +1,4 @@
+import { setContacts } from './bot/contact';
 import { createPlexBot, type PlexBot } from './bot/create-bot';
 import type { Environment, PlexEnvironment } from './config/environment';
 import type { RecoveryScheduler } from './domain/recovery-control';
@@ -42,8 +43,9 @@ export const configuredBot = (
   document: () => TableDocument,
   scheduler?: RecoveryScheduler,
   inventoryStorage?: InventoryStorage
-): PlexBot =>
-  createPlexBot({
+): PlexBot => {
+  setContacts(environment.contacts);
+  return createPlexBot({
     token: environment.token,
     botInfo: environment.botInfo,
     logChannel: environment.logChannel,
@@ -64,6 +66,7 @@ export const configuredBot = (
       scheduler,
     },
   });
+};
 
 /** Stati iniziali di un database vuoto; ripeterla non cambia ciò che esiste già. */
 export const prepareTables = async (database: TableDocument): Promise<void> => {

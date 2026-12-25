@@ -5,12 +5,11 @@ import type { TitleRef } from '../../domain/title-catalog';
 import type { ContentIssue, SeriesFollow, TvNotification } from '../../domain/tv-state';
 import type { AdminAction } from '../admin-actions';
 import { notification } from '../tv-notifications';
+import { contactButtons } from '../contact';
 import { askButton } from './card';
 import * as text from './texts';
 
 type Buttons = NonNullable<TvNotification['buttons']>;
-
-const contact: Buttons = [{ text: 'Scrivi a Matteo', url: text.MATTEO_URL }];
 
 /** La prima riga è il titolo, come in ogni scheda: il pulsante sul problema lo rilegge da lì. */
 const problem = (type: TitleRef['type'], id: string, season?: number): Buttons => [
@@ -45,11 +44,11 @@ const outcome = (
   return action === 'stall'
     ? {
         body: 'Per ora non si trova in buona qualità, di solito arriva quando esce in DVD o Blu-ray. Resta in lista e ti scrivo io se arriva.',
-        buttons: contact,
+        buttons: contactButtons(),
       }
     : {
         body: 'Mi dispiace, non si può aggiungere a Plex. Di solito succede perché è introvabile o perché occuperebbe troppo spazio.',
-        buttons: contact,
+        buttons: contactButtons(),
       };
 };
 
@@ -111,7 +110,7 @@ export const issueNotice = (issue: ContentIssue, chat: number): TvNotification =
     chat,
     issue.title ?? 'Una tua segnalazione',
     issueOutcomes[issue.status] ?? 'C’è una novità sul problema che avevi segnalato.',
-    issue.status === 'resolved' ? [] : contact
+    issue.status === 'resolved' ? [] : contactButtons()
   );
 
 /** Riga con stagione ed episodi per il canale admin; un film non ne ha. */

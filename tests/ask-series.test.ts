@@ -1,3 +1,4 @@
+import { setContacts } from '../src/bot/contact';
 import { ADMIN, askBot, LOG } from './support/ask-bot';
 import { onPlex, series, upTo } from './support/ask-titles';
 
@@ -121,5 +122,9 @@ it('welcomes with fixed buttons and answers help', async () => {
   await chat.tap('Plex non si apre');
   expect(chat.last().text).toContain('non riesco a controllare Plex');
   await chat.tap('Indietro');
+  expect(chat.buttons()).not.toContain('Scrivi a Matteo');
+  setContacts({ owner: 'https://example.test/uno' });
+  await chat.write('Aiuto');
+  setContacts();
   expect(chat.buttons()).toContain('Scrivi a Matteo');
 });

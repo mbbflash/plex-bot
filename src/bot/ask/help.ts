@@ -1,5 +1,6 @@
 import type { PlexServerStatusResult } from '../../domain/plex-server-status';
 import type { HandlerDependencies } from '../types';
+import { contactButtons } from '../contact';
 import { askButton, showCard, type AskDependencies, type Asker } from './card';
 import * as text from './texts';
 
@@ -16,8 +17,6 @@ export const mainKeyboard = {
 export const sendWelcome = (deps: Pick<HandlerDependencies, 'api'>, chat: number) =>
   deps.api.sendMessage(chat, text.welcome, mainKeyboard);
 
-const matteo = { text: 'Scrivi a Matteo', url: text.MATTEO_URL };
-
 const plexLines: Record<PlexServerStatusResult, string> = {
   up: 'Plex è acceso e risponde. Prova a chiudere l’app e a riaprirla; se non basta, scrivi a Matteo.',
   unreachable:
@@ -33,7 +32,10 @@ export const showHelp = async (
   const back = [askButton('Indietro', 'help')];
   if (topic === 'plex') {
     const status = await deps.plexStatus.check();
-    await showCard(deps, asker, { body: plexLines[status], keyboard: [[matteo], back] });
+    await showCard(deps, asker, {
+      body: plexLines[status],
+      keyboard: [...contactButtons().map((button) => [button]), back],
+    });
     return;
   }
   if (topic === 'title') {
@@ -48,7 +50,7 @@ export const showHelp = async (
     keyboard: [
       [askButton('Plex non si apre', 'help', undefined, 'plex')],
       [askButton('Un film o una serie ha un problema', 'help', undefined, 'title')],
-      [matteo],
+      ...contactButtons().map((button) => [button]),
       ...(deps.donationUrl ? [[{ text: 'Dai una mano con le spese', url: deps.donationUrl }]] : []),
     ],
   });

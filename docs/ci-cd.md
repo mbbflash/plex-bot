@@ -93,10 +93,14 @@ Add these environment secrets:
 | `PLEX_MOVIE_LIBRARY_IDS`      | Comma-separated movie section IDs  |
 | `PLEX_SHOW_LIBRARY_IDS`       | Comma-separated show section IDs   |
 | `DONATION_URL`                | Optional donation page for `/dona` |
+| `CONTACT_URL`                 | Optional address to write to you   |
+| `SECOND_CONTACT_NAME`         | Optional second person, name shown |
+| `SECOND_CONTACT_URL`          | Optional second person, address    |
 
 `DONATION_URL` is a secret only to keep the address out of the public repository and
 its logs; anyone using the bot can see it. Without it `/dona` is an unknown command and
-completion messages do not mention donations.
+completion messages do not mention donations. `CONTACT_URL` follows the same rule; without it
+messages still name the administrator but give no link.
 
 Paste the complete Google JSON document as the secret value. GitHub supports
 multiline secret values; the workflow passes it directly to Serverless.

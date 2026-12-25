@@ -21,6 +21,8 @@ applies it. All names start with `plex-bot-staging`.
 - Optional: a new, empty Google spreadsheet, shared as editor with a service account.
 - Optional: the Plex values. Without them the bot works but cannot check Plex.
 - Optional: `DONATION_URL`, the page opened by `/dona`. Without it donations stay hidden.
+- Optional: `CONTACT_URL`, where people write to you, and a second person with
+  `SECOND_CONTACT_NAME` and `SECOND_CONTACT_URL`. Without them messages give no link.
 
 Copy `.env.staging.example` to `.env.staging` and fill it in. Git ignores the copy;
 never commit it.

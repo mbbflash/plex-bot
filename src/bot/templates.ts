@@ -3,6 +3,7 @@ import type { InlineKeyboardMarkup } from 'grammy/types';
 import { appVersion } from '../domain/app-version';
 import type { ContentType } from '../domain/content-type';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
+import { contactNames, contactPlace, ownerName } from './contact';
 
 export const about = () =>
   `Matflix bot ver ${appVersion.version} build ${appVersion.buildNumber}\nrilasciato il ${format(parseISO(appVersion.releaseDate), 'dd/MM/yyyy')}`;
@@ -22,11 +23,11 @@ export const accessRegistered =
 export const accessPending =
   'Matteo non ha ancora risposto alla tua richiesta di accesso. Ti scrivo io appena sei dentro, non devi fare altro.';
 
-export const accessDenied =
-  'Matteo non ha approvato la tua richiesta di accesso. Se pensi sia un errore, scrivigli su example.invalid/contatto';
+export const accessDenied = () =>
+  `Matteo non ha approvato la tua richiesta di accesso. Se pensi sia un errore, scrivigli${contactPlace()}`;
 
-export const accessRevoked =
-  'Il tuo accesso al bot non è più attivo. Se pensi sia un errore, scrivi a Matteo su example.invalid/contatto';
+export const accessRevoked = () =>
+  `Il tuo accesso al bot non è più attivo. Se pensi sia un errore, scrivi a Matteo${contactPlace()}`;
 
 export const accessPrivateOnly =
   'Per usare il bot scrivimi in privato e premi Avvia; qui nel gruppo non posso darti l’accesso.';
@@ -101,11 +102,12 @@ export const stall = (id: string, seasonCode?: string) =>
 
 Per garantire la miglior qualità possibile dei contenuti, *i film e le serie sono solitamente disponibili quando escono le versioni DVD\\/Blu\\-ray \\(italiane\\)*\\.
 
-Per maggiori informazioni contatta [Matteo](example\\.invalid/contatto)\\.
+Per maggiori informazioni contatta ${contactNames()}\\.
 
 ⏸`;
 
-export const donate = `Il server Plex di [Matteo](example\\.invalid/contatto) è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
+export const donate =
+  () => `Il server Plex di ${ownerName()} è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
 
 Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto con una *donazione di libero importo* tramite PayPal, in totale sicurezza, cliccando il pulsante sottostate 👇🏻
 
@@ -125,7 +127,7 @@ Solitamente la causa rientra tra una di queste possibilità\\:
 • L'elemento richiesto è di scarsissima reperibilità, per cui risulta impossibile aggiungerlo all'archivio\\.
 • È stata richiesta una produzione seriale molto lunga, che richiede uno spazio di archiviazione eccessivo\\.
 
-Per maggiori informazioni contatta [Matteo](example\\.invalid/contatto)\\.
+Per maggiori informazioni contatta ${contactNames()}\\.
 
 ❌`;
 

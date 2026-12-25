@@ -219,7 +219,7 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
   } else if (isCommand(text, 'richieste')) {
     await listRequests(message, dependencies);
   } else if (dependencies.donationUrl && isCommand(text, 'dona')) {
-    await dependencies.api.sendMessage(message.chat.id, template.donate, {
+    await dependencies.api.sendMessage(message.chat.id, template.donate(), {
       link_preview_options: { is_disabled: true },
       parse_mode: 'MarkdownV2',
       reply_markup: {

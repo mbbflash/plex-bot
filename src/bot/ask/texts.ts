@@ -3,7 +3,6 @@ import type { ReleasedSeason } from '../../domain/title-catalog';
 // Frasi brevi, senza codici e senza Markdown: chi legge spesso usa solo questa chat.
 export const MY_REQUESTS = 'Le mie richieste';
 export const HELP = 'Aiuto';
-export const MATTEO_URL = 'https://example.invalid/contatto';
 
 export const welcome = 'Ciao! Scrivimi il titolo di un film o di una serie e penso a tutto io.';
 export const onlyText =

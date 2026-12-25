@@ -42,10 +42,10 @@ const requestAccess = async (
 
 const blockedText = (user: AccessUser, known: boolean): string => {
   if (user.status === 'denied') {
-    return template.accessDenied;
+    return template.accessDenied();
   }
   if (user.status === 'revoked') {
-    return template.accessRevoked;
+    return template.accessRevoked();
   }
   if (user.cardMessageId === undefined) {
     return template.accessRegistered;

@@ -41,6 +41,7 @@ describe('development config', () => {
       logChannel: '-1001234567890',
       polling: true,
       simpleFlow: false,
+      contacts: {},
     });
   });
 
@@ -163,6 +164,7 @@ describe('production config values', () => {
       logChannel: '-1009876543210',
       polling: false,
       simpleFlow: false,
+      contacts: {},
       webhookSecret: 'w'.repeat(32),
       plex: {
         baseUrl: 'https://plex.example.invalid:32400',

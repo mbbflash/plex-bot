@@ -42,7 +42,7 @@ it('blocks replies to earlier prompts', async () => {
       text: 'Ok, qual è il titolo del film?',
     },
   });
-  expect(test.sentTo(20)).toEqual([template.accessRevoked]);
+  expect(test.sentTo(20)).toEqual([template.accessRevoked()]);
 });
 
 it.each([
@@ -66,8 +66,8 @@ it('keeps every popup within the Telegram limit', () => {
     template.accessRequested,
     template.accessRegistered,
     template.accessPending,
-    template.accessDenied,
-    template.accessRevoked,
+    template.accessDenied(),
+    template.accessRevoked(),
   ]) {
     expect(text.length).toBeLessThanOrEqual(200);
   }

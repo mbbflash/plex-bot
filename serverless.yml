@@ -90,6 +90,9 @@ functions:
       TMDB_ATTRIBUTION_LOGO_URL: ${env:TMDB_ATTRIBUTION_LOGO_URL, ''}
       TV_FLOW_ENABLED: ${env:TV_FLOW_ENABLED, 'true'}
       DONATION_URL: ${env:DONATION_URL, ''}
+      CONTACT_URL: ${env:CONTACT_URL, ''}
+      SECOND_CONTACT_NAME: ${env:SECOND_CONTACT_NAME, ''}
+      SECOND_CONTACT_URL: ${env:SECOND_CONTACT_URL, ''}
   recoveryClock:
     name: plex-bot-prod-recovery-clock
     handler: src/recovery-clock.handler

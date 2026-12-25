@@ -1,4 +1,5 @@
 import type { UserFromGetMe } from 'grammy/types';
+import { parseContacts, type Contacts } from '../domain/contact-url';
 import { parseDonationUrl } from '../domain/donation-url';
 import { validWebhookSecret } from '../domain/webhook-secret';
 
@@ -13,6 +14,8 @@ export interface Environment {
   plex?: PlexEnvironment;
   /** Assente quando chi gestisce il bot non raccoglie donazioni. */
   donationUrl?: string;
+  /** Persone a cui l'utente può scrivere; senza, i testi non danno link. */
+  contacts?: Contacts;
   /** Attiva il percorso di richiesta semplificato. */
   simpleFlow: boolean;
   /** Nome mostrato nel canale quando due bot di staging lo condividono. */
@@ -177,6 +180,7 @@ const environmentConfig = {
     // In staging si può provare il bot anche senza dargli accesso al server Plex.
     plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
+    contacts: parseContacts(process.env),
     simpleFlow: optionalBoolean('SIMPLE_FLOW_ENABLED', process.env.SIMPLE_FLOW_ENABLED),
   }),
   development: (): Environment => ({
@@ -185,6 +189,7 @@ const environmentConfig = {
     polling: true,
     plex: plexEnvironment('PLEX_DEV', false),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
+    contacts: parseContacts(process.env),
     simpleFlow: optionalBoolean('SIMPLE_FLOW_ENABLED', process.env.SIMPLE_FLOW_ENABLED),
   }),
   googleServiceAccount,

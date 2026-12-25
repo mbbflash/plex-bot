@@ -105,7 +105,7 @@ export const notifyAccess = async (
     } else if (status === 'approved') {
       await deps.api.sendMessage(Number(id), template.accessApproved, startMenuOptions());
     } else {
-      await deps.api.sendMessage(Number(id), template.accessDenied);
+      await deps.api.sendMessage(Number(id), template.accessDenied());
     }
     return true;
   } catch {

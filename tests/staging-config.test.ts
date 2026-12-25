@@ -31,6 +31,7 @@ it.each([
   [{ PLEX_TOKEN: 'token' }, 'all Plex values'],
   [{ TMDB_READ_ACCESS_TOKEN: 'token' }, 'both TMDB values'],
   [{ DONATION_URL: 'http://example.test' }, 'DONATION_URL'],
+  [{ CONTACT_URL: 'http://example.test' }, 'CONTACT_URL'],
 ])('refuses an incomplete configuration %j', (values, message) => {
   expect(() => stagingConfig({ ...required, ...values })).toThrow(message);
 });

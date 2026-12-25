@@ -24,7 +24,7 @@ it('approves from the channel card once and opens the menu for the person', asyn
 it('tells the person about a refusal', async () => {
   const test = accessBot({ users: [pending] });
   await test.pressInChannel(ADMIN, 'ac:deny:20');
-  expect(test.sentTo(20)).toEqual([template.accessDenied]);
+  expect(test.sentTo(20)).toEqual([template.accessDenied()]);
 });
 
 it('ignores channel members who are not administrators', async () => {
@@ -55,7 +55,7 @@ it('asks for confirmation, then excludes silently and can readmit', async () => 
   expect(test.users.get('20')?.status).toBe('revoked');
   expect(test.sentTo(20)).toEqual([]);
   await test.write(20, '/start');
-  expect(test.sentTo(20)).toEqual([template.accessRevoked]);
+  expect(test.sentTo(20)).toEqual([template.accessRevoked()]);
   await test.press(ADMIN, 'au:approve:20:esclusi:0');
   expect(test.users.get('20')?.status).toBe('approved');
 });

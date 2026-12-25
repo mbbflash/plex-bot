@@ -34,7 +34,7 @@ Durable Objects. Keep heavy work out of `worker.ts`.
   plan in the dashboard under Workers & Pages, Plans; the command cannot read it.
 - A Telegram bot reserved for staging, and a private channel where it is an administrator.
 - Optional: a new, empty Google spreadsheet, the Plex values, the TMDB values and
-  `DONATION_URL`, as explained in `.env.staging.example`.
+  `DONATION_URL` and the contacts, as explained in `.env.staging.example`.
 - `SIMPLE_FLOW_ENABLED=true` tries the simplified request flow; `false` keeps the previous
   one, so the two can be compared on the same bot.
 
