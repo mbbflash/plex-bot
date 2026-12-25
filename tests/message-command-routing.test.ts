@@ -17,7 +17,7 @@ const message = (text: string, prompt?: string): Message =>
     ...(prompt ? { reply_to_message: { text: prompt, from: { is_bot: true } } } : {}),
   }) as Message;
 
-const setup = () => {
+const setup = (donationUrl?: string) => {
   const store = buildStore();
   const { api, methods } = buildApi();
   const findContent = jest.fn().mockResolvedValue('tt1234567');
@@ -30,6 +30,7 @@ const setup = () => {
     findContent,
     plex,
     plexStatus,
+    donationUrl,
   });
   return { handler, store, methods, findContent, plex, plexStatus };
 };
@@ -46,7 +47,9 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     '/inesistente',
     '/about',
   ])('routes %s before interpreting replies', async (command) => {
-    const { handler, store, methods, findContent, plex, plexStatus } = setup();
+    const { handler, store, methods, findContent, plex, plexStatus } = setup(
+      'https://example.test/dona'
+    );
     await handler(message(command, prompt));
     expect(findContent).not.toHaveBeenCalled();
     expect(plex.find).not.toHaveBeenCalled();
@@ -73,6 +76,19 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
       expect(JSON.stringify(methods.sendMessage.mock.calls)).toContain(expected);
     }
   });
+});
+
+it('opens the configured donation page and hides the command without one', async () => {
+  const configured = setup('https://example.test/dona');
+  await configured.handler(message('/dona'));
+  expect(JSON.stringify(configured.methods.sendMessage.mock.calls)).toContain(
+    'https://example.test/dona'
+  );
+  const missing = setup();
+  await missing.handler(message('/dona'));
+  const reply = JSON.stringify(missing.methods.sendMessage.mock.calls);
+  expect(reply).toContain('Non riconosco');
+  expect(reply).not.toContain('PayPal');
 });
 
 it.each(['Face/Off', '/non-comando'])(

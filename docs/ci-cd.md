@@ -77,18 +77,23 @@ Add this environment variable:
 
 Add these environment secrets:
 
-| Secret                        | Value                             |
-| ----------------------------- | --------------------------------- |
-| `SERVERLESS_ACCESS_KEY`       | Serverless Framework access key   |
-| `TELEGRAM_BOT_TOKEN`          | Production bot token              |
-| `TELEGRAM_WEBHOOK_SECRET`     | Random webhook secret, see below  |
-| `TELEGRAM_LOG_CHANNEL_ID`     | Production log channel/chat ID    |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Complete service-account JSON     |
-| `PLEX_BASE_URL`               | Direct HTTPS URL of Matflix       |
-| `PLEX_TOKEN`                  | Plex authentication token         |
-| `PLEX_SERVER_MACHINE_ID`      | Matflix machine identifier        |
-| `PLEX_MOVIE_LIBRARY_IDS`      | Comma-separated movie section IDs |
-| `PLEX_SHOW_LIBRARY_IDS`       | Comma-separated show section IDs  |
+| Secret                        | Value                              |
+| ----------------------------- | ---------------------------------- |
+| `SERVERLESS_ACCESS_KEY`       | Serverless Framework access key    |
+| `TELEGRAM_BOT_TOKEN`          | Production bot token               |
+| `TELEGRAM_WEBHOOK_SECRET`     | Random webhook secret, see below   |
+| `TELEGRAM_LOG_CHANNEL_ID`     | Production log channel/chat ID     |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | Complete service-account JSON      |
+| `PLEX_BASE_URL`               | Direct HTTPS URL of Matflix        |
+| `PLEX_TOKEN`                  | Plex authentication token          |
+| `PLEX_SERVER_MACHINE_ID`      | Matflix machine identifier         |
+| `PLEX_MOVIE_LIBRARY_IDS`      | Comma-separated movie section IDs  |
+| `PLEX_SHOW_LIBRARY_IDS`       | Comma-separated show section IDs   |
+| `DONATION_URL`                | Optional donation page for `/dona` |
+
+`DONATION_URL` is a secret only to keep the address out of the public repository and
+its logs; anyone using the bot can see it. Without it `/dona` is an unknown command and
+completion messages do not mention donations.
 
 Paste the complete Google JSON document as the secret value. GitHub supports
 multiline secret values; the workflow passes it directly to Serverless.

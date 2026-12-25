@@ -23,6 +23,8 @@ export interface HandlerDependencies {
   tvCatalog?: TvEpisodeCatalog;
   tvAttributionLogoUrl?: string;
   tvFlowEnabled?: boolean;
+  /** Se manca, `/dona` non esiste e le notifiche non la citano. */
+  donationUrl?: string;
 }
 
 /** Dipendenze con i default già applicati, consumate dai flussi interni. */

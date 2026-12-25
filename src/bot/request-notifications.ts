@@ -7,11 +7,16 @@ import * as template from './templates';
 import type { HandlerDependencies } from './types';
 import type { AdminAction } from './admin-actions';
 
-export const legacyStatusEvents = (request: RequestRecord, action: AdminAction) => {
+export const legacyStatusEvents = (
+  request: RequestRecord,
+  action: AdminAction,
+  donations: boolean
+) => {
   const builder = { stall: template.stall, success: template.success, deny: template.deny }[action];
   const text = builder(
     request.id,
-    request.season === undefined ? undefined : formatSeason(request.season)
+    request.season === undefined ? undefined : formatSeason(request.season),
+    donations
   );
   return requesterIds(request.users).map((user) => ({
     ...notification(Number(user), text),

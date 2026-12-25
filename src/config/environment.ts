@@ -1,4 +1,5 @@
 import type { UserFromGetMe } from 'grammy/types';
+import { parseDonationUrl } from '../domain/donation-url';
 import { validWebhookSecret } from '../domain/webhook-secret';
 
 /** Configurazione già validata consumata dal resto dell'applicazione. */
@@ -10,6 +11,8 @@ export interface Environment {
   /** Assente solo in locale, dove il polling non espone alcun endpoint. */
   webhookSecret?: string;
   plex?: PlexEnvironment;
+  /** Assente quando chi gestisce il bot non raccoglie donazioni. */
+  donationUrl?: string;
 }
 
 export interface PlexEnvironment {
@@ -168,12 +171,14 @@ const environmentConfig = {
     webhookSecret: webhookSecret(),
     // In staging si può provare il bot anche senza dargli accesso al server Plex.
     plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
+    donationUrl: parseDonationUrl(process.env.DONATION_URL),
   }),
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),
     logChannel: requiredEnvironmentVariable('TELEGRAM_DEV_LOG_CHANNEL_ID'),
     polling: true,
     plex: plexEnvironment('PLEX_DEV', false),
+    donationUrl: parseDonationUrl(process.env.DONATION_URL),
   }),
   googleServiceAccount,
 };

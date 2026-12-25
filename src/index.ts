@@ -49,6 +49,7 @@ const bot = createPlexBot({
   token: runtimeEnvironment.token,
   botInfo: runtimeEnvironment.botInfo,
   logChannel: runtimeEnvironment.logChannel,
+  donationUrl: runtimeEnvironment.donationUrl,
   ...(database && {
     store: new SheetRequestStore(database),
     access: new SheetUserAccessStore(database),

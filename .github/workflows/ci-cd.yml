@@ -192,6 +192,7 @@ jobs:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
           TMDB_ATTRIBUTION_LOGO_URL: ${{ vars.TMDB_ATTRIBUTION_LOGO_URL }}
           TV_FLOW_ENABLED: ${{ vars.TV_FLOW_ENABLED }}
+          DONATION_URL: ${{ secrets.DONATION_URL }}
 
       # Subito dopo il deploy: finché Telegram non invia il segreto, la nuova Lambda risponde 401.
       - name: Register the webhook secret with Telegram

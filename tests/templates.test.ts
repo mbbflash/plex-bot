@@ -18,5 +18,9 @@ it('no longer invites the user to type /start in the completion notification', (
   const message = success('imdb.com/title/tt0133093');
 
   expect(message).not.toContain('/start');
-  expect(message).toContain('/dona');
+  expect(message).not.toContain('/dona');
+});
+
+it('mentions donations only when they are configured', () => {
+  expect(success('imdb.com/title/tt0133093', undefined, true)).toContain('/dona');
 });

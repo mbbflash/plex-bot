@@ -17,8 +17,13 @@ Il bot SHALL riconoscere tutti i comandi supportati prima di interpretare rispos
 
 #### Scenario: Donazione come risposta a prompt serie
 
-- **WHEN** l'utente risponde al prompt serie con `/dona`
+- **WHEN** l'utente risponde al prompt serie con `/dona` e `DONATION_URL` è configurata
 - **THEN** il bot mostra le informazioni per donare senza avviare una ricerca
+
+#### Scenario: Donazioni non configurate
+
+- **WHEN** l'utente invia `/dona` e `DONATION_URL` non è configurata
+- **THEN** il bot risponde come a un comando sconosciuto, senza citare le donazioni
 
 #### Scenario: Resend come risposta a prompt stagione
 

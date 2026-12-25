@@ -299,12 +299,12 @@ Quando l'utente preme il pulsante, il bot SHALL riprodurre il comportamento del 
 
 ### Requirement: Comunicazione dell'esito completato
 
-Quando l'admin completa una richiesta dal canale di log, la notifica inviata agli utenti in attesa SHALL confermare il completamento e invitare a sostenere il servizio con `/dona`. La notifica SHALL NOT includere l'invito testuale a usare `/start` per una nuova richiesta e SHALL includere al suo posto la tastiera inline con il pulsante "🔎 Fai una nuova richiesta" (`callback_data` `start:new`). Le notifiche degli altri esiti amministrativi (richiesta in pausa, richiesta rifiutata) SHALL NOT includere tale pulsante.
+Quando l'admin completa una richiesta dal canale di log, la notifica inviata agli utenti in attesa SHALL confermare il completamento e, solo se `DONATION_URL` è configurata, invitare a sostenere il servizio con `/dona`. La notifica SHALL NOT includere l'invito testuale a usare `/start` per una nuova richiesta e SHALL includere al suo posto la tastiera inline con il pulsante "🔎 Fai una nuova richiesta" (`callback_data` `start:new`). Le notifiche degli altri esiti amministrativi (richiesta in pausa, richiesta rifiutata) SHALL NOT includere tale pulsante.
 
 #### Scenario: Notifica di completamento con pulsante di nuova richiesta
 
 - **WHEN** l'admin completa una richiesta e gli utenti in attesa ricevono la notifica di completamento
-- **THEN** il messaggio conferma il completamento, cita `/dona`, non contiene la riga "Usa il comando /start" e include il pulsante "🔎 Fai una nuova richiesta" con `callback_data` `start:new`
+- **THEN** il messaggio conferma il completamento, cita `/dona` solo se le donazioni sono configurate, non contiene la riga "Usa il comando /start" e include il pulsante "🔎 Fai una nuova richiesta" con `callback_data` `start:new`
 
 #### Scenario: Notifica di esito negativo senza pulsante
 

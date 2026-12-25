@@ -41,6 +41,9 @@ Parameters:
     Type: String
   PlexShowLibraryIds:
     Type: String
+  DonationUrl:
+    Type: String
+    NoEcho: true
 
 Conditions:
   ReservesConcurrency: !Equals [!Ref ReservedConcurrency, '1']
@@ -158,6 +161,7 @@ Resources:
           PLEX_SERVER_MACHINE_ID: !Ref PlexServerMachineId
           PLEX_MOVIE_LIBRARY_IDS: !Ref PlexMovieLibraryIds
           PLEX_SHOW_LIBRARY_IDS: !Ref PlexShowLibraryIds
+          DONATION_URL: !Ref DonationUrl
           RECOVERY_CLOCK_RULE: !Sub ${Name}-fast-recovery
           RECOVERY_CLOCK_FUNCTION: !Sub ${Name}-recovery-clock
 

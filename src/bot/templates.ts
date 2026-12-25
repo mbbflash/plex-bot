@@ -101,12 +101,12 @@ Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto c
 
 *Grazie\\!*`;
 
-export const success = (id: string, seasonCode?: string) =>
+const donationInvite = `Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.\n\n`;
+
+export const success = (id: string, seasonCode?: string, donations = false) =>
   `La tua [richiesta](${formatItalianImdbUrl(id)})${seasonScope(seasonCode)} è stata *completata*, puoi goderti i nuovi contenuti su Plex a partire da ora\\. 🎉
 
-Vorresti aiutarci a sostenere i costi del servizio?\nProva il comando /dona\\.
-
-▶ _Buona Visione_`;
+${donations ? donationInvite : ''}▶ _Buona Visione_`;
 
 export const deny = (id: string, seasonCode?: string) =>
   `Siamo spiacenti, la tua [richiesta](${formatItalianImdbUrl(id)})${seasonScope(seasonCode)} è stata rifiutata\\.

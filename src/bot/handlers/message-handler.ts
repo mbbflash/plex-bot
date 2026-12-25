@@ -217,12 +217,12 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
     await dependencies.api.sendMessage(message.chat.id, template.start, startMenuOptions());
   } else if (isCommand(text, 'richieste')) {
     await listRequests(message, dependencies);
-  } else if (isCommand(text, 'dona')) {
+  } else if (dependencies.donationUrl && isCommand(text, 'dona')) {
     await dependencies.api.sendMessage(message.chat.id, template.donate, {
       link_preview_options: { is_disabled: true },
       parse_mode: 'MarkdownV2',
       reply_markup: {
-        inline_keyboard: [[{ text: 'PayPal', url: 'https://example.invalid/donazione' }]],
+        inline_keyboard: [[{ text: 'PayPal', url: dependencies.donationUrl }]],
       },
     });
   } else {

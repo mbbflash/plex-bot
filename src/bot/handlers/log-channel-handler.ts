@@ -11,7 +11,7 @@ import { rejectNonAdministrator } from '../callback-feedback';
 import { requestKeyFromLog } from '../log-message';
 import type { HandlerDependencies } from '../types';
 
-type LogChannelDependencies = Pick<HandlerDependencies, 'api' | 'store'>;
+type LogChannelDependencies = Pick<HandlerDependencies, 'api' | 'store' | 'donationUrl'>;
 
 const statusTransitions = { stall: 'attesa', success: 'completata', deny: 'declinata' } as const;
 
@@ -30,7 +30,7 @@ const applyStatusChange = async (
     action_ids: withRequestAction(request.action_ids, query.id),
     episode_events: JSON.stringify([
       ...requestNotificationEvents(request.episode_events),
-      ...legacyStatusEvents(request, dependencies.action),
+      ...legacyStatusEvents(request, dependencies.action, Boolean(dependencies.donationUrl)),
     ]),
     delivery_status: 'pending',
     delivery_attempts: 0,

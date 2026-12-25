@@ -23,6 +23,7 @@ it.each([
   [{ AWS_ACCOUNT_ID: '12' }, '12 digits'],
   [{ GOOGLE_SPREADSHEET_ID: 'sheet' }, 'both Google values'],
   [{ PLEX_TOKEN: 'token' }, 'all Plex values'],
+  [{ DONATION_URL: 'http://example.test' }, 'DONATION_URL'],
 ])('refuses an incomplete configuration %j', (values, message) => {
   expect(() => stagingConfig({ ...required, ...values })).toThrow(message);
 });

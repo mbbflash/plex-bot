@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { UserFromGetMe } from 'grammy/types';
+import { parseDonationUrl } from '../src/domain/donation-url';
 import { assert } from './aws-cli';
 
 export const stackName = 'plex-bot-staging';
@@ -51,6 +52,7 @@ export const stagingConfig = (values: Values) => {
     plexMachineId: value('PLEX_SERVER_MACHINE_ID'),
     plexMovies: value('PLEX_MOVIE_LIBRARY_IDS'),
     plexShows: value('PLEX_SHOW_LIBRARY_IDS'),
+    donationUrl: parseDonationUrl(value('DONATION_URL')) ?? '',
   };
 };
 export type StagingConfig = ReturnType<typeof stagingConfig>;
@@ -81,6 +83,7 @@ export const stackParameters = (
     PlexServerMachineId: config.plexMachineId,
     PlexMovieLibraryIds: config.plexMovies,
     PlexShowLibraryIds: config.plexShows,
+    DonationUrl: config.donationUrl,
   };
   const size = Buffer.byteLength(Object.values(parameters).join(''));
   assert(size < ENVIRONMENT_LIMIT - 500, 'The configuration exceeds the 4 KB Lambda limit');
