@@ -1,7 +1,7 @@
 # Serverless Framework v4 service configuration.
 service: plex-bot
 app: telegram-bot
-frameworkVersion: '4'
+frameworkVersion: '4.50.0'
 
 provider:
   name: aws
@@ -18,6 +18,14 @@ provider:
             - dynamodb:PutItem
           Resource:
             Fn::GetAtt: [BotTable, Arn]
+        # Il bot può cancellare soltanto le scelte temporanee, mai richieste o utenti.
+        - Effect: Allow
+          Action: dynamodb:DeleteItem
+          Resource:
+            Fn::GetAtt: [BotTable, Arn]
+          Condition:
+            ForAllValues:StringEquals:
+              dynamodb:LeadingKeys: [season_contexts, series_request_batches]
         - Effect: Allow
           Action: events:PutRule
           Resource:

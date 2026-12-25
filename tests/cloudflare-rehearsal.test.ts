@@ -1,4 +1,5 @@
 import { rehearse, type Call } from '../scripts/database-rehearsal';
+import { blockedUsers, keepBlocks } from '../scripts/database-source';
 import { checkGoogle, checkTmdb } from '../scripts/staging-services';
 import type { StagingConfig } from '../scripts/staging-config';
 import type { SavedTables } from '../src/cloudflare/maintenance';
@@ -95,4 +96,26 @@ it('checks the TMDB token and a logo that Telegram accepts', async () => {
   await expect(checkTmdb(tmdb, answers(200, 'image/png'))).resolves.toBeUndefined();
   await expect(checkTmdb(tmdb, answers(401, 'image/png'))).rejects.toThrow('Read Access Token');
   await expect(checkTmdb(tmdb, answers(200, 'image/svg+xml'))).rejects.toThrow('PNG or JPEG');
+});
+
+const person = (user_id: string, status: string) => ({ user_id, status });
+
+it('never gives access back to people excluded after the imported copy', () => {
+  const source = {
+    ...tablesWith('1'),
+    bot_users: [person('7', 'approved'), person('8', 'approved'), person('9', 'denied')],
+  };
+  const current = {
+    ...tablesWith('1'),
+    bot_users: [person('8', 'revoked'), person('9', 'denied'), person('10', 'denied')],
+  };
+  const { tables, kept } = keepBlocks(source, current);
+  expect(kept).toBe(2);
+  expect(tables.bot_users).toEqual([
+    person('7', 'approved'),
+    person('9', 'denied'),
+    person('8', 'revoked'),
+    person('10', 'denied'),
+  ]);
+  expect([...blockedUsers(tables).keys()]).toEqual(['9', '8', '10']);
 });

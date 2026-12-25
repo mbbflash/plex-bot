@@ -106,6 +106,13 @@ Resources:
               - Effect: Allow
                 Action: [dynamodb:Query, dynamodb:GetItem, dynamodb:PutItem]
                 Resource: !GetAtt Table.Arn
+              # Il bot può cancellare soltanto le scelte temporanee, mai richieste o utenti.
+              - Effect: Allow
+                Action: dynamodb:DeleteItem
+                Resource: !GetAtt Table.Arn
+                Condition:
+                  ForAllValues:StringEquals:
+                    dynamodb:LeadingKeys: [season_contexts, series_request_batches]
               - Effect: Allow
                 Action: events:PutRule
                 Resource: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/${Name}-fast-recovery

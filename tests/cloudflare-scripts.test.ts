@@ -1,4 +1,11 @@
-import { deployedUrl, matchingAccount, wranglerCommand } from '../scripts/cloudflare-cli';
+import childProcess from 'node:child_process';
+import {
+  authorizationHeaders,
+  deployedUrl,
+  matchingAccount,
+  workerUrl,
+  wranglerCommand,
+} from '../scripts/cloudflare-cli';
 import { cpuReport, createEventReader, measureOf, type TailEvent } from '../scripts/cpu-report';
 
 const accountId = 'a'.repeat(32);
@@ -12,16 +19,39 @@ it('deploys only to the declared Cloudflare account', () => {
   expect(() => matchingAccount('', accountId)).toThrow('not signed in');
 });
 
-it('runs the pinned wrangler through npm', () => {
-  expect(wranglerCommand(['whoami'], '/npm-cli.js')).toEqual([
-    '/npm-cli.js',
-    'exec',
-    '--yes',
-    '--',
-    expect.stringMatching(/^wrangler@\d+\.\d+\.\d+$/),
+it('runs the wrangler of the lockfile', () => {
+  expect(wranglerCommand(['whoami'])).toEqual([
+    expect.stringMatching(/node_modules.wrangler.bin.wrangler\.js$/),
     'whoami',
   ]);
-  expect(() => wranglerCommand([], '')).toThrow('npm run');
+  expect(() => wranglerCommand([], '/missing')).toThrow('npm ci');
+});
+
+it('reads the credentials of wrangler without ever showing them', () => {
+  expect(authorizationHeaders('notice\n{"type":"oauth","token":"abc"}')).toEqual({
+    Authorization: 'Bearer abc',
+  });
+  expect(authorizationHeaders('{"key":"k","email":"e"}')).toEqual({
+    'X-Auth-Key': 'k',
+    'X-Auth-Email': 'e',
+  });
+  expect(() => authorizationHeaders('{"token": super-secret')).toThrow(/^(?!.*super-secret)/);
+});
+
+it('asks Cloudflare for the address of the Worker', async () => {
+  const spawn = jest.spyOn(childProcess, 'spawnSync').mockReturnValue({
+    stdout: '{"type":"oauth","token":"abc"}',
+  } as ReturnType<typeof childProcess.spawnSync>);
+  const fetcher = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ result: { subdomain: 'prova' } }))
+    .mockResolvedValueOnce(Response.json({ result: { subdomain: 'evil.test/' } }))
+    .mockResolvedValueOnce(Response.json({}, { status: 403 }));
+  await expect(workerUrl(accountId, 'bot')).resolves.toBe('https://bot.prova.workers.dev');
+  await expect(workerUrl(accountId, 'bot')).rejects.toThrow('workers.dev address');
+  await expect(workerUrl(accountId, 'bot')).rejects.toThrow('workers.dev address');
+  fetcher.mockRestore();
+  spawn.mockRestore();
 });
 
 it('reads the public address from the deployment output', () => {

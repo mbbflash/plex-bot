@@ -1,4 +1,4 @@
-import { registerWebhook } from '../scripts/webhook-registration';
+import { assertOwnWebhook, registerWebhook } from '../scripts/webhook-registration';
 
 const api = (info: object) => ({
   getWebhookInfo: jest.fn().mockResolvedValue(info),
@@ -11,7 +11,7 @@ it('adds the secret while keeping the registered URL and settings', async () => 
     max_connections: 1,
     allowed_updates: ['message'],
   });
-  await registerWebhook(client, 'secret');
+  await registerWebhook(client, 'secret', 'https://api.test/prod/');
   expect(client.setWebhook).toHaveBeenCalledWith('https://api.test/prod', {
     secret_token: 'secret',
     max_connections: 1,
@@ -21,6 +21,17 @@ it('adds the secret while keeping the registered URL and settings', async () => 
 
 it('refuses to register without a known endpoint', async () => {
   const client = api({ url: '' });
-  await expect(registerWebhook(client, 'secret')).rejects.toThrow('no webhook URL');
+  await expect(registerWebhook(client, 'secret', 'https://api.test/prod')).rejects.toThrow(
+    'no webhook URL'
+  );
   expect(client.setWebhook).not.toHaveBeenCalled();
+});
+
+it('never gives the secret to an address that is not the deployed one', async () => {
+  const client = api({ url: 'https://elsewhere.test/prod' });
+  await expect(registerWebhook(client, 'secret', 'https://api.test/prod')).rejects.toThrow(
+    'different address'
+  );
+  expect(client.setWebhook).not.toHaveBeenCalled();
+  expect(() => assertOwnWebhook('', 'https://api.test/prod')).toThrow('different address');
 });

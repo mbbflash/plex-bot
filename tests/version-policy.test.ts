@@ -58,10 +58,11 @@ it('continues from the older versions with two numbers', () => {
   expect(() => checkVersionPolicy(['feat: new'], {}, files('1.0.0'))).not.toThrow();
 });
 
+const check = (head: { source: string; changelog?: string }) => () =>
+  checkVersionPolicy(['chore: tidy'], released, head);
+
 it('rejects version, changelog and dates that disagree', () => {
   const { source } = files('3.1.0', '2027-01-10');
-  const check = (head: { source: string; changelog?: string }) => () =>
-    checkVersionPolicy(['chore: tidy'], released, head);
   expect(check({ source })).toThrow('must match');
   expect(check({ source, changelog: pending('3.0.1').changelog })).toThrow('must match');
   expect(check({ source, changelog: files('3.1.0', '2027-01-11').changelog })).toThrow(

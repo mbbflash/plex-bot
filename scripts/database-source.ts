@@ -69,3 +69,25 @@ export const restoreTarget = (value: string | undefined, now = Date.now()): numb
   );
   return time;
 };
+
+/** Le righe di chi è stato rifiutato o escluso, per ID. */
+export const blockedUsers = (tables: SavedTables): Map<string, Record<string, string>> =>
+  new Map(
+    tables.bot_users
+      .filter(({ status }) => ['denied', 'revoked'].includes(status))
+      .map((row) => [row.user_id, row])
+  );
+
+/** Importare dati più vecchi non deve ridare l'accesso a chi nel frattempo è stato escluso. */
+export const keepBlocks = (
+  source: SavedTables,
+  current: SavedTables
+): { tables: SavedTables; kept: number } => {
+  const blocked = blockedUsers(current);
+  const kept = [...blocked.keys()].filter((id) => !blockedUsers(source).has(id));
+  const others = source.bot_users.filter((row) => !kept.includes(row.user_id));
+  return {
+    tables: { ...source, bot_users: [...others, ...kept.map((id) => blocked.get(id)!)] },
+    kept: kept.length,
+  };
+};

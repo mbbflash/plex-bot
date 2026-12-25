@@ -67,7 +67,13 @@ export const updateOf = (step: Step, from: User, card: Message, id: number): Upd
             from,
             chat_instance: '1',
             data: step.data,
-            message: { ...card, date, text: step.card },
+            message: {
+              ...card,
+              date,
+              text: step.card,
+              // Come nella scheda vera: il bot si fida del titolo solo se il pulsante è lì.
+              reply_markup: { inline_keyboard: [[{ text: 'Prova', callback_data: step.data }]] },
+            },
           },
         }
       : { update_id: id, message: { message_id: id, date, chat, from, text: step.text } }

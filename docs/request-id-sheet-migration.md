@@ -5,14 +5,15 @@ senza rinominare o riordinare le altre intestazioni. Le nuove richieste usano
 UUID distinti; quelle legacy restano leggibili. Non eseguire una migrazione
 di produzione nel lavoro limitato a `develop`.
 
-1. Esportare e conservare uno snapshot del foglio come array JSON di oggetti.
-2. Eseguire `npx tsx scripts/backfill-request-ids.ts snapshot.json` per il
+1. Esportare e conservare uno snapshot del foglio come array JSON di oggetti,
+   in un file `.backup.json`; contiene dati personali e Git ignora solo quella estensione.
+2. Eseguire `npx tsx scripts/backfill-request-ids.ts snapshot.backup.json` per il
    dry-run, privo di scritture e di accesso a credenziali. Il report mostra solo
    conteggi e numeri di riga, senza dati personali.
 3. Risolvere ID duplicati/malformati e riferimenti admin ambigui indicati nel
    report; non scegliere automaticamente una delle righe in collisione.
-4. Generare il piano con `npx tsx scripts/backfill-request-ids.ts snapshot.json
-planned.json`. Un output esistente non viene sovrascritto. Sullo stesso
+4. Generare il piano con `npx tsx scripts/backfill-request-ids.ts
+snapshot.backup.json planned.backup.json`. Un output esistente non viene sovrascritto. Sullo stesso
    snapshot ordinato gli ID sono deterministici e i valori preesistenti sono
    conservati; ripianificare il risultato produce gli stessi ID.
 5. Durante una finestra senza mutazioni, verificare che il foglio corrisponda

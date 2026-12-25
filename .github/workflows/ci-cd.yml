@@ -52,13 +52,14 @@ jobs:
         id: aws
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          mask-aws-account-id: true
           aws-region: eu-central-1
       - name: Run production operation
         env:
           OPERATION: ${{ inputs.operation }}
           DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
-          GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
+          GOOGLE_SPREADSHEET_ID: ${{ secrets.GOOGLE_SPREADSHEET_ID }}
         run: |
           if [ "$OPERATION" = diagnose-callbacks ]; then
             npx tsx scripts/diagnose-callbacks.ts
@@ -81,8 +82,10 @@ jobs:
       - name: Require develop as the release source
         env:
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          if [ "$HEAD_BRANCH" != "develop" ]; then
+          # Anche una copia della repository può avere un branch con lo stesso nome.
+          if [ "$HEAD_BRANCH" != "develop" ] || [ "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]; then
             echo "Production release pull requests must target main from develop."
             exit 1
           fi
@@ -165,13 +168,20 @@ jobs:
         id: production_aws
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          mask-aws-account-id: true
           aws-region: eu-central-1
+
+      - name: Check that Telegram uses the deployed API
+        run: npm run telegram:register-webhook -- --check-endpoint
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
 
       - name: Prepare production Sheets before activating new code
         env:
           DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
-          GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
+          GOOGLE_SPREADSHEET_ID: ${{ secrets.GOOGLE_SPREADSHEET_ID }}
         run: npx tsx scripts/production-operations.ts prepare
 
       - name: Deploy with Serverless Framework
@@ -183,7 +193,7 @@ jobs:
           TELEGRAM_BOT_INFO_JSON: ${{ vars.TELEGRAM_BOT_INFO_JSON }}
           TELEGRAM_LOG_CHANNEL_ID: ${{ secrets.TELEGRAM_LOG_CHANNEL_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-          GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
+          GOOGLE_SPREADSHEET_ID: ${{ secrets.GOOGLE_SPREADSHEET_ID }}
           DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
           PLEX_BASE_URL: ${{ secrets.PLEX_BASE_URL }}
           PLEX_TOKEN: ${{ secrets.PLEX_TOKEN }}

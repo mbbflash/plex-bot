@@ -1,6 +1,7 @@
 import { webhookSecretHeader } from '../src/domain/webhook-secret';
 import { aws } from './aws-cli';
 import type { LambdaConfiguration, Concurrency } from './production-contracts';
+import { assertOwnWebhook, productionEndpoint } from './webhook-registration';
 
 const verifyCallback = async (url: string, botId: number, secret: string) => {
   // No message/chat: this exercises callback routing and expired acknowledgement only.
@@ -16,6 +17,7 @@ const verifyCallback = async (url: string, botId: number, secret: string) => {
         from: { id: botId, is_bot: true, first_name: 'Diagnostics' },
       },
     }),
+    redirect: 'error',
     signal: AbortSignal.timeout(20000),
   });
   console.log(JSON.stringify({ callbackSmokeStatus: response.status }));
@@ -71,8 +73,10 @@ const main = async () => {
     })
   );
   reportLogs();
+  const endpoint = productionEndpoint();
+  assertOwnWebhook(webhook.url, endpoint);
   await verifyCallback(
-    webhook.url,
+    endpoint,
     JSON.parse(config.Environment.Variables.TELEGRAM_BOT_INFO_JSON).id,
     config.Environment.Variables.TELEGRAM_WEBHOOK_SECRET ?? ''
   );

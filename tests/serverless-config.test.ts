@@ -33,5 +33,17 @@ it('keeps the database inside the always-free quota and safe from stack removal'
   expect(table).toContain('DeletionProtectionEnabled: true');
   expect(table).toContain('BillingMode: PROVISIONED');
   expect(table).toMatch(/ReadCapacityUnits: 20\s+WriteCapacityUnits: 20/);
-  expect(configuration).not.toMatch(/PAY_PER_REQUEST|ScalableTarget|dynamodb:(DeleteItem|\*)/);
+  expect(configuration).not.toMatch(/PAY_PER_REQUEST|ScalableTarget|dynamodb:\*/);
 });
+
+it.each(['serverless.yml', 'infra/bot-stack.yml'])(
+  'lets the bot delete only expired choices in %s',
+  (file) => {
+    const [before, ...rest] = readFileSync(file, 'utf8').split('dynamodb:DeleteItem');
+    expect(before).toContain('dynamodb:PutItem');
+    expect(rest).toHaveLength(1);
+    expect(rest[0].split('- Effect:')[0]).toMatch(
+      /Condition:\s+ForAllValues:StringEquals:\s+dynamodb:LeadingKeys: \[season_contexts, series_request_batches\]/
+    );
+  }
+);

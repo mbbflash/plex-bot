@@ -1,10 +1,10 @@
 import { Bot } from 'grammy';
-import { registerWebhook } from './webhook-registration';
+import { assertOwnWebhook, productionEndpoint, registerWebhook } from './webhook-registration';
 import { validWebhookSecret } from '../src/domain/webhook-secret';
 
 /**
- * Pipeline: `--check` prima del deploy, senza rete; poi, a Lambda aggiornata, consegna il
- * segreto a Telegram. L'URL già registrato non cambia.
+ * Pipeline, prima del deploy: `--check` controlla il segreto senza rete e `--check-endpoint` che
+ * Telegram usi l'indirizzo pubblicato. Poi, a Lambda aggiornata, consegna il segreto a Telegram. L'URL già registrato non cambia.
  */
 const main = async (): Promise<void> => {
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -19,7 +19,14 @@ const main = async (): Promise<void> => {
   if (!token) {
     throw new Error('Missing TELEGRAM_BOT_TOKEN.');
   }
-  await registerWebhook(new Bot(token).api, secret);
+  const { api } = new Bot(token);
+  const endpoint = productionEndpoint();
+  if (process.argv.includes('--check-endpoint')) {
+    assertOwnWebhook((await api.getWebhookInfo()).url ?? '', endpoint);
+    console.log(JSON.stringify({ webhookEndpointValid: true }));
+    return;
+  }
+  await registerWebhook(api, secret, endpoint);
   console.log(JSON.stringify({ webhookSecretRegistered: true }));
 };
 

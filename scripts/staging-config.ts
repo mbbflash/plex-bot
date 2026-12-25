@@ -50,6 +50,10 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
     'Set all Plex values, or leave them empty to skip Plex checks'
   );
   assert(
+    !value('PLEX_BASE_URL') || value('PLEX_BASE_URL').startsWith('https://'),
+    'PLEX_BASE_URL must start with https://; leave it empty to find the server through plex.tv'
+  );
+  assert(
     Boolean(value('TMDB_READ_ACCESS_TOKEN')) === Boolean(value('TMDB_ATTRIBUTION_LOGO_URL')),
     'Set both TMDB values, or leave both empty to search titles on IMDb'
   );

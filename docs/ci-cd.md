@@ -70,11 +70,10 @@ In **Repository settings → Environments**, create an environment named exactly
 `production`. Add branch protection so only `main` can deploy, and optionally add
 required reviewers.
 
-Add this environment variable:
+Add these environment variables:
 
 | Variable                 | Value                                           |
 | ------------------------ | ----------------------------------------------- |
-| `AWS_ROLE_ARN`           | ARN of the AWS OIDC deployment role             |
 | `TELEGRAM_BOT_INFO_JSON` | JSON object from the `getMe` result field       |
 | `DYNAMODB_TABLE`         | Empty until the migration, then `plex-bot-prod` |
 
@@ -82,6 +81,8 @@ Add these environment secrets:
 
 | Secret                        | Value                              |
 | ----------------------------- | ---------------------------------- |
+| `AWS_ROLE_ARN`                | ARN of the AWS OIDC role           |
+| `GOOGLE_SPREADSHEET_ID`       | ID of the production spreadsheet   |
 | `SERVERLESS_ACCESS_KEY`       | Serverless Framework access key    |
 | `TELEGRAM_BOT_TOKEN`          | Production bot token               |
 | `TELEGRAM_WEBHOOK_SECRET`     | Random webhook secret, see below   |
@@ -96,6 +97,9 @@ Add these environment secrets:
 | `CONTACT_URL`                 | Optional address to write to you   |
 | `SECOND_CONTACT_NAME`         | Optional second person, name shown |
 | `SECOND_CONTACT_URL`          | Optional second person, address    |
+
+The logs of a public repository are public too, and GitHub hides only the values of secrets;
+that is why the role and the spreadsheet ID belong here and not among the variables.
 
 `DONATION_URL` is a secret only to keep the address out of the public repository and
 its logs; anyone using the bot can see it. Without it `/dona` is an unknown command and
@@ -114,7 +118,11 @@ must contain 32 to 256 characters among `A-Z a-z 0-9 _ -`; generate it with
 missing or malformed, and registers it with Telegram right after the deployment.
 Updates sent in the few seconds between the two steps are refused and redelivered by
 Telegram. To rotate it, replace the secret and release again. A later manual
-`setWebhook` call must repeat `secret_token`, otherwise Telegram stops sending it.
+`setWebhook` call must repeat `secret_token`, otherwise Telegram stops sending it. The
+release stops when Telegram points to an address other than the deployed API.
+
+If AWS becomes the production host again, also set a request limit on the stage of the API,
+for example 20 calls per second.
 
 ## 4. Branch and release model
 
@@ -124,7 +132,7 @@ production.
 
 When `develop` is ready to release, open a pull request with `develop` as the head
 and `main` as the base. The `Release policy` check rejects pull requests to `main`
-from any other branch. Production deploys from the push to `main` created by
+from any other branch or from a fork. Production deploys from the push to `main` created by
 merging the release pull request; pull request events and manual workflow runs do
 not deploy. This ensures the deployment ref satisfies the `production`
 environment's `main`-only branch policy.

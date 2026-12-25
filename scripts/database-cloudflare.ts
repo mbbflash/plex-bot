@@ -4,10 +4,17 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { parse } from 'dotenv';
 import { Bot } from 'grammy';
 import { assert } from './aws-cli';
-import { deleteWorkerSecret, setWorkerSecret, signedInAccount } from './cloudflare-cli';
+import { deleteWorkerSecret, setWorkerSecret, signedInAccount, workerUrl } from './cloudflare-cli';
 import { exported, rehearse, type Call } from './database-rehearsal';
-import { checkedTables, differences, readSpreadsheet, restoreTarget } from './database-source';
-import { isStagingWorker, stackName, stagingConfig, type StagingConfig } from './staging-config';
+import {
+  blockedUsers,
+  checkedTables,
+  differences,
+  keepBlocks,
+  readSpreadsheet,
+  restoreTarget,
+} from './database-source';
+import { stackName, stagingConfig, type StagingConfig } from './staging-config';
 import { reportFailure } from './staging-telegram';
 import {
   maintenancePath,
@@ -39,6 +46,7 @@ const caller =
         method: 'POST',
         headers: { 'content-type': 'application/json', [webhookSecretHeader]: secret },
         body: JSON.stringify(request),
+        redirect: 'error',
         signal: AbortSignal.timeout(60_000),
       });
       if (response.status !== 401) {
@@ -84,8 +92,9 @@ const planned = async (config: StagingConfig, args: string[]) => {
     };
   }
   if (operation === 'import') {
-    const tables = await sourceTables(config, target);
+    const source = await sourceTables(config, target);
     return async (call: Call) => {
+      const { tables, kept } = keepBlocks(source, await exported(call));
       const report = await call({
         action: 'import',
         tables,
@@ -96,12 +105,19 @@ const planned = async (config: StagingConfig, args: string[]) => {
         !different.length,
         `Imported data differs in ${different.join(', ')}; go back with: restore ${report.undo}`
       );
-      return { ...report, verified: true };
+      return { ...report, verified: true, blockedUsersKept: kept };
     };
   }
   assert(operation === 'restore', usage);
   const to = restoreTarget(target);
-  return async (call: Call) => call({ action: 'restore', to });
+  return async (call: Call) => {
+    const before = blockedUsers(await exported(call));
+    const report = await call({ action: 'restore', to });
+    const after = blockedUsers(await exported(call));
+    // Il ripristino riporta tutto a quel momento: chi è stato escluso dopo va escluso di nuovo.
+    const readmitted = [...before.keys()].filter((id) => !after.has(id));
+    return { ...report, excludeAgainWithUtenti: readmitted };
+  };
 };
 
 const main = async () => {
@@ -109,11 +125,17 @@ const main = async () => {
   const run = await planned(config, process.argv.slice(2));
   console.log(`Cloudflare account: ${signedInAccount(config.accountId)}`);
   const { url } = await new Bot(config.token).api.getWebhookInfo();
-  assert(url && isStagingWorker(url), 'Deploy the bot first: npm run deploy:cloudflare');
+  assert(url, 'Deploy the bot first: npm run deploy:cloudflare');
+  // Chi ha solo il token di Telegram può cambiare quell'indirizzo: i dati vanno al Worker vero.
+  const own = await workerUrl(config.accountId, stackName);
+  assert(
+    url.replace(/\/$/, '') === own,
+    'Telegram points to a different address than your Worker; if you did not change it, renew the bot token'
+  );
   const secret = randomBytes(32).toString('hex');
   setWorkerSecret(config.accountId, stackName, SECRET, secret);
   try {
-    console.log(JSON.stringify(await run(caller(url, secret)), null, 2));
+    console.log(JSON.stringify(await run(caller(own, secret)), null, 2));
   } finally {
     deleteWorkerSecret(config.accountId, stackName, SECRET);
   }

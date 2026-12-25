@@ -30,6 +30,7 @@ it.each([
   [{ GOOGLE_SPREADSHEET_ID: 'sheet' }, 'both Google values'],
   [{ PLEX_TOKEN: 'token' }, 'all Plex values'],
   [{ TMDB_READ_ACCESS_TOKEN: 'token' }, 'both TMDB values'],
+  [{ PLEX_BASE_URL: 'http://plex.test' }, 'all Plex values'],
   [{ DONATION_URL: 'http://example.test' }, 'DONATION_URL'],
   [{ CONTACT_URL: 'http://example.test' }, 'CONTACT_URL'],
 ])('refuses an incomplete configuration %j', (values, message) => {

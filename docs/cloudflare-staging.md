@@ -45,8 +45,8 @@ token and the channel ID. Git ignores the copy; never commit it.
 
 ```powershell
 npm ci
-npx wrangler@4.177.0 login
-npx wrangler@4.177.0 whoami
+npx wrangler login
+npx wrangler whoami
 npm run deploy:cloudflare
 ```
 
@@ -64,7 +64,7 @@ The command stops before changing anything when:
   `npm run deploy:cloudflare -- --take-over-webhook`.
 
 Emptying an optional value in `.env.staging` does not delete the one already uploaded.
-Remove it with `npx wrangler@4.177.0 secret delete NAME --name plex-bot-staging`.
+Remove it with `npx wrangler secret delete NAME --name plex-bot-staging`.
 
 When the Google and TMDB values are set, the command also creates the missing worksheets and
 checks the TMDB token and logo before publishing.
@@ -82,7 +82,8 @@ npm run database:cloudflare -- rehearse
 
 The bot has no permanent maintenance access. Each command signs in with Wrangler, uploads a
 random temporary secret, works through `/maintenance` and deletes the secret. If the last
-step fails it prints the command to run by hand.
+step fails it prints the command to run by hand. Before sending anything it asks Cloudflare for
+the address of your Worker and stops if Telegram points elsewhere.
 
 - `status` shows the jurisdiction confirmed by Cloudflare and the number of rows.
 - `copy` completes the Google Sheets copy now instead of within thirty minutes.
@@ -92,9 +93,12 @@ step fails it prints the command to run by hand.
   copy. It never changes the spreadsheet. It accepts one written by the current AWS bot:
   missing worksheets stay empty, missing request IDs are calculated and existing requesters
   are approved. It writes everything or nothing, then compares every cell. It refuses a
-  database that already has requests unless `--replace` is present.
+  database that already has requests unless `--replace` is present. People already denied or
+  excluded in the database stay so, even if the imported data still approves them.
 - `restore` goes back to a moment of the last 30 days, in the time zone of the PC. Import and
   restore print an `undo` value; pass it to `restore` to cancel the operation.
+  Restoring also brings back old access decisions: `excludeAgainWithUtenti` lists the people who
+  were denied or excluded and no longer are.
 - `rehearse` is for staging only. It checks the jurisdiction, compares the Google Sheets copy,
   imports the data without the last request, restores the previous point and verifies that the
   request is back.
@@ -135,7 +139,7 @@ The AWS staging can share the channel; see [staging on AWS](staging.md#two-bots-
 ## Remove
 
 ```powershell
-npx wrangler@4.177.0 delete --name plex-bot-staging
+npx wrangler delete --name plex-bot-staging
 ```
 
 This also deletes the staging database.
