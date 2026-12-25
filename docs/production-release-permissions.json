@@ -11,13 +11,13 @@
         "lambda:PutFunctionConcurrency",
         "lambda:DeleteFunctionConcurrency"
       ],
-      "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:plex-bot-prod-bot"
+      "Resource": "arn:aws:lambda:eu-central-1:<AWS_ACCOUNT_ID>:function:plex-bot-prod-bot"
     },
     {
       "Sid": "ReleaseStackInspection",
       "Effect": "Allow",
       "Action": ["cloudformation:DescribeStacks", "cloudformation:ListStackResources"],
-      "Resource": "arn:aws:cloudformation:eu-central-1:000000000000:stack/plex-bot-prod/*"
+      "Resource": "arn:aws:cloudformation:eu-central-1:<AWS_ACCOUNT_ID>:stack/plex-bot-prod/*"
     },
     {
       "Sid": "DeliveryAlarms",
@@ -30,7 +30,7 @@
         "cloudwatch:TagResource",
         "cloudwatch:UntagResource"
       ],
-      "Resource": "arn:aws:cloudwatch:eu-central-1:000000000000:alarm:plex-bot-prod-*"
+      "Resource": "arn:aws:cloudwatch:eu-central-1:<AWS_ACCOUNT_ID>:alarm:plex-bot-prod-*"
     },
     {
       "Sid": "RecoverySchedule",
@@ -46,7 +46,7 @@
         "events:TagResource",
         "events:UntagResource"
       ],
-      "Resource": "arn:aws:events:eu-central-1:000000000000:rule/plex-bot-prod-*"
+      "Resource": "arn:aws:events:eu-central-1:<AWS_ACCOUNT_ID>:rule/plex-bot-prod-*"
     }
   ]
 }
