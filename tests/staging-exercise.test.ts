@@ -1,6 +1,6 @@
 import type { Message, User } from 'grammy/types';
 import { parseAskAction } from '../src/bot/ask/card';
-import { steps, updateOf } from '../scripts/staging-exercise';
+import { steps, updateOf, waitReport } from '../scripts/staging-exercise';
 
 it('simulates only operations the bot understands and cancels every request', () => {
   const owner: User = { id: 7, is_bot: false, first_name: 'Prova' };
@@ -15,4 +15,13 @@ it('simulates only operations the bot understands and cancels every request', ()
     return [parseAskAction(query?.data)];
   });
   expect(actions.map((action) => action?.verb)).toEqual(['ask', 'undo', 'season', 'undo']);
+});
+
+const timing = (ms: number, idle = false) => ({ name: '/start', idle, ms });
+
+it('reports how long a person waits, separating cold starts', () => {
+  expect(waitReport([timing(900, true), timing(100), timing(300), timing(200)])).toEqual([
+    { operazione: '/start, a freddo', volte: 1, 'mediana ms': 900, 'massimo ms': 900 },
+    { operazione: '/start', volte: 3, 'mediana ms': 200, 'massimo ms': 300 },
+  ]);
 });

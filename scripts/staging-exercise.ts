@@ -28,6 +28,30 @@ export const steps = [
   { text: '/utenti' },
 ];
 type Step = (typeof steps)[number];
+
+export interface Timing {
+  name: string;
+  idle: boolean;
+  ms: number;
+}
+
+const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1] ?? 0;
+
+/** Quanto aspetta chi usa il bot: dall'invio dell'update alla fine del lavoro, rete compresa. */
+export const waitReport = (timings: Timing[]) => {
+  const names = [...new Set(timings.map(({ name, idle }) => `${name}${idle ? ', a freddo' : ''}`))];
+  return names.map((operazione) => {
+    const times = timings
+      .filter(({ name, idle }) => `${name}${idle ? ', a freddo' : ''}` === operazione)
+      .map(({ ms }) => ms);
+    return {
+      operazione,
+      volte: times.length,
+      'mediana ms': median(times),
+      'massimo ms': Math.max(...times),
+    };
+  });
+};
 const coldSteps = [steps[0], steps[1], steps[2]];
 
 /** Un update come lo invierebbe Telegram, a nome del proprietario del canale di staging. */
@@ -72,8 +96,9 @@ export const exercise = async (
   const owner = await ownerOf(bot, config.logChannel);
   const card = await bot.api.sendMessage(owner.id, 'Prova automatica dello staging in corso.');
   let id = 1_000_000_000;
+  const timings: Timing[] = [];
   let failures = 0;
-  const run = async (step: Step) => {
+  const run = async (step: Step, idle = false) => {
     const start = performance.now();
     const response = await fetch(url, {
       method: 'POST',
@@ -83,7 +108,10 @@ export const exercise = async (
     });
     // Il tempo visto da fuori è l'unico misurato allo stesso modo su AWS e su Cloudflare.
     const ms = Math.round(performance.now() - start);
-    console.log(`${response.status} ${ms} ms ${step.data ?? step.text}`);
+    await response.text();
+    const name = step.data ?? step.text ?? '';
+    timings.push({ name, idle, ms });
+    console.log(`${response.status} ${ms} ms ${name}`);
     failures += response.ok ? 0 : 1;
     // Se nessuna operazione riesce i tempi non dicono nulla: meglio fermarsi subito.
     assert(failures < 3, 'The bot is failing; read its logs before measuring');
@@ -98,11 +126,12 @@ export const exercise = async (
   for (let round = 0; round < COLD_ROUNDS; round++) {
     for (const step of coldSteps) {
       await unload();
-      await run(step);
+      await run(step, true);
     }
     // Lascia il bot come lo ha trovato: nessuna richiesta di prova resta aperta.
     await run(steps[3]);
   }
   /* oxlint-enable no-await-in-loop */
   await bot.api.editMessageText(owner.id, card.message_id, 'Prova automatica conclusa.');
+  console.table(waitReport(timings));
 };
