@@ -39,7 +39,7 @@ policy is restricted to this repository's `production` GitHub environment:
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
           "token.actions.githubusercontent.com:sub": [
-            "repo:mbbflash@47750135/plex-bot@310419606:environment:production",
+            "repo:mbbflash@47750135/plex-bot@<REPOSITORY_ID>:environment:production",
             "repo:mbbflash/plex-bot:environment:production"
           ]
         }
@@ -49,11 +49,11 @@ policy is restricted to this repository's `production` GitHub environment:
 }
 ```
 
-The repository moved from `duckyb` to `mbbflash`, so a trust policy that still names
-`duckyb/plex-bot` rejects every deployment. GitHub moves repositories transferred
-after 15 July 2026 to an immutable subject containing the numeric owner and
-repository IDs (first value). The second value is the previous format; remove it
-once a deployment has succeeded and CloudTrail shows which subject was presented.
+GitHub gives recent repositories an immutable subject containing the numeric owner
+and repository IDs (first value). Replace `<REPOSITORY_ID>` with the `id` returned by
+`gh api repos/mbbflash/plex-bot --jq .id`. The second value is the previous
+format; remove it once a deployment has succeeded and CloudTrail shows which subject
+was presented.
 
 Replace `<AWS_ACCOUNT_ID>`. Attach a permissions policy that allows the role to
 manage this service's CloudFormation stack and its Lambda, API Gateway, IAM,
