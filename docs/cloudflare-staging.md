@@ -17,9 +17,11 @@ plan allows 10 ms for each HTTP request. Users see the same bot as on AWS.
   the copy on Google Sheets. The copy runs in its own execution, so it does not consume
   the CPU of the person using the bot.
 
-Cloudflare documents a 10 ms limit for Workers Free, but its Durable Objects pages
-describe a limit of 30 seconds and also say that the Workers limits apply. Only the
-measurements on the real account can settle which one is enforced.
+The 10 ms limit of Workers Free applies to the public Worker, which uses 0-2 ms. It does
+not stop the Durable Object. On 25 December 2026 a test on a Free account ran 74 calls of
+up to 275 ms of CPU in a Durable Object without interruptions, while the same work in a
+plain Worker was soon refused with `exceededCpu`. Cloudflare documents 30 seconds for
+Durable Objects. Keep heavy work out of `worker.ts`.
 
 ## What is needed
 
@@ -79,6 +81,10 @@ the bot as the owner of the channel, who must have opened the bot once. It takes
 "Ingresso" is the public Worker and the other rows are the Durable Object. They are
 separate executions, each with its own limit, so do not add them together. The names of
 operations never contain titles, names or Telegram IDs.
+
+Measured on 25 December 2026 with a library of about 3,000 titles: 1-5 ms for ordinary
+operations, 3-9 ms after the bot was unloaded, 99 ms for the full read of the Plex library.
+That read happens at most every ten minutes, when a series is searched.
 
 ## Two bots in one channel
 
