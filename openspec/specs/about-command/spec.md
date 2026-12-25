@@ -17,16 +17,16 @@ Il comando SHALL essere riconosciuto anche quando è seguito dal suffisso `@nome
 Il formato del messaggio SHALL essere:
 
 ```
-Matflix bot ver <major>.<minor> build <buildNumber>
+Matflix bot ver <major>.<minor>.<patch> build <buildNumber>
 rilasciato il <gg>/<mm>/<aaaa>
 ```
 
-La versione SHALL essere mostrata come `major.minor` (senza patch). La data SHALL essere formattata come `gg/mm/aaaa` a partire dalla data di rilascio in formato ISO, usando `date-fns`.
+La versione SHALL essere mostrata come `major.minor.patch`. La data SHALL essere formattata come `gg/mm/aaaa` a partire dalla data di rilascio in formato ISO, usando `date-fns`.
 
 #### Scenario: Utente invia /about
 
 - **WHEN** un utente invia il messaggio `/about`
-- **THEN** il bot risponde con `Matflix bot ver 2.1 build 47` sulla prima riga e `rilasciato il 20/07/2026` sulla seconda, come testo semplice senza `parse_mode`
+- **THEN** il bot risponde con `Matflix bot ver 3.0.0 build 47` sulla prima riga e `rilasciato il 20/07/2026` sulla seconda, come testo semplice senza `parse_mode`
 
 #### Scenario: Comando con suffisso del nome bot
 

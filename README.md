@@ -15,6 +15,7 @@ and, optionally, access to a Plex server; no data or credentials are included he
   and Linux with the equivalent shell commands.
 - [Put your own copy online with Cloudflare](docs/cloudflare-staging.md).
 - [How the code is organized](#project-structure).
+- [What changed in each version](CHANGELOG.md), in Italian.
 - Most guides in `docs/` and the specifications in `openspec/` are in Italian.
 
 Licensed under the [MIT License](LICENSE).
@@ -305,9 +306,9 @@ Series coverage reconciles all copies in the valid inventory with any newer exac
 
 ### Bot version
 
-`/about` shows the application major/minor version, build count and release date as plain text. Local runs use the source fallback (initially 2.1, build 0, 4 October 2026). Production CI checks out full history and generates `app-build.ts` before packaging: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Generated deployment metadata is never committed back.
+`/about` shows the three-part application version, build count and release date as plain text. Local runs use the source fallback with build 0. Production CI checks out full history and generates `app-build.ts` before packaging: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Generated deployment metadata is never committed back.
 
-Feature PRs increment the application minor and update its fallback date; CI checks both conventional feature subjects and PR titles against the actual base/head version. Fixes and dependency updates retain the version. See AGENTS.md for the required workflow.
+Every feature and fix adds an entry to [CHANGELOG.md](CHANGELOG.md), whose first section holds the version being prepared; CI checks that its number suits the changes since the last release. See AGENTS.md for the rules.
 
 ### Storage
 

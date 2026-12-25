@@ -1,0 +1,372 @@
+# Changelog
+
+Tutte le modifiche rilevanti del bot, dalla più recente. Le versioni hanno tre numeri e
+seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira a
+[Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/).
+
+- Accanto a ogni voce c'è il nome GitHub di chi l'ha firmata nella cronologia. Da luglio
+  2026 una parte dei commit di @mbbflash indica Claude come coautore; dove l'autore del
+  commit è Claude, la voce riporta «Claude per @mbbflash».
+- Le versioni fino alla 2.6.1 sono state ricostruite il 25 dicembre 2026. **Ricostruita**
+  accanto a un numero significa che allora non esisteva; è stato assegnato dopo, in ordine
+  di uscita.
+- Prima della 2.0.0 non c'è traccia dei rilasci e la data è quella dei commit. Dalla 2.0.0
+  è quella della messa in produzione, ora italiana.
+- Tra luglio e settembre 2026 le nuove funzioni uscirono senza cambiare numero. Sono qui
+  come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
+- Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
+
+## [3.0.0] - non rilasciata
+
+Passaggio della produzione da AWS a Cloudflare. Raccoglie il lavoro che durante lo sviluppo
+portava i numeri da 2.7 a 2.15, mai usciti in produzione.
+
+### Aggiunto
+
+- Accesso su approvazione; gli amministratori approvano o rifiutano chi scrive al bot e
+  gestiscono le persone con `/utenti`. Chi aveva già fatto richieste resta abilitato
+  (Claude per @mbbflash).
+- Richiesta con un solo tocco, attivabile nella configurazione; basta scrivere un titolo,
+  si può annullare subito e non serve più uno username (Claude per @mbbflash).
+- Bot e database su Cloudflare Workers, con dati nell'Unione europea e comandi per copiare,
+  esportare, importare e ripristinare il database (Claude per @mbbflash).
+- Archivio su DynamoDB come alternativa su AWS (Claude per @mbbflash).
+- Ambienti di prova separati su Cloudflare e su AWS, con misure automatiche dei tempi
+  (Claude per @mbbflash).
+
+### Modificato
+
+- Google Sheets diventa una copia in sola lettura del database (Claude per @mbbflash).
+- Link per le donazioni e persone da contattare si scelgono nella configurazione; senza,
+  il bot funziona e non mostra link (Claude per @mbbflash).
+- Versioni a tre numeri, con questo changelog e controlli automatici (Claude per @mbbflash).
+
+### Sicurezza
+
+- Rafforzati i controlli di sicurezza del bot (Claude per @mbbflash).
+
+### Dipendenze
+
+- Aggiornate alcune librerie (Claude per @mbbflash) e l'azione di accesso ad AWS usata nei
+  rilasci (@dependabot).
+
+## [2.6.1] - 2026-10-19 (ricostruita)
+
+### Corretto
+
+- Le notifiche sullo stato delle richieste vengono salvate e recuperate se un invio non
+  riesce (@mbbflash).
+- Tentativi limitati per il pannello di recupero e gestione più equa delle segnalazioni in
+  attesa (@mbbflash).
+- Archivio delle notifiche concluse e meno letture ripetute del foglio (@mbbflash).
+
+## [2.6.0] - 2026-10-16
+
+### Modificato
+
+- Amministrazione delle serie più semplice; torna «Aggiunto», con riepilogo e conferma di
+  contenuto e audio, e le aggiunte parziali si scelgono con i pulsanti (@mbbflash).
+- «Controlla Plex» mostra un esito esplicito e la copertura aggiornata (@mbbflash).
+
+## [2.5.1] - 2026-10-05 (ricostruita)
+
+### Corretto
+
+- I pulsanti funzionano anche quando Telegram non accetta la conferma del tocco
+  (@mbbflash).
+
+## [2.5.0] - 2026-10-05
+
+### Aggiunto
+
+- Richiesta di episodi precisi, con una sola conferma e lo stato di ciò che manca
+  (@mbbflash).
+- «Segui uscite» per una stagione e segnalazioni separate per audio, qualità e file che non
+  funzionano (@mbbflash).
+
+### Modificato
+
+- Scheda delle serie più compatta, con episodi e date di uscita presi da TMDB (@mbbflash).
+
+## [2.4.2] - 2026-10-05 (ricostruita)
+
+### Corretto
+
+- La scheda di controllo del recupero viene pubblicata e riconosciuta correttamente nel
+  canale; nelle due versioni precedenti la pubblicazione non era riuscita (@mbbflash).
+
+## [2.4.1] - 2026-10-05 (ricostruita)
+
+### Modificato
+
+- Diagnostica più chiara quando la scheda di controllo non può essere pubblicata
+  (@mbbflash).
+
+## [2.4.0] - 2026-10-04
+
+### Aggiunto
+
+- Scheda nel canale amministrativo per avviare, fermare e controllare il recupero delle
+  richieste (@mbbflash).
+
+## [2.3.0] - 2026-10-04
+
+### Aggiunto
+
+- Il recupero veloce si ferma da solo quando non resta nulla da inviare (@mbbflash).
+
+## [2.2.0] - 2026-10-04
+
+### Aggiunto
+
+- Comandi `/verifica_avvia`, `/verifica_ferma` e `/verifica_stato` per accelerare il
+  recupero delle richieste non inoltrate (@mbbflash).
+
+## [2.1.2] - 2026-10-04 (ricostruita)
+
+### Modificato
+
+- Il recupero programmato delle richieste passa a ogni trenta minuti (@mbbflash).
+
+## [2.1.1] - 2026-10-04 (ricostruita)
+
+Due rilasci nella stessa sera.
+
+### Corretto
+
+- Verifiche dopo il rilascio, con diagnostica più chiara e permessi limitati alle risorse
+  del bot (@mbbflash).
+
+## [2.1.0] - 2026-10-04
+
+### Aggiunto
+
+- Comando `/about`, con versione, numero di build e data di rilascio (@mbbflash).
+- Recupero automatico delle richieste non arrivate nel canale amministrativo (@mbbflash).
+
+### Modificato
+
+- Se la situazione su Plex cambia prima della conferma, il bot mostra lo stato aggiornato e
+  chiede di nuovo (@mbbflash).
+- Preparazione e verifica del rilascio in produzione più sicure (@mbbflash).
+
+### Corretto
+
+- I comandi hanno la precedenza sulle risposte a una domanda del bot (@mbbflash).
+- Ogni pulsante amministrativo agisce solo sulla richiesta che mostra (@mbbflash).
+- La copertura di una serie considera tutte le copie presenti su Plex (@mbbflash).
+- Le conferme simultanee non duplicano righe e non perdono utenti (@mbbflash).
+
+### Dipendenze
+
+- Integrati sei aggiornamenti in sospeso (@mbbflash).
+
+## [2.0.12] - 2026-09-29 (ricostruita)
+
+### Aggiunto
+
+- La scheda delle serie mostra quando è stato caricato l'ultimo episodio (@mbbflash).
+
+### Modificato
+
+- Stato delle stagioni scritto nel testo e pulsanti solo per le azioni possibili
+  (@mbbflash).
+- Codice riordinato, senza effetti per chi usa il bot (@mbbflash).
+
+### Corretto
+
+- Il controllo su Plex resiste meglio agli avvii lenti (@mbbflash).
+
+## [2.0.11] - 2026-09-29 (ricostruita)
+
+### Modificato
+
+- Il bot controlla subito Plex e propone le stagioni da una sola scheda, con una conferma
+  per stagione (@mbbflash).
+
+## [2.0.10] - 2026-09-28 (ricostruita)
+
+### Aggiunto
+
+- Scorciatoia per chiedere la stagione successiva (@mbbflash).
+
+### Modificato
+
+- Testi più chiari per stagioni ed episodi mancanti (@mbbflash).
+
+## [2.0.9] - 2026-09-28 (ricostruita)
+
+### Corretto
+
+- Si può di nuovo chiedere una stagione di una serie già presente su Plex (@mbbflash).
+
+## [2.0.8] - 2026-07-20 (ricostruita)
+
+### Aggiunto
+
+- Pulsante «Fai una nuova richiesta» alla fine di ogni richiesta (@mbbflash).
+
+## [2.0.7] - 2026-07-20 (ricostruita)
+
+### Modificato
+
+- Il controllo su Plex avviene alla conferma; le richieste già soddisfatte vengono
+  registrate (@mbbflash).
+- Controllo dello stato di Matflix più affidabile, con messaggio di avanzamento
+  (@mbbflash).
+- Tutti i link IMDb aprono la pagina italiana (@mbbflash).
+
+## [2.0.6] - 2026-07-19 (ricostruita)
+
+### Aggiunto
+
+- Comando per controllare lo stato di Matflix (@mbbflash).
+- Il bot trova da solo l'indirizzo attuale del server Plex (@mbbflash).
+
+### Modificato
+
+- Titoli e anni arrivano da IMDb al posto di TMDB (@mbbflash).
+
+### Dipendenze
+
+- Aggiornati `@swc/core` e `lint-staged` (@dependabot).
+
+## [2.0.5] - 2026-07-19 (ricostruita)
+
+### Aggiunto
+
+- Richieste per singola stagione (@duckyb).
+- `/richieste` con titoli, filtri e pagine (@mbbflash).
+
+### Modificato
+
+- Crediti estesi a IMDb, Plex e TMDB (@mbbflash).
+
+### Dipendenze
+
+- Aggiornato `grammy` (@dependabot).
+
+## [2.0.4] - 2026-07-18 (ricostruita)
+
+### Modificato
+
+- Controllo su Plex più rapido e con un messaggio di avanzamento; se Plex non risponde si
+  può chiedere lo stesso (@mbbflash).
+
+## [2.0.3] - 2026-07-18 (ricostruita)
+
+### Modificato
+
+- Date salvate in formato ISO e mostrate in italiano (@duckyb).
+- Lo sviluppo in locale non richiede più Serverless (@duckyb).
+
+## [2.0.2] - 2026-07-17 (ricostruita)
+
+### Aggiunto
+
+- Il bot controlla se un titolo è già su Plex (@mbbflash).
+
+### Modificato
+
+- Rilasci in produzione dal branch `main`, con il lavoro raccolto in `develop` (@duckyb).
+
+## [2.0.1] - 2026-07-17 (ricostruita)
+
+Quattro rilasci ravvicinati nello stesso giorno.
+
+### Modificato
+
+- Menu dei comandi di Telegram aggiornato a ogni rilascio (@duckyb).
+
+### Corretto
+
+- Avvio del bot su AWS Lambda con Node.js 24 (@duckyb).
+
+## [2.0.0] - 2026-07-17
+
+Primo rilascio automatico documentato.
+
+### Aggiunto
+
+- Comando `/richieste`; le richieste chiuse restano nello storico (@mbbflash).
+- Rilascio automatico e controlli di qualità del codice (@duckyb).
+- Guida per Windows e configurazione locale (@duckyb).
+- Specifiche del progetto con OpenSpec (@mbbflash).
+
+### Modificato
+
+- Bot riscritto in TypeScript con grammY (@mbbflash).
+- Codice riorganizzato (@duckyb).
+
+### Dipendenze
+
+- Aggiornate le azioni GitHub (@dependabot).
+
+## [1.5.1] - 2024-05-02 (ricostruita)
+
+### Modificato
+
+- Passaggio a Node.js 20 e nuova configurazione del servizio (@duckyb).
+
+## [1.5.0] - 2022-06-04 (ricostruita)
+
+### Aggiunto
+
+- Supporto agli speciali TV nella ricerca (@duckyb).
+
+## [1.4.2] - 2021-11-17 (ricostruita)
+
+### Corretto
+
+- Messaggio di richiesta in pausa, che conteneva un carattere non valido (@duckyb).
+
+## [1.4.1] - 2021-09-26 (ricostruita)
+
+### Modificato
+
+- Le richieste chiuse restano nel canale con il loro stato, invece di essere cancellate
+  (@duckyb).
+
+## [1.4.0] - 2021-09-23 (ricostruita)
+
+### Modificato
+
+- Richiesta guidata; si sceglie Film o Serie TV e si risponde con il titolo, senza comandi
+  da ricordare (@duckyb).
+
+## [1.3.0] - 2021-09-22 (ricostruita)
+
+### Aggiunto
+
+- Gli amministratori possono rifiutare una richiesta e chi l'ha fatta viene avvisato
+  (@duckyb).
+
+## [1.2.0] - 2020-11-05 (ricostruita)
+
+### Aggiunto
+
+- Comando `/dona` e prima documentazione (@duckyb).
+
+## [1.1.1] - 2020-07-03 (ricostruita)
+
+### Aggiunto
+
+- Primi test automatici (@duckyb).
+
+### Corretto
+
+- Funzionamento su AWS Lambda e avvii lenti (@duckyb).
+
+## [1.1.0] - 2020-06-27 (ricostruita)
+
+### Aggiunto
+
+- Più persone possono aspettare lo stesso titolo e ricevere l'avviso (@duckyb).
+- Comando `/resend` per ripubblicare una richiesta (@duckyb).
+
+## [1.0.0] - 2020-06-27
+
+### Aggiunto
+
+- Prima versione; richieste di film e serie da Telegram, salvate su Google Sheets
+  (@duckyb).
