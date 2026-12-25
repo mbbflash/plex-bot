@@ -122,7 +122,7 @@ environment's `main`-only branch policy.
 Create branch protection rulesets for `develop` and `main` when the repository
 plan supports enforcement. Require `Quality checks` for `develop`, and require
 both `Release policy` and `Quality checks` for `main`. Until GitHub enforces these
-rules on this private repository, follow the same process manually and never push
+rules, follow the same process manually and never push
 directly to `main`.
 
 ## 5. Verify the first deployment
