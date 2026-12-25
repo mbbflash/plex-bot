@@ -24,7 +24,10 @@ These instructions apply to every automated agent working in this repository.
 - Never force-push or rewrite `main` history.
 - Never open a production pull request to `main` from any branch except `develop`.
 - Create a dedicated branch for every change and merge it into `develop` through a pull request.
-- Treat these rules as mandatory because GitHub does not enforce the repository ruleset on this private Free-plan repository.
+- Treat these rules as mandatory because GitHub may not enforce them.
+- This repository is public. Never put credentials, personal data, real Telegram, AWS,
+  Cloudflare or spreadsheet IDs, staging names or local paths in code, documents, commits
+  or pull requests. Commit with a GitHub noreply address.
 
 ## Feature workflow
 
