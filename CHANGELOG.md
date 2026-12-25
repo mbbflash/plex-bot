@@ -30,12 +30,20 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   si può annullare subito e non serve più uno username (Claude per @mbbflash).
 - Bot e database su Cloudflare Workers, con dati nell'Unione europea e comandi per copiare,
   esportare, importare e ripristinare il database (Claude per @mbbflash).
+- Avvisi nel canale degli amministratori quando qualcosa non funziona; messaggi non consegnati,
+  Telegram, Plex, copia su Google Sheets e backup. Uno all'inizio, uno al giorno finché dura e
+  uno quando è risolto (Claude per @mbbflash).
+- Backup cifrato ogni notte su Google Drive, conservato 30 giorni, ed email se il bot smette di
+  rispondere; facoltativo, con uno script gratuito nel proprio account Google (Claude per
+  @mbbflash).
 - Archivio su DynamoDB come alternativa su AWS (Claude per @mbbflash).
 - Ambienti di prova separati su Cloudflare e su AWS, con misure automatiche dei tempi
   (Claude per @mbbflash).
 
 ### Modificato
 
+- Avvisi più rapidi sui nuovi episodi; ogni 30 minuti si controllano tutte le serie seguite e le
+  richieste aperte, non più una sola serie per volta (Claude per @mbbflash).
 - Google Sheets diventa una copia in sola lettura del database (Claude per @mbbflash).
 - Link per le donazioni e persone da contattare si scelgono nella configurazione; senza,
   il bot funziona e non mostra link (Claude per @mbbflash).

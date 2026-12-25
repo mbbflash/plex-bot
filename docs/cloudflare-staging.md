@@ -17,9 +17,13 @@ plan allows 10 ms for each HTTP request. Users see the same bot as on AWS.
   in the European Union. The jurisdiction is part of its identity: changing it, or going
   from a version without it, starts an empty database and leaves the old one behind. Remove
   the Worker first, as explained below, when the old data is not needed.
-- One alarm serves two jobs: the thirty-second recovery, only while it is enabled, and
-  the copy on Google Sheets. The copy runs in its own execution, so it does not consume
-  the CPU of the person using the bot.
+- One alarm serves all background jobs and runs one of them each time, so every job has its own
+  CPU and its own 50 external calls, the Workers Free limit. The jobs are the thirty-second
+  recovery, only while it is enabled, the copy on Google Sheets, the check of the TV series, the
+  checks described in "Alerts and backups" and the nightly backup.
+- Every thirty minutes the bot checks on Plex all the followed series and the open requests that
+  need it, five series for each execution, one execution after the other. With many series the
+  round takes longer, but none has to wait for the next one.
 
 The 10 ms limit of Workers Free applies to the public Worker, which uses 0-2 ms. It does
 not stop the Durable Object. On 25 December 2026 a test on a Free account ran 74 calls of
@@ -34,7 +38,7 @@ Durable Objects. Keep heavy work out of `worker.ts`.
   plan in the dashboard under Workers & Pages, Plans; the command cannot read it.
 - A Telegram bot reserved for staging, and a private channel where it is an administrator.
 - Optional: a new, empty Google spreadsheet, the Plex values, the TMDB values and
-  `DONATION_URL` and the contacts, as explained in `.env.staging.example`.
+  `DONATION_URL`, the contacts and the Google script for backups, as explained in `.env.staging.example`.
 - `SIMPLE_FLOW_ENABLED=true` tries the simplified request flow; `false` keeps the previous
   one, so the two can be compared on the same bot.
 
@@ -74,8 +78,10 @@ checks the TMDB token and logo before publishing.
 ```powershell
 npm run database:cloudflare -- status
 npm run database:cloudflare -- copy
+npm run database:cloudflare -- backup
 npm run database:cloudflare -- export NAME.backup.json
 npm run database:cloudflare -- import [NAME.backup.json] [--replace]
+npm run database:cloudflare -- import NAME.backup.enc.json --key=NAME.backup-key.pem [--replace]
 npm run database:cloudflare -- restore 2026-12-31T18:30
 npm run database:cloudflare -- rehearse
 ```
@@ -87,6 +93,7 @@ the address of your Worker and stops if Telegram points elsewhere.
 
 - `status` shows the jurisdiction confirmed by Cloudflare and the number of rows.
 - `copy` completes the Google Sheets copy now instead of within thirty minutes.
+- `backup` sends an encrypted backup to Google Drive now instead of tonight.
 - `export` saves the database on the PC. The file contains Telegram IDs and usernames; Git
   ignores the `.backup.json` extension.
 - `import` reads a file or, without one, `IMPORT_SPREADSHEET_ID`, which defaults to the live
@@ -106,6 +113,57 @@ the address of your Worker and stops if Telegram points elsewhere.
 Do not import the real requests into staging: its channel does not have their messages. The
 copy stops if the spreadsheet contains only requests unknown to the database, so after going
 back to a moment before the first request use a new spreadsheet.
+
+## Alerts and backups
+
+Every thirty minutes the bot looks for problems and writes to the admin channel once when one
+starts, once a day while it lasts and once when it is solved:
+
+| Problem                                                   | Reported after |
+| --------------------------------------------------------- | -------------- |
+| A message to a person or to the channel failed five times | at once        |
+| Telegram cannot deliver updates to the bot                | about 30 min   |
+| The Google Sheets copy does not complete                  | 2 hours        |
+| The Google script does not answer                         | 6 hours        |
+| Plex cannot be reached (only when Plex is configured)     | 12 hours       |
+| The backup on Google Drive fails                          | 2 days         |
+
+These alerts need no configuration. A bot that is completely stopped cannot write, though, and
+a backup kept by Cloudflare is lost with the account. A small script in a Google account covers
+both: it keeps an encrypted backup for each night, for 30 days, and sends an email when the bot
+has been silent for two hours, when no backup arrives for two days, or when the bot has a problem
+and cannot write in the channel. It works while Cloudflare is down and costs nothing.
+
+To set it up, once for each bot:
+
+1. Run `npm run backup:setup`. It creates the keys, fills in `WATCHDOG_SECRET` and
+   `BACKUP_PUBLIC_KEY` in `.env.staging` and writes two files that Git ignores.
+2. Move `staging.backup-key.pem` to a password manager. It is the only key that opens the
+   backups: without it they are useless, and next to them on Google Drive it protects nothing.
+3. Create a project on [script.google.com](https://script.google.com) with the account that will
+   keep the backups and receive the emails. Replace its content with `google-watchdog.local.gs`.
+4. Run the `setup` function and authorize it. Google warns that the app is not verified, because
+   you are its author. It asks for all of Google Drive, since Google offers no narrower permission
+   for this service; the script only touches the folder it creates. A test email must arrive.
+5. Choose Deploy, New deployment, Web app; execute as you, with access for anyone. The address
+   answers only to messages with the secret. Put it in `WATCHDOG_URL`.
+6. Run `npm run deploy:cloudflare`, which stops if the script does not answer, then
+   `npm run database:cloudflare -- backup` to send the first backup at once.
+7. Delete `google-watchdog.local.gs`, which contains the secret.
+
+The bot encrypts the database before sending it, with a new key each time that only the private
+key can open. Neither Google nor who has access to the Worker can read a backup. The emails and the
+script never contain names, titles or Telegram IDs.
+
+To check that a backup opens, download it and run
+`npm run backup:check -- NAME.backup.enc.json staging.backup-key.pem`; it prints the date and the
+number of rows. To put it back, run
+`npm run database:cloudflare -- import NAME.backup.enc.json --key=staging.backup-key.pem --replace`.
+
+Changing the script requires Deploy, Manage deployments, Edit, New version, so that the address
+stays the same. Before removing a bot delete its triggers, or the script keeps writing that the
+bot is silent. To change the secret, replace it in the script and in `.env.staging`, then deploy
+both.
 
 ## Measure the CPU
 

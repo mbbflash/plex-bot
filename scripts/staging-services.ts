@@ -1,6 +1,7 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
 import { assert, CheckFailure } from './aws-cli';
 import type { StagingConfig } from './staging-config';
+import { callWatchdog } from '../src/cloudflare/watchdog';
 import type { GoogleServiceAccount } from '../src/config/environment';
 import { prepareWorksheets } from '../src/infrastructure/sheet-mirror';
 
@@ -23,6 +24,20 @@ export const checkGoogle = async (config: StagingConfig, open?: Open): Promise<v
     // L'errore originale può contenere la richiesta con le credenziali.
     throw new CheckFailure(
       `Google does not open the spreadsheet; enable the Google Sheets API, share it as editor with ${client_email} and check GOOGLE_SPREADSHEET_ID`
+    );
+  }
+};
+
+/** Senza questa prova ci si accorgerebbe solo dopo ore che i backup non partono. */
+export const checkWatchdog = async (config: StagingConfig, fetcher?: typeof fetch) => {
+  if (!config.watchdog) {
+    return;
+  }
+  try {
+    await callWatchdog(config.watchdog, { kind: 'ping' }, fetcher);
+  } catch {
+    throw new CheckFailure(
+      'The Google script does not answer; run "setup" in it, deploy it as a web app executed as you with access for anyone, and check WATCHDOG_URL'
     );
   }
 };

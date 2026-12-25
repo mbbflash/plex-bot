@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { BotFullInfo } from 'grammy/types';
 import { parseContacts } from '../src/domain/contact-url';
+import { watchdogConfig } from '../src/cloudflare/watchdog';
 import { parseDonationUrl } from '../src/domain/donation-url';
 import { assert } from './aws-cli';
 
@@ -21,6 +22,14 @@ const compactJson = (name: string, value: string): string => {
   } catch {
     // Il messaggio di JSON.parse riporterebbe parte della chiave.
     assert(false, `${name} is not valid JSON`);
+  }
+};
+
+const watchdog = (values: Values) => {
+  try {
+    return watchdogConfig(values);
+  } catch (error) {
+    return assert(false, `${(error as Error).message}; see "Alerts and backups" in the guide`);
   }
 };
 
@@ -81,6 +90,8 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
     secondContactName: contacts.second?.name ?? '',
     secondContactUrl: contacts.second?.url ?? '',
     simpleFlow: value('SIMPLE_FLOW_ENABLED'),
+    /** Solo su Cloudflare: segnale e backup verso lo script Google. */
+    watchdog: watchdog(values),
     tmdbToken: value('TMDB_READ_ACCESS_TOKEN'),
     tmdbLogo: value('TMDB_ATTRIBUTION_LOGO_URL'),
   };
@@ -149,6 +160,9 @@ export const workerSecrets = (config: StagingConfig, me: BotFullInfo): Record<st
     CONTACT_URL: config.contactUrl,
     SECOND_CONTACT_NAME: config.secondContactName,
     SECOND_CONTACT_URL: config.secondContactUrl,
+    WATCHDOG_URL: config.watchdog?.url ?? '',
+    WATCHDOG_SECRET: config.watchdog?.secret ?? '',
+    BACKUP_PUBLIC_KEY: config.watchdog?.publicKey ?? '',
     BOT_LABEL: 'Cloudflare',
     SIMPLE_FLOW_ENABLED: config.simpleFlow,
     TMDB_READ_ACCESS_TOKEN: config.tmdbToken,

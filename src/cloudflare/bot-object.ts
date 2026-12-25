@@ -9,7 +9,10 @@ import { resetSerialQueues } from '../domain/serial-queue';
 import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { SqlDocument } from '../infrastructure/sql-document';
 import { savedInventory } from './saved-inventory';
-import { AlarmJobs, FAST_RECOVERY_MS } from './alarm-jobs';
+import { newSeriesRound } from '../bot/tv-recovery';
+import { AlarmJobs, FAST_RECOVERY_MS, type JobName } from './alarm-jobs';
+import { Guard } from './guard';
+import { watchdogConfig } from './watchdog';
 import { maintenance, type MaintenanceRequest, type MaintenanceResult } from './maintenance';
 
 /**
@@ -21,6 +24,8 @@ export class PlexBotObject extends DurableObject {
   private readonly jobs: AlarmJobs;
   private readonly database: SqlDocument;
   private readonly mirror?: SheetMirror;
+  private readonly guard: Guard;
+  private round = newSeriesRound();
   private cold = true;
 
   constructor(ctx: DurableObjectState, env: unknown) {
@@ -29,8 +34,9 @@ export class PlexBotObject extends DurableObject {
     const database = new SqlDocument(ctx.storage.sql);
     this.database = database;
     this.jobs = new AlarmJobs(ctx.storage);
+    const environment = environmentConfig.production();
     this.bot = configuredBot(
-      environmentConfig.production(),
+      environment,
       () => database,
       this.jobs,
       savedInventory(ctx.storage.sql)
@@ -42,6 +48,14 @@ export class PlexBotObject extends DurableObject {
         return createDocument();
       });
     }
+    this.guard = new Guard({
+      sql: ctx.storage.sql,
+      database,
+      tell: (text) => this.bot.api.sendMessage(environment.logChannel, text),
+      webhook: () => this.bot.api.getWebhookInfo(),
+      plexReachable: this.bot.plexReachable,
+      watchdog: watchdogConfig(process.env),
+    });
     void ctx.blockConcurrencyWhile(async () => {
       // L'ultima tabella preparata: se c'è, ci sono anche le altre.
       if (!(await database.read('bot_panels')).length) {
@@ -66,9 +80,9 @@ export class PlexBotObject extends DurableObject {
     this.measure('recupero ogni 30 minuti');
     await withSafeErrors(async () => {
       try {
-        await this.bot.recoverLogs();
+        await this.bot.recoverLogs({ series: false });
       } finally {
-        await this.mirror?.copyAll();
+        await this.scheduleRound();
       }
     });
   }
@@ -78,6 +92,11 @@ export class PlexBotObject extends DurableObject {
     if (request.action === 'copy') {
       const ok = Boolean(await this.mirror?.copyAll());
       return { report: { ok, ...(!ok && { problem: 'copy-incomplete' }) }, restart: false };
+    }
+    if (request.action === 'backup') {
+      const ok = await this.guard.backup();
+      const problem = ok === undefined ? 'backup-off' : 'backup-failed';
+      return { report: { ok: Boolean(ok), ...(!ok && { problem }) }, restart: false };
     }
     return withSafeErrors(() => maintenance(this.ctx, request, prepareTables));
   }
@@ -94,21 +113,62 @@ export class PlexBotObject extends DurableObject {
   }
 
   async alarm(): Promise<void> {
-    const due = await this.jobs.takeDue();
-    this.measure(due.join(' + ') || 'sveglia');
-    if (due.includes('fast-recovery')) {
+    const job = await this.jobs.takeNext();
+    this.measure(job ?? 'sveglia');
+    if (job) {
+      await withSafeErrors(() => this.work[job]());
+    }
+  }
+
+  private readonly work: Record<JobName, () => Promise<void>> = {
+    'fast-recovery': async () => {
       const now = Date.now();
       await this.jobs.schedule('fast-recovery', now + FAST_RECOVERY_MS);
-      await withSafeErrors(() =>
-        this.bot.fastRecovery({
-          task: 'fast-recover-request-logs',
-          time: new Date(now).toISOString(),
-          tick: Math.floor(now / FAST_RECOVERY_MS),
-        })
-      );
-    }
-    if (due.includes('sheets-copy')) {
+      await this.bot.fastRecovery({
+        task: 'fast-recover-request-logs',
+        time: new Date(now).toISOString(),
+        tick: Math.floor(now / FAST_RECOVERY_MS),
+      });
+    },
+    series: async () => {
+      if (await this.bot.recoverSeries(this.round)) {
+        await this.jobs.schedule('series', Date.now());
+      }
+    },
+    'sheets-copy': async () => {
       await this.mirror?.copyChanges();
+      await this.continueCopy();
+    },
+    'sheets-check': async () => {
+      if (this.mirror) {
+        this.guard.sheetsCopied(await this.mirror.copyAll());
+        await this.continueCopy();
+      }
+    },
+    guard: async () => {
+      await this.guard.check();
+      if (this.guard.backupDue()) {
+        await this.jobs.schedule('backup', Date.now());
+      }
+    },
+    backup: async () => {
+      await this.guard.backup();
+    },
+  };
+
+  /** Il giro dei 30 minuti, un'esecuzione per lavoro. Il controllo viene per ultimo. */
+  private async scheduleRound(): Promise<void> {
+    this.round = newSeriesRound();
+    const now = Date.now();
+    await this.jobs.schedule('series', now);
+    await this.jobs.schedule('sheets-check', now + 1);
+    await this.jobs.schedule('guard', now + 2);
+  }
+
+  /** Google accetta 60 scritture al minuto: una copia lunga prosegue dopo un minuto. */
+  private async continueCopy(): Promise<void> {
+    if (this.mirror?.unfinished()) {
+      await this.jobs.schedule('sheets-copy', Date.now() + 60_000);
     }
   }
 

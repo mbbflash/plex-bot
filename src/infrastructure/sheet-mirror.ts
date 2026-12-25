@@ -4,53 +4,65 @@ import { tableNames, tableSchemas, type StoredDocument, type StoredRow } from '.
 import { asText, type TableName } from './table-document';
 
 const RETRY_MS = 5 * 60_000;
-/** Google accetta 60 scritture al minuto: il resto passa al giro successivo. */
-const MAX_WRITES = 40;
+/**
+ * Scritture per giro. Cloudflare Free ammette 50 chiamate esterne per esecuzione e rileggere tutti
+ * i fogli ne costa circa 22; Google accetta 60 scritture al minuto. Il resto passa al giro dopo.
+ */
+const MAX_WRITES = 20;
+
+/** Risponde `false` quando le scritture di questo giro sono finite. */
+const writeBudget = () => {
+  let left = MAX_WRITES;
+  return () => {
+    left -= 1;
+    return left >= 0;
+  };
+};
 
 const copyTable = async (
   name: TableName,
   sheet: GoogleSpreadsheetWorksheet,
-  rows: StoredRow[]
+  rows: StoredRow[],
+  canWrite: () => boolean
 ): Promise<boolean> => {
   await sheet.loadHeaderRow();
   const headers = sheet.headerValues;
   const cells = ({ data }: StoredRow) =>
     Object.fromEntries(headers.map((header) => [header, data[header] ?? '']));
-  let writes = 0;
   // Prima le righe che non esistono più: le altre tornano al loro posto senza essere riscritte.
   const { key } = tableSchemas[name];
   const ids = new Set(rows.map(({ id }) => id));
   const saved = await sheet.getRows();
   const copied = saved.filter((row) => ids.has(String(row.get(key))));
   for (const row of saved.filter((item) => !copied.includes(item)).toReversed()) {
-    if (writes === MAX_WRITES) {
+    if (!canWrite()) {
       return false;
     }
     await row.delete();
-    writes += 1;
   }
   for (const [index, row] of copied.slice(0, rows.length).entries()) {
     const expected = cells(rows[index]);
     if (headers.every((header) => String(row.get(header) ?? '') === expected[header])) {
       continue;
     }
-    if (writes === MAX_WRITES) {
+    if (!canWrite()) {
       return false;
     }
     row.assign(expected);
     await row.save(asText);
-    writes += 1;
   }
   if (rows.length > copied.length) {
+    if (!canWrite()) {
+      return false;
+    }
     await sheet.addRows(rows.slice(copied.length).map(cells), asText);
   }
   // Dal fondo, così gli indici delle righe ancora da togliere non si spostano.
   for (const row of copied.slice(rows.length).toReversed()) {
-    if (writes === MAX_WRITES) {
+    if (!canWrite()) {
       return false;
     }
     await row.delete();
-    writes += 1;
   }
   return true;
 };
@@ -114,6 +126,11 @@ export class SheetMirror {
     return this.copyPending();
   }
 
+  /** Resta qualcosa da copiare e Google risponde: conviene proseguire subito. */
+  unfinished(): boolean {
+    return this.pending.size > 0 && this.now() >= this.retryAt;
+  }
+
   /** Prepara un documento nuovo e controlla che non sia quello di un altro bot. */
   async prepare(): Promise<void> {
     const doc = await this.sheets();
@@ -142,12 +159,13 @@ export class SheetMirror {
       const doc = await this.sheets();
       await doc.loadInfo();
       await this.assertOwnership(doc);
+      const canWrite = writeBudget();
       for (const name of this.pending) {
         const sheet = worksheet(doc, name);
         if (!sheet) {
           throw new Error(`Missing ${name} worksheet`);
         }
-        if (await copyTable(name, sheet, await this.source.read(name))) {
+        if (await copyTable(name, sheet, await this.source.read(name), canWrite)) {
           this.pending.delete(name);
         }
       }

@@ -91,3 +91,30 @@ it('stops the migration on rows without a stable identity', async () => {
   const duplicated = copySheets({ requests: [row('a'), row('a', '8')] });
   await expect(copyToDatabase(duplicated.source, database)).rejects.toThrow();
 });
+
+it('shares the writes of one execution among all the tables', async () => {
+  let now = 0;
+  const { database } = dynamoMemory();
+  const users = Array.from({ length: 15 }, (_, index) => ({ user_id: `${index}`, name: 'vero' }));
+  const requests = Array.from({ length: 15 }, (_, index) => row(`r${index}`));
+  for (const [index, item] of requests.entries()) {
+    await database.insert('requests', item);
+    await database.insert('bot_users', users[index]);
+  }
+  const sheets = copySheets({
+    requests: requests.map((item) => ({ ...item, users: 'a mano' })),
+    bot_users: users.map((item) => ({ ...item, name: 'a mano' })),
+  });
+  const mirror = new SheetMirror(
+    database,
+    () => sheets.google,
+    () => now
+  );
+  expect(await mirror.copyAll()).toBe(false);
+  expect(sheets.writes).toHaveBeenCalledTimes(20);
+  expect(mirror.unfinished()).toBe(true);
+  now += 60_000;
+  await mirror.copyChanges();
+  expect(mirror.unfinished()).toBe(false);
+  expect(sheets.writes).toHaveBeenCalledTimes(30);
+});

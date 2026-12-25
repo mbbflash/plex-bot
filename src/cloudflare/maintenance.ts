@@ -11,6 +11,8 @@ export type MaintenanceRequest =
   | { action: 'export' }
   /** Completa subito la copia su Google Sheets. */
   | { action: 'copy' }
+  /** Manda subito un backup cifrato allo script Google. */
+  | { action: 'backup' }
   | { action: 'import'; tables: SavedTables; replace?: boolean }
   /** Un orario in millisecondi, oppure il punto restituito da un'operazione precedente. */
   | { action: 'restore'; to: number | string };
@@ -31,7 +33,7 @@ export interface MaintenanceResult {
 
 const keep = (report: MaintenanceReport): MaintenanceResult => ({ report, restart: false });
 
-const savedTables = async (database: SqlDocument): Promise<SavedTables> =>
+export const savedTables = async (database: SqlDocument): Promise<SavedTables> =>
   Object.fromEntries(
     await Promise.all(
       tableNames.map(async (name) => [name, (await database.read(name)).map(({ data }) => data)])
@@ -64,7 +66,7 @@ const replaceTables = (sql: SqlDatabase, tables: SavedTables) => {
 /** Copia, importazione e ripristino del database, richiesti dal comando eseguito sul PC. */
 export const maintenance = async (
   ctx: Pick<DurableObjectState, 'id' | 'storage'>,
-  request: Exclude<MaintenanceRequest, { action: 'copy' }>,
+  request: Exclude<MaintenanceRequest, { action: 'copy' | 'backup' }>,
   prepare: (database: SqlDocument) => Promise<void>
 ): Promise<MaintenanceResult> => {
   const { storage } = ctx;

@@ -1,7 +1,8 @@
 import type { RecoveryScheduler } from '../domain/recovery-control';
 import type { SqlDatabase } from '../infrastructure/sql-document';
 
-export type JobName = 'fast-recovery' | 'sheets-copy';
+export type JobName =
+  'fast-recovery' | 'sheets-copy' | 'sheets-check' | 'series' | 'guard' | 'backup';
 export interface AlarmStorage {
   sql: SqlDatabase;
   setAlarm(time: number): Promise<void>;
@@ -40,14 +41,19 @@ export class AlarmJobs implements RecoveryScheduler {
     await this.arm();
   }
 
-  /** Toglie dall'elenco i lavori scaduti: chi si ripete deve riprogrammarsi. */
-  async takeDue(): Promise<JobName[]> {
-    const names = this.storage.sql
-      .exec('DELETE FROM bot_jobs WHERE due <= ? RETURNING name', this.now())
-      .toArray()
-      .map((row) => row.name as JobName);
+  /**
+   * Toglie dall'elenco il lavoro scaduto da più tempo: chi si ripete deve riprogrammarsi. Uno solo
+   * per sveglia, perché ogni esecuzione ha le proprie 50 chiamate verso l'esterno.
+   */
+  async takeNext(): Promise<JobName | undefined> {
+    const [taken] = this.storage.sql
+      .exec(
+        'DELETE FROM bot_jobs WHERE name = (SELECT name FROM bot_jobs WHERE due <= ? ORDER BY due, name LIMIT 1) RETURNING name',
+        this.now()
+      )
+      .toArray();
     await this.arm();
-    return names;
+    return taken?.name as JobName | undefined;
   }
 
   async setEnabled(enabled: boolean): Promise<void> {

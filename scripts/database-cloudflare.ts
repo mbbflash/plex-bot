@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { parse } from 'dotenv';
 import { Bot } from 'grammy';
 import { assert } from './aws-cli';
+import { readBackup } from './backup-keys';
 import { deleteWorkerSecret, setWorkerSecret, signedInAccount, workerUrl } from './cloudflare-cli';
 import { exported, rehearse, type Call } from './database-rehearsal';
 import {
@@ -28,12 +29,14 @@ const SECRET = 'MAINTENANCE_SECRET';
 const ATTEMPTS = 40;
 const RETRY_MS = 3_000;
 const usage =
-  'Use: npm run database:cloudflare -- status | rehearse | copy | export NAME.backup.json | import [NAME.backup.json] [--replace] | restore 2026-12-31T18:30';
+  'Use: npm run database:cloudflare -- status | rehearse | copy | backup | export NAME.backup.json | import [NAME.backup.json | NAME.backup.enc.json --key=NAME.backup-key.pem] [--replace] | restore 2026-12-31T18:30';
 
 const problems: Record<string, string> = {
   'not-empty': 'The database already has requests; repeat with --replace to overwrite them',
   'copy-incomplete':
     'The Google Sheets copy is not complete; wait a minute, repeat, then read the bot logs',
+  'backup-off': 'Backups are not configured; see "Alerts and backups" in the guide',
+  'backup-failed': 'The Google script did not receive the backup; read the bot logs',
   'invalid-data': 'The bot refused the imported data and went back to the previous database',
 };
 
@@ -61,7 +64,16 @@ const caller =
     /* oxlint-enable no-await-in-loop */
   };
 
-const sourceTables = async (config: StagingConfig, file?: string): Promise<SavedTables> => {
+const sourceTables = async (
+  config: StagingConfig,
+  file?: string,
+  keyFile?: string
+): Promise<SavedTables> => {
+  if (file?.endsWith('.enc.json')) {
+    const { createdAt, tables } = await readBackup(file, keyFile);
+    console.log(`Backup of ${createdAt}`);
+    return tables;
+  }
   if (file) {
     assert(existsSync(file), `Missing file ${file}`);
     return checkedTables(JSON.parse(readFileSync(file, 'utf8')) as SavedTables);
@@ -72,10 +84,10 @@ const sourceTables = async (config: StagingConfig, file?: string): Promise<Saved
 
 /** Prepara tutto ciò che può fallire prima di aprire l'accesso al database. */
 const planned = async (config: StagingConfig, args: string[]) => {
-  const [operation, target] = args.filter((arg) => arg !== '--replace');
+  const [operation, target] = args.filter((arg) => !arg.startsWith('--'));
   const document = () =>
     config.google ? createDocument(JSON.parse(config.google), config.spreadsheet) : undefined;
-  if (operation === 'status' || operation === 'copy') {
+  if (operation === 'status' || operation === 'copy' || operation === 'backup') {
     return async (call: Call) => call({ action: operation });
   }
   if (operation === 'rehearse') {
@@ -92,7 +104,8 @@ const planned = async (config: StagingConfig, args: string[]) => {
     };
   }
   if (operation === 'import') {
-    const source = await sourceTables(config, target);
+    const key = args.find((arg) => arg.startsWith('--key='))?.slice('--key='.length);
+    const source = await sourceTables(config, target, key);
     return async (call: Call) => {
       const { tables, kept } = keepBlocks(source, await exported(call));
       const report = await call({

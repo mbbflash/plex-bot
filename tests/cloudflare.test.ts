@@ -59,10 +59,10 @@ it('shares one alarm between jobs and keeps the earliest', async () => {
   now += 1_000;
   // Un riavvio non perde i lavori in attesa.
   const restarted = new AlarmJobs(storage, () => now);
-  expect(await restarted.takeDue()).toEqual(['sheets-copy']);
+  expect(await restarted.takeNext()).toBe('sheets-copy');
   expect(alarm.setAlarm).toHaveBeenLastCalledWith(1_000_000 + FAST_RECOVERY_MS);
   await restarted.kick();
-  expect(await restarted.takeDue()).toEqual(['fast-recovery']);
+  expect(await restarted.takeNext()).toBe('fast-recovery');
   await restarted.setEnabled(false);
   expect(alarm.deleteAlarm).toHaveBeenCalled();
 });

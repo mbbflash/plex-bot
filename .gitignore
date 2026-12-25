@@ -19,6 +19,11 @@ product-dealer-bot-*.json
 
 # Database copies contain Telegram IDs and usernames
 *.backup.json
+*.backup.enc.json
+
+# Key that opens the backups and local copy of the Google script with its secret
+*.backup-key.pem
+google-watchdog.local.gs
 
 # Wrangler local state
 .wrangler/

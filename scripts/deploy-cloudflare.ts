@@ -7,7 +7,7 @@ import { Bot } from 'grammy';
 import { CheckFailure } from './aws-cli';
 import { deployedUrl, deployWorker, signedInAccount } from './cloudflare-cli';
 import { isStagingWorker, stagingConfig, workerSecrets } from './staging-config';
-import { checkGoogle, checkTmdb } from './staging-services';
+import { checkGoogle, checkTmdb, checkWatchdog } from './staging-services';
 import { exercise } from './staging-exercise';
 import {
   assertFreeBot,
@@ -59,6 +59,7 @@ const main = async () => {
   await assertLogChannel(bot.api, config.logChannel, me.id);
   await checkGoogle(config);
   await checkTmdb(config);
+  await checkWatchdog(config);
   const url = deploy(config.accountId, workerSecrets(config, me));
   console.log('Waiting for the bot to answer, up to a few minutes on the first deployment');
   await waitForWorker(url, config.webhookSecret);
@@ -69,6 +70,7 @@ const main = async () => {
       sheetsCopy: Boolean(config.spreadsheet),
       plexChecks: Boolean(config.plexToken),
       tmdbTitles: Boolean(config.tmdbToken),
+      driveBackup: Boolean(config.watchdog),
     })
   );
   if (process.argv.includes('--exercise')) {
