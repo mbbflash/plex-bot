@@ -123,7 +123,7 @@ Recovery panel actions SHALL use a distinct callback namespace. The bot SHALL re
 
 #### Scenario: Authorized channel administrator
 
-- **WHEN** a current administrator clicks a canonical panel button in canale admin
+- **WHEN** a current administrator clicks a canonical panel button in the admin channel
 - **THEN** the requested start, stop or refresh is processed through the serialized writer
 
 #### Scenario: Unauthorized or stale callback

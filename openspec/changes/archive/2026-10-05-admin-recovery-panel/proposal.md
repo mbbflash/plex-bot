@@ -1,6 +1,6 @@
 ## Why
 
-The administrator cannot publish command posts in canale admin. Recovery controls must be clickable in the existing request channel without requiring posting rights or a separate conversation.
+The administrator cannot publish command posts in the admin channel. Recovery controls must be clickable in the existing request channel without requiring posting rights or a separate conversation.
 
 ## What Changes
 
