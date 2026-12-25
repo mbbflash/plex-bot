@@ -84,9 +84,8 @@ L'ID deve essere quello di un documento già condiviso con il service account.
 
 Prima della prossima release autorizzata configurare la variable GitHub
 `GOOGLE_SPREADSHEET_ID` nell'environment `production`, mantenendo esattamente il
-documento operativo attuale. Il riferimento storico è il valore in
-`src/infrastructure/google-document.ts` al commit `ba448e4`. Non creare un nuovo
-documento per soddisfare la configurazione.
+documento operativo attuale. Non creare un nuovo documento per soddisfare la
+configurazione.
 
 La preparazione della prima release può ricevere l'ID dalla variable protetta
 prima che sia presente nella vecchia configurazione Lambda. Se l'ID fornito e

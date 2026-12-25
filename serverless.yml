@@ -1,7 +1,6 @@
 # Serverless Framework v4 service configuration.
 service: plex-bot
 app: telegram-bot
-org: nome-organizzazione
 frameworkVersion: '4'
 
 provider:
