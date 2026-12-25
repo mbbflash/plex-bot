@@ -7,6 +7,7 @@ import { Bot } from 'grammy';
 import { CheckFailure } from './aws-cli';
 import { deployedUrl, deployWorker, signedInAccount } from './cloudflare-cli';
 import { isStagingWorker, stagingConfig, workerSecrets } from './staging-config';
+import { exercise } from './staging-exercise';
 import {
   assertFreeBot,
   assertLogChannel,
@@ -66,6 +67,9 @@ const main = async () => {
       plexChecks: Boolean(config.plexToken),
     })
   );
+  if (process.argv.includes('--exercise')) {
+    await exercise(bot, config, url);
+  }
 };
 
 main().catch(reportFailure);

@@ -1,0 +1,18 @@
+import type { Message, User } from 'grammy/types';
+import { parseAskAction } from '../src/bot/ask/card';
+import { steps, updateOf } from '../scripts/staging-exercise';
+
+it('simulates only operations the bot understands and cancels every request', () => {
+  const owner: User = { id: 7, is_bot: false, first_name: 'Prova' };
+  const card = { message_id: 5, chat: { id: 7, type: 'private' } } as Message;
+  const actions = steps.flatMap((step) => {
+    const { message, callback_query: query } = updateOf(step, owner, card, 1);
+    if (message) {
+      expect(message).toMatchObject({ from: owner, chat: { id: 7 }, text: step.text });
+      return [];
+    }
+    expect(query?.message).toMatchObject({ message_id: 5, text: step.card });
+    return [parseAskAction(query?.data)];
+  });
+  expect(actions.map((action) => action?.verb)).toEqual(['ask', 'undo', 'season', 'undo']);
+});

@@ -71,6 +71,11 @@ prints a table with count, median, maximum, executions above 10 ms and execution
 stopped by Cloudflare. "A freddo" marks the first execution after the bot was unloaded
 from memory. To measure one, leave the bot unused for several minutes.
 
+To avoid doing it by hand, keep the measurement running and, in a second window, start
+`npm run deploy:cloudflare -- --exercise`. After the deployment it sends real updates to
+the bot as the owner of the channel, who must have opened the bot once. It takes about
+23 minutes, mostly pauses that let Cloudflare unload the bot, and cancels every test request.
+
 "Ingresso" is the public Worker and the other rows are the Durable Object. They are
 separate executions, each with its own limit, so do not add them together. The names of
 operations never contain titles, names or Telegram IDs.
