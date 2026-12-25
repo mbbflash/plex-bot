@@ -1,5 +1,7 @@
 # DynamoDB storage
 
+> Fallback since 25 December 2026: production goes to Cloudflare, see `AGENTS.md`.
+
 DynamoDB is the target database of the bot. Google Sheets stays as a live,
 read-only copy. The switch is explicit: until `migrate-dynamodb` runs, the bot
 keeps using Google Sheets even after this version is released.

@@ -4,16 +4,15 @@ These instructions apply to every automated agent working in this repository.
 
 ## Current storage decision
 
-- On 23 December 2026 the user chose AWS Lambda with DynamoDB. DynamoDB replaces
-  Google Sheets as the operational store; Sheets stays as a live, read-only copy.
-  This supersedes the decision of 4 October 2026 to keep Sheets.
-- Hosting and database must stay inside the always-free AWS quotas. Do not add
-  on-demand capacity, autoscaling or other billed services without a new decision.
-- Until the `migrate-dynamodb` operation has run in production, Sheets is still the
-  active database. Keep both paths working. See `docs/dynamodb-storage.md`.
-- On 25 December 2026 the user chose Cloudflare Free for staging only, to measure
-  real CPU times against the 10 ms limit. Production stays on AWS until those numbers
-  are discussed. Code shared by both must keep working on Lambda and on Workers.
+- On 25 December 2026, after measuring both platforms, the user chose Cloudflare Free for
+  production: one Durable Object with its own SQLite database, limited to the EU. This
+  supersedes the choice of AWS Lambda with DynamoDB made on 23 December 2026.
+- Google Sheets stays as a live, read-only copy. AWS with DynamoDB is the fallback; code
+  shared by both must keep working on Lambda and on Workers.
+- Hosting and database must stay on Workers Free, which refuses requests above its quotas
+  and never bills. Do not add paid services without a new decision.
+- The live bot still runs on AWS with Google Sheets as its database. Moving it needs an
+  explicit go-ahead from the user. Until then keep that path working.
 - Try risky changes on staging first (`docs/cloudflare-staging.md`; `docs/staging.md`
   is the AWS alternative). Never point it at the production bot, spreadsheet or account.
 

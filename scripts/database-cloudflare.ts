@@ -1,0 +1,122 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { parse } from 'dotenv';
+import { Bot } from 'grammy';
+import { assert } from './aws-cli';
+import { deleteWorkerSecret, setWorkerSecret, signedInAccount } from './cloudflare-cli';
+import { exported, rehearse, type Call } from './database-rehearsal';
+import { checkedTables, differences, readSpreadsheet, restoreTarget } from './database-source';
+import { isStagingWorker, stackName, stagingConfig, type StagingConfig } from './staging-config';
+import { reportFailure } from './staging-telegram';
+import {
+  maintenancePath,
+  type MaintenanceReport,
+  type SavedTables,
+} from '../src/cloudflare/maintenance';
+import { webhookSecretHeader } from '../src/domain/webhook-secret';
+import { createDocument } from '../src/infrastructure/google-document';
+
+const SECRET = 'MAINTENANCE_SECRET';
+const ATTEMPTS = 40;
+const RETRY_MS = 3_000;
+const usage =
+  'Use: npm run database:cloudflare -- status | rehearse | copy | export NAME.backup.json | import [NAME.backup.json] [--replace] | restore 2026-12-31T18:30';
+
+const problems: Record<string, string> = {
+  'not-empty': 'The database already has requests; repeat with --replace to overwrite them',
+  'copy-incomplete':
+    'The Google Sheets copy is not complete; wait a minute, repeat, then read the bot logs',
+  'invalid-data': 'The bot refused the imported data and went back to the previous database',
+};
+
+const caller =
+  (url: string, secret: string): Call =>
+  async (request) => {
+    /* oxlint-disable no-await-in-loop -- un segreto nuovo impiega qualche secondo ad arrivare ovunque */
+    for (let attempt = 1; ; attempt++) {
+      const response = await fetch(new URL(maintenancePath, url), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', [webhookSecretHeader]: secret },
+        body: JSON.stringify(request),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (response.status !== 401) {
+        assert(response.ok || response.status === 409, 'The bot failed; read its logs');
+        const report = (await response.json()) as MaintenanceReport;
+        assert(report.ok, problems[report.problem ?? ''] ?? 'The operation was refused');
+        return report;
+      }
+      assert(attempt < ATTEMPTS, 'The bot does not accept the maintenance access; try again');
+      await wait(RETRY_MS);
+    }
+    /* oxlint-enable no-await-in-loop */
+  };
+
+const sourceTables = async (config: StagingConfig, file?: string): Promise<SavedTables> => {
+  if (file) {
+    assert(existsSync(file), `Missing file ${file}`);
+    return checkedTables(JSON.parse(readFileSync(file, 'utf8')) as SavedTables);
+  }
+  assert(config.google, 'Set the Google values in .env.staging, or name a file to import');
+  return readSpreadsheet(createDocument(JSON.parse(config.google), config.importSpreadsheet));
+};
+
+/** Prepara tutto ciò che può fallire prima di aprire l'accesso al database. */
+const planned = async (config: StagingConfig, args: string[]) => {
+  const [operation, target] = args.filter((arg) => arg !== '--replace');
+  const document = () =>
+    config.google ? createDocument(JSON.parse(config.google), config.spreadsheet) : undefined;
+  if (operation === 'status' || operation === 'copy') {
+    return async (call: Call) => call({ action: operation });
+  }
+  if (operation === 'rehearse') {
+    return async (call: Call) => rehearse(call, document());
+  }
+  if (operation === 'export') {
+    // Solo questa estensione è ignorata da Git: la copia contiene ID e nomi degli utenti.
+    assert(target?.endsWith('.backup.json'), usage);
+    assert(!existsSync(target), `${target} already exists`);
+    return async (call: Call) => {
+      const tables = await exported(call);
+      writeFileSync(target, JSON.stringify(tables, null, 2), { flag: 'wx', mode: 0o600 });
+      return { saved: target, requests: tables.requests.length };
+    };
+  }
+  if (operation === 'import') {
+    const tables = await sourceTables(config, target);
+    return async (call: Call) => {
+      const report = await call({
+        action: 'import',
+        tables,
+        replace: args.includes('--replace'),
+      });
+      const different = differences(tables, await exported(call));
+      assert(
+        !different.length,
+        `Imported data differs in ${different.join(', ')}; go back with: restore ${report.undo}`
+      );
+      return { ...report, verified: true };
+    };
+  }
+  assert(operation === 'restore', usage);
+  const to = restoreTarget(target);
+  return async (call: Call) => call({ action: 'restore', to });
+};
+
+const main = async () => {
+  const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')), 'cloudflare');
+  const run = await planned(config, process.argv.slice(2));
+  console.log(`Cloudflare account: ${signedInAccount(config.accountId)}`);
+  const { url } = await new Bot(config.token).api.getWebhookInfo();
+  assert(url && isStagingWorker(url), 'Deploy the bot first: npm run deploy:cloudflare');
+  const secret = randomBytes(32).toString('hex');
+  setWorkerSecret(config.accountId, stackName, SECRET, secret);
+  try {
+    console.log(JSON.stringify(await run(caller(url, secret)), null, 2));
+  } finally {
+    deleteWorkerSecret(config.accountId, stackName, SECRET);
+  }
+};
+
+main().catch(reportFailure);

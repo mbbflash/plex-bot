@@ -1,0 +1,71 @@
+import { assert } from './aws-cli';
+import { validatedPlan } from './production-sheets';
+import type { SavedTables } from '../src/cloudflare/maintenance';
+import { tableNames, tableSchemas } from '../src/infrastructure/stored-tables';
+import type { TableDocument } from '../src/infrastructure/table-document';
+
+const RESTORE_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+const cells = (row: Record<string, unknown>): Record<string, string> =>
+  Object.fromEntries(Object.entries(row).map(([key, value]) => [key, String(value ?? '')]));
+
+/** Ogni riga deve avere la propria chiave, altrimenti il database la rifiuterebbe a metà. */
+export const checkedTables = (tables: SavedTables): SavedTables => {
+  for (const name of tableNames) {
+    const rows = tables[name];
+    assert(Array.isArray(rows), `The copy has no ${name} table`);
+    const ids = rows.map((row) => row[tableSchemas[name].key]);
+    assert(ids.every(Boolean), `A ${name} row has no identity`);
+    assert(new Set(ids).size === ids.length, `Two ${name} rows have the same identity`);
+  }
+  return tables;
+};
+
+/**
+ * Legge tutti i fogli senza modificarli. Un foglio di una versione precedente può non avere le
+ * tabelle più recenti né gli ID delle richieste: le prime restano vuote, i secondi si calcolano.
+ */
+export const readSpreadsheet = async (doc: TableDocument): Promise<SavedTables> => {
+  await doc.loadInfo();
+  const tables = {} as SavedTables;
+  for (const name of tableNames) {
+    const sheet = name === 'requests' ? doc.sheetsById[0] : doc.sheetsByTitle[name];
+    const rows = sheet ? (await sheet.getRows()).map((row) => cells(row.toObject())) : [];
+    tables[name] = rows.filter((row) => Object.values(row).some(Boolean));
+  }
+  assert(tables.requests.length, 'The first worksheet has no requests');
+  try {
+    tables.requests = validatedPlan(tables.requests).map(cells);
+  } catch {
+    assert(false, 'Correct the rows listed above in the spreadsheet, then repeat');
+  }
+  return checkedTables(tables);
+};
+
+/** Righe del database diverse da quelle importate; le nuove aggiunte dal bot non contano. */
+export const differences = (source: SavedTables, saved: SavedTables): string[] =>
+  tableNames.filter((name) => {
+    const { key } = tableSchemas[name];
+    const found = new Map(saved[name].map((row) => [row[key], row]));
+    return source[name].some((row) =>
+      Object.entries(row).some(([field, value]) => (found.get(row[key])?.[field] ?? '') !== value)
+    );
+  });
+
+/** Un punto stampato da un'operazione precedente, oppure data e ora del PC. */
+export const restoreTarget = (value: string | undefined, now = Date.now()): number | string => {
+  if (/^[\da-f]{8}(-[\da-f]{8}){2}-[\da-f]{32}$/.test(value ?? '')) {
+    return value!;
+  }
+  assert(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value ?? ''),
+    'Write the moment to go back to like 2026-12-31T18:30'
+  );
+  const time = new Date(value!).getTime();
+  assert(
+    time < now && time > now - RESTORE_DAYS * DAY_MS,
+    `Choose a moment in the last ${RESTORE_DAYS} days`
+  );
+  return time;
+};

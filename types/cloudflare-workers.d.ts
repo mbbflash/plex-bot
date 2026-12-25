@@ -6,8 +6,15 @@ declare module 'cloudflare:workers' {
     };
     setAlarm(time: number): Promise<void>;
     deleteAlarm(): Promise<void>;
+    transactionSync<Value>(work: () => Value): Value;
+    /** Punti di ripristino degli ultimi 30 giorni; in locale non esistono. */
+    getCurrentBookmark(): Promise<string>;
+    getBookmarkForTime(time: number): Promise<string>;
+    onNextSessionRestoreBookmark(bookmark: string): Promise<string>;
   }
   export interface DurableObjectState {
+    id: { jurisdiction?: string };
+    abort(reason?: string): void;
     storage: DurableObjectStorage;
     blockConcurrencyWhile<Value>(work: () => Promise<Value>): Promise<Value>;
   }

@@ -13,6 +13,10 @@ plan allows 10 ms for each HTTP request. Users see the same bot as on AWS.
   `sheets-writer.md` holds without locks.
 - `src/infrastructure/sql-document.ts` keeps the tables in the SQLite database of that
   object, with the rows cached in memory. A read costs no network call.
+- The object belongs to the `eu` jurisdiction, so Cloudflare runs it and stores its data only
+  in the European Union. The jurisdiction is part of its identity: changing it, or going
+  from a version without it, starts an empty database and leaves the old one behind. Remove
+  the Worker first, as explained below, when the old data is not needed.
 - One alarm serves two jobs: the thirty-second recovery, only while it is enabled, and
   the copy on Google Sheets. The copy runs in its own execution, so it does not consume
   the CPU of the person using the bot.
@@ -61,6 +65,43 @@ The command stops before changing anything when:
 
 Emptying an optional value in `.env.staging` does not delete the one already uploaded.
 Remove it with `npx wrangler@4.177.0 secret delete NAME --name plex-bot-staging`.
+
+When the Google and TMDB values are set, the command also creates the missing worksheets and
+checks the TMDB token and logo before publishing.
+
+## Database: copy, import and restore
+
+```powershell
+npm run database:cloudflare -- status
+npm run database:cloudflare -- copy
+npm run database:cloudflare -- export NAME.backup.json
+npm run database:cloudflare -- import [NAME.backup.json] [--replace]
+npm run database:cloudflare -- restore 2026-12-31T18:30
+npm run database:cloudflare -- rehearse
+```
+
+The bot has no permanent maintenance access. Each command signs in with Wrangler, uploads a
+random temporary secret, works through `/maintenance` and deletes the secret. If the last
+step fails it prints the command to run by hand.
+
+- `status` shows the jurisdiction confirmed by Cloudflare and the number of rows.
+- `copy` completes the Google Sheets copy now instead of within thirty minutes.
+- `export` saves the database on the PC. The file contains Telegram IDs and usernames; Git
+  ignores the `.backup.json` extension.
+- `import` reads a file or, without one, `IMPORT_SPREADSHEET_ID`, which defaults to the live
+  copy. It never changes the spreadsheet. It accepts one written by the current AWS bot:
+  missing worksheets stay empty, missing request IDs are calculated and existing requesters
+  are approved. It writes everything or nothing, then compares every cell. It refuses a
+  database that already has requests unless `--replace` is present.
+- `restore` goes back to a moment of the last 30 days, in the time zone of the PC. Import and
+  restore print an `undo` value; pass it to `restore` to cancel the operation.
+- `rehearse` is for staging only. It checks the jurisdiction, compares the Google Sheets copy,
+  imports the data without the last request, restores the previous point and verifies that the
+  request is back.
+
+Do not import the real requests into staging: its channel does not have their messages. The
+copy stops if the spreadsheet contains only requests unknown to the database, so after going
+back to a moment before the first request use a new spreadsheet.
 
 ## Measure the CPU
 

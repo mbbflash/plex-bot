@@ -64,6 +64,7 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
     webhookSecret: randomBytes(32).toString('hex'),
     google: google && compactJson('GOOGLE_SERVICE_ACCOUNT_JSON', google),
     spreadsheet: value('GOOGLE_SPREADSHEET_ID'),
+    importSpreadsheet: value('IMPORT_SPREADSHEET_ID') || value('GOOGLE_SPREADSHEET_ID'),
     plexBaseUrl: value('PLEX_BASE_URL'),
     plexToken: value('PLEX_TOKEN'),
     plexMachineId: value('PLEX_SERVER_MACHINE_ID'),

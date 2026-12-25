@@ -9,6 +9,7 @@ import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { SqlDocument } from '../infrastructure/sql-document';
 import { savedInventory } from './saved-inventory';
 import { AlarmJobs, FAST_RECOVERY_MS } from './alarm-jobs';
+import { maintenance, type MaintenanceRequest, type MaintenanceResult } from './maintenance';
 
 /**
  * Tutto il bot, in un'unica istanza con il proprio database. Cloudflare la esegue una sola volta
@@ -63,6 +64,26 @@ export class PlexBotObject extends DurableObject {
     } finally {
       await this.mirror?.copyAll();
     }
+  }
+
+  async maintain(request: MaintenanceRequest): Promise<MaintenanceResult> {
+    this.measure('manutenzione');
+    if (request.action === 'copy') {
+      const ok = Boolean(await this.mirror?.copyAll());
+      return { report: { ok, ...(!ok && { problem: 'copy-incomplete' }) }, restart: false };
+    }
+    return maintenance(this.ctx, request, prepareTables);
+  }
+
+  /** Chiude questa istanza; la prossima chiamata riparte dai dati appena importati o ripristinati. */
+  async restart(): Promise<void> {
+    this.ctx.abort('maintenance');
+  }
+
+  /** Un ripristino riporta indietro l'elenco dei lavori, ma non è detto che valga per la sveglia. */
+  async resume(): Promise<MaintenanceResult> {
+    await this.jobs.arm();
+    return this.maintain({ action: 'status' });
   }
 
   async alarm(): Promise<void> {

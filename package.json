@@ -24,6 +24,7 @@
     "deploy": "npx --yes serverless@4.39.0 deploy",
     "deploy:staging": "tsx scripts/deploy-staging.ts",
     "deploy:cloudflare": "tsx scripts/deploy-cloudflare.ts",
+    "database:cloudflare": "tsx scripts/database-cloudflare.ts",
     "measure:lambda": "tsx scripts/measure-lambda.ts",
     "measure:cloudflare": "tsx scripts/measure-cloudflare.ts"
   },

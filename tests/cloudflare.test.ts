@@ -10,15 +10,23 @@ jest.mock('../src/cloudflare/bot-object', () => ({ PlexBotObject: jest.fn() }));
 import worker from '../src/cloudflare/worker';
 
 const secret = 's'.repeat(40);
+const stub = () => ({
+  update: jest.fn(),
+  recover: jest.fn(),
+  maintain: jest.fn(),
+  restart: jest.fn(async () => Promise.reject(new Error('aborted'))),
+  resume: jest.fn(),
+});
+/** Solo lo spazio dei nomi europeo consegna un bot. */
+const european = (bot: ReturnType<typeof stub>) => ({
+  jurisdiction: (_name: 'eu') => ({ idFromName: (id: string) => id, get: () => bot }),
+});
 const name = (update: object) => operationName(update as Update);
 const copy = (ratingKey: string) => ({ ratingKey, libraryId: '1', libraryTitle: 'Film' });
 
 it('lets only authenticated posts reach the bot', async () => {
-  const bot = { update: jest.fn(), recover: jest.fn() };
-  const env = {
-    BOT: { idFromName: (id: string) => id, get: () => bot },
-    TELEGRAM_WEBHOOK_SECRET: secret,
-  };
+  const bot = stub();
+  const env = { BOT: european(bot), TELEGRAM_WEBHOOK_SECRET: secret };
   const call = (headers: Record<string, string>, method = 'POST') =>
     worker.fetch(
       new Request('https://bot.test/', {

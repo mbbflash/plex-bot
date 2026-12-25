@@ -17,5 +17,8 @@ coverage
 # Local Google service-account keys
 product-dealer-bot-*.json
 
+# Database copies contain Telegram IDs and usernames
+*.backup.json
+
 # Wrangler local state
 .wrangler/

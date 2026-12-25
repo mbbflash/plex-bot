@@ -1,0 +1,45 @@
+import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import { assert, CheckFailure } from './aws-cli';
+import type { StagingConfig } from './staging-config';
+import type { GoogleServiceAccount } from '../src/config/environment';
+import { prepareWorksheets } from '../src/infrastructure/sheet-mirror';
+
+type Open = (account: GoogleServiceAccount, id: string) => GoogleSpreadsheet;
+
+/** Crea i fogli mancanti. Senza questo controllo un errore di Google si vedrebbe solo nei log. */
+export const checkGoogle = async (config: StagingConfig, open?: Open): Promise<void> => {
+  if (!config.google) {
+    return;
+  }
+  const account = JSON.parse(config.google) as { client_email?: string; private_key?: string };
+  const { client_email, private_key } = account;
+  assert(client_email && private_key, 'GOOGLE_SERVICE_ACCOUNT_JSON is not a service account key');
+  try {
+    // La libreria Google si carica solo quando la copia è configurata.
+    const connect =
+      open ?? (await import('../src/infrastructure/google-document.js')).createDocument;
+    await prepareWorksheets(connect({ client_email, private_key }, config.spreadsheet));
+  } catch {
+    // L'errore originale può contenere la richiesta con le credenziali.
+    throw new CheckFailure(
+      `Google does not open the spreadsheet; enable the Google Sheets API, share it as editor with ${client_email} and check GOOGLE_SPREADSHEET_ID`
+    );
+  }
+};
+
+export const checkTmdb = async (config: StagingConfig, get: typeof fetch = fetch) => {
+  if (!config.tmdbToken) {
+    return;
+  }
+  const signal = AbortSignal.timeout(30_000);
+  const api = await get('https://api.themoviedb.org/3/configuration', {
+    headers: { authorization: `Bearer ${config.tmdbToken}` },
+    signal,
+  });
+  assert(api.ok, 'TMDB refuses TMDB_READ_ACCESS_TOKEN; use the long API Read Access Token');
+  const logo = await get(config.tmdbLogo, { signal });
+  assert(
+    logo.ok && /^image\/(png|jpeg)/.test(logo.headers.get('content-type') ?? ''),
+    'TMDB_ATTRIBUTION_LOGO_URL must open a PNG or JPEG image; Telegram does not accept SVG'
+  );
+};

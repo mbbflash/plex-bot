@@ -63,6 +63,29 @@ export const deployWorker = (accountId: string, secretsFile: string, outputFile:
   assert(status === 0, 'Cloudflare refused the deployment; the reason is printed above');
 };
 
+/** Il valore passa dallo standard input: non compare nella riga di comando né a schermo. */
+export const setWorkerSecret = (accountId: string, worker: string, name: string, value: string) => {
+  const { status } = spawnSync(
+    process.execPath,
+    wranglerCommand(['secret', 'put', name, '--name', worker]),
+    { env: environment(accountId), input: value, stdio: ['pipe', 'ignore', 'inherit'] }
+  );
+  assert(status === 0, `Cloudflare refused the ${name} secret; the reason is printed above`);
+};
+
+/** Senza un terminale interattivo wrangler non chiede conferma. */
+export const deleteWorkerSecret = (accountId: string, worker: string, name: string) => {
+  const { status } = spawnSync(
+    process.execPath,
+    wranglerCommand(['secret', 'delete', name, '--name', worker]),
+    { env: environment(accountId), stdio: ['ignore', 'ignore', 'inherit'] }
+  );
+  assert(
+    status === 0,
+    `Close the maintenance access by hand; run: npx wrangler@${wranglerVersion} secret delete ${name} --name ${worker}`
+  );
+};
+
 /** Wrangler scrive un oggetto JSON per riga; l'indirizzo pubblico è nella riga `deploy`. */
 export const deployedUrl = (output: string): string => {
   const url = output

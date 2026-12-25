@@ -51,6 +51,28 @@ const worksheet = (
 ): GoogleSpreadsheetWorksheet | undefined =>
   name === 'requests' ? doc.sheetsById[0] : doc.sheetsByTitle[name];
 
+/** Crea fogli e intestazioni mancanti in un documento nuovo. */
+export const prepareWorksheets = async (doc: GoogleSpreadsheet): Promise<void> => {
+  await doc.loadInfo();
+  for (const name of tableNames) {
+    const { headers } = tableSchemas[name];
+    const sheet = worksheet(doc, name);
+    if (!sheet) {
+      await doc.addSheet({ title: name, headerValues: headers });
+      continue;
+    }
+    try {
+      await sheet.loadHeaderRow();
+    } catch (error) {
+      // Solo la prima riga vuota va riempita; un errore di rete non deve riscriverla.
+      if (!String(error).includes('No values in the header row')) {
+        throw error;
+      }
+      await sheet.setHeaderRow(headers);
+    }
+  }
+};
+
 /**
  * Tiene su Google Sheets una copia in sola lettura del database. La riga N del foglio è sempre la
  * riga N della tabella, quindi ogni passaggio corregge da solo errori precedenti e modifiche a mano.
@@ -82,27 +104,10 @@ export class SheetMirror {
     return this.copyPending();
   }
 
-  /** Crea fogli e intestazioni mancanti in un documento nuovo. */
+  /** Prepara un documento nuovo e controlla che non sia quello di un altro bot. */
   async prepare(): Promise<void> {
     const doc = await this.sheets();
-    await doc.loadInfo();
-    for (const name of tableNames) {
-      const { headers } = tableSchemas[name];
-      const sheet = worksheet(doc, name);
-      if (!sheet) {
-        await doc.addSheet({ title: name, headerValues: headers });
-        continue;
-      }
-      try {
-        await sheet.loadHeaderRow();
-      } catch (error) {
-        // Solo la prima riga vuota va riempita; un errore di rete non deve riscriverla.
-        if (!String(error).includes('No values in the header row')) {
-          throw error;
-        }
-        await sheet.setHeaderRow(headers);
-      }
-    }
+    await prepareWorksheets(doc);
     await this.assertOwnership(doc);
   }
 

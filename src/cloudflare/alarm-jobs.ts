@@ -54,7 +54,8 @@ export class AlarmJobs implements RecoveryScheduler {
     await this.schedule('fast-recovery', this.now());
   }
 
-  private async arm(): Promise<void> {
+  /** Allinea la sveglia al primo lavoro in attesa. */
+  async arm(): Promise<void> {
     const [next] = this.storage.sql.exec('SELECT min(due) AS due FROM bot_jobs').toArray();
     if (typeof next?.due === 'number') {
       await this.storage.setAlarm(next.due);
