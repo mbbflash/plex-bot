@@ -38,7 +38,7 @@ policy is restricted to this repository's `production` GitHub environment:
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:duckyb/plex-bot:environment:production"
+          "token.actions.githubusercontent.com:sub": "repo:mbbflash/plex-bot:environment:production"
         }
       }
     }
