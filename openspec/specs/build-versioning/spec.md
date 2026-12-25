@@ -21,11 +21,11 @@ I consumatori (comando `/about`, eventuali log) SHALL leggere questi valori solo
 
 ### Requirement: Iniezione dei metadati al build
 
-I metadati di versione (versione, build number, data di rilascio) SHALL essere sovrascrivibili al momento del build tramite un modulo generato prima del packaging, così che il bundle deployato riporti i valori reali.
+Il build number e la data di rilascio SHALL essere inseriti nel bundle dai comandi di pubblicazione, così che il codice pubblicato riporti i valori reali. La versione resta quella del codice.
 
-Il **build number** SHALL essere derivato da `git rev-list --count HEAD` al momento del build/deploy.
+Il **build number** SHALL essere derivato da `git rev-list --count HEAD` al momento della pubblicazione, che SHALL fermarsi se la cronologia è incompleta.
 
-La **data di rilascio in produzione** SHALL essere la data della pubblicazione, iniettata al build. L'iniezione SHALL riscrivere solamente il modulo di build e i valori generati SHALL NOT entrare in un commit.
+La **data di rilascio in produzione** SHALL essere la data della pubblicazione, iniettata al build. L'iniezione SHALL NOT modificare i file del progetto.
 
 #### Scenario: Build number derivato da git
 
@@ -34,8 +34,8 @@ La **data di rilascio in produzione** SHALL essere la data della pubblicazione, 
 
 #### Scenario: Data di rilascio in produzione
 
-- **WHEN** i metadati vengono generati prima della pubblicazione
-- **THEN** la data di rilascio iniettata è quella del giorno, solo il modulo di build viene aggiornato e nessun commit viene creato
+- **WHEN** il bot viene pubblicato
+- **THEN** la data di rilascio iniettata è quella del giorno in Italia e nessun file del progetto cambia
 
 ### Requirement: Versioni a tre numeri e changelog
 

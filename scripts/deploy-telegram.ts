@@ -1,8 +1,34 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { Bot, GrammyError, type Api } from 'grammy';
 import { registerAdminCommands, registerTelegramCommands } from '../src/bot/commands';
 import { webhookSecretHeader } from '../src/domain/webhook-secret';
 import { assert, CheckFailure } from './checks';
-import type { StagingConfig } from './staging-config';
+import type { DeployConfig } from './deploy-config';
+
+const ATTEMPTS = 60;
+const RETRY_MS = 5_000;
+
+/** Un sottodominio nuovo e i segreti appena caricati impiegano qualche minuto. */
+export const waitForWorker = async (
+  url: string,
+  secret: string,
+  expected: Answer = 'awake',
+  attempt = 1
+): Promise<void> => {
+  try {
+    await verifyUrl(url, secret, expected);
+  } catch (error) {
+    if (attempt === ATTEMPTS) {
+      throw error instanceof CheckFailure
+        ? error
+        : new CheckFailure(
+            'The bot is published but its address does not respond yet; repeat the command in a few minutes'
+          );
+    }
+    await wait(RETRY_MS);
+    await waitForWorker(url, secret, expected, attempt + 1);
+  }
+};
 
 /** Un bot già collegato altrove potrebbe essere quello live: spostarlo lo spegnerebbe. */
 export const assertFreeBot = async (api: Api, isOwn: (url: string) => boolean) => {
@@ -17,7 +43,7 @@ export const assertFreeBot = async (api: Api, isOwn: (url: string) => boolean) =
 export const assertLogChannel = async (api: Api, channel: string, botId: number) => {
   try {
     const { status } = await api.getChatMember(channel, botId);
-    assert(status === 'administrator', 'The staging bot is not an administrator of its channel');
+    assert(status === 'administrator', 'The bot is not an administrator of its channel');
   } catch (error) {
     if (error instanceof GrammyError) {
       throw new CheckFailure(
@@ -28,7 +54,10 @@ export const assertLogChannel = async (api: Api, channel: string, botId: number)
   }
 };
 
-export const verifyUrl = async (url: string, secret: string) => {
+export type Answer = 'awake' | 'asleep';
+
+/** Un bot in attesa riconosce Telegram ma rimanda ogni aggiornamento. */
+export const verifyUrl = async (url: string, secret: string, expected: Answer = 'awake') => {
   const post = (headers: Record<string, string>) =>
     fetch(url, {
       method: 'POST',
@@ -37,16 +66,20 @@ export const verifyUrl = async (url: string, secret: string) => {
       signal: AbortSignal.timeout(30_000),
     });
   assert((await post({})).status === 401, 'The bot accepts updates without the webhook secret');
-  assert((await post({ [webhookSecretHeader]: secret })).ok, 'The bot does not answer');
+  const { status } = await post({ [webhookSecretHeader]: secret });
+  assert(status === (expected === 'awake' ? 200 : 503), `The bot is not ${expected} yet`);
 };
 
-export const connectTelegram = async (bot: Bot, config: StagingConfig, url: string) => {
+export const connectWebhook = async (bot: Bot, config: DeployConfig, url: string) => {
   await bot.api.setWebhook(url, {
     secret_token: config.webhookSecret,
     // Il bot lavora un aggiornamento alla volta: più consegne insieme aspetterebbero soltanto.
     max_connections: 1,
     allowed_updates: ['message', 'channel_post', 'callback_query'],
   });
+};
+
+export const registerMenus = async (bot: Bot, config: DeployConfig) => {
   await registerTelegramCommands(bot);
   await registerAdminCommands(bot, config.logChannel);
 };
@@ -58,7 +91,7 @@ export const reportFailure = (error: unknown) => {
   console.error(
     error instanceof CheckFailure
       ? error.message
-      : telegram || (missing ? 'Missing .env.staging' : 'Staging deployment failed')
+      : telegram || (missing ? 'A required file is missing' : 'The operation failed')
   );
   process.exitCode = 1;
 };

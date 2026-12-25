@@ -1,5 +1,5 @@
 import { GrammyError, type Api } from 'grammy';
-import { assertFreeBot, assertLogChannel } from '../scripts/staging-telegram';
+import { assertFreeBot, assertLogChannel } from '../scripts/deploy-telegram';
 
 const api = (methods: object) => methods as Api;
 

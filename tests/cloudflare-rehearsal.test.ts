@@ -1,7 +1,7 @@
 import { rehearse, type Call } from '../scripts/database-rehearsal';
 import { blockedUsers, keepBlocks } from '../scripts/database-source';
-import { checkGoogle, checkTmdb } from '../scripts/staging-services';
-import type { StagingConfig } from '../scripts/staging-config';
+import { checkGoogle, checkTmdb } from '../scripts/deploy-services';
+import type { DeployConfig } from '../scripts/deploy-config';
 import type { SavedTables } from '../src/cloudflare/maintenance';
 import { tableNames } from '../src/infrastructure/stored-tables';
 import { copySheets } from './support/copy-sheets';
@@ -67,7 +67,7 @@ it('reports what failed in the rehearsal', async () => {
   await expect(rehearse(fakeBot(tables, { restore: true }).call)).rejects.toThrow('restored data');
 });
 
-const config = (values: Partial<StagingConfig>) => values as StagingConfig;
+const config = (values: Partial<DeployConfig>) => values as DeployConfig;
 const google = JSON.stringify({ client_email: 'bot@test.iam', private_key: 'private' });
 
 it('prepares the spreadsheet and never prints the key', async () => {

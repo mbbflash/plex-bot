@@ -14,6 +14,8 @@ interface Env {
   TELEGRAM_WEBHOOK_SECRET?: string;
   /** Esiste solo mentre il comando di manutenzione lavora: di norma l'accesso è chiuso. */
   MAINTENANCE_SECRET?: string;
+  /** Presente finché un altro server risponde al posto di questo bot. */
+  BOT_STANDBY?: string;
 }
 
 /** Il bot e i suoi dati stanno solo nell'Unione Europea. Cambiarlo creerebbe un database vuoto. */
@@ -52,10 +54,16 @@ export default {
     if (maintenance) {
       return maintain((await request.json()) as MaintenanceRequest, env);
     }
+    if (env.BOT_STANDBY) {
+      // Un errore fa conservare l'aggiornamento a Telegram, che lo riconsegna più tardi.
+      return Response.json({ ok: false }, { status: 503 });
+    }
     await bot(env).update(await request.text());
     return Response.json({ ok: true });
   },
   async scheduled(_event: unknown, env: Env): Promise<void> {
-    await bot(env).recover();
+    if (!env.BOT_STANDBY) {
+      await bot(env).recover();
+    }
   },
 };

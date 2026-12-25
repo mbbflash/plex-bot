@@ -161,6 +161,12 @@ Telegram bot, database and spreadsheet, on the Cloudflare Free account named in
 `.env.staging`. `npm run measure:cloudflare` shows the real CPU time of each
 operation. See [the Cloudflare guide](docs/cloudflare-staging.md).
 
+## Production
+
+`npm run deploy:production` publishes the production bot with the values in `.env.production`.
+Until `npm run switch:production -- --now` moves Telegram to it, the bot stays asleep. The order of
+the steps and the way back are in [the production guide](docs/cloudflare-production.md).
+
 ## Continuous integration
 
 GitHub Actions runs `npm run check` on pushes to `main` and `develop`, plus every
@@ -244,7 +250,7 @@ Series coverage reconciles all copies in the valid inventory with any newer exac
 
 ### Bot version
 
-`/about` shows the three-part application version, build count and release date as plain text. Without generated metadata it shows the source fallback with build 0. `npm run build:metadata` writes `app-build.ts`: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Never commit the generated values.
+`/about` shows the three-part application version, build count and release date as plain text. The deployment commands insert the last two in the published code: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. No file changes. Locally the bot shows build 0 and the date in the source. Runtime needs neither git nor package.json.
 
 Every feature and fix adds an entry to [CHANGELOG.md](CHANGELOG.md), whose first section holds the version being prepared; CI checks that its number suits the changes since the last release. See AGENTS.md for the rules.
 

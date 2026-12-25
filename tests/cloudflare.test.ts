@@ -47,6 +47,33 @@ it('lets only authenticated posts reach the bot', async () => {
   expect(bot.recover).toHaveBeenCalledTimes(1);
 });
 
+it('leaves everything to the other server while it is waiting', async () => {
+  const bot = stub();
+  bot.maintain.mockResolvedValue({ report: { ok: true }, restart: false });
+  const maintenance = 'm'.repeat(40);
+  const env = {
+    BOT: european(bot),
+    TELEGRAM_WEBHOOK_SECRET: secret,
+    MAINTENANCE_SECRET: maintenance,
+    BOT_STANDBY: 'true',
+  };
+  const post = (path: string, value: string) =>
+    worker.fetch(
+      new Request(`https://bot.test${path}`, {
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': value },
+        body: '{}',
+      }),
+      env
+    );
+  expect((await post('/', 'x')).status).toBe(401);
+  expect((await post('/', secret)).status).toBe(503);
+  await worker.scheduled({}, env);
+  expect(bot.update).not.toHaveBeenCalled();
+  expect(bot.recover).not.toHaveBeenCalled();
+  expect((await post('/maintenance', maintenance)).status).toBe(200);
+});
+
 it('shares one alarm between jobs and keeps the earliest', async () => {
   let now = 1_000_000;
   const alarm = { setAlarm: jest.fn(), deleteAlarm: jest.fn() };

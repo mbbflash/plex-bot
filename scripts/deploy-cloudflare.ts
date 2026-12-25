@@ -1,79 +1,103 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
-import { parse } from 'dotenv';
 import { Bot } from 'grammy';
-import { CheckFailure } from './checks';
-import { deployedUrl, deployWorker, signedInAccount } from './cloudflare-cli';
-import { isStagingWorker, stagingConfig, workerSecrets } from './staging-config';
-import { checkGoogle, checkTmdb, checkWatchdog } from './staging-services';
-import { exercise } from './staging-exercise';
+import { assertRelease, currentBuild, git } from './build-metadata';
+import { assert } from './checks';
+import { deployedUrl, deployWorker, signedInAccount, workerUrl } from './cloudflare-cli';
+import {
+  isOwnWorker,
+  readConfig,
+  standbySecret,
+  workerSecrets,
+  type DeployConfig,
+} from './deploy-config';
+import { checkGoogle, checkTmdb, checkWatchdog } from './deploy-services';
 import {
   assertFreeBot,
   assertLogChannel,
-  connectTelegram,
+  connectWebhook,
+  registerMenus,
   reportFailure,
-  verifyUrl,
-} from './staging-telegram';
+  waitForWorker,
+} from './deploy-telegram';
+import { exercise } from './staging-exercise';
+import { chosenTarget, type Target } from './target';
 
-const ATTEMPTS = 60;
-const RETRY_MS = 5_000;
-
-/** Un sottodominio nuovo e i segreti appena caricati impiegano qualche minuto. */
-const waitForWorker = async (url: string, secret: string, attempt = 1): Promise<void> => {
-  try {
-    await verifyUrl(url, secret);
-  } catch (error) {
-    if (attempt === ATTEMPTS) {
-      throw error instanceof CheckFailure
-        ? error
-        : new CheckFailure(
-            'The bot is published but its address does not respond yet; repeat the command in a few minutes'
-          );
-    }
-    await wait(RETRY_MS);
-    await waitForWorker(url, secret, attempt + 1);
-  }
-};
-
-const deploy = (accountId: string, secrets: Record<string, string>): string => {
-  const directory = mkdtempSync(join(tmpdir(), 'plex-staging-'));
+const deploy = (accountId: string, target: Target, secrets: Record<string, string>): string => {
+  const defines = currentBuild();
+  const directory = mkdtempSync(join(tmpdir(), 'plex-bot-'));
   try {
     const secretsFile = join(directory, 'secrets.json');
     const outputFile = join(directory, 'output.ndjson');
     writeFileSync(secretsFile, JSON.stringify(secrets), { mode: 0o600 });
-    deployWorker(accountId, secretsFile, outputFile);
+    deployWorker(accountId, target.config, { secretsFile, outputFile, defines });
     return deployedUrl(readFileSync(outputFile, 'utf8'));
   } finally {
     rmSync(directory, { recursive: true });
   }
 };
 
+/**
+ * Lo staging si collega da solo a Telegram. La produzione aggiorna un bot già collegato; se
+ * risponde ancora un altro server viene pubblicata in attesa, e lo spostamento è un altro comando.
+ */
+const startsAwake = async (bot: Bot, target: Target, config: DeployConfig): Promise<boolean> => {
+  if (target.name === 'staging') {
+    await assertFreeBot(bot.api, (url) => isOwnWorker(url, target));
+    return true;
+  }
+  const { url = '' } = await bot.api.getWebhookInfo();
+  if (!isOwnWorker(url, target)) {
+    return false;
+  }
+  assert(
+    url.replace(/\/$/, '') === (await workerUrl(config.accountId, target.worker)),
+    'Telegram points to a Worker with this name in another Cloudflare account'
+  );
+  return true;
+};
+
 const main = async () => {
-  const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')));
+  const target = chosenTarget();
+  const withExercise = process.argv.includes('--exercise');
+  if (target.name === 'production') {
+    assert(!withExercise, 'The exercise creates requests: use it only on staging');
+    assertRelease(git('status', '--porcelain'), {
+      source: readFileSync('src/domain/app-version.ts', 'utf8'),
+      changelog: readFileSync('CHANGELOG.md', 'utf8'),
+    });
+  }
+  const config = readConfig(target);
   console.log(`Cloudflare account: ${signedInAccount(config.accountId)}`);
   const bot = new Bot(config.token);
   const me = await bot.api.getMe();
-  await assertFreeBot(bot.api, isStagingWorker);
+  const awake = await startsAwake(bot, target, config);
   await assertLogChannel(bot.api, config.logChannel, me.id);
   await checkGoogle(config);
   await checkTmdb(config);
   await checkWatchdog(config);
-  const url = deploy(config.accountId, workerSecrets(config, me));
+  const secrets = { ...workerSecrets(config, me), ...(!awake && { [standbySecret]: 'true' }) };
+  const url = deploy(config.accountId, target, secrets);
   console.log('Waiting for the bot to answer, up to a few minutes on the first deployment');
-  await waitForWorker(url, config.webhookSecret);
-  await connectTelegram(bot, config, url);
+  await waitForWorker(url, config.webhookSecret, awake ? 'awake' : 'asleep');
+  if (awake) {
+    await connectWebhook(bot, config, url);
+    await registerMenus(bot, config);
+  } else {
+    console.log('Published but asleep; Telegram was not touched. Next: npm run switch:production');
+  }
   console.log(
     JSON.stringify({
-      staging: `@${me.username}`,
+      [target.name]: `@${me.username}`,
+      awake,
       sheetsCopy: Boolean(config.spreadsheet),
       plexChecks: Boolean(config.plexToken),
       tmdbTitles: Boolean(config.tmdbToken),
       driveBackup: Boolean(config.watchdog),
     })
   );
-  if (process.argv.includes('--exercise')) {
+  if (withExercise) {
     await exercise(bot, config, url);
   }
 };

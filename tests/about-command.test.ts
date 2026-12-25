@@ -2,7 +2,7 @@ import type { Message } from 'grammy/types';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import { appVersion } from '../src/domain/app-version';
 import { buildApi, buildStore } from './support/present-series';
-import { buildMetadataSource } from '../scripts/build-metadata';
+import { assertRelease, buildDefines } from '../scripts/build-metadata';
 
 it.each(['/about', '/ABOUT@plex_bot'])(
   'reports local metadata as plain text for %s',
@@ -19,10 +19,24 @@ it.each(['/about', '/ABOUT@plex_bot'])(
 );
 
 it('injects git count and the Rome deployment day into a standalone source module', () => {
-  const source = buildMetadataSource('47', new Date('2026-10-04T23:30:00Z'));
-  expect(source).toContain("buildNumber: 47, releaseDate: '2026-10-05'");
-  expect(() => buildMetadataSource('0', new Date())).toThrow('Invalid git commit count');
-  expect(() => buildMetadataSource('47; dangerous', new Date())).toThrow();
+  expect(buildDefines('47', new Date('2026-10-04T23:30:00Z'))).toEqual([
+    '--define',
+    'BOT_BUILD_NUMBER:47',
+    '--define',
+    'BOT_RELEASE_DATE:"2026-10-05"',
+  ]);
+  expect(() => buildDefines('0', new Date())).toThrow('number of commits');
+  expect(() => buildDefines('47; dangerous', new Date())).toThrow();
+});
+
+it('publishes production only from a dated and committed version', () => {
+  const source =
+    "export const version = '3.0.0';\nexport const fallbackReleaseDate = '2026-12-25';";
+  const files = (date: string) => ({ source, changelog: `## [3.0.0] - ${date}` });
+  expect(() => assertRelease('', files('2026-12-25'))).not.toThrow();
+  expect(() => assertRelease(' M src/local.ts', files('2026-12-25'))).toThrow('must be clean');
+  expect(() => assertRelease('', files('non rilasciata'))).toThrow('not released yet');
+  expect(() => assertRelease('', files('2026-12-24'))).toThrow('Release date must match');
 });
 
 it('makes consumers use the generated production values', () => {

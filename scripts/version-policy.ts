@@ -55,6 +55,9 @@ const readHead = ({ source = '', changelog = '' }: VersionFiles) => {
   return { ...next, released: latest.date !== undefined };
 };
 
+/** Vero quando la prima versione del changelog ha una data e coincide con quella del codice. */
+export const releasedVersion = (files: VersionFiles): boolean => readHead(files).released;
+
 export const checkVersionPolicy = (
   subjects: string[],
   base: VersionFiles,

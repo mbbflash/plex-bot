@@ -98,3 +98,19 @@ it('hands the update to the bot and gives the platform log an error without pers
   expect(Object.keys(failure as Error)).toEqual([]);
   expect((failure as Error).stack).not.toMatch(/privato|production-token/);
 });
+
+it('runs no background job while waiting and starts again afterwards', async () => {
+  const instance = object();
+  await instance.recover();
+  bot.recoverSeries.mockClear();
+  process.env.BOT_STANDBY = 'true';
+  try {
+    await alarms(instance, 3);
+    expect(bot.recoverSeries).not.toHaveBeenCalled();
+  } finally {
+    delete process.env.BOT_STANDBY;
+  }
+  await instance.recover();
+  await alarms(instance, 1);
+  expect(bot.recoverSeries).toHaveBeenCalledTimes(1);
+});

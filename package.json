@@ -15,7 +15,6 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --coverage --runInBand",
     "test:watch": "jest --watch",
-    "build:metadata": "tsx scripts/generate-build-metadata.ts",
     "check:version": "tsx scripts/check-version-bump.ts",
     "start": "tsx watch src/local.ts",
     "debug": "tsx watch --inspect src/local.ts",
@@ -23,7 +22,12 @@
     "database:cloudflare": "tsx scripts/database-cloudflare.ts",
     "backup:setup": "tsx scripts/backup-setup.ts",
     "backup:check": "tsx scripts/backup-check.ts",
-    "measure:cloudflare": "tsx scripts/measure-cloudflare.ts"
+    "measure:cloudflare": "tsx scripts/measure-cloudflare.ts",
+    "deploy:production": "tsx scripts/deploy-cloudflare.ts --production",
+    "database:production": "tsx scripts/database-cloudflare.ts --production",
+    "switch:production": "tsx scripts/switch-production.ts",
+    "backup:setup:production": "tsx scripts/backup-setup.ts --production",
+    "measure:production": "tsx scripts/measure-cloudflare.ts --production"
   },
   "author": "duckyb",
   "license": "MIT",

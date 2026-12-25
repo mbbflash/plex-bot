@@ -36,6 +36,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Backup cifrato ogni notte su Google Drive, conservato 30 giorni, ed email se il bot smette di
   rispondere; facoltativo, con uno script gratuito nel proprio account Google (Claude per
   @mbbflash).
+- Pubblicazione della produzione su Cloudflare, separata dalle prove. Il bot nuovo resta fermo
+  finché un comando apposito non gli passa i messaggi di Telegram, dopo aver confrontato i dati, e
+  un altro comando torna al server precedente (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 
 ### Modificato
@@ -51,6 +54,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Richieste, stagioni seguite e segnalazioni hanno un massimo per persona, molto sopra l'uso
   normale; il bot lo spiega in chat (Claude per @mbbflash).
 - L'indirizzo fisso di Plex, facoltativo, deve iniziare con `https://` (Claude per @mbbflash).
+- `/about` mostra il numero di build e la data della pubblicazione senza modificare i file del
+  progetto (Claude per @mbbflash).
 - Versioni a tre numeri, con questo changelog e controlli automatici (Claude per @mbbflash).
 
 ### Rimosso

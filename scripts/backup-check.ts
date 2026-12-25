@@ -1,6 +1,6 @@
 import { assert } from './checks';
 import { readBackup } from './backup-keys';
-import { reportFailure } from './staging-telegram';
+import { reportFailure } from './deploy-telegram';
 
 /** Prova che un backup scaricato si apra, senza toccare il bot e senza mostrare i dati. */
 const main = async ([file, keyFile]: string[]) => {

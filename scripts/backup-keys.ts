@@ -38,7 +38,7 @@ export const newBackupSetup = (env: string, script: string) => {
   const values = parse(env);
   assert(
     !values.WATCHDOG_SECRET?.trim() && !values.BACKUP_PUBLIC_KEY?.trim(),
-    'Backups are already configured in .env.staging; empty both values only to start over with new keys'
+    'Backups are already configured in this file; empty both values only to start over with new keys'
   );
   const { publicKey, privateKey } = generateKeyPairSync('rsa', {
     modulusLength: 3072,

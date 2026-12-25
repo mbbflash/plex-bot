@@ -3,7 +3,7 @@ import type { Bot } from 'grammy';
 import type { Message, Update, User } from 'grammy/types';
 import { webhookSecretHeader } from '../src/domain/webhook-secret';
 import { assert } from './checks';
-import type { StagingConfig } from './staging-config';
+import type { DeployConfig } from './deploy-config';
 
 const WARM_ROUNDS = 5;
 const COLD_ROUNDS = 2;
@@ -95,7 +95,7 @@ const waitForUnload = async (): Promise<void> => {
 /** Prova il bot pubblicato con richieste vere; la CPU la legge `measure:cloudflare`. */
 export const exercise = async (
   bot: Bot,
-  config: StagingConfig,
+  config: DeployConfig,
   url: string,
   unload = waitForUnload
 ): Promise<void> => {

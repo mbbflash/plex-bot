@@ -196,6 +196,11 @@ Another staging bot can share the channel. Each message of this one ends with `B
 the label chosen by the deployment, and a command written in the channel is answered only by the
 bot it names, for example `/verifica_stato@name_of_the_bot`.
 
+## Production
+
+Production uses the same code with its own Worker, database, values and commands. See
+[the production guide](cloudflare-production.md).
+
 ## Remove
 
 ```powershell

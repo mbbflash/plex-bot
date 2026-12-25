@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { parse } from 'dotenv';
 import type { BotFullInfo } from 'grammy/types';
 import { parseContacts } from '../src/domain/contact-url';
 import { watchdogConfig } from '../src/cloudflare/watchdog';
 import { parseDonationUrl } from '../src/domain/donation-url';
 import { assert } from './checks';
+import { staging, type Target } from './target';
 
-export const workerName = 'plex-bot-staging';
 type Values = Record<string, string | undefined>;
 
 const plexNames = [
@@ -33,10 +35,10 @@ const watchdog = (values: Values) => {
   }
 };
 
-export const stagingConfig = (values: Values) => {
+export const deployConfig = (values: Values, target = staging) => {
   const value = (name: string) => values[name]?.trim() ?? '';
   for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_LOG_CHANNEL_ID']) {
-    assert(value(name), `Missing ${name} in .env.staging`);
+    assert(value(name), `Missing ${name} in ${target.envFile}`);
   }
   const accountId = value('CLOUDFLARE_ACCOUNT_ID');
   assert(
@@ -60,6 +62,17 @@ export const stagingConfig = (values: Values) => {
     Boolean(value('TMDB_READ_ACCESS_TOKEN')) === Boolean(value('TMDB_ATTRIBUTION_LOGO_URL')),
     'Set both TMDB values, or leave both empty to search titles on IMDb'
   );
+  assert(
+    target.name === 'staging' || plex.length,
+    'Production needs the Plex values: without them nobody would know what is already there'
+  );
+  // Scrivere la copia sul foglio di partenza cancellerebbe la strada per tornare indietro.
+  assert(
+    target.name === 'staging' ||
+      !value('IMPORT_SPREADSHEET_ID') ||
+      value('IMPORT_SPREADSHEET_ID') !== value('GOOGLE_SPREADSHEET_ID'),
+    'GOOGLE_SPREADSHEET_ID must be a new spreadsheet, not the one in IMPORT_SPREADSHEET_ID'
+  );
   const google = value('GOOGLE_SERVICE_ACCOUNT_JSON');
   const contacts = parseContacts(values);
   return {
@@ -70,7 +83,13 @@ export const stagingConfig = (values: Values) => {
     webhookSecret: randomBytes(32).toString('hex'),
     google: google && compactJson('GOOGLE_SERVICE_ACCOUNT_JSON', google),
     spreadsheet: value('GOOGLE_SPREADSHEET_ID'),
-    importSpreadsheet: value('IMPORT_SPREADSHEET_ID') || value('GOOGLE_SPREADSHEET_ID'),
+    importSpreadsheet:
+      value('IMPORT_SPREADSHEET_ID') ||
+      (target.name === 'staging' ? value('GOOGLE_SPREADSHEET_ID') : ''),
+    /** Il segreto del server precedente, se ne usava uno; serve solo per tornare indietro. */
+    previousWebhookSecret: value('PREVIOUS_WEBHOOK_SECRET'),
+    /** Distingue due bot di staging nello stesso canale. */
+    label: target.name === 'staging' ? 'Cloudflare' : '',
     plexBaseUrl: value('PLEX_BASE_URL'),
     plexToken: value('PLEX_TOKEN'),
     plexMachineId: value('PLEX_SERVER_MACHINE_ID'),
@@ -87,13 +106,22 @@ export const stagingConfig = (values: Values) => {
     tmdbLogo: value('TMDB_ATTRIBUTION_LOGO_URL'),
   };
 };
-export type StagingConfig = ReturnType<typeof stagingConfig>;
 
-export const isStagingWorker = (url: string) =>
-  new RegExp(`^https://${workerName}\\.[^./]+\\.workers\\.dev/?$`).test(url);
+/** Legge i valori del bot scelto dal suo file sul PC. */
+export const readConfig = (target: Target) => {
+  assert(existsSync(target.envFile), `Missing ${target.envFile}; copy ${target.envFile}.example`);
+  return deployConfig(parse(readFileSync(target.envFile, 'utf8')), target);
+};
+export type DeployConfig = ReturnType<typeof deployConfig>;
+
+export const isOwnWorker = (url: string, { worker }: Target) =>
+  new RegExp(`^https://${worker}\\.[^./]+\\.workers\\.dev/?$`).test(url);
+
+/** Presente finché il bot pubblicato non deve lavorare: un altro server risponde al suo posto. */
+export const standbySecret = 'BOT_STANDBY';
 
 /** Su Cloudflare ogni valore è un segreto del Worker; quelli facoltativi vuoti non si caricano. */
-export const workerSecrets = (config: StagingConfig, me: BotFullInfo): Record<string, string> => {
+export const workerSecrets = (config: DeployConfig, me: BotFullInfo): Record<string, string> => {
   const { id, is_bot, first_name, username } = me;
   const secrets = {
     TELEGRAM_BOT_TOKEN: config.token,
@@ -114,7 +142,7 @@ export const workerSecrets = (config: StagingConfig, me: BotFullInfo): Record<st
     WATCHDOG_URL: config.watchdog?.url ?? '',
     WATCHDOG_SECRET: config.watchdog?.secret ?? '',
     BACKUP_PUBLIC_KEY: config.watchdog?.publicKey ?? '',
-    BOT_LABEL: 'Cloudflare',
+    BOT_LABEL: config.label,
     SIMPLE_FLOW_ENABLED: config.simpleFlow,
     TMDB_READ_ACCESS_TOKEN: config.tmdbToken,
     TMDB_ATTRIBUTION_LOGO_URL: config.tmdbLogo,

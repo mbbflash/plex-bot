@@ -3,8 +3,6 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { assert } from './checks';
 
-export const cloudflareConfig = 'infra/wrangler.jsonc';
-
 const wrangler = resolve(__dirname, '../node_modules/wrangler/bin/wrangler.js');
 
 /**
@@ -99,8 +97,16 @@ export const workerUrl = async (accountId: string, worker: string): Promise<stri
 };
 
 /** Interattivo: al primo rilascio Cloudflare chiede di scegliere il sottodominio workers.dev. */
-export const deployWorker = (accountId: string, secretsFile: string, outputFile: string) => {
-  const args = ['deploy', '--config', cloudflareConfig, '--secrets-file', secretsFile];
+export const deployWorker = (
+  accountId: string,
+  config: string,
+  {
+    secretsFile,
+    outputFile,
+    defines,
+  }: { secretsFile: string; outputFile: string; defines: string[] }
+) => {
+  const args = ['deploy', '--config', config, '--secrets-file', secretsFile, ...defines];
   const { status } = spawnSync(process.execPath, wranglerCommand(args), {
     env: environment(accountId, { WRANGLER_OUTPUT_FILE_PATH: outputFile }),
     stdio: 'inherit',
@@ -127,7 +133,7 @@ export const deleteWorkerSecret = (accountId: string, worker: string, name: stri
   );
   assert(
     status === 0,
-    `Close the maintenance access by hand; run: npx wrangler secret delete ${name} --name ${worker}`
+    `Cloudflare did not delete the ${name} secret; run: npx wrangler secret delete ${name} --name ${worker}`
   );
 };
 

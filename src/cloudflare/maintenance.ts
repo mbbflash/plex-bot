@@ -20,6 +20,8 @@ export interface MaintenanceReport {
   problem?: string;
   /** Giurisdizione dichiarata da Cloudflare: deve essere `eu`. */
   jurisdiction?: string;
+  /** Pubblicato ma fermo, perché un altro server risponde ancora al suo posto. */
+  asleep?: boolean;
   rows?: Record<string, number>;
   tables?: SavedTables;
   /** Punto da passare a `restore` per annullare l'operazione. */

@@ -19,8 +19,8 @@ Create rulesets for `develop` and `main`. Require `Quality checks` for `develop`
 same process manually and never push directly to `main`.
 
 Merging does not publish the bot. Staging is published from a computer with
-`npm run deploy:cloudflare`, see [the Cloudflare guide](cloudflare-staging.md); the equivalent
-command for production still has to be prepared.
+`npm run deploy:cloudflare`, see [the Cloudflare guide](cloudflare-staging.md); production
+with `npm run deploy:production`, see [the production guide](cloudflare-production.md).
 
 ## Credentials
 

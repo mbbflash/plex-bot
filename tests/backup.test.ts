@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'dotenv';
 import { newBackupSetup, readBackup } from '../scripts/backup-keys';
-import { stagingConfig, workerSecrets } from '../scripts/staging-config';
-import { checkWatchdog } from '../scripts/staging-services';
+import { deployConfig, workerSecrets } from '../scripts/deploy-config';
+import { checkWatchdog } from '../scripts/deploy-services';
 import { openBackup, sealBackup } from '../src/cloudflare/backup-file';
 import type { SavedTables } from '../src/cloudflare/maintenance';
 import { tableNames } from '../src/infrastructure/stored-tables';
@@ -85,11 +85,11 @@ it('uploads the three values and tries the script before deploying', async () =>
   const me = { id: 1, is_bot: true, first_name: 'Bot', username: 'bot' } as Parameters<
     typeof workerSecrets
   >[1];
-  const config = stagingConfig({ ...base, ...watchdog });
+  const config = deployConfig({ ...base, ...watchdog });
   expect(workerSecrets(config, me)).toMatchObject(watchdog);
-  const none = stagingConfig(base);
+  const none = deployConfig(base);
   expect(workerSecrets(none, me)).not.toHaveProperty('WATCHDOG_URL');
-  expect(() => stagingConfig({ ...base, WATCHDOG_URL: scriptAddress })).toThrow('together');
+  expect(() => deployConfig({ ...base, WATCHDOG_URL: scriptAddress })).toThrow('together');
   const { asFetch, messages } = googleScript();
   await checkWatchdog(none, asFetch);
   expect(messages).toHaveLength(0);

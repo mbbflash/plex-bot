@@ -1,6 +1,6 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
 import { assert, CheckFailure } from './checks';
-import type { StagingConfig } from './staging-config';
+import type { DeployConfig } from './deploy-config';
 import { callWatchdog } from '../src/cloudflare/watchdog';
 import type { GoogleServiceAccount } from '../src/config/environment';
 import { prepareWorksheets } from '../src/infrastructure/sheet-mirror';
@@ -8,7 +8,7 @@ import { prepareWorksheets } from '../src/infrastructure/sheet-mirror';
 type Open = (account: GoogleServiceAccount, id: string) => GoogleSpreadsheet;
 
 /** Crea i fogli mancanti. Senza questo controllo un errore di Google si vedrebbe solo nei log. */
-export const checkGoogle = async (config: StagingConfig, open?: Open): Promise<void> => {
+export const checkGoogle = async (config: DeployConfig, open?: Open): Promise<void> => {
   if (!config.google) {
     return;
   }
@@ -29,7 +29,7 @@ export const checkGoogle = async (config: StagingConfig, open?: Open): Promise<v
 };
 
 /** Senza questa prova ci si accorgerebbe solo dopo ore che i backup non partono. */
-export const checkWatchdog = async (config: StagingConfig, fetcher?: typeof fetch) => {
+export const checkWatchdog = async (config: DeployConfig, fetcher?: typeof fetch) => {
   if (!config.watchdog) {
     return;
   }
@@ -42,7 +42,7 @@ export const checkWatchdog = async (config: StagingConfig, fetcher?: typeof fetc
   }
 };
 
-export const checkTmdb = async (config: StagingConfig, get: typeof fetch = fetch) => {
+export const checkTmdb = async (config: DeployConfig, get: typeof fetch = fetch) => {
   if (!config.tmdbToken) {
     return;
   }

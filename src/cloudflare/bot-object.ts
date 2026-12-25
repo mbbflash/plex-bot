@@ -93,7 +93,10 @@ export class PlexBotObject extends DurableObject {
       const problem = ok === undefined ? 'backup-off' : 'backup-failed';
       return { report: { ok: Boolean(ok), ...(!ok && { problem }) }, restart: false };
     }
-    return withSafeErrors(() => maintenance(this.ctx, request, prepareTables));
+    const { report, restart } = await withSafeErrors(() =>
+      maintenance(this.ctx, request, prepareTables)
+    );
+    return { report: { ...report, asleep: Boolean(process.env.BOT_STANDBY) }, restart };
   }
 
   /** Chiude questa istanza; la prossima chiamata riparte dai dati appena importati o ripristinati. */
@@ -108,6 +111,10 @@ export class PlexBotObject extends DurableObject {
   }
 
   async alarm(): Promise<void> {
+    // I lavori restano in elenco: il primo giro dopo il risveglio rimette la sveglia.
+    if (process.env.BOT_STANDBY) {
+      return;
+    }
     const job = await this.jobs.takeNext();
     this.measure(job ?? 'sveglia');
     if (job) {
