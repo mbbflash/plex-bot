@@ -13,9 +13,12 @@ it('joins the operation with the duration measured by AWS', () => {
     line('a-2', { operation: '/start', cold: false, cpu: 5, ms: 40 }),
     report('a-2', 50),
     report('a-3', 2),
+    line('a-5', { operation: 'testo', cold: false, cpu: 1, ms: 2 }),
+    `2026-12-25T18:00:00.000Z\ta-5\tERROR\tInvoke Error \t{}`,
+    report('a-5', 2),
     report('a-4', 60000, 'Status: timeout'),
   ]);
-  expect(measures).toHaveLength(3);
+  expect(measures).toHaveLength(4);
   expect(lambdaReport(measures)).toEqual([
     expect.objectContaining({ operazione: '/start', 'CPU massima ms': 5, 'durata massima ms': 50 }),
     expect.objectContaining({
@@ -26,6 +29,7 @@ it('joins the operation with the duration measured by AWS', () => {
       errori: 0,
     }),
     expect.objectContaining({ operazione: 'interrotta', errori: 1 }),
+    expect.objectContaining({ operazione: 'testo', errori: 1 }),
   ]);
 });
 

@@ -11,8 +11,11 @@ export interface LambdaMeasure {
 const numberAfter = (report: string, name: string) =>
   Number(report.match(new RegExp(`\\t${name}: ([\\d.]+)`))?.[1] ?? 0);
 
-/** Unisce la riga scritta dal bot e il REPORT di AWS della stessa esecuzione. */
+/** Unisce la riga scritta dal bot, l'eventuale errore e il REPORT di AWS della stessa esecuzione. */
 export const lambdaMeasures = (messages: string[]): LambdaMeasure[] => {
+  const failures = new Set(
+    messages.flatMap((text) => text.match(/^\S+\t([\w-]+)\tERROR\tInvoke Error/)?.[1] ?? [])
+  );
   const operations = new Map<string, Pick<LambdaMeasure, 'operation' | 'cold' | 'cpu'>>();
   for (const message of messages) {
     const [, id, json] = message.match(/^\S+\t([\w-]+)\tINFO\t(\{"operation".*\})\s*$/) ?? [];
@@ -26,7 +29,7 @@ export const lambdaMeasures = (messages: string[]): LambdaMeasure[] => {
       return [];
     }
     const found = operations.get(id);
-    const failed = /\tStatus: (?:timeout|error)/.test(message);
+    const failed = failures.has(id) || /\tStatus: (?:timeout|error)/.test(message);
     // Le esecuzioni rifiutate o di preparazione non hanno un nome: contano solo se fallite.
     if (!found && !failed) {
       return [];

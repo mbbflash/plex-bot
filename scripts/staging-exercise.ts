@@ -72,6 +72,7 @@ export const exercise = async (
   const owner = await ownerOf(bot, config.logChannel);
   const card = await bot.api.sendMessage(owner.id, 'Prova automatica dello staging in corso.');
   let id = 1_000_000_000;
+  let failures = 0;
   const run = async (step: Step) => {
     const start = performance.now();
     const response = await fetch(url, {
@@ -83,6 +84,9 @@ export const exercise = async (
     // Il tempo visto da fuori è l'unico misurato allo stesso modo su AWS e su Cloudflare.
     const ms = Math.round(performance.now() - start);
     console.log(`${response.status} ${ms} ms ${step.data ?? step.text}`);
+    failures += response.ok ? 0 : 1;
+    // Se nessuna operazione riesce i tempi non dicono nulla: meglio fermarsi subito.
+    assert(failures < 3, 'The bot is failing; read its logs before measuring');
     await wait(PAUSE_MS);
   };
   /* oxlint-disable no-await-in-loop -- le prove devono restare in sequenza */

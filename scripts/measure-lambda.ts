@@ -17,7 +17,7 @@ const main = () => {
     '--start-time',
     String(Date.now() - hours * 3_600_000),
     '--filter-pattern',
-    '?REPORT ?operation'
+    '?REPORT ?operation ?"Invoke Error"'
   );
   console.table(lambdaReport(lambdaMeasures(events.map(({ message }) => message))));
 };

@@ -1,5 +1,5 @@
 import { crc32, deflateRawSync } from 'node:zlib';
-import { build } from 'esbuild';
+import { build, type BuildOptions } from 'esbuild';
 
 /** Archivio zip minimo: evita una dipendenza e funziona uguale su Windows, macOS e Linux. */
 export const zipFiles = (files: { name: string; content: Uint8Array }[]): Buffer => {
@@ -38,15 +38,21 @@ export const zipFiles = (files: { name: string; content: Uint8Array }[]): Buffer
   return Buffer.concat([...locals, directory, Buffer.from('PK\x05\x06'), end]);
 };
 
+export const bundleOptions = {
+  bundle: true,
+  // node-fetch, usato da grammY, riconosce AbortSignal dal nome della classe.
+  keepNames: true,
+  platform: 'node',
+  target: 'node24',
+  write: false,
+  logLevel: 'error',
+} satisfies BuildOptions;
+
 export const packageBot = async (): Promise<Buffer> => {
   const { outputFiles } = await build({
+    ...bundleOptions,
     entryPoints: ['src/index.ts', 'src/recovery-clock.ts'],
-    bundle: true,
-    platform: 'node',
-    target: 'node24',
     outdir: 'dist',
-    write: false,
-    logLevel: 'error',
   });
   return zipFiles(
     outputFiles.map((file) => ({
