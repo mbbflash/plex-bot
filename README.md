@@ -109,8 +109,8 @@ environment files. Provision fresh development credentials through a secure
 channel and revoke them when they are no longer needed.
 
 > Production credentials are loaded from environment variables for deployment.
-> Keep the repository private and rotate the Telegram bot token or Google
-> service-account key if repository access is ever broader than intended.
+> This repository is public. Never commit credentials, and rotate the Telegram bot
+> token or Google service-account key immediately if one is ever exposed.
 
 Production additionally requires `PLEX_TOKEN`, `PLEX_SERVER_MACHINE_ID`,
 `PLEX_MOVIE_LIBRARY_IDS`, and `PLEX_SHOW_LIBRARY_IDS` in the protected GitHub
