@@ -21,7 +21,8 @@
     "check:version": "tsx scripts/check-version-bump.ts",
     "start": "tsx watch src/index.ts dev",
     "debug": "tsx watch --inspect src/index.ts dev",
-    "deploy": "npx --yes serverless@4.39.0 deploy"
+    "deploy": "npx --yes serverless@4.39.0 deploy",
+    "deploy:staging": "tsx scripts/deploy-staging.ts"
   },
   "author": "duckyb",
   "license": "MIT",
@@ -48,6 +49,7 @@
     "@types/aws-lambda": "^8.10.162",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.1.2",
+    "esbuild": "^0.28.1",
     "husky": "^9.1.7",
     "jest": "^30.4.2",
     "lint-staged": "^17.2.0",

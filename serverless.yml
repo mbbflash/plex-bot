@@ -106,7 +106,7 @@ functions:
 
 resources:
   Resources:
-    # Capacità fissa entro la quota sempre gratuita (25/25 e 25 GB): oltre il limite DynamoDB
+    # Capacità fissa entro la quota sempre gratuita (25/25 per account, di cui 5/5 allo staging): oltre il limite DynamoDB
     # rallenta le richieste, non le addebita. Non aggiungere autoscaling o on-demand.
     BotTable:
       Type: AWS::DynamoDB::Table
@@ -116,8 +116,8 @@ resources:
         TableName: plex-bot-prod
         BillingMode: PROVISIONED
         ProvisionedThroughput:
-          ReadCapacityUnits: 25
-          WriteCapacityUnits: 25
+          ReadCapacityUnits: 20
+          WriteCapacityUnits: 20
         DeletionProtectionEnabled: true
         AttributeDefinitions:
           - AttributeName: table

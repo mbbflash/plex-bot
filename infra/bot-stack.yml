@@ -1,0 +1,243 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Plex bot on Lambda and DynamoDB, without API Gateway or a deployment bucket.
+
+Parameters:
+  Name:
+    Type: String
+    AllowedPattern: plex-bot-[a-z0-9-]+
+  ReservedConcurrency:
+    Description: Empty when the account quota is too low to reserve an execution.
+    Type: String
+    AllowedValues: ['', '1']
+  CapacityUnits:
+    Description: The always-free quota is 25 per account, shared by every table.
+    Type: Number
+    MaxValue: 25
+  Stage:
+    Type: String
+  TelegramBotToken:
+    Type: String
+    NoEcho: true
+  TelegramBotInfo:
+    Type: String
+  TelegramLogChannel:
+    Type: String
+  TelegramWebhookSecret:
+    Type: String
+    NoEcho: true
+  GoogleServiceAccount:
+    Type: String
+    NoEcho: true
+  GoogleSpreadsheet:
+    Type: String
+  PlexBaseUrl:
+    Type: String
+  PlexToken:
+    Type: String
+    NoEcho: true
+  PlexServerMachineId:
+    Type: String
+  PlexMovieLibraryIds:
+    Type: String
+  PlexShowLibraryIds:
+    Type: String
+
+Conditions:
+  ReservesConcurrency: !Equals [!Ref ReservedConcurrency, '1']
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Ref Name
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: !Ref CapacityUnits
+        WriteCapacityUnits: !Ref CapacityUnits
+      AttributeDefinitions:
+        - AttributeName: table
+          AttributeType: S
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: table
+          KeyType: HASH
+        - AttributeName: id
+          KeyType: RANGE
+
+  BotRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: bot
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:Query, dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow
+                Action: events:PutRule
+                Resource: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/${Name}-fast-recovery
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${Name}-recovery-clock
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt BotLogs.Arn
+
+  ClockRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: clock
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Bot.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ClockLogs.Arn
+
+  BotLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Name}-bot
+      RetentionInDays: 14
+
+  ClockLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Name}-recovery-clock
+      RetentionInDays: 14
+
+  Bot:
+    Type: AWS::Lambda::Function
+    DependsOn: BotLogs
+    Properties:
+      FunctionName: !Sub ${Name}-bot
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt BotRole.Arn
+      Timeout: 60
+      MemorySize: 256
+      ReservedConcurrentExecutions: !If [ReservesConcurrency, 1, !Ref AWS::NoValue]
+      Code:
+        # Il codice vero viene caricato subito dopo dal comando di rilascio, senza bucket S3.
+        ZipFile: 'exports.handler = async () => ({ statusCode: 503 });'
+      Environment:
+        Variables:
+          BOT_STAGE: !Ref Stage
+          DYNAMODB_TABLE: !Ref Table
+          TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
+          TELEGRAM_BOT_INFO_JSON: !Ref TelegramBotInfo
+          TELEGRAM_LOG_CHANNEL_ID: !Ref TelegramLogChannel
+          TELEGRAM_WEBHOOK_SECRET: !Ref TelegramWebhookSecret
+          GOOGLE_SERVICE_ACCOUNT_JSON: !Ref GoogleServiceAccount
+          GOOGLE_SPREADSHEET_ID: !Ref GoogleSpreadsheet
+          PLEX_BASE_URL: !Ref PlexBaseUrl
+          PLEX_TOKEN: !Ref PlexToken
+          PLEX_SERVER_MACHINE_ID: !Ref PlexServerMachineId
+          PLEX_MOVIE_LIBRARY_IDS: !Ref PlexMovieLibraryIds
+          PLEX_SHOW_LIBRARY_IDS: !Ref PlexShowLibraryIds
+          RECOVERY_CLOCK_RULE: !Sub ${Name}-fast-recovery
+          RECOVERY_CLOCK_FUNCTION: !Sub ${Name}-recovery-clock
+
+  BotUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Bot.Arn
+      AuthType: NONE
+
+  # Per un URL pubblico AWS richiede entrambi i permessi; l'accesso vero lo decide il segreto
+  # del webhook, controllato prima di ogni altra cosa.
+  BotUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Bot
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  BotUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Bot
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  RecoverySchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub ${Name}-recovery
+      ScheduleExpression: rate(30 minutes)
+      Targets:
+        - Id: bot
+          Arn: !GetAtt Bot.Arn
+          Input: '{"task":"recover-request-logs"}'
+
+  RecoverySchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Bot
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RecoverySchedule.Arn
+
+  RecoveryClock:
+    Type: AWS::Lambda::Function
+    DependsOn: ClockLogs
+    Properties:
+      FunctionName: !Sub ${Name}-recovery-clock
+      Runtime: nodejs24.x
+      Handler: recovery-clock.handler
+      Role: !GetAtt ClockRole.Arn
+      Timeout: 75
+      MemorySize: 128
+      Code:
+        ZipFile: 'exports.handler = async () => {};'
+      Environment:
+        Variables:
+          RECOVERY_BOT_FUNCTION: !Ref Bot
+
+  # La accende e la spegne il bot; parte sempre disattivata.
+  FastRecovery:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub ${Name}-fast-recovery
+      ScheduleExpression: rate(1 minute)
+      State: DISABLED
+      Targets:
+        - Id: clock
+          Arn: !GetAtt RecoveryClock.Arn
+
+  FastRecoveryPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RecoveryClock
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt FastRecovery.Arn
+
+Outputs:
+  Url:
+    Value: !GetAtt BotUrl.FunctionUrl

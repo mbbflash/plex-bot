@@ -32,6 +32,6 @@ it('keeps the database inside the always-free quota and safe from stack removal'
   expect(table).toContain('DeletionPolicy: Retain');
   expect(table).toContain('DeletionProtectionEnabled: true');
   expect(table).toContain('BillingMode: PROVISIONED');
-  expect(table).toMatch(/ReadCapacityUnits: 25\s+WriteCapacityUnits: 25/);
+  expect(table).toMatch(/ReadCapacityUnits: 20\s+WriteCapacityUnits: 20/);
   expect(configuration).not.toMatch(/PAY_PER_REQUEST|ScalableTarget|dynamodb:(DeleteItem|\*)/);
 });

@@ -23,10 +23,11 @@ targeted reads before the history reaches several thousand rows.
 
 ## Cost
 
-The table has 25 read and 25 write units, provisioned, without autoscaling. That
-is the always-free quota for one account and region, with 25 GB of storage. Above
-it DynamoDB slows down or refuses operations and does not bill them. Do not switch
-to on-demand mode, and do not create other provisioned tables in the same account.
+The table has 20 read and 20 write units, provisioned, without autoscaling. The
+always-free quota is 25 and 25 for the whole account, with 25 GB of storage;
+[staging](staging.md) uses the other 5. Above its capacity DynamoDB slows down or
+refuses operations and does not bill them. Do not switch to on-demand mode, and do
+not create other provisioned tables in the same account.
 
 Point-in-time recovery is off because it is billed. The table is protected from
 deletion and survives the removal of the stack.
@@ -38,6 +39,9 @@ everything in the thirty-minute job. Row N of a worksheet is row N of the table,
 so each pass also repairs manual edits. Do not edit the worksheets by hand; the
 change is overwritten and never reaches the bot. If Google fails, the bot keeps
 working, emits the `MirrorError` metric and retries after at least five minutes.
+
+The copy deletes extra rows, so it first checks who owns the spreadsheet. If the
+worksheet has requests and none of them is in the table, nothing is written.
 
 The copy contains Telegram IDs and usernames. Restrict who can open it.
 

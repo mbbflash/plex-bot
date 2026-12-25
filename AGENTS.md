@@ -11,6 +11,8 @@ These instructions apply to every automated agent working in this repository.
   on-demand capacity, autoscaling or other billed services without a new decision.
 - Until the `migrate-dynamodb` operation has run in production, Sheets is still the
   active database. Keep both paths working. See `docs/dynamodb-storage.md`.
+- Try risky changes on staging first (`docs/staging.md`). Never point it at the
+  production bot, spreadsheet or AWS account.
 
 ## Protect `main`
 

@@ -166,7 +166,8 @@ const environmentConfig = {
     logChannel: requiredEnvironmentVariable('TELEGRAM_LOG_CHANNEL_ID'),
     polling: false,
     webhookSecret: webhookSecret(),
-    plex: plexEnvironment('PLEX', true),
+    // In staging si può provare il bot anche senza dargli accesso al server Plex.
+    plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
   }),
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),

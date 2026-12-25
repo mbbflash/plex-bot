@@ -189,6 +189,12 @@ Deployment creates or updates cloud resources and can incur AWS charges. Do not
 use this command for routine releases. Local production deployment is reserved
 for explicitly authorized incident recovery after confirming the AWS account.
 
+## Staging
+
+`npm run deploy:staging` creates or updates a separate staging bot, with its own
+Telegram bot, table and spreadsheet, in the AWS account named in `.env.staging`.
+It needs neither Serverless nor GitHub Actions. See [the staging guide](docs/staging.md).
+
 ## CI/CD
 
 GitHub Actions runs `npm run check` on pushes to `main` and `develop`, plus every

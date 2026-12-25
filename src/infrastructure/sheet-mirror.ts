@@ -1,6 +1,6 @@
 import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { deliveryMetric } from '../bot/delivery-metrics';
-import { tableNames, type DynamoDocument, type StoredRow } from './dynamo-document';
+import { tableNames, tableSchemas, type DynamoDocument, type StoredRow } from './dynamo-document';
 import type { TableName } from './table-document';
 
 const RETRY_MS = 5 * 60_000;
@@ -45,6 +45,12 @@ const copyTable = async (
   return true;
 };
 
+const worksheet = (
+  doc: GoogleSpreadsheet,
+  name: TableName
+): GoogleSpreadsheetWorksheet | undefined =>
+  name === 'requests' ? doc.sheetsById[0] : doc.sheetsByTitle[name];
+
 /**
  * Tiene su Google Sheets una copia in sola lettura di DynamoDB. La riga N del foglio è sempre la
  * riga N della tabella, quindi ogni passaggio corregge da solo errori precedenti e modifiche a mano.
@@ -53,6 +59,7 @@ const copyTable = async (
 export class SheetMirror {
   private readonly pending = new Set<TableName>();
   private retryAt = 0;
+  private ownsSheets = false;
 
   constructor(
     private readonly source: DynamoDocument,
@@ -75,12 +82,53 @@ export class SheetMirror {
     return this.copyPending();
   }
 
+  /** Crea fogli e intestazioni mancanti in un documento nuovo. */
+  async prepare(): Promise<void> {
+    const doc = this.sheets();
+    await doc.loadInfo();
+    for (const name of tableNames) {
+      const { headers } = tableSchemas[name];
+      const sheet = worksheet(doc, name);
+      if (!sheet) {
+        await doc.addSheet({ title: name, headerValues: headers });
+        continue;
+      }
+      try {
+        await sheet.loadHeaderRow();
+      } catch (error) {
+        // Solo la prima riga vuota va riempita; un errore di rete non deve riscriverla.
+        if (!String(error).includes('No values in the header row')) {
+          throw error;
+        }
+        await sheet.setHeaderRow(headers);
+      }
+    }
+    await this.assertOwnership(doc);
+  }
+
+  /**
+   * La copia cancella le righe in più: collegata per errore al foglio di un altro bot, ne
+   * svuoterebbe i dati. Se il foglio ha richieste e nessuna è in questo database, ci si ferma.
+   */
+  private async assertOwnership(doc: GoogleSpreadsheet): Promise<void> {
+    if (this.ownsSheets) {
+      return;
+    }
+    const copied = (await doc.sheetsById[0].getRows()).map((row) => String(row.get('request_id')));
+    const known = new Set((await this.source.read('requests')).map((row) => row.id));
+    if (copied.length && !copied.some((id) => known.has(id))) {
+      throw new Error('The spreadsheet belongs to another database');
+    }
+    this.ownsSheets = true;
+  }
+
   private async copyPending(): Promise<boolean> {
     try {
       const doc = this.sheets();
       await doc.loadInfo();
+      await this.assertOwnership(doc);
       for (const name of this.pending) {
-        const sheet = name === 'requests' ? doc.sheetsById[0] : doc.sheetsByTitle[name];
+        const sheet = worksheet(doc, name);
         if (!sheet) {
           throw new Error(`Missing ${name} worksheet`);
         }

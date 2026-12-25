@@ -12,8 +12,14 @@ import { dynamoDocument } from './infrastructure/dynamo-document';
 import { SheetMirror } from './infrastructure/sheet-mirror';
 import { SheetRequestStore } from './infrastructure/sheet-request-store';
 import { prepareUserAccess, SheetUserAccessStore } from './infrastructure/sheet-user-access';
-import { SheetRecoveryStateStore } from './infrastructure/sheet-recovery-control';
-import { SheetRecoveryPanelStore } from './infrastructure/sheet-recovery-panel';
+import {
+  prepareRecoveryControl,
+  SheetRecoveryStateStore,
+} from './infrastructure/sheet-recovery-control';
+import {
+  prepareRecoveryPanel,
+  SheetRecoveryPanelStore,
+} from './infrastructure/sheet-recovery-panel';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
 import type { FastRecoveryTick } from './domain/recovery-control';
 import { authenticWebhook } from './domain/webhook-secret';
@@ -33,7 +39,10 @@ const plexServices = (config?: PlexEnvironment) => {
 
 // Con DYNAMODB_TABLE il database è DynamoDB e Google Sheets ne riceve solo una copia.
 const database = dynamoDocument();
-const mirror = database && new SheetMirror(database, createDocument);
+const mirror =
+  database && process.env.GOOGLE_SPREADSHEET_ID?.trim()
+    ? new SheetMirror(database, createDocument)
+    : undefined;
 
 // Il bot viene creato una volta per container Lambda e riutilizzato nelle invocazioni successive.
 const bot = createPlexBot({
@@ -71,12 +80,31 @@ if (runtimeEnvironment.polling) {
   );
 }
 
-/** Adatta il body di API Gateway al formato Update atteso da grammY. */
+/** Primo avvio su una tabella vuota: crea gli stati iniziali e i fogli della copia. */
+const prepareStorage = async (): Promise<void> => {
+  if (!database) {
+    throw new Error('Storage preparation requires DynamoDB');
+  }
+  await mirror?.prepare();
+  await prepareUserAccess(database);
+  await prepareRecoveryControl(database);
+  await prepareRecoveryPanel(database);
+  if (mirror && !(await mirror.copyAll())) {
+    throw new Error('Google Sheets copy failed');
+  }
+};
+
+/** Adatta il body di API Gateway o della Function URL al formato Update atteso da grammY. */
 export const handler = async (
-  event: APIGatewayProxyEvent | { task: 'recover-request-logs' } | FastRecoveryTick
+  event:
+    APIGatewayProxyEvent | { task: 'recover-request-logs' | 'prepare-storage' } | FastRecoveryTick
 ): Promise<APIGatewayProxyResult> => {
   if ('task' in event && event.task === 'fast-recover-request-logs') {
     await bot.fastRecovery(event);
+    return lambdaOkResponse;
+  }
+  if ('task' in event && event.task === 'prepare-storage') {
+    await prepareStorage();
     return lambdaOkResponse;
   }
   if ('task' in event && event.task === 'recover-request-logs') {

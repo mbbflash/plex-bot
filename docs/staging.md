@@ -1,0 +1,61 @@
+# Staging
+
+Staging is a complete second bot. It has its own Telegram bot, admin channel,
+DynamoDB table and, if wanted, spreadsheet. It shares nothing with production, so
+requests made there are never seen by production users.
+
+`infra/bot-stack.yml` describes everything it creates and `npm run deploy:staging`
+applies it. All names start with `plex-bot-staging`.
+
+## What is needed
+
+- Node 24 and the AWS CLI, signed in to the account that must host staging.
+- A Telegram bot reserved for staging. Get its token from BotFather.
+- A separate private channel where that bot is an administrator. Its ID starts
+  with `-100`.
+- Optional: a new, empty Google spreadsheet, shared as editor with a service account.
+- Optional: the Plex values. Without them the bot works but cannot check Plex.
+
+Copy `.env.staging.example` to `.env.staging` and fill it in. Git ignores the copy;
+never commit it.
+
+## Deploy
+
+```powershell
+npm ci
+npm run deploy:staging
+```
+
+The same command performs the first installation and every update. It creates a new
+webhook secret each time, so none needs to be stored.
+
+The command stops before changing anything when:
+
+- the AWS CLI is signed in to an account other than `AWS_ACCOUNT_ID`;
+- the Telegram bot already has a webhook on another server. That could be the live
+  bot, and moving its webhook would switch it off. If it is certainly the staging
+  bot, run `npm run deploy:staging -- --take-over-webhook`.
+
+If the spreadsheet contains the requests of another bot, preparation stops without
+writing the copied rows, and Telegram is not connected.
+
+## Cost
+
+The table uses 5 of the 25 always-free read and write units and leaves 20 to
+production. A Lambda Function URL replaces API Gateway, which is free only for the
+first twelve months. Logs are kept for 14 days and there are no alarms.
+
+New AWS accounts often allow only 10 simultaneous Lambda executions and refuse to
+reserve one. In that case the deployment skips the reservation and Telegram sends
+one update at a time; the conditional writes of DynamoDB still protect the rows.
+
+## Remove
+
+Staging data is disposable, so removing the stack also deletes its table. Do not
+use this template for production without changing the table's `DeletionPolicy`.
+
+```powershell
+aws cloudformation delete-stack --stack-name plex-bot-staging --region eu-central-1
+```
+
+Then revoke the bot token in BotFather, or deploy again to reconnect it.
