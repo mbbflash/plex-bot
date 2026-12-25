@@ -50,11 +50,16 @@ export const requestWhole = async (
   known: KnownTitle,
   options: { kind?: string } = {}
 ): Promise<void> => {
+  // Un tocco riconsegnato da Telegram dopo la chiusura della richiesta è già stato servito.
+  const action = asker.query?.id;
+  if (action && (await deps.store.getRow({ action_id: action }))) {
+    return;
+  }
   const existing = await deps.store.getRow({ id: known.ref.imdb });
   if (existing) {
     if (!requesterIds(existing.users).includes(String(asker.user.id))) {
       await assertCanRequest(deps, asker.user.id);
-      const joined = await deps.store.addUser(existing, asker.user.id, asker.query?.id);
+      const joined = await deps.store.addUser(existing, asker.user.id, action);
       await tryDeliverRequestLog(joined, deps, { explicit: true });
     }
     return;
@@ -70,7 +75,7 @@ export const requestWhole = async (
       deps.logChannel
     ),
     ...metadataToRequestUpdate(metadataOf(known)),
-    action_ids: withRequestAction(undefined, asker.query?.id),
+    action_ids: withRequestAction(undefined, action),
     delivery_status: 'pending',
     delivery_attempts: 0,
     log_kind: options.kind,
