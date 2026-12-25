@@ -1,6 +1,7 @@
 import { DurableObject, type DurableObjectState } from 'cloudflare:workers';
 import type { Update } from 'grammy/types';
 import type { PlexBot } from '../bot/create-bot';
+import { operationName } from '../bot/operation-name';
 import environmentConfig from '../config/environment';
 import { configuredBot, prepareTables } from '../configured-bot';
 import { resetSerialQueues } from '../domain/serial-queue';
@@ -8,7 +9,6 @@ import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { SqlDocument } from '../infrastructure/sql-document';
 import { savedInventory } from './saved-inventory';
 import { AlarmJobs, FAST_RECOVERY_MS } from './alarm-jobs';
-import { operationName } from './operation-name';
 
 /**
  * Tutto il bot, in un'unica istanza con il proprio database. Cloudflare la esegue una sola volta

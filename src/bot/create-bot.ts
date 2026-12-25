@@ -7,6 +7,7 @@ import { registerAdminCommands, registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
 import type { HandlerDependencies } from './types';
+import { isAddressedTo, labelChannelMessages } from './channel-label';
 import type { UserAccessStore } from '../domain/user-access';
 import { createAccessGate } from './access-gate';
 import { recoverAccessCards, type AccessDependencies } from './access-decisions';
@@ -25,6 +26,7 @@ interface BotOptions extends Omit<HandlerDependencies, 'api'> {
   botInfo?: UserFromGetMe;
   access: UserAccessStore;
   recoveryAdapters?: RecoveryAdapters;
+  label?: string;
 }
 
 /** Costruisce il bot e collega gli adapter esterni ai due handler applicativi. */
@@ -37,7 +39,8 @@ export type PlexBot = Bot & {
 const registerUpdates = (
   bot: Bot,
   dependencies: HandlerDependencies,
-  access: AccessDependencies
+  access: AccessDependencies,
+  label?: string
 ): void => {
   const gate = createAccessGate(access);
   const handleMessage = createMessageHandler(dependencies);
@@ -47,7 +50,10 @@ const registerUpdates = (
       await handleMessage(message);
     }
   });
-  bot.on('channel_post', async ({ channelPost }) => {
+  bot.on('channel_post', async ({ channelPost, me }) => {
+    if (label && !isAddressedTo(channelPost, me.username)) {
+      return;
+    }
     if (
       !(await handleAccessMessage(channelPost, access)) &&
       !(await handleRecoveryCommand(channelPost, dependencies))
@@ -72,9 +78,13 @@ export const createPlexBot = ({
   store,
   access,
   recoveryAdapters,
+  label,
   ...options
 }: BotOptions): PlexBot => {
   const bot = new Bot(token, { botInfo });
+  if (label) {
+    bot.api.config.use(labelChannelMessages(options.logChannel, label));
+  }
   const dependencies: HandlerDependencies = {
     ...options,
     api: bot.api,
@@ -113,7 +123,7 @@ export const createPlexBot = ({
 
   bot.catch((error) => console.error(error));
   bot.use((_context, next) => write(next));
-  registerUpdates(bot, dependencies, accessDependencies);
+  registerUpdates(bot, dependencies, accessDependencies, label);
   return Object.assign(bot, {
     recoverLogs: () =>
       write(async () => {

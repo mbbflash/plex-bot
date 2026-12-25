@@ -1,7 +1,7 @@
 import type { Update } from 'grammy/types';
-import { parseAskAction } from '../bot/ask/card';
+import { parseAskAction } from './ask/card';
 
-/** Nome dell'operazione per le misure di CPU: mai testi, ID o altri dati delle persone. */
+/** Nome dell'operazione per le misure: mai testi, ID o altri dati delle persone. */
 export const operationName = (update: Update): string => {
   const text = update.message?.text ?? update.channel_post?.text;
   const command = text?.match(/^\/[a-z_]{1,32}/)?.[0];

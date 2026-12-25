@@ -57,19 +57,32 @@ const ownerOf = async (bot: Bot, channel: string): Promise<User> => {
   return owner;
 };
 
-/** Prova il bot pubblicato con richieste vere; i tempi li legge `npm run measure:cloudflare`. */
-export const exercise = async (bot: Bot, config: StagingConfig, url: string): Promise<void> => {
+const waitForUnload = async (): Promise<void> => {
+  console.log('Waiting for Cloudflare to unload the bot');
+  await wait(IDLE_MS);
+};
+
+/** Prova il bot pubblicato con richieste vere; la CPU la leggono i comandi `measure:`. */
+export const exercise = async (
+  bot: Bot,
+  config: StagingConfig,
+  url: string,
+  unload = waitForUnload
+): Promise<void> => {
   const owner = await ownerOf(bot, config.logChannel);
   const card = await bot.api.sendMessage(owner.id, 'Prova automatica dello staging in corso.');
   let id = 1_000_000_000;
   const run = async (step: Step) => {
+    const start = performance.now();
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', [webhookSecretHeader]: config.webhookSecret },
       body: JSON.stringify(updateOf(step, owner, card, id++)),
       signal: AbortSignal.timeout(60_000),
     });
-    console.log(`${response.status} ${step.data ?? step.text}`);
+    // Il tempo visto da fuori è l'unico misurato allo stesso modo su AWS e su Cloudflare.
+    const ms = Math.round(performance.now() - start);
+    console.log(`${response.status} ${ms} ms ${step.data ?? step.text}`);
     await wait(PAUSE_MS);
   };
   /* oxlint-disable no-await-in-loop -- le prove devono restare in sequenza */
@@ -80,8 +93,7 @@ export const exercise = async (bot: Bot, config: StagingConfig, url: string): Pr
   }
   for (let round = 0; round < COLD_ROUNDS; round++) {
     for (const step of coldSteps) {
-      console.log('Waiting for Cloudflare to unload the bot');
-      await wait(IDLE_MS);
+      await unload();
       await run(step);
     }
     // Lascia il bot come lo ha trovato: nessuna richiesta di prova resta aperta.

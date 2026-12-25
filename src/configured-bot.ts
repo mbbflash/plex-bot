@@ -49,6 +49,7 @@ export const configuredBot = (
     logChannel: environment.logChannel,
     donationUrl: environment.donationUrl,
     simpleFlow: environment.simpleFlow,
+    label: environment.label,
     titles: createTitleCatalog(tmdbToken()),
     store: new SheetRequestStore(document()),
     access: new SheetUserAccessStore(document()),

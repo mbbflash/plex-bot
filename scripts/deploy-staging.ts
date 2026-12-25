@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'dotenv';
 import { Bot } from 'grammy';
-import { assert, aws, awsText, CheckFailure } from './aws-cli';
+import { assert, aws, awsText, CheckFailure, useRegion } from './aws-cli';
 import type { Stacks } from './production-contracts';
 import { stackName, stackParameters, stagingConfig } from './staging-config';
+import { exercise } from './staging-exercise';
 import { packageBot } from './staging-package';
 import {
   assertFreeBot,
@@ -84,6 +85,19 @@ const uploadCode = async (directory: string) => {
   }
 };
 
+/** Una configurazione cambiata fa partire esecuzioni nuove: la prossima è sempre a freddo. */
+const unload = async (): Promise<void> => {
+  awsText(
+    'lambda',
+    'update-function-configuration',
+    '--function-name',
+    botFunction,
+    '--description',
+    `Cold start ${Date.now()}`
+  );
+  awsText('lambda', 'wait', 'function-updated-v2', '--function-name', botFunction);
+};
+
 const prepareStorage = (directory: string) => {
   const result = aws<{ FunctionError?: string }>(
     'lambda',
@@ -104,6 +118,7 @@ const prepareStorage = (directory: string) => {
 
 const main = async () => {
   const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')));
+  useRegion(config.region);
   const { Account: account } = aws<{ Account: string }>('sts', 'get-caller-identity');
   assert(
     account === config.accountId,
@@ -139,6 +154,9 @@ const main = async () => {
       reservedConcurrency: quota > 10,
     })
   );
+  if (process.argv.includes('--exercise')) {
+    await exercise(bot, config, url, unload);
+  }
 };
 
 main().catch(reportFailure);

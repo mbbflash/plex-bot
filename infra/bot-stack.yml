@@ -15,6 +15,9 @@ Parameters:
     MaxValue: 25
   Stage:
     Type: String
+  Label:
+    Description: Shown in the admin channel when two staging bots share it.
+    Type: String
   TelegramBotToken:
     Type: String
     NoEcho: true
@@ -44,6 +47,13 @@ Parameters:
   DonationUrl:
     Type: String
     NoEcho: true
+  SimpleFlow:
+    Type: String
+  TmdbToken:
+    Type: String
+    NoEcho: true
+  TmdbLogo:
+    Type: String
 
 Conditions:
   ReservesConcurrency: !Equals [!Ref ReservedConcurrency, '1']
@@ -149,6 +159,7 @@ Resources:
       Environment:
         Variables:
           BOT_STAGE: !Ref Stage
+          BOT_LABEL: !Ref Label
           DYNAMODB_TABLE: !Ref Table
           TELEGRAM_BOT_TOKEN: !Ref TelegramBotToken
           TELEGRAM_BOT_INFO_JSON: !Ref TelegramBotInfo
@@ -162,6 +173,9 @@ Resources:
           PLEX_MOVIE_LIBRARY_IDS: !Ref PlexMovieLibraryIds
           PLEX_SHOW_LIBRARY_IDS: !Ref PlexShowLibraryIds
           DONATION_URL: !Ref DonationUrl
+          SIMPLE_FLOW_ENABLED: !Ref SimpleFlow
+          TMDB_READ_ACCESS_TOKEN: !Ref TmdbToken
+          TMDB_ATTRIBUTION_LOGO_URL: !Ref TmdbLogo
           RECOVERY_CLOCK_RULE: !Sub ${Name}-fast-recovery
           RECOVERY_CLOCK_FUNCTION: !Sub ${Name}-recovery-clock
 

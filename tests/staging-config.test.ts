@@ -26,6 +26,7 @@ it('needs only the account, the bot and the channel', () => {
 it.each([
   [{ AWS_ACCOUNT_ID: '' }, 'Missing AWS_ACCOUNT_ID'],
   [{ AWS_ACCOUNT_ID: '12' }, '12 digits'],
+  [{ AWS_REGION: 'Milano' }, 'AWS_REGION'],
   [{ GOOGLE_SPREADSHEET_ID: 'sheet' }, 'both Google values'],
   [{ PLEX_TOKEN: 'token' }, 'all Plex values'],
   [{ TMDB_READ_ACCESS_TOKEN: 'token' }, 'both TMDB values'],
@@ -80,6 +81,7 @@ it('asks only for the Cloudflare account and uploads only the values that are se
   expect(workerSecrets(config, me)).toEqual({
     TELEGRAM_BOT_TOKEN: '1:token',
     TELEGRAM_BOT_INFO_JSON: JSON.stringify(me),
+    BOT_LABEL: 'Cloudflare',
     TELEGRAM_LOG_CHANNEL_ID: '-100',
     TELEGRAM_WEBHOOK_SECRET: config.webhookSecret,
   });

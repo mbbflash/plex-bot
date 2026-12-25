@@ -7,12 +7,20 @@ export function assert(condition: unknown, message: string): asserts condition {
   }
 }
 
+let region = 'eu-central-1';
+
+/** La produzione sta a Francoforte; lo staging dove AWS colloca il suo account. */
+export const useRegion = (value: string): void => {
+  region = value;
+};
+
 /** Only operation names and constrained error codes may reach logs. Never retain stderr. */
 export const awsText = (service: string, ...args: string[]): string => {
   console.log(JSON.stringify({ checking: `${service}.${args[0]}` }));
   try {
-    return execFileSync('aws', [service, ...args, '--region', 'eu-central-1', '--output', 'json'], {
+    return execFileSync('aws', [service, ...args, '--region', region, '--output', 'json'], {
       encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (error) {

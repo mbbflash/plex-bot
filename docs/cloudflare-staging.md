@@ -80,6 +80,10 @@ the bot as the owner of the channel, who must have opened the bot once. It takes
 separate executions, each with its own limit, so do not add them together. The names of
 operations never contain titles, names or Telegram IDs.
 
+## Two bots in one channel
+
+The AWS staging can share the channel; see [staging on AWS](staging.md#two-bots-in-one-channel).
+
 ## Remove
 
 ```powershell

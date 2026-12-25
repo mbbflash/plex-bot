@@ -52,9 +52,12 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
     Boolean(value('TMDB_READ_ACCESS_TOKEN')) === Boolean(value('TMDB_ATTRIBUTION_LOGO_URL')),
     'Set both TMDB values, or leave both empty to search titles on IMDb'
   );
+  const region = value('AWS_REGION') || 'eu-central-1';
+  assert(/^[a-z]{2}-[a-z]+-\d$/.test(region), 'AWS_REGION must look like eu-west-1');
   const google = value('GOOGLE_SERVICE_ACCOUNT_JSON');
   return {
     accountId: value(account.name),
+    region,
     token: value('TELEGRAM_BOT_TOKEN'),
     logChannel: value('TELEGRAM_LOG_CHANNEL_ID'),
     // Nuovo a ogni rilascio e registrato subito dopo su Telegram: non serve conservarlo.
@@ -86,6 +89,7 @@ export const stackParameters = (
   const parameters = {
     Name: stackName,
     Stage: 'staging',
+    Label: 'Lambda',
     CapacityUnits: '5',
     // AWS pretende che restino almeno 10 esecuzioni libere: un account nuovo ne ha 10 in tutto.
     ReservedConcurrency: concurrencyQuota > 10 ? '1' : '',
@@ -101,6 +105,9 @@ export const stackParameters = (
     PlexMovieLibraryIds: config.plexMovies,
     PlexShowLibraryIds: config.plexShows,
     DonationUrl: config.donationUrl,
+    SimpleFlow: config.simpleFlow,
+    TmdbToken: config.tmdbToken,
+    TmdbLogo: config.tmdbLogo,
   };
   const size = Buffer.byteLength(Object.values(parameters).join(''));
   assert(size < ENVIRONMENT_LIMIT - 500, 'The configuration exceeds the 4 KB Lambda limit');
@@ -126,6 +133,7 @@ export const workerSecrets = (config: StagingConfig, me: UserFromGetMe): Record<
     PLEX_MOVIE_LIBRARY_IDS: config.plexMovies,
     PLEX_SHOW_LIBRARY_IDS: config.plexShows,
     DONATION_URL: config.donationUrl,
+    BOT_LABEL: 'Cloudflare',
     SIMPLE_FLOW_ENABLED: config.simpleFlow,
     TMDB_READ_ACCESS_TOKEN: config.tmdbToken,
     TMDB_ATTRIBUTION_LOGO_URL: config.tmdbLogo,

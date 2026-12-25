@@ -9,6 +9,8 @@ import { SheetMirror } from './infrastructure/sheet-mirror';
 import { prepareUserAccess } from './infrastructure/sheet-user-access';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
 import type { FastRecoveryTick } from './domain/recovery-control';
+import { operationName } from './bot/operation-name';
+import { measured } from './infrastructure/lambda-measure';
 import { authenticWebhook } from './domain/webhook-secret';
 
 // Con DYNAMODB_TABLE il database è DynamoDB e Google Sheets ne riceve solo una copia.
@@ -34,6 +36,9 @@ if (runtimeEnvironment.polling) {
   );
 }
 
+const measure = <Value>(operation: string, work: () => Promise<Value>): Promise<Value> =>
+  process.env.BOT_STAGE === 'staging' ? measured(operation, work) : work();
+
 /** Primo avvio su una tabella vuota: crea gli stati iniziali e i fogli della copia. */
 const prepareStorage = async (): Promise<void> => {
   if (!database) {
@@ -52,7 +57,7 @@ export const handler = async (
     APIGatewayProxyEvent | { task: 'recover-request-logs' | 'prepare-storage' } | FastRecoveryTick
 ): Promise<APIGatewayProxyResult> => {
   if ('task' in event && event.task === 'fast-recover-request-logs') {
-    await bot.fastRecovery(event);
+    await measure('recupero rapido', () => bot.fastRecovery(event));
     return lambdaOkResponse;
   }
   if ('task' in event && event.task === 'prepare-storage') {
@@ -61,7 +66,7 @@ export const handler = async (
   }
   if ('task' in event && event.task === 'recover-request-logs') {
     try {
-      await bot.recoverLogs();
+      await measure('recupero ogni 30 minuti', () => bot.recoverLogs());
     } finally {
       await mirror?.copyAll();
     }
@@ -76,7 +81,7 @@ export const handler = async (
   }
   const update = JSON.parse(event.body ?? '{}') as Update;
   try {
-    await bot.handleUpdate(update);
+    await measure(operationName(update), () => bot.handleUpdate(update));
   } finally {
     await mirror?.copyChanges();
   }

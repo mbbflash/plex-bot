@@ -1,5 +1,5 @@
 import { AlarmJobs, FAST_RECOVERY_MS } from '../src/cloudflare/alarm-jobs';
-import { operationName } from '../src/cloudflare/operation-name';
+import { operationName } from '../src/bot/operation-name';
 import { savedInventory } from '../src/cloudflare/saved-inventory';
 import { createSerialQueue } from '../src/domain/serial-queue';
 import { loadInventory, saveInventory } from '../src/infrastructure/plex-inventory';

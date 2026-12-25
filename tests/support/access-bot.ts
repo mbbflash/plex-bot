@@ -19,8 +19,14 @@ const sender = (id: number) => ({
   username: `nick${id}`,
 });
 
+interface Options {
+  users?: AccessUser[];
+  access?: UserAccessStore;
+  label?: string;
+}
+
 /** Bot completo con Telegram simulato: ogni prova attraversa davvero tutti gli ingressi. */
-export const accessBot = (options: { users?: AccessUser[]; access?: UserAccessStore } = {}) => {
+export const accessBot = (options: Options = {}) => {
   const memory = memoryUserAccess(...(options.users ?? []));
   const calls: { method: string; payload: Payload }[] = [];
   const unreachable = new Set<number>();
@@ -31,7 +37,8 @@ export const accessBot = (options: { users?: AccessUser[]; access?: UserAccessSt
     botInfo,
     logChannel: String(LOG),
     store: requests,
-    access: options.access ?? memory.store,
+    access: memory.store,
+    ...options,
   });
   const respond = (method: string, payload: Payload): unknown => {
     if (method === 'getChatMember') {

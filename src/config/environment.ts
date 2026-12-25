@@ -15,6 +15,8 @@ export interface Environment {
   donationUrl?: string;
   /** Attiva il percorso di richiesta semplificato. */
   simpleFlow: boolean;
+  /** Nome mostrato nel canale quando due bot di staging lo condividono. */
+  label?: string;
 }
 
 export interface PlexEnvironment {
@@ -171,6 +173,7 @@ const environmentConfig = {
     logChannel: requiredEnvironmentVariable('TELEGRAM_LOG_CHANNEL_ID'),
     polling: false,
     webhookSecret: webhookSecret(),
+    label: process.env.BOT_LABEL?.trim() || undefined,
     // In staging si può provare il bot anche senza dargli accesso al server Plex.
     plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
