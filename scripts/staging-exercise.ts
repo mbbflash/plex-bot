@@ -95,7 +95,8 @@ export const exercise = async (
 ): Promise<void> => {
   const owner = await ownerOf(bot, config.logChannel);
   const card = await bot.api.sendMessage(owner.id, 'Prova automatica dello staging in corso.');
-  let id = 1_000_000_000;
+  // Il bot scarta i tocchi già registrati: ogni prova parte da ID mai usati prima.
+  let id = Math.floor(Date.now() / 1000);
   const timings: Timing[] = [];
   let failures = 0;
   const run = async (step: Step, idle = false) => {
