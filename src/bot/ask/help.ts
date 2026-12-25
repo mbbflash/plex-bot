@@ -1,0 +1,55 @@
+import type { PlexServerStatusResult } from '../../domain/plex-server-status';
+import type { HandlerDependencies } from '../types';
+import { askButton, showCard, type AskDependencies, type Asker } from './card';
+import * as text from './texts';
+
+/** I due bottoni restano sempre sotto la tastiera: nessun comando da ricordare. */
+export const mainKeyboard = {
+  reply_markup: {
+    keyboard: [[{ text: text.MY_REQUESTS }, { text: text.HELP }]],
+    is_persistent: true,
+    resize_keyboard: true,
+    input_field_placeholder: 'Scrivi un titolo',
+  },
+};
+
+export const sendWelcome = (deps: Pick<HandlerDependencies, 'api'>, chat: number) =>
+  deps.api.sendMessage(chat, text.welcome, mainKeyboard);
+
+const matteo = { text: 'Scrivi a Matteo', url: text.MATTEO_URL };
+
+const plexLines: Record<PlexServerStatusResult, string> = {
+  up: 'Plex è acceso e risponde. Prova a chiudere l’app e a riaprirla; se non basta, scrivi a Matteo.',
+  unreachable:
+    'In questo momento Plex non risponde, non dipende da te. Riprova tra un po’; se continua, scrivi a Matteo.',
+  unknown: 'Ora non riesco a controllare Plex. Riprova tra un po’ o scrivi a Matteo.',
+};
+
+export const showHelp = async (
+  deps: AskDependencies,
+  asker: Asker,
+  topic?: string
+): Promise<void> => {
+  const back = [askButton('Indietro', 'help')];
+  if (topic === 'plex') {
+    const status = await deps.plexStatus.check();
+    await showCard(deps, asker, { body: plexLines[status], keyboard: [[matteo], back] });
+    return;
+  }
+  if (topic === 'title') {
+    await showCard(deps, asker, {
+      body: 'Scrivimi il titolo. Quando lo trovo, premi "Ha un problema" o "Mi serve altro".',
+      keyboard: [back],
+    });
+    return;
+  }
+  await showCard(deps, asker, {
+    body: 'Per chiedere un film o una serie scrivimi il titolo, senza altro. Se invece qualcosa non va, scegli qui sotto.',
+    keyboard: [
+      [askButton('Plex non si apre', 'help', undefined, 'plex')],
+      [askButton('Un film o una serie ha un problema', 'help', undefined, 'title')],
+      [matteo],
+      ...(deps.donationUrl ? [[{ text: 'Dai una mano con le spese', url: deps.donationUrl }]] : []),
+    ],
+  });
+};

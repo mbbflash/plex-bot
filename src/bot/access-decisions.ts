@@ -1,12 +1,18 @@
 import type { UserFromGetMe } from 'grammy/types';
-import type { AccessStatus, AccessUser, UserAccessStore } from '../domain/user-access';
+import {
+  cleanName,
+  type AccessStatus,
+  type AccessUser,
+  type UserAccessStore,
+} from '../domain/user-access';
 import { accessCardKeyboard, accessCardText } from './access-view';
 import { logCallbackFailure } from './callback-feedback';
 import { startMenuOptions } from './start-menu';
+import { mainKeyboard } from './ask/help';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
 
-export type AccessDependencies = Pick<HandlerDependencies, 'api' | 'logChannel'> & {
+export type AccessDependencies = Pick<HandlerDependencies, 'api' | 'logChannel' | 'simpleFlow'> & {
   access: UserAccessStore;
 };
 export type AccessDecision = Exclude<AccessStatus, 'pending'>;
@@ -49,6 +55,30 @@ export const recoverAccessCards = async (deps: AccessDependencies): Promise<void
   }
 };
 
+/** Aggiunge alla scheda in attesa come si presenta la persona; vale l'ultima risposta. */
+export const introduceUser = async (
+  deps: AccessDependencies,
+  user: AccessUser,
+  introduction: string
+): Promise<void> => {
+  if (user.cardMessageId === undefined) {
+    return;
+  }
+  try {
+    await deps.api.editMessageText(
+      deps.logChannel,
+      user.cardMessageId,
+      `${accessCardText(user)}\nSi presenta come: ${cleanName(introduction)}`,
+      {
+        reply_markup: { inline_keyboard: accessCardKeyboard(user) },
+        link_preview_options: { is_disabled: true },
+      }
+    );
+  } catch (error) {
+    logCallbackFailure('access-introduction', error);
+  }
+};
+
 const refreshCard = async (deps: AccessDependencies, user: AccessUser): Promise<void> => {
   if (user.cardMessageId === undefined) {
     return;
@@ -70,7 +100,9 @@ export const notifyAccess = async (
   status: 'approved' | 'denied'
 ): Promise<boolean> => {
   try {
-    if (status === 'approved') {
+    if (status === 'approved' && deps.simpleFlow) {
+      await deps.api.sendMessage(Number(id), template.accessApprovedSimple, mainKeyboard);
+    } else if (status === 'approved') {
       await deps.api.sendMessage(Number(id), template.accessApproved, startMenuOptions());
     } else {
       await deps.api.sendMessage(Number(id), template.accessDenied);

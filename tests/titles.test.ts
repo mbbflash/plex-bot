@@ -1,0 +1,131 @@
+import { obviousMatch, parseTitleRef, searchTitles } from '../src/domain/title-catalog';
+import { seasonNeed, seriesPlan } from '../src/domain/series-plan';
+import { ImdbTitles } from '../src/infrastructure/imdb-titles';
+import { createTitleCatalog } from '../src/infrastructure/titles';
+import { releasedSeasons, TmdbTitles } from '../src/infrastructure/tmdb-titles';
+import { film, onPlex, upTo } from './support/ask-titles';
+
+const respond = (body: unknown, ok = true) =>
+  jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockResolvedValue({
+    ok,
+    json: async () => body,
+    text: async () => String(body),
+  } as Response);
+
+describe('obviousMatch', () => {
+  it('trusts a single result or a title far more famous than its namesakes', () => {
+    expect(obviousMatch('qualcosa', [film()])).toBeDefined();
+    const titanic = [
+      { ...film('Titanic'), votes: 25_000 },
+      { ...film('Titanic', 'tt1'), votes: 90 },
+    ];
+    expect(obviousMatch('titanic', titanic)?.votes).toBe(25_000);
+  });
+  it('asks when namesakes are both known or the text does not match', () => {
+    const dunes = [
+      { ...film(), votes: 13_000 },
+      { ...film('Dune', 'tt1'), votes: 3_000 },
+    ];
+    expect(obviousMatch('dune', dunes)).toBeUndefined();
+    expect(obviousMatch('dun', [film(), film('Dunkirk', 'tt2')])).toBeUndefined();
+  });
+  it('ignores accents, case and punctuation', () => {
+    expect(obviousMatch('amelie', [film('Amélie!'), film('Altro', 'tt3')])?.title).toBe('Amélie!');
+  });
+});
+
+it('reads a trailing year only when the plain search finds nothing', async () => {
+  const search = jest.fn(async (text: string) =>
+    text === 'dune' ? [film(), film('Dune', 'tt0087182', 1984)] : []
+  );
+  const catalog = { search, details: async () => undefined };
+  expect(await searchTitles(catalog, 'dune 1984')).toEqual([film('Dune', 'tt0087182', 1984)]);
+  expect(await searchTitles(catalog, 'dune 1999')).toHaveLength(2);
+});
+
+it('rejects malformed references', () => {
+  expect(parseTitleRef('m', 'tt12.34')).toEqual({ type: 'movie', imdb: 'tt12', tmdb: 34 });
+  expect(parseTitleRef('m', '')).toBeUndefined();
+  expect(parseTitleRef('x', 'tt12')).toBeUndefined();
+});
+
+describe('IMDb suggestions', () => {
+  const body =
+    'imdb$dune({"v":1,"q":"dune","d":[{"l":"Dune","id":"tt1160419","q":"feature","y":2021,"i":["https://img/x.jpg",1,2]},{"l":"Dune gioco","id":"tt9","q":"video game"},{"l":"Tizio","id":"nm1"}]})';
+  it('keeps films and series from the JSONP answer', async () => {
+    const fetcher = respond(body);
+    expect(await new ImdbTitles(fetcher).search('Dùne')).toEqual([
+      { ...film(), poster: 'https://img/x.jpg' },
+    ]);
+    expect(fetcher.mock.calls[0][0]).toBe('https://sg.media-imdb.com/suggests/d/dune.json');
+  });
+  it('tells an outage from an empty answer', async () => {
+    expect(await new ImdbTitles(respond('', false)).search('dune')).toBeUndefined();
+    expect(await new ImdbTitles(respond('imdb$x({"v":1})')).search('x')).toEqual([]);
+  });
+});
+
+describe('TMDB titles', () => {
+  it('searches films and series in Italian and caches the answer', async () => {
+    const fetcher = respond({
+      results: [
+        { media_type: 'tv', id: 5, name: 'La casa di carta', first_air_date: '2017-05-02' },
+        { media_type: 'person', id: 6, name: 'Tizio' },
+      ],
+    });
+    const titles = new TmdbTitles('key', fetcher);
+    await titles.search('la casa di carta');
+    expect(await titles.search('la casa di carta')).toEqual([
+      { ref: { type: 'series', tmdb: 5 }, title: 'La casa di carta', year: 2017, votes: 0 },
+    ]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0]).toContain('language=it-IT');
+  });
+  it('reads identity and released seasons with one call', async () => {
+    const fetcher = respond({
+      id: 5,
+      name: 'Serie',
+      external_ids: { imdb_id: 'tt5' },
+      last_episode_to_air: { season_number: 2, episode_number: 3 },
+      seasons: [
+        { season_number: 0, episode_count: 4 },
+        { season_number: 1, episode_count: 8 },
+        { season_number: 2, episode_count: 10 },
+        { season_number: 3, episode_count: 10 },
+      ],
+    });
+    const details = await new TmdbTitles('key', fetcher).details({ type: 'series', tmdb: 5 });
+    expect(details).toMatchObject({
+      ref: { imdb: 'tt5', tmdb: 5 },
+      seasons: [
+        { season: 1, episodes: 8 },
+        { season: 2, episodes: 3 },
+      ],
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it('does not guess releases without a last aired episode', () => {
+    expect(releasedSeasons({ seasons: [{ season_number: 1, episode_count: 8 }] })).toBeUndefined();
+  });
+  it('falls back to IMDb when TMDB is down', async () => {
+    const imdb = { search: async () => [film()], details: async () => undefined };
+    const down = new TmdbTitles('key', respond({}, false));
+    expect(await createTitleCatalog('key', imdb, down).search('dune')).toEqual([film()]);
+  });
+});
+
+describe('series plan', () => {
+  const released = [
+    { season: 1, episodes: 8 },
+    { season: 2, episodes: 10 },
+  ];
+  it('finds missing seasons and episodes', () => {
+    expect(seriesPlan(onPlex({ 1: upTo(6) }), released)).toMatchObject({
+      absent: [2],
+      gap: { season: 1, episodes: [7, 8] },
+    });
+  });
+  it('does not call episodes missing when the numbering does not match', () => {
+    expect(seasonNeed(onPlex({ 1: upTo(20) }), 1, released).kind).toBe('present');
+  });
+});

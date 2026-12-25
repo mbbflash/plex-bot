@@ -9,9 +9,13 @@ import { parseAdminAction, type AdminAction } from '../admin-actions';
 import { isCallbackAdministrator } from '../admin-access';
 import { rejectNonAdministrator } from '../callback-feedback';
 import { requestKeyFromLog } from '../log-message';
+import { requestNotices } from '../ask/notices';
 import type { HandlerDependencies } from '../types';
 
-type LogChannelDependencies = Pick<HandlerDependencies, 'api' | 'store' | 'donationUrl'>;
+type LogChannelDependencies = Pick<
+  HandlerDependencies,
+  'api' | 'store' | 'donationUrl' | 'simpleFlow'
+>;
 
 const statusTransitions = { stall: 'attesa', success: 'completata', deny: 'declinata' } as const;
 
@@ -24,13 +28,14 @@ const applyStatusChange = async (
   if (request.status === status) {
     return;
   }
+  const statusEvents = dependencies.simpleFlow ? requestNotices : legacyStatusEvents;
   const update: Partial<RequestRecord> = {
     request_id: request.request_id ?? randomUUID(),
     status,
     action_ids: withRequestAction(request.action_ids, query.id),
     episode_events: JSON.stringify([
       ...requestNotificationEvents(request.episode_events),
-      ...legacyStatusEvents(request, dependencies.action, Boolean(dependencies.donationUrl)),
+      ...statusEvents(request, dependencies.action, Boolean(dependencies.donationUrl)),
     ]),
     delivery_status: 'pending',
     delivery_attempts: 0,

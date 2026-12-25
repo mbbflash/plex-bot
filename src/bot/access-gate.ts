@@ -1,6 +1,6 @@
 import type { CallbackQuery, Message, User } from 'grammy/types';
 import { accessProfile, type AccessUser } from '../domain/user-access';
-import { publishAccessCard, type AccessDependencies } from './access-decisions';
+import { introduceUser, publishAccessCard, type AccessDependencies } from './access-decisions';
 import { isAdminChatMessage, isBotAdministrator } from './admin-access';
 import * as template from './templates';
 
@@ -86,6 +86,21 @@ export const createAccessGate = (deps: AccessDependencies) => {
       const user = await requestAccess(deps, known, from);
       if (user.status === 'approved') {
         return true;
+      }
+      if (deps.simpleFlow && user.status === 'pending' && user.cardMessageId !== undefined) {
+        const introduction = known && !message.text?.startsWith('/') ? message.text : undefined;
+        if (introduction) {
+          await introduceUser(deps, user, introduction);
+        }
+        await deps.api.sendMessage(
+          chat.id,
+          introduction
+            ? template.accessIntroduced
+            : known
+              ? template.accessPending
+              : template.accessAskName
+        );
+        return false;
       }
       await deps.api.sendMessage(chat.id, blockedText(user, !!known));
       return false;

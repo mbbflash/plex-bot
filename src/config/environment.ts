@@ -13,6 +13,8 @@ export interface Environment {
   plex?: PlexEnvironment;
   /** Assente quando chi gestisce il bot non raccoglie donazioni. */
   donationUrl?: string;
+  /** Attiva il percorso di richiesta semplificato. */
+  simpleFlow: boolean;
 }
 
 export interface PlexEnvironment {
@@ -172,6 +174,7 @@ const environmentConfig = {
     // In staging si può provare il bot anche senza dargli accesso al server Plex.
     plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
+    simpleFlow: optionalBoolean('SIMPLE_FLOW_ENABLED', process.env.SIMPLE_FLOW_ENABLED),
   }),
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),
@@ -179,6 +182,7 @@ const environmentConfig = {
     polling: true,
     plex: plexEnvironment('PLEX_DEV', false),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
+    simpleFlow: optionalBoolean('SIMPLE_FLOW_ENABLED', process.env.SIMPLE_FLOW_ENABLED),
   }),
   googleServiceAccount,
 };

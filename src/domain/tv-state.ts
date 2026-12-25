@@ -45,6 +45,8 @@ export interface TvNotification {
   failed?: boolean;
   completion?: boolean;
   parseMode?: 'MarkdownV2';
+  /** Pulsanti del percorso semplificato, al posto dell'invito a una nuova richiesta. */
+  buttons?: { text: string; callback_data?: string; url?: string }[];
 }
 export interface SeriesFollow {
   id: string;
@@ -57,6 +59,7 @@ export interface SeriesFollow {
   baselineKnown?: boolean;
   seen: number[];
   nextCheck: number;
+  title?: string;
   events: TvNotification[];
 }
 export interface ContentIssue {
@@ -75,6 +78,9 @@ export interface ContentIssue {
   deliveryAttempts?: number;
   retryAt?: number;
   deliveryFailed?: boolean;
+  title?: string;
+  /** Un film non ha stagione né episodi: `season` vale 0 e non va mostrata. */
+  movie?: boolean;
 }
 export interface TvCursor {
   id: 'cursor';

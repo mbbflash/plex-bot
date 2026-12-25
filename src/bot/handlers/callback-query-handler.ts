@@ -14,6 +14,7 @@ import { handleRecoveryPanelCallback } from './recovery-panel-handler';
 import { handleTvCallback } from './tv-flow-handler';
 import { handleTvAdminCallback } from './tv-admin-handler';
 import { handleTvIssueAdmin } from '../tv-issues';
+import { handleAskCallback } from '../ask';
 import { acknowledgeCallback, withCallbackFeedback } from '../callback-feedback';
 
 /** Tipo del contenuto che l'utente ha rifiutato come primo risultato IMDb. */
@@ -51,6 +52,9 @@ export const createCallbackQueryHandler = (handlerDependencies: HandlerDependenc
       return;
     }
     const chatId = message.chat.id;
+    if (await handleAskCallback(query, dependencies)) {
+      return;
+    }
     if (await handleTvCallback(query, dependencies)) {
       return;
     }

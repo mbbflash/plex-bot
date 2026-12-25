@@ -24,6 +24,7 @@ import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
 import type { FastRecoveryTick } from './domain/recovery-control';
 import { authenticWebhook } from './domain/webhook-secret';
 import { TmdbCatalog } from './infrastructure/tmdb-catalog';
+import { createTitleCatalog } from './infrastructure/titles';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
 const plexServices = (config?: PlexEnvironment) => {
@@ -44,21 +45,26 @@ const mirror =
     ? new SheetMirror(database, createDocument)
     : undefined;
 
+// TMDB richiede di mostrare il proprio logo: senza logo la chiave resta inutilizzata.
+const tmdbToken = process.env.TMDB_ATTRIBUTION_LOGO_URL
+  ? process.env.TMDB_READ_ACCESS_TOKEN
+  : undefined;
+
 // Il bot viene creato una volta per container Lambda e riutilizzato nelle invocazioni successive.
 const bot = createPlexBot({
   token: runtimeEnvironment.token,
   botInfo: runtimeEnvironment.botInfo,
   logChannel: runtimeEnvironment.logChannel,
   donationUrl: runtimeEnvironment.donationUrl,
+  simpleFlow: runtimeEnvironment.simpleFlow,
+  titles: createTitleCatalog(tmdbToken),
   ...(database && {
     store: new SheetRequestStore(database),
     access: new SheetUserAccessStore(database),
   }),
   ...plexServices(runtimeEnvironment.plex),
   metadata: imdbMetadataProvider,
-  tvCatalog: new TmdbCatalog(
-    process.env.TMDB_ATTRIBUTION_LOGO_URL ? process.env.TMDB_READ_ACCESS_TOKEN : undefined
-  ),
+  tvCatalog: new TmdbCatalog(tmdbToken),
   tvAttributionLogoUrl: process.env.TMDB_ATTRIBUTION_LOGO_URL,
   tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',
   recoveryAdapters:

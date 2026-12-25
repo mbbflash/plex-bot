@@ -39,7 +39,7 @@ export const accessStatus = (value: unknown): AccessStatus =>
 export const isTelegramUserId = (value: string): boolean => /^[1-9]\d{0,15}$/.test(value);
 
 /** Il nome è scelto dall'utente: niente a capo o caratteri invisibili nelle schede admin. */
-const cleanName = (value: string): string =>
+export const cleanName = (value: string): string =>
   [...value.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, 64).join('').trim();
 
 export const accessProfile = (profile: TelegramProfile): Pick<AccessUser, 'name' | 'username'> => ({

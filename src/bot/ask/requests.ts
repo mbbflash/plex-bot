@@ -1,0 +1,161 @@
+import type { User } from 'grammy/types';
+import type { AvailableLocalizedContentMetadata } from '../../domain/content-metadata';
+import { goalsCell, goalsFromCell, newGoal } from '../../domain/episode-goals';
+import { extractImdbId } from '../../domain/imdb-identity';
+import type { AvailabilityResult } from '../../domain/plex-availability';
+import {
+  buildRequestRecord,
+  isClosed,
+  requesterIds,
+  sameSeason,
+  type RequestRecord,
+} from '../../domain/request';
+import { withRequestAction } from '../../domain/request-actions';
+import { metadataToRequestUpdate } from '../../domain/request-metadata';
+import { tryDeliverRequestLog } from '../request-log-delivery';
+import { createTvContext } from '../tv-common';
+import { aggregateGoalStatus } from '../tv-progress';
+import { refreshRequestPanel } from '../tv-progress-log';
+import { registerTvGoal } from '../tv-request';
+import type { AskDependencies, Asker, KnownTitle } from './card';
+
+/** Chi non ha uno username resta riconoscibile da nome e ID, senza doverne creare uno. */
+export const askerName = (user: User): string =>
+  user.username ??
+  `${[user.first_name, user.last_name].filter(Boolean).join(' ') || 'Senza nome'} (ID ${user.id})`;
+
+const metadataOf = (known: KnownTitle): AvailableLocalizedContentMetadata => ({
+  status: 'available',
+  title: known.title,
+  ...(known.year ? { year: known.year } : {}),
+  contentType: known.ref.type,
+  acquiredAt: new Date().toISOString(),
+});
+
+/** Richieste ancora aperte di una persona per un titolo. */
+export const openRequests = async (
+  deps: AskDependencies,
+  user: number,
+  imdb: string
+): Promise<RequestRecord[]> =>
+  (await deps.store.getRowsByUser(user)).filter(
+    (row) => !isClosed(row) && extractImdbId(row.id) === imdb
+  );
+
+/** Registra un film o una serie intera: una sola riga e un solo messaggio per Matteo. */
+export const requestWhole = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  options: { kind?: string } = {}
+): Promise<void> => {
+  const existing = await deps.store.getRow({ id: known.ref.imdb });
+  if (existing) {
+    if (!requesterIds(existing.users).includes(String(asker.user.id))) {
+      const joined = await deps.store.addUser(existing, asker.user.id, asker.query?.id);
+      await tryDeliverRequestLog(joined, deps, { explicit: true });
+    }
+    return;
+  }
+  const request: RequestRecord = {
+    ...buildRequestRecord(
+      {
+        data: known.ref.imdb,
+        from: { id: asker.user.id, username: askerName(asker.user) },
+        message: { date: Math.floor(Date.now() / 1000) },
+      },
+      deps.logChannel
+    ),
+    ...metadataToRequestUpdate(metadataOf(known)),
+    action_ids: withRequestAction(undefined, asker.query?.id),
+    delivery_status: 'pending',
+    delivery_attempts: 0,
+    log_kind: options.kind,
+  };
+  await deps.store.saveRequest(request);
+  await tryDeliverRequestLog(request, deps, { explicit: true });
+};
+
+export interface SeasonOrder {
+  season: number;
+  /** Vuoto quando non si sa quali episodi siano usciti. */
+  episodes: number[];
+  availability: AvailabilityResult;
+}
+
+const MAX_GOAL_EPISODES = 200;
+
+export const requestSeason = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  order: SeasonOrder
+): Promise<void> => {
+  const episodes = order.episodes.length > MAX_GOAL_EPISODES ? [] : order.episodes;
+  const context = {
+    ...createTvContext(asker.user.id, {
+      chat: asker.chat,
+      imdb: known.ref.imdb,
+      season: order.season,
+    }),
+    // Lo stesso tocco ricevuto due volte non deve creare una seconda richiesta.
+    id: asker.query!.id,
+  };
+  const request = await registerTvGoal(
+    { ...deps, metadata: { find: async () => metadataOf(known) } },
+    {
+      context,
+      season: order.season,
+      goal: newGoal({
+        user: String(asker.user.id),
+        chat: asker.chat,
+        episodes,
+        generic: !episodes.length,
+        language: 'it',
+        source: 'catalog',
+        observedAt: new Date().toISOString(),
+      }),
+      availability: order.availability,
+      username: askerName(asker.user),
+    }
+  );
+  if (request) {
+    await tryDeliverRequestLog(request, deps, { explicit: true });
+  }
+};
+
+/** Toglie la persona dalla richiesta; se era l'unica, la richiesta si chiude come annullata. */
+export const cancelRequest = async (
+  deps: AskDependencies,
+  user: number,
+  target: { imdb: string; season?: number }
+): Promise<boolean> => {
+  const request = (await openRequests(deps, user, target.imdb)).find((row) =>
+    sameSeason(row.season, target.season)
+  );
+  if (!request) {
+    return false;
+  }
+  const users = requesterIds(request.users).filter((id) => id !== String(user));
+  const update: Partial<RequestRecord> = {
+    delivery_status: 'pending',
+    delivery_attempts: 0,
+    delivery_next_retry_at: '',
+  };
+  if (users.length) {
+    const goals = goalsFromCell(request.episode_goals).filter((goal) => goal.user !== String(user));
+    Object.assign(update, {
+      users: users.join('&'),
+      ...(request.episode_goals ? { episode_goals: goals.length ? goalsCell(goals) : '' } : {}),
+      ...(goals.length ? { status: aggregateGoalStatus(request, goals) } : {}),
+    });
+  } else {
+    update.status = 'annullata';
+  }
+  await deps.store.updateRequest(request, update);
+  const changed = { ...request, ...update };
+  await (isClosed(changed)
+    ? refreshRequestPanel(deps, changed)
+    : tryDeliverRequestLog(changed, deps, { explicit: true }));
+  return true;
+};

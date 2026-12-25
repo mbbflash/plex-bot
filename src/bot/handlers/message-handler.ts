@@ -14,6 +14,7 @@ import { handleResendCommand } from './resend-command-handler';
 import { handleTvReply } from './tv-flow-handler';
 import { handleTvAdminReply } from './tv-admin-handler';
 import { prepareTvUpdate } from '../tv-planning';
+import { handleAskCommand, handleAskMessage } from '../ask';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
   /** Punto di sostituzione usato dai test per evitare chiamate IMDb reali. */
@@ -238,12 +239,16 @@ export const createMessageHandler = (handlerDependencies: MessageHandlerDependen
 
   return async (message: Message): Promise<void> => {
     const text = message.text ?? '';
-    if (await dispatchCommand(message, dependencies)) {
+    if (
+      (await handleAskCommand(message, dependencies)) ||
+      (await dispatchCommand(message, dependencies))
+    ) {
       return;
     }
     if (
       (await handleTvAdminReply(message, dependencies)) ||
-      (await handleTvReply(message, dependencies))
+      (await handleTvReply(message, dependencies)) ||
+      (await handleAskMessage(message, dependencies))
     ) {
       return;
     }

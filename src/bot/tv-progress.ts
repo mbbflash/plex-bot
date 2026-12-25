@@ -17,6 +17,7 @@ import { notification, notificationEvents, deliverTvEvents } from './tv-notifica
 import { tvStates, saveTvState } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
 import { recoverOneIssue } from './tv-issue-recovery';
+import { followNotice, goalNotice } from './ask/notices';
 import type { ResolvedDependencies } from './types';
 export const aggregateGoalStatus = (
   request: RequestRecord,
@@ -55,6 +56,10 @@ export const persistGoalProgress = async (
       goal.status = 'satisfied';
     }
     if (JSON.stringify(goal) === before[i]) {
+      continue;
+    }
+    if (deps.simpleFlow) {
+      events.push(goalNotice(request, goal, Boolean(deps.donationUrl)));
       continue;
     }
     const state =
@@ -159,10 +164,12 @@ export const reconcileTvFollow = async (
     const fresh = present.filter((n) => !follow.seen.includes(n));
     if (follow.baselineKnown !== false && fresh.length) {
       follow.events.push(
-        notification(
-          follow.chat,
-          `${formatSeason(follow.season)} · ${episodeList(fresh)} aggiunti su Plex. Audio italiano non verificato.\n${formatItalianImdbUrl(follow.imdb)}`
-        )
+        deps.simpleFlow
+          ? followNotice(follow, fresh)
+          : notification(
+              follow.chat,
+              `${formatSeason(follow.season)} · ${episodeList(fresh)} aggiunti su Plex. Audio italiano non verificato.\n${formatItalianImdbUrl(follow.imdb)}`
+            )
       );
     }
     follow.seen = [...new Set([...follow.seen, ...present])].toSorted((a, b) => a - b);

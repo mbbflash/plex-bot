@@ -40,6 +40,7 @@ describe('development config', () => {
       token: 'developer-token',
       logChannel: '-1001234567890',
       polling: true,
+      simpleFlow: false,
     });
   });
 
@@ -161,6 +162,7 @@ describe('production config values', () => {
       botInfo: productionBotInfo,
       logChannel: '-1009876543210',
       polling: false,
+      simpleFlow: false,
       webhookSecret: 'w'.repeat(32),
       plex: {
         baseUrl: 'https://plex.example.invalid:32400',

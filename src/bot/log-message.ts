@@ -19,13 +19,16 @@ export interface LogMessageDetails {
   goals?: string;
 }
 
+/** Solo uno username è un riferimento Telegram: un nome con la @ indicherebbe un estraneo. */
+const creator = (madeby: string): string => (/^\w+$/.test(madeby) ? `@${madeby}` : madeby);
+
 /** Messaggio di una richiesta aperta, usato da creazione, join e `/resend`. */
 export const formatLogMessage = (
   request: LoggedRequest,
   { users, kind, coverage, goals }: LogMessageDetails
 ): string =>
   [
-    `Creatore: @${request.madeby}`,
+    `Creatore: ${creator(request.madeby)}`,
     `Richiede: ${formatItalianImdbUrl(request.id)}`,
     ...(request.season === undefined ? [] : [`Stagione: ${formatSeason(request.season)}`]),
     ...(kind ? [`Tipo: ${kind}`] : []),
@@ -42,7 +45,7 @@ export const formatSatisfiedLogMessage = (
   status: string,
   availability: string
 ): string =>
-  `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${status}\n\n${availability}`;
+  `Creatore: ${creator(request.madeby)}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${status}\n\n${availability}`;
 
 /** Ricava la chiave della richiesta dal testo di un messaggio del canale di log. */
 export const requestKeyFromLog = (

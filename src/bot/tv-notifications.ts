@@ -43,7 +43,16 @@ export const deliverNotificationEvents = async (
           : {
               link_preview_options: { is_disabled: true },
             }),
-        ...(event.completion
+        ...(event.buttons
+          ? {
+              reply_markup: {
+                inline_keyboard: event.buttons.map(({ text, callback_data, url }) => [
+                  url ? { text, url } : { text, callback_data: callback_data ?? 'start:new' },
+                ]),
+              },
+            }
+          : {}),
+        ...(event.completion && !event.buttons
           ? {
               reply_markup: {
                 inline_keyboard: [

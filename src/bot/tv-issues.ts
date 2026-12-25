@@ -6,6 +6,7 @@ import { formatSeason } from '../domain/episode-code';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import { notification, deliverTvEvents } from './tv-notifications';
 import { tvStates, saveTvState, tvButton, tvPresent } from './tv-common';
+import { issueNotice, issueScope } from './ask/notices';
 import type { ResolvedDependencies } from './types';
 import { isCallbackAdministrator } from './admin-access';
 import { rejectNonAdministrator } from './callback-feedback';
@@ -23,7 +24,7 @@ const issueKeyboard = (issue: ContentIssue) => ({
   },
 });
 const issueText = (issue: ContentIssue) =>
-  `Segnalazione: ${issue.reason}\n${formatItalianImdbUrl(issue.imdb)}\n${formatSeason(issue.season)} · ${episodeList(issue.episodes)}\n${issue.note}\nInteressati: ${issue.users.length}\nStato: ${issue.status}\nRiferimento: ${issue.id}`;
+  `Segnalazione: ${issue.reason}\n${issue.title ? `${issue.title}\n` : ''}${formatItalianImdbUrl(issue.imdb)}\n${issue.title ? issueScope(issue) : `${formatSeason(issue.season)} · ${episodeList(issue.episodes)}`}\n${issue.note}\nInteressati: ${issue.users.length}\nStato: ${issue.status}\nRiferimento: ${issue.id}`;
 export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentIssue) => {
   if (issue.deliveryFailed || (issue.retryAt ?? 0) > Date.now()) {
     return;
@@ -168,10 +169,12 @@ export const handleTvIssueAdmin = async (
   issue.actions.push(query.id);
   for (const user of issue.users) {
     issue.events.push(
-      notification(
-        user.chat,
-        `Segnalazione ${issue.reason} · ${formatSeason(issue.season)} · ${episodeList(issue.episodes)}: ${issue.status === 'resolved' ? 'risolta' : issue.status === 'paused' ? 'in attesa' : 'rifiutata'}.\n${formatItalianImdbUrl(issue.imdb)}`
-      )
+      deps.simpleFlow
+        ? issueNotice(issue, user.chat)
+        : notification(
+            user.chat,
+            `Segnalazione ${issue.reason} · ${formatSeason(issue.season)} · ${episodeList(issue.episodes)}: ${issue.status === 'resolved' ? 'risolta' : issue.status === 'paused' ? 'in attesa' : 'rifiutata'}.\n${formatItalianImdbUrl(issue.imdb)}`
+          )
     );
   }
   await saveTvState(deps, 'content_issues', issue);

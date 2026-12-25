@@ -40,7 +40,11 @@ export const optionalString = (value: unknown): string | undefined => {
 };
 
 const requestStatus = (value: unknown): RequestRecord['status'] =>
-  value === '' || value === 'attesa' || value === 'completata' || value === 'declinata'
+  value === '' ||
+  value === 'attesa' ||
+  value === 'completata' ||
+  value === 'declinata' ||
+  value === 'annullata'
     ? value
     : undefined;
 

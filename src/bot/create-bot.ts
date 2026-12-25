@@ -87,6 +87,7 @@ export const createPlexBot = ({
   const accessDependencies = {
     api: bot.api,
     logChannel: options.logChannel,
+    simpleFlow: options.simpleFlow,
     access: access ?? new SheetUserAccessStore(),
   };
   const write = <Value>(work: () => Promise<Value>) =>

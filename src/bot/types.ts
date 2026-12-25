@@ -6,6 +6,7 @@ import type { PlexServerStatus } from '../domain/plex-server-status';
 import type { RecoveryControl } from './recovery-control';
 import type { RecoveryPanel } from './recovery-panel';
 import type { TvEpisodeCatalog } from '../domain/tv-catalog';
+import type { TitleCatalog } from '../domain/title-catalog';
 
 /** Porzione delle API grammY consumata dagli handler. */
 export type TelegramApi = Bot['api'];
@@ -25,6 +26,9 @@ export interface HandlerDependencies {
   tvFlowEnabled?: boolean;
   /** Se manca, `/dona` non esiste e le notifiche non la citano. */
   donationUrl?: string;
+  /** Percorso semplificato: si scrive il titolo e si chiede con un tocco. */
+  simpleFlow?: boolean;
+  titles?: TitleCatalog;
 }
 
 /** Dipendenze con i default già applicati, consumate dai flussi interni. */

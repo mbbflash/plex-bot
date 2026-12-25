@@ -130,7 +130,7 @@ export const mergeGoal = (cell: string | undefined, goal: EpisodeGoal): string =
   return goalsCell(goals);
 };
 export const personalRequest = (request: RequestRecord, user: string): RequestRecord => {
-  if (!request.episode_goals) {
+  if (!request.episode_goals || request.status === 'annullata') {
     return request;
   }
   const goals = goalsFromCell(request.episode_goals).filter((goal) => goal.user === user);

@@ -33,6 +33,16 @@ export const accessPrivateOnly =
 
 export const accessApproved = `Matteo ti ha dato l’accesso 🎉\n\n${start}`;
 
+// Percorso semplificato: chi arriva si presenta, così Matteo sa a chi dà l'accesso.
+export const accessAskName =
+  'Ciao! Per usare il bot serve l’ok di Matteo, l’ho appena avvisato. Come ti chiami? Scrivilo qui, così ti riconosce.';
+
+export const accessIntroduced =
+  'Grazie, l’ho scritto a Matteo. Ti scrivo io appena sei dentro, non devi fare altro.';
+
+export const accessApprovedSimple =
+  'Matteo ti ha dato l’accesso. Scrivimi il titolo di un film o di una serie e penso a tutto io.';
+
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';
 

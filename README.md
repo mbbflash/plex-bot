@@ -303,6 +303,8 @@ Bot updates and row mutations are serialized, and the production bot function re
 
 Only people approved by a log channel administrator can use the bot. Administrators approve from the channel card and manage everyone with `/utenti`. Existing requesters are approved at release preparation. See [the user access guide](docs/user-access.md).
 
+With `SIMPLE_FLOW_ENABLED=true` people only write a title and ask with one tap. See [the simple request flow](docs/simple-request-flow.md).
+
 ### Recoverable admin logs
 
 Registered requests retain admin delivery state on their Sheets row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery uses a separate minute clock that invokes the writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for headers, legacy repair, CloudWatch monitoring and rollout.

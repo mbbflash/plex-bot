@@ -5,7 +5,7 @@ import type { ContentType } from './content-type';
 import { formatLegacyRequestId } from './imdb-identity';
 
 /** Stati persistiti nel foglio Google per ogni richiesta Plex. */
-export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
+export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata' | 'annullata';
 
 /** Rappresentazione indipendente da Telegram e Google Sheets di una richiesta. */
 export interface RequestRecord {
@@ -49,9 +49,10 @@ const statusLabels: Record<RequestStatus, string> = {
   attesa: '⏸ In attesa',
   completata: '✅ Completata',
   declinata: '❌ Declinata',
+  annullata: '🚫 Annullata da chi l’aveva chiesta',
 };
 
-const closedStatuses: RequestStatus[] = ['completata', 'declinata'];
+const closedStatuses: RequestStatus[] = ['completata', 'declinata', 'annullata'];
 
 /** Converte una callback Telegram validata nel record salvato sul foglio. */
 export const buildRequestRecord = (source: RequestSource, logChannel: string): RequestRecord => ({
