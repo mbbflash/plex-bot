@@ -22,7 +22,7 @@ it('recommends the season that is out and missing', async () => {
   await chat.tap('Chiedi la stagione 4');
   expect(chat.last().text).toContain('Fatto, ho chiesto la stagione 4 a Matteo.');
   expect(chat.requests).toEqual([
-    expect.objectContaining({ season: 4, title: 'The Bear', content_type: 'series' }),
+    expect.objectContaining({ season: '4', title: 'The Bear', content_type: 'series' }),
   ]);
   expect(chat.last(LOG).text).toContain('E01–E10');
 

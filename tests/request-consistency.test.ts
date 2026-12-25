@@ -1,13 +1,11 @@
-jest.mock('google-spreadsheet', () => ({ GoogleSpreadsheet: jest.fn() }));
-jest.mock('google-auth-library', () => ({ JWT: jest.fn() }));
-
 import type { RequestRecord } from '../src/domain/request';
 import { createSerialQueue, serializeBotUpdate } from '../src/domain/serial-queue';
 import { requestActions, withRequestAction } from '../src/domain/request-actions';
 import { requestConsistencyReport } from '../src/domain/request-consistency-report';
-import { SheetRequestStore } from '../src/infrastructure/sheet-request-store';
+import { SqlRequestStore } from '../src/infrastructure/sql-request-store';
 import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import { handleLogChannelCallback } from '../src/bot/handlers/log-channel-handler';
+import { memoryDatabase } from './support/memory-database';
 import { buildApi, plexResult, query } from './support/present-series';
 
 const record = (extra: Partial<RequestRecord> = {}): RequestRecord => ({
@@ -20,50 +18,13 @@ const record = (extra: Partial<RequestRecord> = {}): RequestRecord => ({
   ...extra,
 });
 
-const memory = (initial: RequestRecord[] = []) => {
-  const data = initial.map((row) => ({ ...row }));
-  let lostAppend = false;
-  let failAppend = false;
-  const sheet = {
-    headerValues: ['episode_events'],
-    getRows: jest.fn(async () =>
-      data.map((persisted) => {
-        const snapshot = { ...persisted };
-        return {
-          get: (key: keyof RequestRecord) => snapshot[key],
-          toObject: () => ({ ...snapshot }),
-          assign: (update: Partial<RequestRecord>) => Object.assign(snapshot, update),
-          save: async () => {
-            Object.assign(persisted, snapshot);
-          },
-        };
-      })
-    ),
-    addRow: jest.fn(async (row: RequestRecord) => {
-      if (failAppend) {
-        throw new Error('Unavailable');
-      }
-      data.push({ ...row });
-      if (lostAppend) {
-        throw new Error('Response lost');
-      }
-    }),
-  };
-  const doc = {
-    loadInfo: async () => undefined,
-    sheetsById: { 0: sheet },
-  } as unknown as NonNullable<ConstructorParameters<typeof SheetRequestStore>[0]>;
+const memory = async (...initial: RequestRecord[]) => {
+  const { database, rows, seed } = memoryDatabase();
+  await seed('requests', ...initial);
   return {
-    data,
-    sheet,
-    first: new SheetRequestStore(doc),
-    second: new SheetRequestStore(doc),
-    loseAppend: () => {
-      lostAppend = true;
-    },
-    failAppend: () => {
-      failAppend = true;
-    },
+    data: () => rows('requests'),
+    first: new SqlRequestStore(database),
+    second: new SqlRequestStore(database),
   };
 };
 
@@ -91,15 +52,15 @@ it('releases a serial queue after errors and does not overlap operations', async
   await expect(second).resolves.toBe(2);
 });
 
-it('serializes two stores on the same Sheet and preserves both joins as sets', async () => {
-  const { first, second, data } = memory([record()]);
+it('serializes two stores on the same database and preserves both joins as sets', async () => {
+  const { first, second, data } = await memory(record());
   await Promise.all([
     first.addUser({ request_id: 'one' }, 8, 'join8'),
     second.addUser({ request_id: 'one' }, 9, 'join9'),
   ]);
   const joined = await first.addUser({ request_id: 'one' }, 9, 'join9');
   expect(joined.users).toBe('7&8&9');
-  expect(requestActions(data[0].action_ids)).toEqual(['create', 'join8', 'join9']);
+  expect(requestActions(data()[0].action_ids)).toEqual(['create', 'join8', 'join9']);
   await first.updateRequest({ request_id: 'one' }, { status: 'completata' });
   await expect(second.addUser({ request_id: 'one' }, 10)).rejects.toThrow('closed');
   await expect(second.updateRequest({ request_id: 'one' }, { status: '' })).rejects.toThrow(
@@ -108,37 +69,29 @@ it('serializes two stores on the same Sheet and preserves both joins as sets', a
 });
 
 it('rejects a second open instance but permits distinct season keys', async () => {
-  const { first, second, data } = memory();
+  const { first, second, data } = await memory();
   const results = await Promise.allSettled([
     first.saveRequest(record()),
     second.saveRequest(record({ request_id: 'two', action_ids: '["create2"]' })),
   ]);
   expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
   await second.saveRequest(record({ request_id: 'season', season: 1, action_ids: '["season"]' }));
-  expect(data).toHaveLength(2);
+  expect(data()).toHaveLength(2);
 });
 
-it('recognizes a lost append response and repeated stable instance without duplicates', async () => {
-  const { first, second, data, sheet, loseAppend } = memory();
-  loseAppend();
+it('recognizes a repeated stable instance without duplicates', async () => {
+  const { first, second, data } = await memory();
   await first.saveRequest(record());
   await second.saveRequest(record());
-  expect(data).toHaveLength(1);
-  expect(sheet.addRow).toHaveBeenCalledTimes(1);
-});
-
-it('does not retry an unresolved append blindly', async () => {
-  const { first, sheet, failAppend } = memory();
-  failAppend();
-  await expect(first.saveRequest(record())).rejects.toThrow('Unavailable');
-  expect(sheet.addRow).toHaveBeenCalledTimes(1);
+  expect(data()).toHaveLength(1);
+  await expect(second.saveRequest(record({ users: '9' }))).rejects.toThrow('does not match');
 });
 
 it('allows only one terminal transition and one round of notifications', async () => {
   const uuid = '11111111-1111-4111-a111-111111111111';
-  const { first, second, data } = memory([
-    record({ request_id: uuid, chat_id: '10', msg_id: '10' }),
-  ]);
+  const { first, second, data } = await memory(
+    record({ request_id: uuid, chat_id: '10', msg_id: '10' })
+  );
   const { api, methods } = buildApi();
   const action = (code: string, id: string) => ({
     ...query(`rq:${uuid}:${code}`),
@@ -157,20 +110,22 @@ it('allows only one terminal transition and one round of notifications', async (
       handleLogChannelCallback(action('d', 'decline'), { api, store: second })
     ),
   ]);
-  expect(data[0].status).toBe('completata');
-  expect(requestActions(data[0].action_ids)).toEqual(['create', 'complete']);
+  expect(data()[0].status).toBe('completata');
+  expect(requestActions(data()[0].action_ids)).toEqual(['create', 'complete']);
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);
 });
 
 it('recognizes a closed creation action from a new store and handler before Plex', async () => {
-  const { second, data } = memory([record({ status: 'completata', action_ids: '["query-1"]' })]);
+  const { second, data } = await memory(
+    record({ status: 'completata', action_ids: '["query-1"]' })
+  );
   const { api, methods } = buildApi();
   const plex = plexResult({ status: 'absent' });
   await createCallbackQueryHandler({ api, store: second, logChannel: '-100', plex })(
     query('movie:tt1234567')
   );
   expect(plex.find).not.toHaveBeenCalled();
-  expect(data).toHaveLength(1);
+  expect(data()).toHaveLength(1);
   expect(methods.sendMessage).toHaveBeenCalledWith(
     10,
     expect.stringContaining('già stata registrata'),
@@ -179,7 +134,7 @@ it('recognizes a closed creation action from a new store and handler before Plex
 });
 
 it('serializes whole submissions so concurrent users join one request', async () => {
-  const { first, second, data } = memory();
+  const { first, second, data } = await memory();
   const { api } = buildApi();
   const plex = plexResult({ status: 'absent' });
   const metadata = { find: jest.fn().mockResolvedValue({ status: 'unavailable' }) };
@@ -200,8 +155,8 @@ it('serializes whole submissions so concurrent users join one request', async ()
     serializeBotUpdate(() => one(query('movie:tt1234567'))),
     serializeBotUpdate(() => two(next)),
   ]);
-  expect(data).toHaveLength(1);
-  expect(data[0].users).toBe('7&8');
+  expect(data()).toHaveLength(1);
+  expect(data()[0].users).toBe('7&8');
 });
 
 it('rejects corrupt or oversized durable history and reports collisions without edits', () => {

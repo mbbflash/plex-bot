@@ -12,31 +12,24 @@ follows are turned off.
 
 ## Storage
 
-The `bot_users` worksheet holds one row per Telegram ID with plain columns:
+The `bot_users` table holds one row per Telegram ID with plain columns:
 `user_id`, `username`, `name`, `status`, `requested_at`, `decided_at`,
 `decided_by`, `card_message_id`. `status` is `pending`, `approved`, `denied` or
 `revoked`; any other value is treated as `denied`. Names come from strangers and
-are written raw, so Sheets never evaluates them as formulas.
+are copied raw, so Google Sheets never evaluates them as formulas.
 
 Handlers only know the `UserAccessStore` interface in
 `src/domain/user-access.ts`. Moving to another database means writing another
 implementation and copying the rows.
 
-Reads are cached for up to 30 seconds in each process, so a manual edit of the
-worksheet takes effect within that time.
+Decisions are taken only from the bot. The Google Sheets copy is never read back, so editing it
+changes nothing.
 
-## Release
+## First import
 
-The existing `prepare` step creates the worksheet and approves every numeric
-Telegram ID found in requests, followed seasons and issues. It logs only counts:
-`approvedFromHistory` and `skipped` (references that are not a Telegram ID; those
-people simply ask for access like anyone else). It adds missing rows only, so an
-excluded person stays excluded. Do not delete a row to exclude someone: at the
-next release a person with old requests would be approved again. Use the panel or
-set `status` to `revoked`.
-
-Rolling back to an earlier version reopens the bot to everyone; the worksheet
-can stay in place.
+Importing the data of the previous bot approves every numeric Telegram ID found in requests,
+followed seasons and issues; anyone else simply asks for access. People already denied or
+excluded in the database stay so.
 
 ## Panel
 

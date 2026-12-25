@@ -3,7 +3,7 @@ import { maintenance, type SavedTables } from '../src/cloudflare/maintenance';
 import { prepareTables } from '../src/configured-bot';
 import { tableNames } from '../src/infrastructure/stored-tables';
 import { copySheets } from './support/copy-sheets';
-import { sqlite } from './support/sqlite';
+import { localDatabase } from '../src/infrastructure/local-database';
 
 jest.mock('../src/cloudflare/bot-object', () => ({ PlexBotObject: jest.fn() }));
 import worker from '../src/cloudflare/worker';
@@ -24,7 +24,7 @@ const empty = () => Object.fromEntries(tableNames.map((name) => [name, []])) as 
 beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => {}));
 
 const database = () => {
-  const sql = sqlite();
+  const sql = localDatabase();
   const storage = {
     sql,
     setAlarm: jest.fn(),
@@ -53,9 +53,9 @@ const database = () => {
 };
 
 const oldSheet = async (): Promise<SavedTables> => {
-  const { source } = copySheets({ requests: [{ ...request }] });
+  const { google: source } = copySheets({ requests: [{ ...request }] });
   // Il bot attuale non ha il foglio degli utenti: nasce con l'importazione.
-  delete (source.sheetsByTitle as Record<string, unknown>).bot_users;
+  delete (source.sheetsByTitle as Partial<Record<string, unknown>>).bot_users;
   return readSpreadsheet(source);
 };
 
@@ -124,9 +124,9 @@ it('accepts only a recent moment or a printed point', () => {
 });
 
 it('refuses a spreadsheet without requests or with repeated keys', async () => {
-  await expect(readSpreadsheet(copySheets().source)).rejects.toThrow('no requests');
+  await expect(readSpreadsheet(copySheets().google)).rejects.toThrow('no requests');
   const panels = [{ key: 'recovery' }, { key: 'recovery' }];
-  const { source } = copySheets({ requests: [{ ...request }], bot_panels: panels });
+  const { google: source } = copySheets({ requests: [{ ...request }], bot_panels: panels });
   await expect(readSpreadsheet(source)).rejects.toThrow('same identity');
 });
 

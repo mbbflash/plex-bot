@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": [".serverless/**", "coverage/**", "node_modules/**"],
+  "ignorePatterns": ["coverage/**", "node_modules/**"],
   "categories": {
     "correctness": "error",
     "suspicious": "error"

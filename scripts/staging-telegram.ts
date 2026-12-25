@@ -1,7 +1,7 @@
 import { Bot, GrammyError, type Api } from 'grammy';
 import { registerAdminCommands, registerTelegramCommands } from '../src/bot/commands';
 import { webhookSecretHeader } from '../src/domain/webhook-secret';
-import { assert, CheckFailure } from './aws-cli';
+import { assert, CheckFailure } from './checks';
 import type { StagingConfig } from './staging-config';
 
 /** Un bot già collegato altrove potrebbe essere quello live: spostarlo lo spegnerebbe. */
@@ -43,7 +43,7 @@ export const verifyUrl = async (url: string, secret: string) => {
 export const connectTelegram = async (bot: Bot, config: StagingConfig, url: string) => {
   await bot.api.setWebhook(url, {
     secret_token: config.webhookSecret,
-    // Senza esecuzione riservata è questo a garantire un solo aggiornamento alla volta.
+    // Il bot lavora un aggiornamento alla volta: più consegne insieme aspetterebbero soltanto.
     max_connections: 1,
     allowed_updates: ['message', 'channel_post', 'callback_query'],
   });
@@ -51,7 +51,7 @@ export const connectTelegram = async (bot: Bot, config: StagingConfig, url: stri
   await registerAdminCommands(bot, config.logChannel);
 };
 
-/** Gli errori grezzi di Telegram e dei cloud possono contenere token o configurazione. */
+/** Gli errori grezzi di Telegram e di Cloudflare possono contenere token o configurazione. */
 export const reportFailure = (error: unknown) => {
   const telegram = error instanceof GrammyError && `Telegram ${error.method}: ${error.description}`;
   const missing = (error as NodeJS.ErrnoException)?.code === 'ENOENT';

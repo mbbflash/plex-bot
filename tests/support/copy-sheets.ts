@@ -1,10 +1,9 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
-import { tableNames, tableSchemas } from '../../src/infrastructure/stored-tables';
-import type { TableDocument, TableName } from '../../src/infrastructure/table-document';
+import { tableNames, tableSchemas, type TableName } from '../../src/infrastructure/stored-tables';
 
 type Cells = Record<string, string>;
 
-/** Documento Google con tutti i fogli del bot, abbastanza fedele per copia e migrazione. */
+/** Documento Google con tutti i fogli del bot, abbastanza fedele per copia e importazione. */
 export const copySheets = (initial: Partial<Record<TableName, Cells[]>> = {}) => {
   const data = Object.fromEntries(
     tableNames.map((name) => [name, structuredClone(initial[name] ?? [])])
@@ -47,6 +46,5 @@ export const copySheets = (initial: Partial<Record<TableName, Cells[]>> = {}) =>
     writes,
     loadInfo,
     google: doc as unknown as GoogleSpreadsheet,
-    source: doc as unknown as TableDocument,
   };
 };

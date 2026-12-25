@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '../infrastructure/sql-document';
+import type { SqlDatabase } from '../infrastructure/bot-database';
 
 const HOUR_MS = 3_600_000;
 const REMIND_MS = 24 * HOUR_MS;

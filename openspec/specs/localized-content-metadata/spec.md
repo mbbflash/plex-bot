@@ -32,7 +32,7 @@ Il sistema SHALL usare l'IMDb ID `tt...` come identità canonica del contenuto e
 
 #### Scenario: Persistenza retrocompatibile
 
-- **WHEN** una nuova richiesta viene salvata sullo Sheet
+- **WHEN** una nuova richiesta viene salvata
 - **THEN** la chiave `id` mantiene il formato interno previsto senza essere modificata dalla variante italiana mostrata nei messaggi
 
 ### Requirement: Fallback non bloccante dei metadati

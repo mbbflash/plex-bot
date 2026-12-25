@@ -237,7 +237,7 @@ Il log SHALL riportare separatamente intenzione accettata e copertura finale. La
 
 ### Requirement: Persistenza separata della stagione
 
-Il sistema SHALL salvare la stagione normalizzata nella colonna nullable `season` del Google Sheet operativo, usando il writer seriale, e SHALL lasciare invariato il link IMDb nella colonna `id`. Una cella `season` vuota SHALL continuare a rappresentare una richiesta dell'intero contenuto.
+Il sistema SHALL salvare la stagione normalizzata nella colonna nullable `season` della richiesta, usando il writer seriale, e SHALL lasciare invariato il link IMDb nella colonna `id`. Una cella `season` vuota SHALL continuare a rappresentare una richiesta dell'intero contenuto.
 
 #### Scenario: Nuova richiesta per una stagione
 
@@ -450,7 +450,7 @@ Il controllo finale SHALL confrontare la copertura con l'intenzione persistita. 
 
 ### Requirement: Accodamento con conservazione delle esigenze
 
-La richiesta stagionale SHALL conservare le intenzioni accettate e i relativi richiedenti. Un join equivalente o già coperto SHALL aggiungere l'utente senza cambiare l'intenzione. Un'esigenza diversa SHALL richiedere consenso esplicito all'ampliamento prima di persistere esigenza e utente insieme nella stessa scrittura di riga della stessa istanza stagionale attraverso il writer seriale, nei limiti operativi di Google Sheets. Il log SHALL distinguere intenzioni accettate e copertura osservata. Un token già consumato SHALL NOT riaprire una richiesta chiusa.
+La richiesta stagionale SHALL conservare le intenzioni accettate e i relativi richiedenti. Un join equivalente o già coperto SHALL aggiungere l'utente senza cambiare l'intenzione. Un'esigenza diversa SHALL richiedere consenso esplicito all'ampliamento prima di persistere esigenza e utente insieme nella stessa scrittura di riga della stessa istanza stagionale attraverso il writer seriale. Il log SHALL distinguere intenzioni accettate e copertura osservata. Un token già consumato SHALL NOT riaprire una richiesta chiusa.
 
 #### Scenario: Nuovo utente con stesso bisogno
 

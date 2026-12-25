@@ -34,7 +34,7 @@ export interface PlexInventoryRefreshDiagnostic {
 }
 
 export interface CachedPlexAvailabilityOptions {
-  /** Assente su Lambda, dove il processo resta vivo più a lungo. */
+  /** Assente in locale, dove il processo resta vivo più a lungo. */
   storage?: InventoryStorage;
   ttlMs?: number;
   now?: () => number;

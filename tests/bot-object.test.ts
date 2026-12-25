@@ -1,6 +1,6 @@
 import type { DurableObjectState } from 'cloudflare:workers';
 import type { SeriesRound } from '../src/bot/tv-recovery';
-import { sqlite } from './support/sqlite';
+import { localDatabase } from '../src/infrastructure/local-database';
 
 jest.mock(
   'cloudflare:workers',
@@ -15,6 +15,7 @@ const bot = {
   recoverLogs: jest.fn(async (_options: object) => {}),
   recoverSeries: jest.fn(async (_round: SeriesRound) => false),
   fastRecovery: jest.fn(async () => {}),
+  handleUpdate: jest.fn(async (_update: object) => {}),
   api: { getWebhookInfo: jest.fn(async () => ({ url: 'x' })), sendMessage: jest.fn() },
 };
 jest.mock('../src/configured-bot', () => ({
@@ -35,7 +36,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const object = () => {
-  const storage = { sql: sqlite(), setAlarm: jest.fn(), deleteAlarm: jest.fn() };
+  const storage = { sql: localDatabase(), setAlarm: jest.fn(), deleteAlarm: jest.fn() };
   const ctx = { storage, blockConcurrencyWhile: async (work: () => Promise<void>) => work() };
   return new PlexBotObject(ctx as unknown as DurableObjectState, {});
 };
@@ -84,4 +85,16 @@ it('says that backups are not configured', async () => {
     report: { ok: false, problem: 'backup-off' },
     restart: false,
   });
+});
+
+it('hands the update to the bot and gives the platform log an error without personal data', async () => {
+  const instance = object();
+  await instance.update('{"update_id":1}');
+  expect(bot.handleUpdate).toHaveBeenCalledWith({ update_id: 1 });
+  const error = Object.assign(new Error('testo privato'), { ctx: { token: 'production-token' } });
+  bot.handleUpdate.mockRejectedValueOnce(error);
+  const failure = await instance.update('{"update_id":2}').catch((reason: unknown) => reason);
+  expect(failure).toBeInstanceOf(Error);
+  expect(Object.keys(failure as Error)).toEqual([]);
+  expect((failure as Error).stack).not.toMatch(/privato|production-token/);
 });

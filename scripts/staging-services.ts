@@ -1,5 +1,5 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
-import { assert, CheckFailure } from './aws-cli';
+import { assert, CheckFailure } from './checks';
 import type { StagingConfig } from './staging-config';
 import { callWatchdog } from '../src/cloudflare/watchdog';
 import type { GoogleServiceAccount } from '../src/config/environment';

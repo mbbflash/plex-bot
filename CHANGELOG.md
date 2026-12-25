@@ -36,21 +36,32 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Backup cifrato ogni notte su Google Drive, conservato 30 giorni, ed email se il bot smette di
   rispondere; facoltativo, con uno script gratuito nel proprio account Google (Claude per
   @mbbflash).
-- Archivio su DynamoDB come alternativa su AWS (Claude per @mbbflash).
-- Ambienti di prova separati su Cloudflare e su AWS, con misure automatiche dei tempi
-  (Claude per @mbbflash).
+- Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 
 ### Modificato
 
 - Avvisi più rapidi sui nuovi episodi; ogni 30 minuti si controllano tutte le serie seguite e le
   richieste aperte, non più una sola serie per volta (Claude per @mbbflash).
-- Google Sheets diventa una copia in sola lettura del database (Claude per @mbbflash).
+- Google Sheets diventa una copia in sola lettura del database; il bot non lo usa più come
+  archivio, nemmeno in sviluppo (Claude per @mbbflash).
+- Sul proprio computer il bot si avvia senza account Google; i dati stanno in un file locale
+  (Claude per @mbbflash).
 - Link per le donazioni e persone da contattare si scelgono nella configurazione; senza,
   il bot funziona e non mostra link (Claude per @mbbflash).
 - Richieste, stagioni seguite e segnalazioni hanno un massimo per persona, molto sopra l'uso
   normale; il bot lo spiega in chat (Claude per @mbbflash).
 - L'indirizzo fisso di Plex, facoltativo, deve iniziare con `https://` (Claude per @mbbflash).
 - Versioni a tre numeri, con questo changelog e controlli automatici (Claude per @mbbflash).
+
+### Rimosso
+
+- Tutto ciò che serviva ad AWS; il bot si pubblica solo su Cloudflare. I dati della versione
+  precedente si importano dal suo foglio Google (Claude per @mbbflash).
+
+### Corretto
+
+- Un tocco che Telegram consegna di nuovo quando la richiesta è già stata chiusa viene
+  riconosciuto e non dà più errore (Claude per @mbbflash).
 
 ### Sicurezza
 
@@ -60,8 +71,7 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 ### Dipendenze
 
 - Tutte le librerie e gli strumenti di sviluppo sono all'ultima versione disponibile
-  (Claude per @mbbflash); aggiornata anche l'azione di accesso ad AWS usata nei rilasci
-  (@dependabot).
+  (Claude per @mbbflash).
 - Wrangler, lo strumento di Cloudflare, si installa con `npm ci` alla versione fissata nel
   progetto (Claude per @mbbflash).
 

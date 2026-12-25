@@ -7,7 +7,7 @@ import { configuredBot, prepareTables } from '../configured-bot';
 import { withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
 import { SheetMirror } from '../infrastructure/sheet-mirror';
-import { SqlDocument } from '../infrastructure/sql-document';
+import { BotDatabase } from '../infrastructure/bot-database';
 import { savedInventory } from './saved-inventory';
 import { newSeriesRound } from '../bot/tv-recovery';
 import { AlarmJobs, FAST_RECOVERY_MS, type JobName } from './alarm-jobs';
@@ -17,12 +17,12 @@ import { maintenance, type MaintenanceRequest, type MaintenanceResult } from './
 
 /**
  * Tutto il bot, in un'unica istanza con il proprio database. Cloudflare la esegue una sola volta
- * alla volta nel mondo: è la garanzia di un solo scrittore che su AWS dà reservedConcurrency.
+ * alla volta nel mondo: è la garanzia di un solo scrittore.
  */
 export class PlexBotObject extends DurableObject {
   private readonly bot: PlexBot;
   private readonly jobs: AlarmJobs;
-  private readonly database: SqlDocument;
+  private readonly database: BotDatabase;
   private readonly mirror?: SheetMirror;
   private readonly guard: Guard;
   private round = newSeriesRound();
@@ -31,16 +31,11 @@ export class PlexBotObject extends DurableObject {
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env);
     resetSerialQueues();
-    const database = new SqlDocument(ctx.storage.sql);
+    const database = new BotDatabase(ctx.storage.sql);
     this.database = database;
     this.jobs = new AlarmJobs(ctx.storage);
     const environment = environmentConfig.production();
-    this.bot = configuredBot(
-      environment,
-      () => database,
-      this.jobs,
-      savedInventory(ctx.storage.sql)
-    );
+    this.bot = configuredBot(environment, database, this.jobs, savedInventory(ctx.storage.sql));
     if (process.env.GOOGLE_SPREADSHEET_ID?.trim()) {
       // Le librerie Google sono metà del codice: si caricano solo quando serve la copia.
       this.mirror = new SheetMirror(database, async () => {

@@ -4,7 +4,6 @@ import { isPermanentTelegramFailure, safeError } from '../domain/safe-error';
 import { serializeBotUpdate } from '../domain/serial-queue';
 import { recoverRequestLogs } from './request-log-delivery';
 import type { BotFullInfo } from 'grammy/types';
-import { withStoreReads } from '../infrastructure/request-store';
 import { registerAdminCommands, registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
@@ -155,8 +154,6 @@ export const createPlexBot = ({
     simpleFlow: options.simpleFlow,
     access,
   };
-  const write = <Value>(work: () => Promise<Value>) =>
-    serializeBotUpdate(() => withStoreReads(dependencies.store, work));
   const recover = () => recoverRequestLogs(dependencies);
   if (recoveryAdapters) {
     if (recoveryAdapters.panelStore) {
@@ -180,16 +177,17 @@ export const createPlexBot = ({
     );
   }
 
+  const turn = serializeBotUpdate;
   const recoverSeries = (round: SeriesRound, deadline = Date.now() + RECOVERY_BUDGET_MS) =>
-    recoverSeriesPass(withDefaultDependencies(dependencies), { round, deadline, turn: write });
+    recoverSeriesPass(withDefaultDependencies(dependencies), { round, deadline, turn });
 
   bot.catch((error) => console.error(safeError(error)));
-  bot.use(updateBoundary(write));
+  bot.use(updateBoundary(serializeBotUpdate));
   registerUpdates(bot, dependencies, accessDependencies, label);
   return Object.assign(bot, {
     recoverLogs: async ({ series = true } = {}) => {
       const deadline = Date.now() + RECOVERY_BUDGET_MS;
-      await write(async () => {
+      await serializeBotUpdate(async () => {
         if (dependencies.recovery) {
           await dependencies.recovery.normalTick();
         } else {

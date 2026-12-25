@@ -2,23 +2,23 @@
 
 ## Purpose
 
-Definire il ciclo di vita delle richieste sul Google Sheet: gli esiti finali vengono registrati con soft-delete invece di cancellare le righe, preservando lo storico senza bloccare nuove richieste.
+Definire il ciclo di vita delle richieste nel database: gli esiti finali vengono registrati con soft-delete invece di cancellare le righe, preservando lo storico senza bloccare nuove richieste.
 
 ## Requirements
 
 ### Requirement: Soft-delete delle richieste chiuse
 
-Quando l'admin chiude una richiesta dal canale di log, il bot SHALL risolvere la singola istanza tramite `request_id` oppure il riferimento legacy univoco e SHALL verificare stato aperto e corrispondenza del messaggio corrente nel writer seriale prima di aggiornare esclusivamente quella riga sullo Sheet, impostando `status: 'completata'` (esito "success") o `status: 'declinata'` (esito "deny") invece di cancellarla. Per una richiesta dell'intero contenuto `season` SHALL essere vuota. Le notifiche agli utenti in attesa e l'aggiornamento del messaggio nel canale di log SHALL includere `Sxx` per una richiesta stagionale.
+Quando l'admin chiude una richiesta dal canale di log, il bot SHALL risolvere la singola istanza tramite `request_id` oppure il riferimento legacy univoco e SHALL verificare stato aperto e corrispondenza del messaggio corrente nel writer seriale prima di aggiornare esclusivamente quella riga, impostando `status: 'completata'` (esito "success") o `status: 'declinata'` (esito "deny") invece di cancellarla. Per una richiesta dell'intero contenuto `season` SHALL essere vuota. Le notifiche agli utenti in attesa e l'aggiornamento del messaggio nel canale di log SHALL includere `Sxx` per una richiesta stagionale.
 
 #### Scenario: Richiesta stagionale completata
 
 - **WHEN** l'admin preme "success" sul messaggio corrente della richiesta `(id, season = 3)`
-- **THEN** soltanto quella riga resta sullo Sheet con `status = 'completata'` e tutti i relativi utenti ricevono una notifica che identifica `S03`
+- **THEN** soltanto quella riga resta nel database con `status = 'completata'` e tutti i relativi utenti ricevono una notifica che identifica `S03`
 
 #### Scenario: Richiesta dell'intero contenuto declinata
 
 - **WHEN** l'admin preme "deny" sul messaggio corrente di una richiesta senza stagione
-- **THEN** la riga aperta con lo stesso `id` e `season` vuota resta sullo Sheet con `status = 'declinata'` e tutti i relativi utenti ricevono la notifica di declino
+- **THEN** la riga aperta con lo stesso `id` e `season` vuota resta nel database con `status = 'declinata'` e tutti i relativi utenti ricevono la notifica di declino
 
 #### Scenario: Due stagioni aperte dello stesso titolo
 
@@ -56,7 +56,7 @@ Una riga con `status` `completata` o `declinata` SHALL essere considerata chiusa
 
 #### Scenario: Titolo storico completato non più presente su Plex
 
-- **WHEN** un utente richiede un titolo la cui unica riga sullo Sheet ha `status = 'completata'` ma il titolo non risulta presente nelle librerie Plex autorizzate
+- **WHEN** un utente richiede un titolo la cui unica riga ha `status = 'completata'` ma il titolo non risulta presente nelle librerie Plex autorizzate
 - **THEN** il bot crea una nuova riga con stato nuova invece di accodare l'utente alla riga chiusa
 
 #### Scenario: Chiusura con riga storica presente
@@ -80,7 +80,7 @@ Quando l'utente invia il titolo di un film o di una serie, il bot SHALL inviare 
 
 ### Requirement: Comunicazione esplicita dell'esito sconosciuto
 
-Quando Plex restituisce `unknown`, il bot SHALL informare l'utente in linguaggio non tecnico che la disponibilità non è stata verificata e che la richiesta può comunque proseguire. Poiché il controllo avviene soltanto alla conferma, l'avviso SHALL comparire insieme al risultato dell'inoltro e SHALL NOT essere anticipato alla ricerca. Il messaggio SHALL NOT esporre la ragione tecnica, credenziali, URL o configurazione; la creazione e la deduplicazione sullo Sheet SHALL restare fail-open.
+Quando Plex restituisce `unknown`, il bot SHALL informare l'utente in linguaggio non tecnico che la disponibilità non è stata verificata e che la richiesta può comunque proseguire. Poiché il controllo avviene soltanto alla conferma, l'avviso SHALL comparire insieme al risultato dell'inoltro e SHALL NOT essere anticipato alla ricerca. Il messaggio SHALL NOT esporre la ragione tecnica, credenziali, URL o configurazione; la creazione e la deduplicazione SHALL restare fail-open.
 
 #### Scenario: Richiesta creata senza verifica Plex
 
@@ -96,7 +96,7 @@ Quando Plex restituisce `unknown`, il bot SHALL informare l'utente in linguaggio
 
 Il bot SHALL NOT controllare la disponibilità Plex alla ricerca. Per un film il controllo SHALL avvenire quando l'utente preme "✅ Richiedi". Per una serie il controllo SHALL avvenire quando l'utente preme "👍 Sì, è questa", per comporre la scheda Plex della serie, e di nuovo quando conferma una richiesta. Ogni controllo SHALL avvenire una sola volta per pressione, entro il budget complessivo.
 
-Se alla conferma di una richiesta dell'intero contenuto (`season` vuota) il controllo restituisce `present`, il bot SHALL NOT creare né modificare una richiesta aperta sul Google Sheet:
+Se alla conferma di una richiesta dell'intero contenuto (`season` vuota) il controllo restituisce `present`, il bot SHALL NOT creare né modificare una richiesta aperta:
 
 - per un film SHALL mostrare i dettagli di disponibilità;
 - per una serie SHALL inviare la scheda Plex della serie. Può succedere con un pulsante legacy o se la serie è stata aggiunta nel frattempo.
@@ -129,14 +129,14 @@ Alla conferma della richiesta di un film, se il controllo Plex restituisce `pres
 
 - informare l'utente della disponibilità;
 - pubblicare nel canale di log un messaggio SENZA tastiera inline, che identifica il richiedente e il contenuto come già soddisfatto;
-- registrare sul Google Sheet una nuova riga con `status = 'completata'`. Se la pubblicazione nel canale è riuscita, la riga SHALL contenere `chat_id` e `msg_id` di quel messaggio.
+- registrare nel database una nuova riga con `status = 'completata'`. Se la pubblicazione nel canale è riuscita, la riga SHALL contenere `chat_id` e `msg_id` di quel messaggio.
 
-Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme di utenti diversi. Le serie, sia intere sia stagionali, SHALL NOT essere registrate da questo meccanismo. Un errore di scrittura sullo Sheet o di pubblicazione nel canale SHALL NOT impedire l'invio del messaggio di disponibilità all'utente.
+Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme di utenti diversi. Le serie, sia intere sia stagionali, SHALL NOT essere registrate da questo meccanismo. Un errore di scrittura o di pubblicazione nel canale SHALL NOT impedire l'invio del messaggio di disponibilità all'utente.
 
 #### Scenario: Contenuto presente registrato
 
 - **WHEN** un utente conferma un film già presente su Plex
-- **THEN** l'utente riceve un messaggio che indica che la richiesta non è stata inoltrata perché il contenuto è già disponibile su Plex, il canale di log riceve un messaggio senza pulsanti che segnala la richiesta come già soddisfatta, e sullo Sheet viene aggiunta una nuova riga con `status = 'completata'` e il riferimento a quel messaggio
+- **THEN** l'utente riceve un messaggio che indica che la richiesta non è stata inoltrata perché il contenuto è già disponibile su Plex, il canale di log riceve un messaggio senza pulsanti che segnala la richiesta come già soddisfatta, e nel database viene aggiunta una nuova riga con `status = 'completata'` e il riferimento a quel messaggio
 
 #### Scenario: Due utenti sullo stesso titolo presente
 
@@ -155,7 +155,7 @@ Il bot SHALL registrare un tentativo per ogni conferma, senza aggregare conferme
 
 #### Scenario: Fallimento del logging non blocca l'utente
 
-- **WHEN** la scrittura sullo Sheet o la pubblicazione nel canale di log fallisce durante la registrazione di una richiesta già soddisfatta
+- **WHEN** la scrittura o la pubblicazione nel canale di log fallisce durante la registrazione di una richiesta già soddisfatta
 - **THEN** l'utente riceve comunque il messaggio di disponibilità
 
 ### Requirement: Stati canonici delle richieste
@@ -408,7 +408,7 @@ Una callback legacy senza `request_id` SHALL essere accettata soltanto se chat e
 
 ### Requirement: Durable admin delivery state
 
-The Sheets row SHALL retain delivery_status pending/sending/delivered/failed, attempts, next retry and log context separately from functional status. Creation SHALL save pending with the request. Forwarding success SHALL require persisted reference, activated keyboard and saved delivered state; otherwise feedback SHALL say registered but forwarding incomplete. Closed/satisfied history SHALL NOT be recovered as open requests.
+The request row SHALL retain delivery_status pending/sending/delivered/failed, attempts, next retry and log context separately from functional status. Creation SHALL save pending with the request. Forwarding success SHALL require persisted reference, activated keyboard and saved delivered state; otherwise feedback SHALL say registered but forwarding incomplete. Closed/satisfied history SHALL NOT be recovered as open requests.
 
 #### Scenario: Send failure
 
@@ -436,7 +436,7 @@ Create, join, recovery and resend SHALL share one renderer/service inside the si
 
 ### Requirement: Persisted bounded recovery
 
-An EventBridge schedule running every 30 minutes SHALL invoke the same bot function through serialization, processing at most one due row in normal mode. Authorized fast mode SHALL use the same serialized writer for approximately thirty-second recovery opportunities and SHALL suppress duplicate normal scheduled processing. Bookkeeping SHALL be saved before API calls, with 1/2/4/8-minute minimum retry waits and five attempts per automatic cycle. Scheduled recovery SHALL execute eligible work on a subsequent scheduled tick. Cold starts SHALL resume pending/interrupted work after its due time. Failed work SHALL be retained and emit sanitized CloudWatch metrics feeding an alarm independent of Telegram. Explicit confirmation/join/resend SHALL permit a fresh limited cycle; duplicate redelivery SHALL NOT reset exhaustion automatically.
+A Cloudflare cron trigger running every 30 minutes SHALL use the same bot instance through serialization, processing at most one due row in normal mode. Authorized fast mode SHALL use the same serialized writer for approximately thirty-second recovery opportunities and SHALL suppress duplicate normal scheduled processing. Bookkeeping SHALL be saved before API calls, with 1/2/4/8-minute minimum retry waits and five attempts per automatic cycle. Scheduled recovery SHALL execute eligible work on a subsequent scheduled tick. Restarts SHALL resume pending/interrupted work after its due time. Failed work SHALL be retained and write a sanitized log line and an alert in the admin channel. Explicit confirmation/join/resend SHALL permit a fresh limited cycle; duplicate redelivery SHALL NOT reset exhaustion automatically.
 
 #### Scenario: Interrupted attempt
 
@@ -446,7 +446,7 @@ An EventBridge schedule running every 30 minutes SHALL invoke the same bot funct
 #### Scenario: Exhaustion
 
 - **WHEN** five attempts fail
-- **THEN** state stays failed, automatic retries stop and a failure metric feeds the alarm
+- **THEN** state stays failed, automatic retries stop and the admin channel is told
 
 #### Scenario: Duplicate callback
 
@@ -456,7 +456,7 @@ An EventBridge schedule running every 30 minutes SHALL invoke the same bot funct
 #### Scenario: Thirty-minute recovery cadence
 
 - **WHEN** background recovery is in normal mode
-- **THEN** the rule invokes the serialized bot every 30 minutes and processes at most one eligible row per execution
+- **THEN** the cron trigger uses the serialized bot every 30 minutes and processes at most one eligible row per execution
 
 #### Scenario: Fast recovery cadence
 

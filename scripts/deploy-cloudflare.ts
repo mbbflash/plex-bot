@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parse } from 'dotenv';
 import { Bot } from 'grammy';
-import { CheckFailure } from './aws-cli';
+import { CheckFailure } from './checks';
 import { deployedUrl, deployWorker, signedInAccount } from './cloudflare-cli';
 import { isStagingWorker, stagingConfig, workerSecrets } from './staging-config';
 import { checkGoogle, checkTmdb, checkWatchdog } from './staging-services';
@@ -51,7 +51,7 @@ const deploy = (accountId: string, secrets: Record<string, string>): string => {
 };
 
 const main = async () => {
-  const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')), 'cloudflare');
+  const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')));
   console.log(`Cloudflare account: ${signedInAccount(config.accountId)}`);
   const bot = new Bot(config.token);
   const me = await bot.api.getMe();

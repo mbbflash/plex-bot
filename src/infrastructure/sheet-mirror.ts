@@ -1,8 +1,10 @@
 import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { deliveryMetric } from '../bot/delivery-metrics';
-import { tableNames, tableSchemas, type StoredDocument, type StoredRow } from './stored-tables';
-import { asText, type TableName } from './table-document';
+import type { BotDatabase } from './bot-database';
+import { tableNames, tableSchemas, type StoredRow, type TableName } from './stored-tables';
 
+/** Senza, Google interpreterebbe come formula un testo scritto da una persona. */
+const asText = { raw: true };
 const RETRY_MS = 5 * 60_000;
 /**
  * Scritture per giro. Cloudflare Free ammette 50 chiamate esterne per esecuzione e rileggere tutti
@@ -106,7 +108,7 @@ export class SheetMirror {
   private ownsSheets = false;
 
   constructor(
-    private readonly source: StoredDocument,
+    private readonly source: BotDatabase,
     private readonly sheets: () => GoogleSpreadsheet | Promise<GoogleSpreadsheet>,
     private readonly now = Date.now
   ) {}
@@ -129,13 +131,6 @@ export class SheetMirror {
   /** Resta qualcosa da copiare e Google risponde: conviene proseguire subito. */
   unfinished(): boolean {
     return this.pending.size > 0 && this.now() >= this.retryAt;
-  }
-
-  /** Prepara un documento nuovo e controlla che non sia quello di un altro bot. */
-  async prepare(): Promise<void> {
-    const doc = await this.sheets();
-    await prepareWorksheets(doc);
-    await this.assertOwnership(doc);
   }
 
   /**

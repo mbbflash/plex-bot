@@ -34,7 +34,7 @@ export interface TelegramProfile {
 
 const statuses: AccessStatus[] = ['pending', 'approved', 'denied', 'revoked'];
 
-/** Uno stato scritto male a mano nel foglio non deve mai aprire l'accesso. */
+/** Uno stato illeggibile, per esempio dopo un'importazione, non deve mai aprire l'accesso. */
 export const accessStatus = (value: unknown): AccessStatus =>
   statuses.find((status) => status === value) ?? 'denied';
 

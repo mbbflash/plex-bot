@@ -14,7 +14,6 @@ export interface RequestSelector {
 }
 
 export interface RequestStore {
-  withReadScope?<Value>(work: () => Promise<Value>): Promise<Value>;
   listTvState?(table: TvTable): Promise<TvState[]>;
   putTvState?(table: TvTable, state: TvState): Promise<void>;
   getEpisodeRequests?(): Promise<RequestRecord[]>;
@@ -40,6 +39,3 @@ export interface RequestStore {
     seasonJoin?: SeasonJoin
   ): Promise<RequestRecord>;
 }
-
-export const withStoreReads = <Value>(store: RequestStore, work: () => Promise<Value>) =>
-  store.withReadScope ? store.withReadScope(work) : work();

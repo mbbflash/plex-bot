@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { assert } from './aws-cli';
+import { assert } from './checks';
 import { newBackupSetup } from './backup-keys';
 import { reportFailure } from './staging-telegram';
 

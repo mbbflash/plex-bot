@@ -2,42 +2,47 @@
 
 ## Purpose
 
-Store the operational data of the bot in DynamoDB inside its always-free quota, keep a readable live copy in Google Sheets, and allow a controlled switch in both directions.
+Store the operational data of the bot in the SQLite database of its Cloudflare Durable Object, inside the Workers Free quotas, and keep a readable live copy in Google Sheets.
 
 ## Requirements
 
-### Requirement: One active database
+### Requirement: One database
 
-`DYNAMODB_TABLE` SHALL select DynamoDB; without it Google Sheets SHALL remain the database. A release SHALL NOT change the active database. Every business rule SHALL be the same with both.
+The SQLite database of the single Durable Object SHALL be the only source of truth and SHALL stay in the European Union. Local development SHALL use a separate SQLite file. Google Sheets SHALL NOT be read by the running bot as a source of data.
 
-#### Scenario: Release with a different setting
+#### Scenario: Copy not configured
 
-- **WHEN** the release variable and the deployed value disagree
-- **THEN** preparation stops before the deployment
+- **WHEN** no spreadsheet is configured
+- **THEN** the bot works normally and copies nothing
 
-### Requirement: No silent overwrite
+#### Scenario: Daily quota exhausted
 
-Every write SHALL be conditional on the revision that was read, and an insert SHALL fail if its identity exists. A write whose response was lost SHALL be recognized as successful.
+- **WHEN** Cloudflare refuses executions because the free quota is over
+- **THEN** the bot is stopped without charges, the data stays intact and Telegram delivers the pending updates again later
 
-#### Scenario: Concurrent change
+### Requirement: Safe writes
 
-- **WHEN** a row changed after it was read
-- **THEN** the second write fails and the first is preserved
+A row SHALL have a unique identity, and an insert SHALL fail if its identity exists. A failed write SHALL NOT leave unsaved values visible to later reads.
+
+#### Scenario: Failed write
+
+- **WHEN** saving a row fails
+- **THEN** the caller receives the error and the next read returns the previous values
 
 ### Requirement: Live copy in Google Sheets
 
-After every update the bot SHALL copy the changed tables to Google Sheets as plain text, and every thirty minutes it SHALL compare all of them. Manual edits SHALL be overwritten. A copy failure SHALL NOT affect the reply to the user.
+After an update the bot SHALL copy the changed tables to the configured spreadsheet as plain text, and every thirty minutes it SHALL compare all of them. Manual edits SHALL be overwritten. A copy failure SHALL NOT affect the reply to the user.
 
 #### Scenario: Google is unavailable
 
 - **WHEN** a copy fails
-- **THEN** the data stays in DynamoDB, a metric is emitted, and a later pass completes the copy
+- **THEN** the data stays in the database, a later pass completes the copy, and the admin channel is told when the copy has been stuck for two hours
 
-### Requirement: Controlled migration
+### Requirement: Controlled import
 
-Migration SHALL run with the writer stopped, copy every table in order, compare each copy with its source, and only then switch the deployed function. It SHALL be repeatable after a failure. Returning to Google Sheets SHALL require a complete copy first.
+An import SHALL read a backup file or the spreadsheet of an earlier version without modifying it, write everything or nothing, and compare every cell afterwards. It SHALL refuse a database that already has requests unless replacement is explicit.
 
 #### Scenario: Invalid source row
 
-- **WHEN** a row has no stable identity, or the identity is duplicated
-- **THEN** migration fails and Google Sheets remains the active database
+- **WHEN** a row has no stable identity that can be calculated, or the identity is duplicated
+- **THEN** the import fails and the database is unchanged

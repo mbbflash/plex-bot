@@ -1,14 +1,36 @@
-import type { TableDocument, TableName, TableRow } from './table-document';
+import type { TvTable } from '../domain/tv-state';
 
 type Data = Record<string, string>;
+export type TableName =
+  | 'requests'
+  | TvTable
+  | 'season_contexts'
+  | 'notification_archive'
+  | 'bot_control'
+  | 'bot_panels'
+  | 'bot_users';
+
+/** Riga di una tabella: le modifiche restano in memoria finché non viene chiamato `save`. */
+export interface TableRow {
+  get(key: string): any;
+  set(key: string, value: any): void;
+  assign(values: object): void;
+  toObject(): Record<string, any>;
+  save(): Promise<void>;
+  delete(): Promise<void>;
+}
+
+export interface Table {
+  getRows(): Promise<TableRow[]>;
+  addRow(values: object): Promise<void>;
+  addRows(values: object[]): Promise<void>;
+}
 
 export interface StoredRow {
-  /** Chiave di partizione: tutte le righe di una tabella si leggono con una sola query. */
-  table: string;
   id: string;
   /** Ordine di inserimento, lo stesso delle righe nella copia su Sheets. */
   position: number;
-  /** Cambia a ogni scrittura: impedisce a due esecuzioni di sovrascriversi. */
+  /** Cambia a ogni scrittura: chi ha letto una versione precedente non può sovrascriverla. */
   revision: string;
   data: Data;
 }
@@ -67,7 +89,7 @@ export const tableSchemas: Record<TableName, { key: string; headers: string[] }>
 };
 export const tableNames = Object.keys(tableSchemas) as TableName[];
 
-/** Come una riga di Sheets: solo testo, celle mancanti vuote, `undefined` lascia la cella com'è. */
+/** Solo testo, come nella copia su Sheets; `undefined` lascia la cella com'è. */
 export const mergeCells = (data: Data, values: object): Data => ({
   ...data,
   ...Object.fromEntries(
@@ -76,13 +98,6 @@ export const mergeCells = (data: Data, values: object): Data => ({
       .map(([key, value]) => [key, String(value)])
   ),
 });
-
-/** Database proprio del bot, di cui Google Sheets può ricevere una copia. */
-export interface StoredDocument extends TableDocument {
-  read(name: TableName): Promise<StoredRow[]>;
-  /** Tabelle scritte dall'ultima chiamata; servono alla copia su Sheets. */
-  takeChanged(): TableName[];
-}
 
 const blanks = Object.fromEntries(
   tableNames.map((name) => [

@@ -12,7 +12,7 @@ Il progetto SHALL esporre i metadati di versione da un modulo unico (`src/domain
 
 Ogni valore SHALL avere un fallback definito nel codice, usato in sviluppo/locale quando non viene iniettato al build.
 
-I consumatori (comando `/about`, eventuali log) SHALL leggere questi valori solo da questo modulo e non da `.git` o `package.json` a runtime, perché nessuno dei due è presente nel bundle Lambda deployato.
+I consumatori (comando `/about`, eventuali log) SHALL leggere questi valori solo da questo modulo e non da `.git` o `package.json` a runtime, perché nessuno dei due è presente nel codice pubblicato.
 
 #### Scenario: Valori di fallback in locale
 
@@ -25,7 +25,7 @@ I metadati di versione (versione, build number, data di rilascio) SHALL essere s
 
 Il **build number** SHALL essere derivato da `git rev-list --count HEAD` al momento del build/deploy.
 
-La **data di rilascio in produzione** SHALL essere la data del deploy, iniettata al build sui deploy da `main`. L'iniezione SHALL avvenire riscrivendo solamente il modulo di build nel checkout temporaneo, senza commit-back, così da non innescare loop nella CI.
+La **data di rilascio in produzione** SHALL essere la data della pubblicazione, iniettata al build. L'iniezione SHALL riscrivere solamente il modulo di build e i valori generati SHALL NOT entrare in un commit.
 
 #### Scenario: Build number derivato da git
 
@@ -34,8 +34,8 @@ La **data di rilascio in produzione** SHALL essere la data del deploy, iniettata
 
 #### Scenario: Data di rilascio in produzione
 
-- **WHEN** avviene un deploy su `main`
-- **THEN** la data di rilascio iniettata nel bundle è la data del deploy, e solo il modulo di build nel checkout temporaneo viene aggiornato e nessun commit viene creato
+- **WHEN** i metadati vengono generati prima della pubblicazione
+- **THEN** la data di rilascio iniettata è quella del giorno, solo il modulo di build viene aggiornato e nessun commit viene creato
 
 ### Requirement: Versioni a tre numeri e changelog
 

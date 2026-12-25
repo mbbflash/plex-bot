@@ -1,4 +1,4 @@
-import { assert } from './aws-cli';
+import { assert } from './checks';
 import { readBackup } from './backup-keys';
 import { reportFailure } from './staging-telegram';
 

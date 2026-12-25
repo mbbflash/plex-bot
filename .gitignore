@@ -3,7 +3,7 @@ node_modules
 jspm_packages
 .pnpm-store/
 
-# Serverless directories
+# Left by versions before 3.0.0; it can contain secrets
 .serverless
 
 coverage
@@ -24,6 +24,9 @@ product-dealer-bot-*.json
 # Key that opens the backups and local copy of the Google script with its secret
 *.backup-key.pem
 google-watchdog.local.gs
+
+# Database of the bot running on this computer
+*.local.sqlite*
 
 # Wrangler local state
 .wrangler/

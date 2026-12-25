@@ -2,7 +2,7 @@
 
 Staging runs on Cloudflare Workers Free. Its purpose is to try changes away from
 production and to measure how much CPU each operation really uses, because the Free
-plan allows 10 ms for each HTTP request. Users see the same bot as on AWS.
+plan allows 10 ms for each HTTP request.
 
 ## How it works
 
@@ -10,8 +10,8 @@ plan allows 10 ms for each HTTP request. Users see the same bot as on AWS.
   passes the update on without parsing it. A cron trigger starts the thirty-minute job.
 - `src/cloudflare/bot-object.ts` is a single Durable Object that contains the whole
   bot. Cloudflare runs one instance in the world, so the single-writer rule in
-  `sheets-writer.md` holds without locks.
-- `src/infrastructure/sql-document.ts` keeps the tables in the SQLite database of that
+  `single-writer.md` holds without locks.
+- `src/infrastructure/bot-database.ts` keeps the tables in the SQLite database of that
   object, with the rows cached in memory. A read costs no network call.
 - The object belongs to the `eu` jurisdiction, so Cloudflare runs it and stores its data only
   in the European Union. The jurisdiction is part of its identity: changing it, or going
@@ -64,7 +64,7 @@ The command stops before changing anything when:
 - Wrangler is signed in to accounts that do not include `CLOUDFLARE_ACCOUNT_ID`;
 - the bot is not an administrator of the channel, or the channel ID is wrong;
 - the Telegram bot already has a webhook on another server, which could be the live bot.
-  If it is certainly the staging bot, including one moved from the AWS staging, run
+  If it is certainly the staging bot, run
   `npm run deploy:cloudflare -- --take-over-webhook`.
 
 Emptying an optional value in `.env.staging` does not delete the one already uploaded.
@@ -97,7 +97,7 @@ the address of your Worker and stops if Telegram points elsewhere.
 - `export` saves the database on the PC. The file contains Telegram IDs and usernames; Git
   ignores the `.backup.json` extension.
 - `import` reads a file or, without one, `IMPORT_SPREADSHEET_ID`, which defaults to the live
-  copy. It never changes the spreadsheet. It accepts one written by the current AWS bot:
+  copy. It never changes the spreadsheet. It accepts one written by the version before 3.0.0:
   missing worksheets stay empty, missing request IDs are calculated and existing requesters
   are approved. It writes everything or nothing, then compares every cell. It refuses a
   database that already has requests unless `--replace` is present. People already denied or
@@ -192,7 +192,9 @@ That read happens at most every ten minutes, when a series is searched.
 
 ## Two bots in one channel
 
-The AWS staging can share the channel; see [staging on AWS](staging.md#two-bots-in-one-channel).
+Another staging bot can share the channel. Each message of this one ends with `Bot: Cloudflare`,
+the label chosen by the deployment, and a command written in the channel is answered only by the
+bot it names, for example `/verifica_stato@name_of_the_bot`.
 
 ## Remove
 

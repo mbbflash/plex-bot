@@ -1,7 +1,6 @@
 import type { DurableObjectState } from 'cloudflare:workers';
-import { SqlDocument, type SqlDatabase } from '../infrastructure/sql-document';
-import { tableNames, tableSchemas } from '../infrastructure/stored-tables';
-import type { TableName } from '../infrastructure/table-document';
+import { BotDatabase, type SqlDatabase } from '../infrastructure/bot-database';
+import { tableNames, tableSchemas, type TableName } from '../infrastructure/stored-tables';
 
 export const maintenancePath = '/maintenance';
 
@@ -33,7 +32,7 @@ export interface MaintenanceResult {
 
 const keep = (report: MaintenanceReport): MaintenanceResult => ({ report, restart: false });
 
-export const savedTables = async (database: SqlDocument): Promise<SavedTables> =>
+export const savedTables = async (database: BotDatabase): Promise<SavedTables> =>
   Object.fromEntries(
     await Promise.all(
       tableNames.map(async (name) => [name, (await database.read(name)).map(({ data }) => data)])
@@ -67,10 +66,10 @@ const replaceTables = (sql: SqlDatabase, tables: SavedTables) => {
 export const maintenance = async (
   ctx: Pick<DurableObjectState, 'id' | 'storage'>,
   request: Exclude<MaintenanceRequest, { action: 'copy' | 'backup' }>,
-  prepare: (database: SqlDocument) => Promise<void>
+  prepare: (database: BotDatabase) => Promise<void>
 ): Promise<MaintenanceResult> => {
   const { storage } = ctx;
-  const tables = await savedTables(new SqlDocument(storage.sql));
+  const tables = await savedTables(new BotDatabase(storage.sql));
   if (request.action === 'import') {
     if (tables.requests.length && !request.replace) {
       return keep({ ok: false, problem: 'not-empty', rows: counts(tables) });
@@ -79,7 +78,7 @@ export const maintenance = async (
     storage.transactionSync(() => replaceTables(storage.sql, request.tables));
     // Un foglio di una versione precedente non ha tutte le tabelle: qui nascono quelle mancanti.
     try {
-      await prepare(new SqlDocument(storage.sql));
+      await prepare(new BotDatabase(storage.sql));
     } catch {
       await storage.onNextSessionRestoreBookmark(undo);
       return { report: { ok: false, problem: 'invalid-data' }, restart: true };

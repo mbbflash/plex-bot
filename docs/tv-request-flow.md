@@ -1,6 +1,6 @@
 # Richieste TV v2: flusso e preparazione della release
 
-La feature usa Google Sheets e non introduce DynamoDB. La versione applicativa corrente è definita in `src/domain/app-version.ts`. L’integrazione in `develop` non attiva il bot di produzione.
+Obiettivi, scelte, follow e segnalazioni stanno nel database del bot. L’integrazione in `develop` non attiva il bot di produzione.
 
 ## Comportamento
 
@@ -27,28 +27,26 @@ Se la richiesta cambia durante una selezione o un riepilogo, la conferma viene i
 
 «Segui» è un’adesione distinta, limitata alla stagione scelta. Stabilisce una baseline e avvisa delle nuove disponibilità Plex, senza acquisizione automatica. La prima osservazione attendibile dopo un errore non genera notifiche retroattive. La revoca resta disponibile anche con il flusso sospeso. Audio, sottotitoli, file e qualità hanno un percorso separato di segnalazione; la presenza su Plex non risolve una segnalazione.
 
-## Schemi e preparazione
+## Dati e preparazione
 
-La preparazione CI esistente drena il writer prima delle mutazioni. `prepareSheets` aggiunge `episode_goals`, `episode_events` e `legacy_verification`, conservando il backup della tabella richieste e le celle storiche. `prepareTvSheets` crea idempotentemente tre fogli con intestazioni `id`, `payload`: `series_request_batches`, `series_follows`, `content_issues`. Non modifica i payload esistenti. `verifyTvSheets` verifica struttura, identità e notifiche persistite.
+Le colonne `episode_goals`, `episode_events` e `legacy_verification` delle richieste e le tabelle `series_request_batches`, `series_follows` e `content_issues`, con `id` e `payload`, fanno parte del database e non richiedono preparazione.
 
-Prima della prima release autorizzata:
+Prima di un rilascio:
 
-1. Controllare il backup richieste creato dalla preparazione; esportare anche i tre fogli TV se contengono già dati. Conservare le copie fuori dal percorso di scrittura operativo.
-2. Verificare lo schema e mantenere Lambda con un solo writer. I check ordinari non usano Serverless autenticato e non modificano i fogli reali.
-3. Configurare `TMDB_READ_ACCESS_TOKEN` come secret dell’environment `production` e `TMDB_ATTRIBUTION_LOGO_URL` come variable. L’URL deve essere pubblico HTTPS, PNG/JPEG e mostrare un [logo approvato TMDB](https://www.themoviedb.org/about/logos-attribution), senza alterazioni. `/about` mostra logo e avviso di attribuzione richiesto dalle [FAQ ufficiali](https://developer.themoviedb.org/docs/faq). Senza entrambe le impostazioni il runtime usa il fallback manuale.
-4. Verificare `/about` sul bot di prova, la raggiungibilità del logo e una risposta TMDB per IMDb esatto. Non stampare il token e non inserirlo nell’URL.
-5. Impostare `TV_FLOW_ENABLED=true` solo con schema verificato. Il timeout bot è 60 secondi: il tick ha un budget di 45 secondi complessivo, con recupero log prioritario e poi fino a cinque serie. Il batch interattivo conserva il progresso e propone ripresa al raggiungimento del budget.
-6. Rilasciare esclusivamente tramite PR `develop` → `main`, attendendo le policy e CI/CD. Verificare Lambda `eu-central-1`, endpoint API Gateway, webhook e menu Telegram come da AGENTS.md. Nessun deploy locale.
-7. Provare E01–E06 presenti contro E01–E08 usciti, unione a pratica aperta, arrivo E07, attestazione italiana E07/E08, revoca follow e una segnalazione. Controllare che ogni giro visiti tutte le serie dovute e che un errore provider non blocchi le altre.
+1. Impostare insieme `TMDB_READ_ACCESS_TOKEN` e `TMDB_ATTRIBUTION_LOGO_URL`. L’URL deve essere pubblico HTTPS, PNG/JPEG e mostrare un [logo approvato TMDB](https://www.themoviedb.org/about/logos-attribution), senza alterazioni. `/about` mostra logo e avviso di attribuzione richiesto dalle [FAQ ufficiali](https://developer.themoviedb.org/docs/faq). Senza entrambe le impostazioni il runtime usa il fallback manuale. Il comando di pubblicazione controlla token e logo.
+2. Verificare `/about` sul bot di prova. Non stampare il token e non inserirlo nell’URL.
+3. Provare E01–E06 presenti contro E01–E08 usciti, unione a pratica aperta, arrivo E07, attestazione italiana E07/E08, revoca follow e una segnalazione. Controllare che ogni giro visiti tutte le serie dovute e che un errore provider non blocchi le altre.
+
+Il batch interattivo conserva il progresso e propone la ripresa quando esaurisce il tempo previsto. `TV_FLOW_ENABLED=false` sospende il flusso.
 
 ## Retry e limiti
 
-Sheets non offre una transazione multiriga. Ogni stagione ha un’azione idempotente, il batch salva il progresso e il retry riprende solo le parti pendenti. Le celle hanno il limite operativo di 40.000 caratteri e vengono validate prima della scrittura; non vengono troncate. Le notifiche persistono il tentativo prima dell’invio e l’esito dopo, con massimo cinque tentativi. Un esito Telegram sconosciuto può produrre una copia al retry. Un 403 disabilita il follow interessato. Gli stati falliti rimangono ispezionabili nei payload operativi.
+Ogni stagione ha un’azione idempotente, il batch salva il progresso e il retry riprende solo le parti pendenti. Le celle hanno il limite operativo di 40.000 caratteri e vengono validate prima della scrittura; non vengono troncate. Le notifiche persistono il tentativo prima dell’invio e l’esito dopo, con massimo cinque tentativi. Un esito Telegram sconosciuto può produrre una copia al retry. Un 403 disabilita il follow interessato. Gli stati falliti rimangono ispezionabili nei payload operativi.
 
-Ogni 30 minuti su Cloudflare si controllano tutte le serie dovute, cinque per esecuzione e con esecuzioni consecutive; ogni esecuzione invia al massimo 15 avvisi. Una serie si interroga su Plex solo se qualcuno la segue o se una sua richiesta può cambiare senza un amministratore. Su AWS c’è una sola esecuzione per tick, quindi con più di cinque serie il cursore round robin riprende al tick successivo. Il tick rapido del recupero log non riconcilia le serie. Monitorare crescita di celle e backlog prima di aumentare frequenza o volume.
+Ogni 30 minuti si controllano tutte le serie dovute, cinque per esecuzione e con esecuzioni consecutive; ogni esecuzione invia al massimo 15 avvisi. Una serie si interroga su Plex solo se qualcuno la segue o se una sua richiesta può cambiare senza un amministratore. Il tick rapido del recupero log non riconcilia le serie. Monitorare crescita di celle e backlog prima di aumentare frequenza o volume.
 
 ## Sospensione e rollback
 
 Per sospendere gli ingressi e i tick v2, rilasciare la stessa build con `TV_FLOW_ENABLED=false`. Richieste e payload restano salvati; i pannelli v2 sono in sola lettura, le vecchie callback non possono chiuderli e i follow possono essere revocati.
 
-Un rollback avviene tramite revert su `develop` e nuova release `develop` → `main`. La build di rollback deve conservare lettori e guardie v2 oppure mantenere le pratiche v2 in sola lettura. Tornare semplicemente a una build precedente senza tali guardie permetterebbe chiusure legacy improprie. Non eliminare colonne, fogli, eventi o obiettivi per eseguire il rollback. Verificare nuovamente Lambda/API/webhook e provare le callback dei pannelli precedenti.
+Un rollback avviene tramite revert su `develop` e nuova release `develop` → `main`. La build di rollback deve conservare lettori e guardie v2 oppure mantenere le pratiche v2 in sola lettura. Tornare semplicemente a una build precedente senza tali guardie permetterebbe chiusure legacy improprie. Non eliminare colonne, tabelle, eventi o obiettivi per eseguire il rollback. Verificare nuovamente il webhook e provare le callback dei pannelli precedenti.

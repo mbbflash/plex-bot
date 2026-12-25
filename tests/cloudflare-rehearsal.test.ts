@@ -46,7 +46,7 @@ const fakeBot = (
 it('proves location, copy, import and restore', async () => {
   const tables = tablesWith('1', '2');
   const { call, actions } = fakeBot(tables);
-  const { source } = copySheets({ requests: tables.requests });
+  const { google: source } = copySheets({ requests: tables.requests });
   await expect(rehearse(call, source)).resolves.toEqual({
     jurisdiction: 'eu',
     sheetsCopy: 'verified',
@@ -62,7 +62,7 @@ it('reports what failed in the rehearsal', async () => {
   const elsewhere = fakeBot(tables, { jurisdiction: '' });
   await expect(rehearse(elsewhere.call)).rejects.toThrow('in the EU');
   await expect(rehearse(fakeBot(tablesWith()).call)).rejects.toThrow('at least one request');
-  const { source } = copySheets({ requests: [request('1')] });
+  const { google: source } = copySheets({ requests: [request('1')] });
   await expect(rehearse(fakeBot(tables).call, source)).rejects.toThrow('Google Sheets copy');
   await expect(rehearse(fakeBot(tables, { restore: true }).call)).rejects.toThrow('restored data');
 });

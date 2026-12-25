@@ -39,7 +39,6 @@ describe('development config', () => {
     expect(config.development()).toEqual({
       token: 'developer-token',
       logChannel: '-1001234567890',
-      polling: true,
       simpleFlow: false,
       contacts: {},
     });
@@ -163,7 +162,6 @@ describe('production config values', () => {
       token: 'production-token',
       botInfo: productionBotInfo,
       logChannel: '-1009876543210',
-      polling: false,
       simpleFlow: false,
       contacts: {},
       webhookSecret: 'w'.repeat(32),

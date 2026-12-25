@@ -1,26 +1,24 @@
 import { SheetMirror } from '../src/infrastructure/sheet-mirror';
-import { copyToDatabase } from '../scripts/production-storage';
 import { copySheets } from './support/copy-sheets';
-import { dynamoMemory } from './support/dynamo-memory';
+import { memoryDatabase } from './support/memory-database';
 
 const row = (id: string, users = '7') => ({ request_id: id, id: `tt-${id}`, users });
 let output: jest.SpyInstance;
 beforeEach(() => {
-  output = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
-  jest.spyOn(console, 'log').mockImplementation();
+  output = jest.spyOn(console, 'log').mockImplementation();
 });
 afterEach(() => jest.restoreAllMocks());
 
 const ids = (rows: Record<string, string>[]) => rows.map((item) => item.request_id);
 
 it('copies only the tables just written, as plain text', async () => {
-  const { database } = dynamoMemory();
+  const { database } = memoryDatabase();
   const sheets = copySheets();
   const mirror = new SheetMirror(database, () => sheets.google);
   await mirror.copyChanges();
   expect(sheets.loadInfo).not.toHaveBeenCalled();
 
-  await database.insert('bot_users', { user_id: '7', name: '=IMPORTXML("x")' });
+  await database.table('bot_users').addRow({ user_id: '7', name: '=IMPORTXML("x")' });
   await mirror.copyChanges();
   expect(sheets.data.bot_users).toEqual([
     expect.objectContaining({ user_id: '7', name: '=IMPORTXML("x")' }),
@@ -29,9 +27,9 @@ it('copies only the tables just written, as plain text', async () => {
 });
 
 it('repairs manual edits, missing rows and extra rows', async () => {
-  const { database } = dynamoMemory();
+  const { database } = memoryDatabase();
   for (const id of ['b', 'a', 'c']) {
-    await database.insert('requests', row(id));
+    await database.table('requests').addRow(row(id));
   }
   const sheets = copySheets({ requests: [row('b'), row('a', 'changed by hand')] });
   const mirror = new SheetMirror(database, () => sheets.google);
@@ -49,7 +47,7 @@ it('repairs manual edits, missing rows and extra rows', async () => {
 
 it('never fails the bot when Google is down, waits, then catches up', async () => {
   let now = 0;
-  const { database } = dynamoMemory();
+  const { database } = memoryDatabase();
   const sheets = copySheets();
   const mirror = new SheetMirror(
     database,
@@ -57,7 +55,7 @@ it('never fails the bot when Google is down, waits, then catches up', async () =
     () => now
   );
   sheets.loadInfo.mockRejectedValueOnce(new Error('contains request data'));
-  await database.insert('requests', row('a'));
+  await database.table('requests').addRow(row('a'));
   await mirror.copyChanges();
   await mirror.copyChanges();
   expect(sheets.loadInfo).toHaveBeenCalledTimes(1);
@@ -70,36 +68,14 @@ it('never fails the bot when Google is down, waits, then catches up', async () =
   expect(ids(sheets.data.requests)).toEqual(['a']);
 });
 
-it('migrates every row in order, can be repeated, and leaves Sheets identical', async () => {
-  const { database } = dynamoMemory();
-  const sheets = copySheets({
-    requests: [row('b'), row('a')],
-    bot_control: [{ key: 'recovery', mode: 'normal', started_at: '0', last_tick_at: '0' }],
-  });
-  await copyToDatabase(sheets.source, database);
-  sheets.data.requests.pop();
-  await copyToDatabase(sheets.source, database);
-  expect((await database.read('requests')).map((item) => item.id)).toEqual(['b']);
-  expect(await new SheetMirror(database, () => sheets.google).copyAll()).toBe(true);
-  expect(sheets.writes).not.toHaveBeenCalled();
-});
-
-it('stops the migration on rows without a stable identity', async () => {
-  const { database } = dynamoMemory();
-  const sheets = copySheets({ requests: [{ id: 'tt1' }] });
-  await expect(copyToDatabase(sheets.source, database)).rejects.toThrow('identity');
-  const duplicated = copySheets({ requests: [row('a'), row('a', '8')] });
-  await expect(copyToDatabase(duplicated.source, database)).rejects.toThrow();
-});
-
 it('shares the writes of one execution among all the tables', async () => {
   let now = 0;
-  const { database } = dynamoMemory();
+  const { database } = memoryDatabase();
   const users = Array.from({ length: 15 }, (_, index) => ({ user_id: `${index}`, name: 'vero' }));
   const requests = Array.from({ length: 15 }, (_, index) => row(`r${index}`));
   for (const [index, item] of requests.entries()) {
-    await database.insert('requests', item);
-    await database.insert('bot_users', users[index]);
+    await database.table('requests').addRow(item);
+    await database.table('bot_users').addRow(users[index]);
   }
   const sheets = copySheets({
     requests: requests.map((item) => ({ ...item, users: 'a mano' })),

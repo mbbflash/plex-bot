@@ -1,11 +1,11 @@
-import { assert } from './aws-cli';
+import { assert } from './checks';
 import { differences, readSpreadsheet } from './database-source';
 import type {
   MaintenanceReport,
   MaintenanceRequest,
   SavedTables,
 } from '../src/cloudflare/maintenance';
-import type { TableDocument } from '../src/infrastructure/table-document';
+import type { GoogleSpreadsheet } from 'google-spreadsheet';
 
 export type Call = (request: MaintenanceRequest) => Promise<MaintenanceReport>;
 
@@ -26,7 +26,7 @@ const assertSame = (expected: SavedTables, found: SavedTables, what: string) => 
  * Prova generale sullo staging: posizione dei dati, copia su Sheets, importazione e ripristino.
  * L'importazione toglie una richiesta, così il ripristino deve davvero riportarla indietro.
  */
-export const rehearse = async (call: Call, sheets?: TableDocument) => {
+export const rehearse = async (call: Call, sheets?: GoogleSpreadsheet) => {
   const { jurisdiction } = await call({ action: 'status' });
   assert(jurisdiction === 'eu', 'Cloudflare does not confirm that the data is in the EU');
   const original = await exported(call);

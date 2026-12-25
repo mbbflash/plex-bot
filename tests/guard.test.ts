@@ -1,10 +1,9 @@
 import { Guard, nextNight } from '../src/cloudflare/guard';
 import { openBackup } from '../src/cloudflare/backup-file';
-import { SqlDocument } from '../src/infrastructure/sql-document';
-import { tableSchemas } from '../src/infrastructure/stored-tables';
-import type { TableName } from '../src/infrastructure/table-document';
+import { BotDatabase } from '../src/infrastructure/bot-database';
+import { tableSchemas, type TableName } from '../src/infrastructure/stored-tables';
 import { backupKeys, googleScript, scriptAddress } from './support/watchdog';
-import { sqlite } from './support/sqlite';
+import { localDatabase } from '../src/infrastructure/local-database';
 
 const HOUR = 3_600_000;
 const start = Date.UTC(2026, 0, 10, 12);
@@ -19,8 +18,8 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const setup = (watchdog = true) => {
-  const sql = sqlite();
-  const database = new SqlDocument(sql);
+  const sql = localDatabase();
+  const database = new BotDatabase(sql);
   const script = googleScript();
   const tell = jest.fn(async (_text: string) => {});
   const webhook = jest.fn(
@@ -48,7 +47,7 @@ const after = async ({ guard }: Pick<Setup, 'guard'>, hours: number) => {
   await guard.check();
 };
 const add = ({ database }: Setup, table: TableName, row: Record<string, string>) =>
-  (table === 'requests' ? database.sheetsById[0] : database.sheetsByTitle[table]).addRow(row);
+  database.table(table).addRow(row);
 const texts = ({ tell }: Setup) => tell.mock.calls.map(([text]) => text);
 const failingTelegram = () => ({
   ...healthy,

@@ -2,7 +2,7 @@ import type { CallbackQuery } from 'grammy/types';
 import { handleRequestHistoryCallback } from '../src/bot/handlers/request-history-handler';
 import type { TelegramApi } from '../src/bot/types';
 import type { RequestRecord } from '../src/domain/request';
-import type { RequestStore } from '../src/infrastructure/sheet-request-store';
+import type { RequestStore } from '../src/infrastructure/request-store';
 
 const store = (rows: RequestRecord[]): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(false),

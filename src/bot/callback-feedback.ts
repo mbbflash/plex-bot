@@ -13,7 +13,7 @@ export const acknowledgeCallback = async (api: TelegramApi, id: string) => {
   try {
     await api.answerCallbackQuery(id);
   } catch (error) {
-    // A delayed callback can expire while Lambda is paused. Acknowledgement is UI feedback,
+    // A delayed callback can expire while the bot is stopped. Acknowledgement is UI feedback,
     // not authorization: the action must still pass its usual ownership checks.
     logCallbackFailure('acknowledge', error);
   }

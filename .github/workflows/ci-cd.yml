@@ -1,75 +1,15 @@
-name: CI/CD
+name: CI
 
 on:
   push:
     branches: [main, develop]
   pull_request:
     types: [opened, synchronize, reopened, edited]
-  workflow_dispatch:
-    inputs:
-      operation:
-        description: Production operations (requires an authorized release)
-        type: choice
-        default: checks
-        options: [checks, prepare, verify, diagnose-callbacks, migrate-dynamodb, return-to-sheets]
 
 permissions:
   contents: read
 
 jobs:
-  operations:
-    name: Production operations
-    if: >-
-      vars.AWS_RELEASE_ENABLED == 'true' &&
-      github.event_name == 'workflow_dispatch' &&
-      inputs.operation != 'checks'
-    needs: quality
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: production
-    concurrency:
-      group: production
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Check allowed operations branch
-        run: |
-          if [ "$GITHUB_REF" != refs/heads/main ]; then exit 1; fi
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Configure AWS credentials
-        id: aws
-        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          mask-aws-account-id: true
-          aws-region: eu-central-1
-      - name: Run production operation
-        env:
-          OPERATION: ${{ inputs.operation }}
-          DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
-          GOOGLE_SPREADSHEET_ID: ${{ secrets.GOOGLE_SPREADSHEET_ID }}
-        run: |
-          if [ "$OPERATION" = diagnose-callbacks ]; then
-            npx tsx scripts/diagnose-callbacks.ts
-          else
-            npx tsx scripts/production-operations.ts "$OPERATION"
-          fi
-      - name: Restore single writer after preparation
-        if: always() && inputs.operation != 'diagnose-callbacks' && steps.aws.outcome == 'success'
-        run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1
-
   release-policy:
     name: Release policy
     if: >-
@@ -123,109 +63,3 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-
-  deploy:
-    name: Deploy production
-    if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
-      vars.AWS_RELEASE_ENABLED == 'true'
-    needs: quality
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
-    concurrency:
-      group: production
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Validate the webhook secret before touching production
-        run: npm run telegram:register-webhook -- --check
-        env:
-          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
-
-      - name: Generate deployment build metadata
-        run: npm run build:metadata
-
-      - name: Configure AWS credentials
-        id: production_aws
-        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          mask-aws-account-id: true
-          aws-region: eu-central-1
-
-      - name: Check that Telegram uses the deployed API
-        run: npm run telegram:register-webhook -- --check-endpoint
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
-
-      - name: Prepare production Sheets before activating new code
-        env:
-          DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
-          GOOGLE_SPREADSHEET_ID: ${{ secrets.GOOGLE_SPREADSHEET_ID }}
-        run: npx tsx scripts/production-operations.ts prepare
-
-      - name: Deploy with Serverless Framework
-        run: npm run deploy -- --stage prod
-        env:
-          SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
-          TELEGRAM_BOT_INFO_JSON: ${{ vars.TELEGRAM_BOT_INFO_JSON }}
-          TELEGRAM_LOG_CHANNEL_ID: ${{ secrets.TELEGRAM_LOG_CHANNEL_ID }}
-          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-          GOOGLE_SPREADSHEET_ID: ${{ secrets.GOOGLE_SPREADSHEET_ID }}
-          DYNAMODB_TABLE: ${{ vars.DYNAMODB_TABLE }}
-          PLEX_BASE_URL: ${{ secrets.PLEX_BASE_URL }}
-          PLEX_TOKEN: ${{ secrets.PLEX_TOKEN }}
-          PLEX_DISCOVERY_TOKEN: ${{ secrets.PLEX_DISCOVERY_TOKEN }}
-          PLEX_ALLOW_RELAY: ${{ vars.PLEX_ALLOW_RELAY }}
-          PLEX_SERVER_MACHINE_ID: ${{ secrets.PLEX_SERVER_MACHINE_ID }}
-          PLEX_MOVIE_LIBRARY_IDS: ${{ secrets.PLEX_MOVIE_LIBRARY_IDS }}
-          PLEX_SHOW_LIBRARY_IDS: ${{ secrets.PLEX_SHOW_LIBRARY_IDS }}
-          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
-          TMDB_ATTRIBUTION_LOGO_URL: ${{ vars.TMDB_ATTRIBUTION_LOGO_URL }}
-          TV_FLOW_ENABLED: ${{ vars.TV_FLOW_ENABLED }}
-          DONATION_URL: ${{ secrets.DONATION_URL }}
-          CONTACT_URL: ${{ secrets.CONTACT_URL }}
-          SECOND_CONTACT_NAME: ${{ secrets.SECOND_CONTACT_NAME }}
-          SECOND_CONTACT_URL: ${{ secrets.SECOND_CONTACT_URL }}
-
-      # Subito dopo il deploy: finché Telegram non invia il segreto, la nuova Lambda risponde 401.
-      - name: Register the webhook secret with Telegram
-        run: npm run telegram:register-webhook
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
-
-      - name: Restore recovery mode and publish the admin control card
-        run: npx tsx scripts/production-operations.ts sync-recovery
-
-      - name: Register Telegram commands
-        run: npm run telegram:register-commands
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_LOG_CHANNEL_ID: ${{ secrets.TELEGRAM_LOG_CHANNEL_ID }}
-
-      - name: Restore single writer after release preparation
-        if: always() && steps.production_aws.outcome == 'success'
-        run: aws lambda put-function-concurrency --function-name plex-bot-prod-bot --reserved-concurrent-executions 1 --region eu-central-1

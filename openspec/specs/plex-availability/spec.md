@@ -177,7 +177,7 @@ Dopo aver riconciliato tutte le copie note con un inventario completo valido, il
 
 ### Requirement: Paginazione e cache dell'inventario
 
-Il sistema SHALL paginare tutte le risposte Plex che possono essere parziali, inclusi inventario di sezione, candidati della ricerca rapida ed episodi. Il sistema SHALL memorizzare in cache per un intervallo definito dall'applicazione l'inventario IMDb completo e gli esiti recenti dei controlli; il dettaglio episodi SHALL essere richiesto soltanto per una serie già individuata. Le cache in memoria SHALL essere trattate come ottimizzazioni best-effort del singolo processo e la correttezza SHALL NOT dipendere dalla loro sopravvivenza tra invocazioni serverless.
+Il sistema SHALL paginare tutte le risposte Plex che possono essere parziali, inclusi inventario di sezione, candidati della ricerca rapida ed episodi. Il sistema SHALL memorizzare in cache per un intervallo definito dall'applicazione l'inventario IMDb completo e gli esiti recenti dei controlli; il dettaglio episodi SHALL essere richiesto soltanto per una serie già individuata. Le cache in memoria SHALL essere trattate come ottimizzazioni best-effort del singolo processo e la correttezza SHALL NOT dipendere dalla loro sopravvivenza tra un avvio e l’altro.
 
 L'aggiornamento dell'inventario SHALL avere un budget proprio di nove secondi dal suo avvio, indipendente dal budget del controllo che lo ha avviato. La scadenza del budget di un singolo controllo SHALL NOT interrompere un aggiornamento in corso: se l'aggiornamento termina con successo mentre il processo è attivo, il sistema SHALL memorizzare l'inventario in cache. Nello stesso processo SHALL esistere al massimo un aggiornamento in corso, e i controlli successivi SHALL attenderne l'esito entro il proprio budget invece di avviarne un altro. Un aggiornamento completato o fallito senza nessun controllo in attesa SHALL NOT produrre errori non gestiti.
 
@@ -191,7 +191,7 @@ L'aggiornamento dell'inventario SHALL avere un budget proprio di nove secondi da
 - **WHEN** la ricerca rapida non produce un match e l'inventario in memoria è ancora valido
 - **THEN** il sistema riutilizza l'inventario senza scaricare nuovamente tutte le librerie
 
-#### Scenario: Invocazione in un nuovo container
+#### Scenario: Invocazione dopo un riavvio
 
 - **WHEN** una richiesta viene gestita da un processo che non possiede la cache di un processo precedente
 - **THEN** il sistema esegue normalmente il controllo con ricerca rapida e fallback senza assumere che la cache condivisa esista
@@ -216,7 +216,7 @@ Dopo un esito `unknown`, il processo SHALL memorizzare il fallimento per un inte
 - quindici secondi per la scadenza del budget, quando nessun aggiornamento dell'inventario è in corso;
 - nessun intervallo per la scadenza del budget mentre un aggiornamento dell'inventario è ancora in corso: i controlli successivi SHALL attendere quell'aggiornamento.
 
-Un controllo riuscito successivo, o un aggiornamento dell'inventario riuscito, SHALL rimuovere lo stato di fallimento. Questa memoria SHALL essere best-effort e locale al processo serverless.
+Un controllo riuscito successivo, o un aggiornamento dell'inventario riuscito, SHALL rimuovere lo stato di fallimento. Questa memoria SHALL essere best-effort e locale all’istanza.
 
 Ogni controllo SHALL produrre un evento diagnostico con percorso, esito, durata, eventuale causa e l'indicazione se ha atteso un aggiornamento dell'inventario. Ogni aggiornamento dell'inventario SHALL produrre un evento diagnostico con durata ed esito. Gli eventi SHALL NOT contenere token, URL o altre credenziali.
 
@@ -225,7 +225,7 @@ Ogni controllo SHALL produrre un evento diagnostico con percorso, esito, durata,
 - **WHEN** il controllo supera il budget complessivo o termina con un errore di rete
 - **THEN** il sistema restituisce `unknown` entro otto secondi e non afferma che il contenuto sia assente
 
-#### Scenario: Primo controllo in un container freddo
+#### Scenario: Primo controllo dopo un riavvio
 
 - **WHEN** in un processo senza inventario in cache il controllo scade prima che l'aggiornamento dell'inventario sia completato
 - **THEN** il sistema restituisce `unknown`, non attiva alcun cooldown e il controllo successivo si aggancia all'aggiornamento in corso oppure usa l'inventario già memorizzato

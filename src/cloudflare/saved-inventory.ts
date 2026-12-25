@@ -1,5 +1,5 @@
 import type { InventoryStorage } from '../infrastructure/plex-inventory';
-import type { SqlDatabase } from '../infrastructure/sql-document';
+import type { SqlDatabase } from '../infrastructure/bot-database';
 
 /** Una sola riga: migliaia di titoli separati consumerebbero la quota giornaliera di scritture. */
 export const savedInventory = (sql: SqlDatabase): InventoryStorage => {

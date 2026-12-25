@@ -6,7 +6,7 @@ export const webhookSecretHeader = 'x-telegram-bot-api-secret-token';
 export const validWebhookSecret = (value: string | undefined): value is string =>
   /^[A-Za-z0-9_-]{32,256}$/.test(value ?? '');
 
-/** API Gateway conserva le maiuscole originali degli header, quindi il nome va normalizzato. */
+/** Chi chiama può scrivere il nome dell'header con maiuscole diverse, quindi va normalizzato. */
 export const authenticWebhook = (
   headers: Record<string, string | undefined> | null | undefined,
   secret: string | undefined

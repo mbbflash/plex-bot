@@ -2,7 +2,7 @@
 import type { Message } from 'grammy/types';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import type { TelegramApi } from '../src/bot/types';
-import type { RequestStore } from '../src/infrastructure/sheet-request-store';
+import type { RequestStore } from '../src/infrastructure/request-store';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 import type { PlexServerStatus, PlexServerStatusResult } from '../src/domain/plex-server-status';
 

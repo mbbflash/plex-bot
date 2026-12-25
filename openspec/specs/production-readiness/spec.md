@@ -2,29 +2,29 @@
 
 ## Purpose
 
-Define production preparation that preserves historical Google Sheets requests and verifies deployed resources through protected credentials with sanitized operational evidence.
+Define how historical requests enter the bot database and how a deployment is checked without exposing credentials.
 
 ## Requirements
 
-### Requirement: Production preparation preserves historical requests
+### Requirement: Import preserves historical requests
 
-The operations workflow SHALL drain the single Lambda writer, preserve a backup and validate historical data before adding required headers and deterministic request IDs. It SHALL preserve all existing request cells and restore reserved concurrency one after preparation or failure.
+The import SHALL validate the historical data before writing, calculate deterministic request IDs only where they are absent, preserve every existing cell and leave the source spreadsheet untouched.
 
-#### Scenario: Valid legacy worksheet
+#### Scenario: Valid legacy spreadsheet
 
-- **WHEN** authorized preparation runs against a consistent worksheet
-- **THEN** missing headers and context storage are added, only absent IDs are assigned, and the original worksheet remains available as a backup
+- **WHEN** an authorized import reads the consistent spreadsheet of an earlier version
+- **THEN** missing tables stay empty, only absent IDs are assigned and existing requesters are approved
 
-#### Scenario: Conflicting history or concurrent changes
+#### Scenario: Conflicting history
 
-- **WHEN** collisions, malformed rows or a snapshot mismatch are detected
-- **THEN** preparation fails without deleting or merging requests and restores Lambda invocation capacity
+- **WHEN** collisions or malformed rows are detected
+- **THEN** the import fails without deleting or merging requests
 
-### Requirement: Release verification uses protected credentials
+### Requirement: Checked deployment
 
-Production operations SHALL use the existing GitHub production environment and OIDC role without exposing credentials. Verification SHALL inspect the deployed function, stack, schedule, alarms, Sheets, webhook, menu, build metadata and API response without sending user messages or creating test requests.
+A deployment SHALL verify the signed-in Cloudflare account, the bot, its admin channel and the configured external services before changing anything, and SHALL stop if Telegram points to another server. It SHALL NOT print credentials, message users or create requests.
 
-#### Scenario: Healthy release
+#### Scenario: Another server owns the webhook
 
-- **WHEN** verification runs after the main deployment
-- **THEN** it reports sanitized evidence and fails if a required deployed resource or operational prerequisite is absent
+- **WHEN** the Telegram bot already has a webhook on a different address
+- **THEN** the deployment stops unless the takeover is explicit

@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assert } from './aws-cli';
+import { assert } from './checks';
 
 export const cloudflareConfig = 'infra/wrangler.jsonc';
 

@@ -3,7 +3,7 @@ import { operationName } from '../src/bot/operation-name';
 import { savedInventory } from '../src/cloudflare/saved-inventory';
 import { createSerialQueue } from '../src/domain/serial-queue';
 import { loadInventory, saveInventory } from '../src/infrastructure/plex-inventory';
-import { sqlite } from './support/sqlite';
+import { localDatabase } from '../src/infrastructure/local-database';
 import type { Update } from 'grammy/types';
 
 jest.mock('../src/cloudflare/bot-object', () => ({ PlexBotObject: jest.fn() }));
@@ -50,7 +50,7 @@ it('lets only authenticated posts reach the bot', async () => {
 it('shares one alarm between jobs and keeps the earliest', async () => {
   let now = 1_000_000;
   const alarm = { setAlarm: jest.fn(), deleteAlarm: jest.fn() };
-  const storage = { sql: sqlite(), ...alarm };
+  const storage = { sql: localDatabase(), ...alarm };
   const jobs = new AlarmJobs(storage, () => now);
   await jobs.setEnabled(true);
   await jobs.schedule('sheets-copy', now + 1_000);
@@ -78,7 +78,7 @@ it('names operations without personal data', () => {
 });
 
 it('restores the Plex inventory until it expires', () => {
-  const storage = savedInventory(sqlite());
+  const storage = savedInventory(localDatabase());
   expect(loadInventory(storage, 0)).toBeUndefined();
   const value = {
     movie: new Map([['tt1', [{ ...copy('1'), addedAt: new Date(5) }, copy('2')]]]),

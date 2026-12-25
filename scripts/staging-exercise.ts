@@ -2,7 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type { Bot } from 'grammy';
 import type { Message, Update, User } from 'grammy/types';
 import { webhookSecretHeader } from '../src/domain/webhook-secret';
-import { assert } from './aws-cli';
+import { assert } from './checks';
 import type { StagingConfig } from './staging-config';
 
 const WARM_ROUNDS = 5;
@@ -92,7 +92,7 @@ const waitForUnload = async (): Promise<void> => {
   await wait(IDLE_MS);
 };
 
-/** Prova il bot pubblicato con richieste vere; la CPU la leggono i comandi `measure:`. */
+/** Prova il bot pubblicato con richieste vere; la CPU la legge `measure:cloudflare`. */
 export const exercise = async (
   bot: Bot,
   config: StagingConfig,
@@ -113,7 +113,7 @@ export const exercise = async (
       body: JSON.stringify(updateOf(step, owner, card, id++)),
       signal: AbortSignal.timeout(60_000),
     });
-    // Il tempo visto da fuori è l'unico misurato allo stesso modo su AWS e su Cloudflare.
+    // Il tempo visto da fuori comprende la rete, a differenza di quello misurato da Cloudflare.
     const ms = Math.round(performance.now() - start);
     await response.text();
     const name = step.data ?? step.text ?? '';

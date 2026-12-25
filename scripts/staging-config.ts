@@ -3,9 +3,9 @@ import type { BotFullInfo } from 'grammy/types';
 import { parseContacts } from '../src/domain/contact-url';
 import { watchdogConfig } from '../src/cloudflare/watchdog';
 import { parseDonationUrl } from '../src/domain/donation-url';
-import { assert } from './aws-cli';
+import { assert } from './checks';
 
-export const stackName = 'plex-bot-staging';
+export const workerName = 'plex-bot-staging';
 type Values = Record<string, string | undefined>;
 
 const plexNames = [
@@ -33,22 +33,16 @@ const watchdog = (values: Values) => {
   }
 };
 
-const accounts = {
-  aws: { name: 'AWS_ACCOUNT_ID', pattern: /^\d{12}$/, format: '12 digits' },
-  cloudflare: {
-    name: 'CLOUDFLARE_ACCOUNT_ID',
-    pattern: /^[a-f\d]{32}$/,
-    format: '32 hexadecimal characters',
-  },
-};
-
-export const stagingConfig = (values: Values, platform: keyof typeof accounts = 'aws') => {
-  const account = accounts[platform];
+export const stagingConfig = (values: Values) => {
   const value = (name: string) => values[name]?.trim() ?? '';
-  for (const name of [account.name, 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_LOG_CHANNEL_ID']) {
+  for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_LOG_CHANNEL_ID']) {
     assert(value(name), `Missing ${name} in .env.staging`);
   }
-  assert(account.pattern.test(value(account.name)), `${account.name} must have ${account.format}`);
+  const accountId = value('CLOUDFLARE_ACCOUNT_ID');
+  assert(
+    /^[a-f\d]{32}$/.test(accountId),
+    'CLOUDFLARE_ACCOUNT_ID must have 32 hexadecimal characters'
+  );
   assert(
     Boolean(value('GOOGLE_SERVICE_ACCOUNT_JSON')) === Boolean(value('GOOGLE_SPREADSHEET_ID')),
     'Set both Google values, or leave both empty to skip the Sheets copy'
@@ -66,13 +60,10 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
     Boolean(value('TMDB_READ_ACCESS_TOKEN')) === Boolean(value('TMDB_ATTRIBUTION_LOGO_URL')),
     'Set both TMDB values, or leave both empty to search titles on IMDb'
   );
-  const region = value('AWS_REGION') || 'eu-central-1';
-  assert(/^[a-z]{2}-[a-z]+-\d$/.test(region), 'AWS_REGION must look like eu-west-1');
   const google = value('GOOGLE_SERVICE_ACCOUNT_JSON');
   const contacts = parseContacts(values);
   return {
-    accountId: value(account.name),
-    region,
+    accountId,
     token: value('TELEGRAM_BOT_TOKEN'),
     logChannel: value('TELEGRAM_LOG_CHANNEL_ID'),
     // Nuovo a ogni rilascio e registrato subito dopo su Telegram: non serve conservarlo.
@@ -90,7 +81,7 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
     secondContactName: contacts.second?.name ?? '',
     secondContactUrl: contacts.second?.url ?? '',
     simpleFlow: value('SIMPLE_FLOW_ENABLED'),
-    /** Solo su Cloudflare: segnale e backup verso lo script Google. */
+    /** Segnale e backup verso lo script Google. */
     watchdog: watchdog(values),
     tmdbToken: value('TMDB_READ_ACCESS_TOKEN'),
     tmdbLogo: value('TMDB_ATTRIBUTION_LOGO_URL'),
@@ -98,48 +89,8 @@ export const stagingConfig = (values: Values, platform: keyof typeof accounts = 
 };
 export type StagingConfig = ReturnType<typeof stagingConfig>;
 
-/** AWS rifiuta più di 4 KB di variabili; meglio dirlo prima di creare qualcosa. */
-const ENVIRONMENT_LIMIT = 4096;
-
-export const stackParameters = (
-  config: StagingConfig,
-  me: BotFullInfo,
-  concurrencyQuota: number
-): string[] => {
-  const { id, is_bot, first_name, username } = me;
-  const parameters = {
-    Name: stackName,
-    Stage: 'staging',
-    Label: 'Lambda',
-    CapacityUnits: '5',
-    // AWS pretende che restino almeno 10 esecuzioni libere: un account nuovo ne ha 10 in tutto.
-    ReservedConcurrency: concurrencyQuota > 10 ? '1' : '',
-    TelegramBotToken: config.token,
-    TelegramBotInfo: JSON.stringify({ id, is_bot, first_name, username }),
-    TelegramLogChannel: config.logChannel,
-    TelegramWebhookSecret: config.webhookSecret,
-    GoogleServiceAccount: config.google,
-    GoogleSpreadsheet: config.spreadsheet,
-    PlexBaseUrl: config.plexBaseUrl,
-    PlexToken: config.plexToken,
-    PlexServerMachineId: config.plexMachineId,
-    PlexMovieLibraryIds: config.plexMovies,
-    PlexShowLibraryIds: config.plexShows,
-    DonationUrl: config.donationUrl,
-    ContactUrl: config.contactUrl,
-    SecondContactName: config.secondContactName,
-    SecondContactUrl: config.secondContactUrl,
-    SimpleFlow: config.simpleFlow,
-    TmdbToken: config.tmdbToken,
-    TmdbLogo: config.tmdbLogo,
-  };
-  const size = Buffer.byteLength(Object.values(parameters).join(''));
-  assert(size < ENVIRONMENT_LIMIT - 500, 'The configuration exceeds the 4 KB Lambda limit');
-  return Object.entries(parameters).map(([key, value]) => `${key}=${value}`);
-};
-
 export const isStagingWorker = (url: string) =>
-  new RegExp(`^https://${stackName}\\.[^./]+\\.workers\\.dev/?$`).test(url);
+  new RegExp(`^https://${workerName}\\.[^./]+\\.workers\\.dev/?$`).test(url);
 
 /** Su Cloudflare ogni valore è un segreto del Worker; quelli facoltativi vuoti non si caricano. */
 export const workerSecrets = (config: StagingConfig, me: BotFullInfo): Record<string, string> => {

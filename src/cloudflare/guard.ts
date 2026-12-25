@@ -3,7 +3,7 @@ import { logCallbackFailure } from '../bot/callback-feedback';
 import { isClosed, type RequestRecord } from '../domain/request';
 import type { ContentIssue, TvNotification } from '../domain/tv-state';
 import { serializeBotUpdate } from '../domain/serial-queue';
-import type { SqlDatabase, SqlDocument } from '../infrastructure/sql-document';
+import type { SqlDatabase, BotDatabase } from '../infrastructure/bot-database';
 import { sealBackup } from './backup-file';
 import { savedTables } from './maintenance';
 import { Watch } from './watch';
@@ -17,7 +17,7 @@ const MAX_ATTEMPTS = 5;
 
 interface GuardOptions {
   sql: SqlDatabase;
-  database: SqlDocument;
+  database: BotDatabase;
   /** Scrive nel canale di chi gestisce il bot. */
   tell: (text: string) => Promise<unknown>;
   webhook: () => Promise<Pick<WebhookInfo, 'url' | 'last_error_date' | 'pending_update_count'>>;
@@ -144,7 +144,7 @@ export class Guard {
 
   private async undelivered(): Promise<boolean> {
     const { database } = this.options;
-    const rows = async (name: Parameters<SqlDocument['read']>[0]) =>
+    const rows = async (name: Parameters<BotDatabase['read']>[0]) =>
       (await database.read(name)).map(({ data }) => data);
     const requests = await rows('requests');
     if (

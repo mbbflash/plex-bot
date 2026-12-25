@@ -3,7 +3,7 @@ import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-h
 import type { TelegramApi } from '../src/bot/types';
 import type { PlexAvailability } from '../src/domain/plex-availability';
 import type { RequestRecord } from '../src/domain/request';
-import type { RequestStore } from '../src/infrastructure/sheet-request-store';
+import type { RequestStore } from '../src/infrastructure/request-store';
 
 const store = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(false),

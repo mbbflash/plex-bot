@@ -7,7 +7,6 @@ import { validWebhookSecret } from '../domain/webhook-secret';
 export interface Environment {
   token: string;
   logChannel: string;
-  polling: boolean;
   botInfo?: BotFullInfo;
   /** Assente solo in locale, dove il polling non espone alcun endpoint. */
   webhookSecret?: string;
@@ -181,7 +180,6 @@ const environmentConfig = {
     token: requiredEnvironmentVariable('TELEGRAM_BOT_TOKEN'),
     botInfo: telegramBotInfo(),
     logChannel: requiredEnvironmentVariable('TELEGRAM_LOG_CHANNEL_ID'),
-    polling: false,
     webhookSecret: webhookSecret(),
     label: process.env.BOT_LABEL?.trim() || undefined,
     // In staging si può provare il bot anche senza dargli accesso al server Plex.
@@ -193,7 +191,6 @@ const environmentConfig = {
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),
     logChannel: requiredEnvironmentVariable('TELEGRAM_DEV_LOG_CHANNEL_ID'),
-    polling: true,
     plex: plexEnvironment('PLEX_DEV', false),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
     contacts: parseContacts(process.env),

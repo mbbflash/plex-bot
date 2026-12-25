@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 import { signedInAccount, tailWorker } from './cloudflare-cli';
 import { cpuReport, createEventReader, measureOf, type Measure } from './cpu-report';
-import { stackName, stagingConfig } from './staging-config';
+import { workerName, stagingConfig } from './staging-config';
 import { reportFailure } from './staging-telegram';
 
 /** Mostra la CPU reale di ogni operazione mentre si usa il bot; Ctrl+C stampa il riepilogo. */
 const main = async () => {
-  const { accountId } = stagingConfig(parse(readFileSync('.env.staging', 'utf8')), 'cloudflare');
+  const { accountId } = stagingConfig(parse(readFileSync('.env.staging', 'utf8')));
   signedInAccount(accountId);
   const measures: Measure[] = [];
   const read = createEventReader((event) => {
@@ -19,7 +19,7 @@ const main = async () => {
   });
   // Ctrl+C arriva anche a wrangler: qui si aspetta solo che finisca, poi si stampa il riepilogo.
   process.on('SIGINT', () => {});
-  const tail = tailWorker(accountId, stackName);
+  const tail = tailWorker(accountId, workerName);
   tail.stdout.setEncoding('utf8').on('data', read);
   console.log('Now use the staging bot on Telegram. Press Ctrl+C for the summary.');
   await new Promise((resolve) => {

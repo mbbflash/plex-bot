@@ -1,6 +1,6 @@
 import { ExpiringCache } from '../src/domain/expiring-cache';
 import { spreadsheetId } from '../src/config/spreadsheet';
-import { planContextMaintenance, contextSnapshot } from '../src/domain/context-maintenance';
+import { contextDisposition } from '../src/domain/context-maintenance';
 import { createTvContext } from '../src/bot/tv-common';
 import { newGoal } from '../src/domain/episode-goals';
 import { romeDay } from '../src/domain/calendar-day';
@@ -33,14 +33,9 @@ it('refreshes IMDb metadata after the one-day cache lifetime', async () => {
   expect(client).toHaveBeenCalledTimes(2);
 });
 
-it('selects the explicitly configured spreadsheet without a development fallback to production', () => {
-  const env = { GOOGLE_SPREADSHEET_ID: 'production-sheet', GOOGLE_DEV_SPREADSHEET_ID: 'dev-sheet' };
-  expect(spreadsheetId(env, true)).toBe('dev-sheet');
-  expect(spreadsheetId(env, false)).toBe('production-sheet');
-  expect(() => spreadsheetId({ GOOGLE_SPREADSHEET_ID: 'production-sheet' }, true)).toThrow(
-    'GOOGLE_DEV_SPREADSHEET_ID'
-  );
-  expect(() => spreadsheetId({ GOOGLE_SPREADSHEET_ID: 'https://secret.invalid' }, false)).toThrow(
+it('accepts only the bare identifier of the spreadsheet', () => {
+  expect(spreadsheetId({ GOOGLE_SPREADSHEET_ID: ' the-copy ' })).toBe('the-copy');
+  expect(() => spreadsheetId({ GOOGLE_SPREADSHEET_ID: 'https://secret.invalid' })).toThrow(
     'Missing or invalid GOOGLE_SPREADSHEET_ID'
   );
 });
@@ -53,7 +48,7 @@ it.each([
   expect(romeDay(new Date(date))).toBe(expected);
 });
 
-it('plans context archival offline while protecting cursors, partial batches and invalid payloads', () => {
+it('removes only expired choices, never cursors, partial batches or invalid payloads', () => {
   const now = Date.now();
   const expired = {
     ...createTvContext(7, { chat: 10, imdb: 'tt1234567', season: 3 }),
@@ -80,28 +75,31 @@ it('plans context archival offline while protecting cursors, partial batches and
     ...seasonContext(10, seasonIntent('tt1234567', 3, { status: 'absent' })),
     expiresAt: now - 1,
   };
-  const input = contextSnapshot({
-    season_contexts: [
-      {
-        token: legacy.token,
-        chat_id: '10',
-        expires_at: new Date(legacy.expiresAt).toISOString(),
-        payload: JSON.stringify(legacy),
-      },
-    ],
-    series_request_batches: [expired, partial, { id: 'cursor', kind: 'cursor', after: 'tt1234567' }]
-      .map((item) => ({ id: item.id, payload: JSON.stringify(item) }))
-      .concat([{ id: 'bad', payload: '{' }]),
-  });
-  const before = JSON.stringify(input);
-  const plan = planContextMaintenance(input, now);
-  expect(plan.tables.map((table) => table.archive.length)).toEqual([1, 1]);
-  expect(plan.tables[1].retain.map((item) => item.reason)).toEqual([
+  const season = {
+    token: legacy.token,
+    chat_id: '10',
+    expires_at: new Date(legacy.expiresAt).toISOString(),
+    payload: JSON.stringify(legacy),
+  };
+  expect(contextDisposition('season_contexts', season, now)).toBe('archive-expired');
+  expect(contextDisposition('season_contexts', { ...season, chat_id: '11' }, now)).toBe(
+    'protect-inconsistent'
+  );
+  const cursor = { id: 'cursor', kind: 'cursor', after: 'tt1234567' };
+  const live = { ...expired, expiresAt: now + 1 };
+  const batches = [expired, live, partial, cursor].map((item) => ({
+    id: item.id,
+    payload: JSON.stringify(item),
+  }));
+  expect(
+    [...batches, { id: 'bad', payload: '{' }].map((row) =>
+      contextDisposition('series_request_batches', row, now)
+    )
+  ).toEqual([
+    'archive-expired',
+    'retain-valid',
     'protect-partial-batch',
     'retain-cursor',
     'protect-invalid',
   ]);
-  expect(plan.sourceHash).toMatch(/^[a-f0-9]{64}$/);
-  expect(JSON.stringify(input)).toBe(before);
-  expect(() => contextSnapshot([])).toThrow('exported');
 });

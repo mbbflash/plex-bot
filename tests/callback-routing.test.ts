@@ -2,7 +2,7 @@ import type { CallbackQuery } from 'grammy/types';
 import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import type { TelegramApi } from '../src/bot/types';
 import type { PlexAvailability } from '../src/domain/plex-availability';
-import type { RequestStore } from '../src/infrastructure/sheet-request-store';
+import type { RequestStore } from '../src/infrastructure/request-store';
 
 const LOG_CHANNEL = '-100';
 

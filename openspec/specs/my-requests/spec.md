@@ -8,7 +8,7 @@ Permettere a ogni utente di consultare lo stato delle proprie richieste Plex tra
 
 ### Requirement: Elenco delle proprie richieste con /richieste
 
-Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente appartiene all'insieme `users` del Google Sheet operativo. Ogni elemento SHALL mostrare stato, titolo IMDb e anno quando disponibili, link IMDb italiano, l'eventuale stagione formattata come `Sxx` ed età relativa localizzata in italiano. Una cella `season` vuota SHALL mantenere il formato senza etichetta di stagione. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
+Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente appartiene all'insieme `users` della richiesta. Ogni elemento SHALL mostrare stato, titolo IMDb e anno quando disponibili, link IMDb italiano, l'eventuale stagione formattata come `Sxx` ed età relativa localizzata in italiano. Una cella `season` vuota SHALL mantenere il formato senza etichetta di stagione. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
 
 #### Scenario: Utente con richieste aperte e chiuse
 

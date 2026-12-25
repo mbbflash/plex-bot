@@ -189,7 +189,7 @@ const notifyOversizedTvCell = async (
   try {
     await deps.api.sendMessage(
       deps.logChannel,
-      `Limite cella Sheets: impossibile ampliare ${context.imdb} ${formatSeason(season)}. Nessun obiettivo è stato troncato. Verifica la pratica prima della ripresa del batch ${context.id}.`
+      `Limite di spazio della richiesta: impossibile ampliare ${context.imdb} ${formatSeason(season)}. Nessun obiettivo è stato troncato. Verifica la pratica prima della ripresa del batch ${context.id}.`
     );
   } catch {
     console.error('TV cell limit alert could not be delivered.');

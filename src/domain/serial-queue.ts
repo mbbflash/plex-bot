@@ -13,7 +13,7 @@ export const createSerialQueue = () => {
 };
 
 export const serializeBotUpdate = createSerialQueue();
-export const serializeSheetMutation = createSerialQueue();
+export const serializeMutation = createSerialQueue();
 
 /**
  * Cloudflare può interrompere un'esecuzione a metà e ricreare il bot nello stesso processo: la sua
@@ -21,5 +21,5 @@ export const serializeSheetMutation = createSerialQueue();
  */
 export const resetSerialQueues = (): void => {
   serializeBotUpdate.reset();
-  serializeSheetMutation.reset();
+  serializeMutation.reset();
 };

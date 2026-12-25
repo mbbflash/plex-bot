@@ -2,6 +2,7 @@ import { setContacts } from './bot/contact';
 import { createPlexBot, type PlexBot } from './bot/create-bot';
 import type { Environment, PlexEnvironment } from './config/environment';
 import type { RecoveryScheduler } from './domain/recovery-control';
+import type { BotDatabase } from './infrastructure/bot-database';
 import { imdbMetadataProvider } from './infrastructure/imdb';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
@@ -9,15 +10,11 @@ import type { InventoryStorage } from './infrastructure/plex-inventory';
 import { LivePlexServerStatus } from './infrastructure/plex-server-status';
 import {
   prepareRecoveryControl,
-  SheetRecoveryStateStore,
-} from './infrastructure/sheet-recovery-control';
-import {
-  prepareRecoveryPanel,
-  SheetRecoveryPanelStore,
-} from './infrastructure/sheet-recovery-panel';
-import { SheetRequestStore } from './infrastructure/sheet-request-store';
-import { prepareUserAccess, SheetUserAccessStore } from './infrastructure/sheet-user-access';
-import type { TableDocument } from './infrastructure/table-document';
+  SqlRecoveryStateStore,
+} from './infrastructure/sql-recovery-control';
+import { prepareRecoveryPanel, SqlRecoveryPanelStore } from './infrastructure/sql-recovery-panel';
+import { SqlRequestStore } from './infrastructure/sql-request-store';
+import { prepareUserAccess, SqlUserAccessStore } from './infrastructure/sql-user-access';
 import { createTitleCatalog } from './infrastructure/titles';
 import { TmdbCatalog } from './infrastructure/tmdb-catalog';
 
@@ -37,10 +34,10 @@ const plexServices = (config?: PlexEnvironment, storage?: InventoryStorage) => {
 const tmdbToken = () =>
   process.env.TMDB_ATTRIBUTION_LOGO_URL ? process.env.TMDB_READ_ACCESS_TOKEN : undefined;
 
-/** Il bot completo, uguale su AWS e su Cloudflare: cambiano solo database e orologio. */
+/** Il bot completo, uguale in locale e su Cloudflare: cambiano solo database e orologio. */
 export const configuredBot = (
   environment: Environment,
-  document: () => TableDocument,
+  database: BotDatabase,
   scheduler?: RecoveryScheduler,
   inventoryStorage?: InventoryStorage
 ): PlexBot => {
@@ -53,23 +50,23 @@ export const configuredBot = (
     simpleFlow: environment.simpleFlow,
     label: environment.label,
     titles: createTitleCatalog(tmdbToken()),
-    store: new SheetRequestStore(document()),
-    access: new SheetUserAccessStore(document()),
+    store: new SqlRequestStore(database),
+    access: new SqlUserAccessStore(database),
     ...plexServices(environment.plex, inventoryStorage),
     metadata: imdbMetadataProvider,
     tvCatalog: new TmdbCatalog(tmdbToken()),
     tvAttributionLogoUrl: process.env.TMDB_ATTRIBUTION_LOGO_URL,
     tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',
     recoveryAdapters: scheduler && {
-      store: new SheetRecoveryStateStore(document()),
-      panelStore: new SheetRecoveryPanelStore(document()),
+      store: new SqlRecoveryStateStore(database),
+      panelStore: new SqlRecoveryPanelStore(database),
       scheduler,
     },
   });
 };
 
 /** Stati iniziali di un database vuoto; ripeterla non cambia ciò che esiste già. */
-export const prepareTables = async (database: TableDocument): Promise<void> => {
+export const prepareTables = async (database: BotDatabase): Promise<void> => {
   await prepareUserAccess(database);
   await prepareRecoveryControl(database);
   await prepareRecoveryPanel(database);

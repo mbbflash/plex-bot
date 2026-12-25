@@ -1,7 +1,7 @@
 import type { LocalizedMetadataProvider } from '../src/domain/content-metadata';
 import type { RequestRecord } from '../src/domain/request';
 import { enrichVisibleRequestPage } from '../src/bot/request-history-enrichment';
-import type { RequestStore } from '../src/infrastructure/sheet-request-store';
+import type { RequestStore } from '../src/infrastructure/request-store';
 
 const store = (): jest.Mocked<RequestStore> => ({
   getRow: jest.fn().mockResolvedValue(false),

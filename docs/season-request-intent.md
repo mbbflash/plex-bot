@@ -1,15 +1,12 @@
 # Intenzioni delle richieste stagionali
 
-Google Sheets resta l'archivio operativo. Questa change richiede, prima di una futura
-release, la colonna opzionale `season_intents` sul foglio richieste e una scheda
-`season_contexts` con intestazioni `token`, `chat_id`, `expires_at`, `payload`.
-Preparare prima anche le colonne documentate in request-id-sheet-migration.md,
-sheets-writer.md e request-log-recovery.md. Lo sviluppo non modifica i dati operativi.
+Le esigenze accettate stanno nella colonna `season_intents` della richiesta; le scelte mostrate
+dai pulsanti nella tabella `season_contexts`, con `token`, `chat_id`, `expires_at` e `payload`.
 
 I pulsanti `sr:<UUID>` vengono pubblicati dopo il salvataggio dei contesti in batch.
 Il payload contiene IMDb, stagione, chat, intenzione immutabile, osservazione e
 scadenza applicativa di 24 ore. Il bot controlla chat e scadenza ad ogni clic; il
-contesto funziona anche dopo un cold start. Un contesto assente o scaduto richiede
+contesto funziona anche dopo un riavvio. Un contesto assente o scaduto richiede
 una nuova selezione. Il vecchio `series-season:` apre una nuova scheda da confermare.
 
 L'intenzione distingue stagione assente, tutti i buchi numerati (anche oltre i dieci
@@ -22,8 +19,8 @@ non verificabile conserva l'intenzione originaria con avviso.
 Accodamenti equivalenti o già coperti non sovrascrivono le osservazioni originarie.
 Una nuova esigenza richiede consenso esplicito riferito al `request_id` aperto.
 Il writer unico rilegge la riga e salva insieme utenti, esigenze, cronologia azioni,
-copertura aggiornata e consegna pending. Non esiste una transazione distribuita:
-valgono i vincoli del writer documentati in sheets-writer.md.
+copertura aggiornata e consegna pending. Valgono le regole
+descritte in `single-writer.md`.
 
 La cronologia permanente `action_ids` contiene `season:<token>` e impedisce di
 riaprire con lo stesso pulsante un'istanza chiusa. I contesti di consenso puntano
@@ -36,28 +33,11 @@ conserva anche questa esigenza e i suoi utenti. L'azione admin di completamento 
 rifiuto riguarda tutte le esigenze della stessa istanza; non ci sono completamenti
 parziali automatici.
 
-## Manutenzione dei contesti
+## Pulizia e rollback
 
-Sheets non offre TTL. In una finestra di manutenzione senza writer concorrenti:
+Il bot elimina da solo le scelte scadute, senza toccare le richieste e `action_ids`; la
+correttezza della scadenza non dipende dalla puntualità della pulizia. Un errore di
+persistenza prima del pulsante non espone una scelta priva di contesto.
 
-1. Esportare una copia della sola scheda `season_contexts`.
-2. Filtrare `expires_at` con valore ISO strettamente precedente all'istante UTC corrente.
-3. Eliminare soltanto le righe scadute, mantenendo intestazioni e contesti validi.
-4. Conservare integralmente il foglio richieste e `action_ids`: la pulizia dei contesti
-   non deve eliminare la memoria delle istanze già create o chiuse.
-
-La pulizia è operativa e manuale; la correttezza della scadenza non dipende dalla sua
-puntualità. Monitorare dimensione e latenza della scheda: le letture attuali scansionano
-i contesti e il timeout Lambda resta un limite, non una garanzia di consegna immediata.
-Un errore di persistenza prima del pulsante non espone una scelta priva di contesto.
-Una risposta persa può lasciare contesti orfani, eliminabili dopo scadenza.
-
-## Rilascio e rollback
-
-Questa implementazione è integrata soltanto in develop. Preparazione delle schede,
-release e smoke test Telegram richiedono la successiva procedura di produzione.
-Verificare almeno selezione stabile, cambio copertura, consenso, replay dopo chiusura
-e resend con più esigenze. Un rollback compatibile deve conservare i dati e gestire
-`sr:` chiedendo una nuova selezione; ripristinare un vecchio bot che ignora `sr:`
-renderebbe inerti i pulsanti già pubblicati. Applicare il rollback via develop e
-successiva release, senza reset di main o cancellazione delle colonne.
+Un rollback compatibile deve conservare i dati e gestire `sr:` chiedendo una nuova selezione;
+un bot che ignora `sr:` renderebbe inerti i pulsanti già pubblicati.

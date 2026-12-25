@@ -1,8 +1,9 @@
-import { assert } from './aws-cli';
-import { validatedPlan } from './production-sheets';
+import type { GoogleSpreadsheet } from 'google-spreadsheet';
+import { assert } from './checks';
 import type { SavedTables } from '../src/cloudflare/maintenance';
+import { requestConsistencyReport } from '../src/domain/request-consistency-report';
+import { planRequestIdBackfill } from '../src/domain/request-id-backfill';
 import { tableNames, tableSchemas } from '../src/infrastructure/stored-tables';
-import type { TableDocument } from '../src/infrastructure/table-document';
 
 const RESTORE_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -22,11 +23,29 @@ export const checkedTables = (tables: SavedTables): SavedTables => {
   return tables;
 };
 
+/** Assegna gli ID mancanti e rifiuta le righe ambigue, di cui stampa solo il numero. */
+export const validatedPlan = (rows: Record<string, string>[]) => {
+  const plan = planRequestIdBackfill(rows);
+  const report = requestConsistencyReport(plan.rows);
+  console.log(
+    JSON.stringify({
+      rows: rows.length,
+      ...report,
+      idCollisions: plan.collisions,
+      missingReferences: plan.missingReferences,
+    })
+  );
+  if (plan.collisions.length || report.invalidRows.length || report.collisions.length) {
+    throw new Error('Historical requests require explicit reconciliation');
+  }
+  return plan.rows;
+};
+
 /**
  * Legge tutti i fogli senza modificarli. Un foglio di una versione precedente può non avere le
  * tabelle più recenti né gli ID delle richieste: le prime restano vuote, i secondi si calcolano.
  */
-export const readSpreadsheet = async (doc: TableDocument): Promise<SavedTables> => {
+export const readSpreadsheet = async (doc: GoogleSpreadsheet): Promise<SavedTables> => {
   await doc.loadInfo();
   const tables = {} as SavedTables;
   for (const name of tableNames) {

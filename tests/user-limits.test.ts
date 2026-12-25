@@ -69,7 +69,7 @@ it('limits follows and reports for each person', () => {
 
 it('explains the limit in the chat instead of failing', async () => {
   const chat = askBot();
-  chat.requests.push(...many(MAX_OPEN_REQUESTS).map((row) => ({ ...row })));
+  await chat.seed('requests', ...many(MAX_OPEN_REQUESTS));
   chat.world.matches = [film()];
   await chat.write('dune');
   await chat.tap('Chiedi questo film');

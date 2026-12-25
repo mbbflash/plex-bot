@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parse } from 'dotenv';
 import { Bot } from 'grammy';
-import { assert } from './aws-cli';
+import { assert } from './checks';
 import { readBackup } from './backup-keys';
 import { deleteWorkerSecret, setWorkerSecret, signedInAccount, workerUrl } from './cloudflare-cli';
 import { exported, rehearse, type Call } from './database-rehearsal';
@@ -15,7 +15,7 @@ import {
   readSpreadsheet,
   restoreTarget,
 } from './database-source';
-import { stackName, stagingConfig, type StagingConfig } from './staging-config';
+import { workerName, stagingConfig, type StagingConfig } from './staging-config';
 import { reportFailure } from './staging-telegram';
 import {
   maintenancePath,
@@ -134,23 +134,23 @@ const planned = async (config: StagingConfig, args: string[]) => {
 };
 
 const main = async () => {
-  const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')), 'cloudflare');
+  const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')));
   const run = await planned(config, process.argv.slice(2));
   console.log(`Cloudflare account: ${signedInAccount(config.accountId)}`);
   const { url } = await new Bot(config.token).api.getWebhookInfo();
   assert(url, 'Deploy the bot first: npm run deploy:cloudflare');
   // Chi ha solo il token di Telegram può cambiare quell'indirizzo: i dati vanno al Worker vero.
-  const own = await workerUrl(config.accountId, stackName);
+  const own = await workerUrl(config.accountId, workerName);
   assert(
     url.replace(/\/$/, '') === own,
     'Telegram points to a different address than your Worker; if you did not change it, renew the bot token'
   );
   const secret = randomBytes(32).toString('hex');
-  setWorkerSecret(config.accountId, stackName, SECRET, secret);
+  setWorkerSecret(config.accountId, workerName, SECRET, secret);
   try {
     console.log(JSON.stringify(await run(caller(own, secret)), null, 2));
   } finally {
-    deleteWorkerSecret(config.accountId, stackName, SECRET);
+    deleteWorkerSecret(config.accountId, workerName, SECRET);
   }
 };
 

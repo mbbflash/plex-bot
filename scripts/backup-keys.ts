@@ -1,7 +1,7 @@
 import { generateKeyPairSync, createPrivateKey, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
-import { assert } from './aws-cli';
+import { assert } from './checks';
 import { checkedTables } from './database-source';
 import { openBackup } from '../src/cloudflare/backup-file';
 import type { SavedTables } from '../src/cloudflare/maintenance';

@@ -85,13 +85,11 @@ it('uploads the three values and tries the script before deploying', async () =>
   const me = { id: 1, is_bot: true, first_name: 'Bot', username: 'bot' } as Parameters<
     typeof workerSecrets
   >[1];
-  const config = stagingConfig({ ...base, ...watchdog }, 'cloudflare');
+  const config = stagingConfig({ ...base, ...watchdog });
   expect(workerSecrets(config, me)).toMatchObject(watchdog);
-  const none = stagingConfig(base, 'cloudflare');
+  const none = stagingConfig(base);
   expect(workerSecrets(none, me)).not.toHaveProperty('WATCHDOG_URL');
-  expect(() => stagingConfig({ ...base, WATCHDOG_URL: scriptAddress }, 'cloudflare')).toThrow(
-    'together'
-  );
+  expect(() => stagingConfig({ ...base, WATCHDOG_URL: scriptAddress })).toThrow('together');
   const { asFetch, messages } = googleScript();
   await checkWatchdog(none, asFetch);
   expect(messages).toHaveLength(0);

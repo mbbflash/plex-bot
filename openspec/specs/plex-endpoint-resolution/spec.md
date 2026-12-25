@@ -27,7 +27,7 @@ Il sistema SHALL interrogare il servizio Plex Resources esclusivamente tramite H
 
 ### Requirement: Selezione sicura e deterministica delle connessioni
 
-Il sistema SHALL accettare dalla discovery soltanto URI HTTPS privi di credenziali incorporate e con hostname appartenente alla allowlist Plex configurata dall'applicazione. Il sistema SHALL escludere le connessioni locali nel runtime Lambda, SHALL preferire una connessione remota diretta a una connessione relay e SHALL considerare un relay soltanto quando il relay è esplicitamente abilitato.
+Il sistema SHALL accettare dalla discovery soltanto URI HTTPS privi di credenziali incorporate e con hostname appartenente alla allowlist Plex configurata dall'applicazione. Il sistema SHALL escludere le connessioni locali nel bot pubblicato, SHALL preferire una connessione remota diretta a una connessione relay e SHALL considerare un relay soltanto quando il relay è esplicitamente abilitato.
 
 #### Scenario: Connessione diretta e relay disponibili
 

@@ -6,10 +6,9 @@ private admin channel, where administrators handle it with buttons, and tells th
 when it is ready.
 
 The bot is a personal project of a few friends, published so that others can read it and
-adapt it. It runs locally with Telegram polling; hosted, it runs on Cloudflare Workers
-Free or on AWS Lambda. The live bot is moving from AWS to Cloudflare. To run your own you
-need a Telegram bot, a private channel, a Google Sheets document for local development
-and, optionally, access to a Plex server; no data or credentials are included here.
+adapt it. It runs locally with Telegram polling and online on Cloudflare Workers Free, with
+its own SQLite database. To run your own you need a Telegram bot, a private channel and,
+optionally, access to a Plex server; no data or credentials are included here.
 
 - [Run it locally](#windows-11-setup); the steps are written for Windows and work on macOS
   and Linux with the equivalent shell commands.
@@ -41,8 +40,7 @@ node --version
 npm --version
 ```
 
-Development and quality checks use Node.js 24. AWS Lambda uses the `nodejs24.x`
-runtime configured in `serverless.yml`.
+Development and quality checks use Node.js 24.
 
 ### Clone and install
 
@@ -54,10 +52,8 @@ Copy-Item .env.example .env
 npm test
 ```
 
-The TypeScript runner and all test tooling are local development dependencies,
-so no global npm packages or Serverless authentication are required for ordinary
-development. The release command downloads its pinned Serverless Framework v4
-CLI on demand.
+The TypeScript runner, all test tooling and Wrangler are local development dependencies,
+so no global npm packages or cloud accounts are required for ordinary development.
 
 ### Run locally
 
@@ -65,7 +61,8 @@ CLI on demand.
 npm run start
 ```
 
-This starts `src/index.ts` in development mode with Telegram polling enabled.
+This starts `src/local.ts` in development mode with Telegram polling enabled. Data stays in
+`bot.local.sqlite`, which Git ignores; delete it to start again from an empty bot.
 Restart-on-change is handled by `tsx`.
 
 To start the Node.js inspector as well:
@@ -81,18 +78,14 @@ used by the bot:
 
 - A Telegram development bot created through BotFather.
 - A Telegram development log channel or chat, with the bot added to it.
-- A Google Cloud service account and JSON key.
-- A Google Spreadsheet shared with the service account.
 - Optionally, dedicated Plex development credentials and server identifiers.
 
 Each developer must edit their untracked `.env` file and provide their own
-development values. Store the Google service-account key as compact JSON on one
-line; do not point the application at a tracked credential file:
+development values:
 
 ```dotenv
 TELEGRAM_DEV_BOT_TOKEN=your-botfather-token
 TELEGRAM_DEV_LOG_CHANNEL_ID=your-log-channel-id
-GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","client_email":"...","private_key":"..."}
 # Optional Plex configuration. BASE_URL is only a static fallback.
 PLEX_DEV_BASE_URL=https://plex-development.example.invalid:32400
 PLEX_DEV_TOKEN=your-development-only-token
@@ -120,7 +113,7 @@ The real `.env` file and environment-specific variants are ignored by Git. Only
 `.env.example`, which contains no credentials, should be committed.
 
 Do not reuse production credentials on a developer machine. Never send secrets
-through chat or commit bot tokens, AWS keys, service-account keys, or local
+through chat or commit bot tokens, Cloudflare tokens, service-account keys, or local
 environment files. Provision fresh development credentials through a secure
 channel and revoke them when they are no longer needed.
 
@@ -128,12 +121,8 @@ channel and revoke them when they are no longer needed.
 > This repository is public. Never commit credentials, and rotate the Telegram bot
 > token or Google service-account key immediately if one is ever exposed.
 
-Production additionally requires `PLEX_TOKEN`, `PLEX_SERVER_MACHINE_ID`,
-`PLEX_MOVIE_LIBRARY_IDS`, and `PLEX_SHOW_LIBRARY_IDS` in the protected GitHub
-`production` environment. `PLEX_DISCOVERY_TOKEN` may contain a separate
-account-authorized token and defaults to `PLEX_TOKEN`. `PLEX_BASE_URL` is an
-optional migration fallback, while the `PLEX_ALLOW_RELAY` repository variable
-defaults to false. Obtain identifiers and tokens through authorized, read-only
+The hosted bot reads the same Plex values without `DEV_` in their names, as listed in
+`.env.staging.example`. Obtain identifiers and tokens through authorized, read-only
 calls and provision every value securely; never commit real values.
 
 Dynamic discovery requires Plex Media Server to be signed into the expected
@@ -141,7 +130,7 @@ account and to publish a secure remote connection through Plex Remote Access.
 The bot accepts only remote `https://*.plex.direct` candidates for the configured
 machine identifier, verifies that identifier again before reading libraries,
 and never selects another server on the account. A successful endpoint is
-cached in each Lambda container for five minutes; network, DNS, TLS, timeout, or
+cached in memory for five minutes; network, DNS, TLS, timeout, or
 server-side failures invalidate it and permit one bounded rediscovery.
 
 The `/matflixstatus` command performs a fresh, lightweight reachability check
@@ -154,55 +143,16 @@ the first probe, stale-endpoint invalidation, and at most one rediscovery retry
 remain bounded by an eight-second application deadline; one slow endpoint cannot
 consume the whole recovery budget.
 
-For rollback, keep `PLEX_BASE_URL` populated through the initial release window.
-Revert the feature on `develop`, release through the normal `develop` to `main`
-pull request, and the previous version can immediately reuse that static URL.
-Do not update or deploy production directly from a workstation.
+## Requests
 
-## Request spreadsheet schema
+Each request is one row of the `requests` table. An empty `season` means the whole movie or
+series; a value such as `3` means season `S03`. The IMDb link in `id` never includes the
+season, so the logical key is `(id, season)`.
 
-The first worksheet stores one request per row. Alongside the existing `id`,
-`madeby`, `users`, `timestamp`, `chat_id`, `msg_id`, and `status` headers, it must
-contain a nullable `season` header. A blank `season` means the whole movie or
-series; a numeric value such as `3` means season `S03`. Existing rows remain
-valid with an empty cell, and the IMDb link in `id` must never include the
-season.
-
-All request operations use `(id, season)` as their logical key. To rebuild an
-administrative log message for a season, an administrator of the log channel can post
-`/resend tt1234567 S03` in that channel or send it to the bot privately. The legacy
+To rebuild an administrative log message for a season, an administrator of the log channel
+can post `/resend tt1234567 S03` in that channel or send it to the bot privately. The legacy
 form `/resend tt1234567` selects only a whole-content request and never chooses a
 seasonal row implicitly.
-
-## AWS deployment prerequisites
-
-Deployment is not required for ordinary coding and unit testing. Anyone who does
-deploy also needs:
-
-- An AWS account and [AWS CLI v2](https://aws.amazon.com/cli/).
-- An AWS profile with the Lambda, API Gateway, CloudFormation, IAM, S3, and
-  CloudWatch permissions needed by Serverless Framework.
-- A Serverless Framework account. Run
-  `npx --yes serverless@4.50.0 login` once, or provide a
-  `SERVERLESS_ACCESS_KEY` in the deployment environment. Set `SERVERLESS_ORG_NAME` to
-  stop the deployment when the key belongs to another organization.
-
-Confirm the intended AWS identity before deploying:
-
-```powershell
-aws sts get-caller-identity
-npx --yes serverless@4.50.0 --version
-```
-
-Deploy with the pinned, release-only Serverless CLI:
-
-```powershell
-npm run deploy
-```
-
-Deployment creates or updates cloud resources and can incur AWS charges. Do not
-use this command for routine releases. Local production deployment is reserved
-for explicitly authorized incident recovery after confirming the AWS account.
 
 ## Staging
 
@@ -211,25 +161,12 @@ Telegram bot, database and spreadsheet, on the Cloudflare Free account named in
 `.env.staging`. `npm run measure:cloudflare` shows the real CPU time of each
 operation. See [the Cloudflare guide](docs/cloudflare-staging.md).
 
-`npm run deploy:staging` does the same on AWS, as an alternative; see
-[the AWS staging guide](docs/staging.md). Neither needs Serverless or GitHub Actions.
-
-## CI/CD
+## Continuous integration
 
 GitHub Actions runs `npm run check` on pushes to `main` and `develop`, plus every
-pull request. Feature pull requests target `develop` and do not deploy.
-Production deploys from the push to `main` created when a release pull request
-from `develop` is merged. The deployment uses GitHub's OIDC identity to obtain
-short-lived AWS credentials and the protected `production` GitHub environment
-for production secrets.
+pull request. It never deploys and holds no credentials. See [`docs/ci-cd.md`](docs/ci-cd.md)
+for the branch and release model.
 
-Complete the one-time repository and AWS setup in
-[`docs/ci-cd.md`](docs/ci-cd.md). Keep required reviewers enabled on the
-`production` environment if deployments should need manual approval.
-
-Before releasing localized request metadata, follow the additive Google Sheet
-procedure in
-[`docs/request-metadata-sheet-migration.md`](docs/request-metadata-sheet-migration.md).
 IMDb metadata enrichment is best effort and uses only the existing `imdbFind`
 provider. If lookup is unavailable, request flows and `/richieste` continue with
 the canonical Italian IMDb link.
@@ -243,7 +180,6 @@ the canonical Italian IMDb link.
 | `npm test`           | Run the unit tests once                               |
 | `npm run test:watch` | Run Jest in watch mode                                |
 | `npm run typecheck`  | Type-check the TypeScript code without emitting files |
-| `npm run deploy`     | Download the pinned Serverless v4 CLI and deploy      |
 
 ## Quality gates
 
@@ -266,15 +202,17 @@ same strict limits.
 ```text
 src/
 ├── bot/             Telegram composition, handlers, and message templates
+├── cloudflare/      Public Worker, Durable Object, alarms, alerts and backups
 ├── config/          Environment selection and runtime configuration
 ├── domain/          Request state and domain formatting rules
-├── infrastructure/  Google Sheets, IMDb, TMDB and Plex adapters
-└── index.ts         Thin polling and AWS Lambda entry point
+├── infrastructure/  SQLite, Google Sheets copy, IMDb, TMDB and Plex adapters
+├── configured-bot.ts  The same bot for both entry points
+└── local.ts         Local entry point with Telegram polling
 ```
 
 Handlers receive Telegram, persistence, and lookup dependencies explicitly. This
 keeps transport concerns out of the domain and allows workflows to be tested
-without starting a bot or connecting to Google Sheets.
+without starting a bot or connecting to external services.
 
 Public modules and non-obvious decisions are documented next to the code. The
 comments explain responsibilities and external constraints; names and small
@@ -306,34 +244,41 @@ Series coverage reconciles all copies in the valid inventory with any newer exac
 
 ### Bot version
 
-`/about` shows the three-part application version, build count and release date as plain text. Local runs use the source fallback with build 0. Production CI checks out full history and generates `app-build.ts` before packaging: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Generated deployment metadata is never committed back.
+`/about` shows the three-part application version, build count and release date as plain text. Without generated metadata it shows the source fallback with build 0. `npm run build:metadata` writes `app-build.ts`: the build is `git rev-list --count HEAD` and the release day is calculated in Europe/Rome. Runtime needs neither git nor package.json. Never commit the generated values.
 
 Every feature and fix adds an entry to [CHANGELOG.md](CHANGELOG.md), whose first section holds the version being prepared; CI checks that its number suits the changes since the last release. See AGENTS.md for the rules.
 
 ### Storage
 
-DynamoDB is the target database and Google Sheets its live, read-only copy. Without `DYNAMODB_TABLE`, as in local development, the bot uses Google Sheets directly. See [the DynamoDB guide](docs/dynamodb-storage.md) for cost limits, migration and rollback.
+The only database is the SQLite storage of the Cloudflare Durable Object, limited to the
+European Union. Google Sheets, when configured, is a one-way copy for reading: the bot
+overwrites it and never takes data from it. The `database:cloudflare` command imports the
+spreadsheet of an earlier version, exports, restores and verifies. See
+[the Cloudflare guide](docs/cloudflare-staging.md).
 
 ### Write consistency
 
-Bot updates and row mutations are serialized, and the production bot function reserves one simultaneous invocation. Callback IDs are stored with row changes so redelivery can be recognized after cold starts and closure. User counts come from distinct persisted membership. This requires a single writer and excludes simultaneous manual edits; it does not provide distributed Sheets transactions. Preparation, offline collision checks, throttling and ambiguous-write limits are documented in [the writer guide](docs/sheets-writer.md).
+The bot is a single Durable Object: Cloudflare runs one instance, and bot updates and row
+mutations are serialized inside it. Callback IDs are stored with row changes, so an update
+that Telegram delivers again is recognized after restarts and after the request is closed.
+User counts come from distinct persisted membership. See
+[the single-writer guide](docs/single-writer.md).
 
 ### User approval
 
-Only people approved by a log channel administrator can use the bot. Administrators approve from the channel card and manage everyone with `/utenti`. Existing requesters are approved at release preparation. See [the user access guide](docs/user-access.md).
+Only people approved by a log channel administrator can use the bot. Administrators approve from the channel card and manage everyone with `/utenti`. Existing requesters are approved when their data is imported. See [the user access guide](docs/user-access.md).
 
 With `SIMPLE_FLOW_ENABLED=true` people only write a title and ask with one tap. See [the simple request flow](docs/simple-request-flow.md).
 
 ### Recoverable admin logs
 
-Registered requests retain admin delivery state on their Sheets row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery uses a separate minute clock that invokes the writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for headers, legacy repair, CloudWatch monitoring and rollout.
+Registered requests retain admin delivery state on their own row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery wakes the same writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for legacy repair and monitoring.
 
 Completed notification outcomes are archived without deleting their history.
-Context cleanup is planned offline and preserves incomplete batches. Read reuse is
-limited to a single writer operation; caches have explicit capacity and lifetime.
-See [maintenance and archive policies](docs/codebase-maintenance.md), including the
-required explicit spreadsheet ID before the next production release.
+Expired choices are removed automatically, never the incomplete batches. Caches have
+explicit capacity and lifetime. See
+[maintenance and archive policies](docs/codebase-maintenance.md).
 
 ### Seasonal request intent
 
-Season buttons persist the displayed need before publication. Confirmation rereads Plex and asks for a new choice when the meaning changes; a satisfied need creates no request. Accepted needs and their users survive joins, retries and resend. Different needs require explicit consent for the same open instance. See [the seasonal intent guide](docs/season-request-intent.md) for the `season_contexts` tab, `season_intents` header, expiration, cleanup and rollback.
+Season buttons persist the displayed need before publication. Confirmation rereads Plex and asks for a new choice when the meaning changes; a satisfied need creates no request. Accepted needs and their users survive joins, retries and resend. Different needs require explicit consent for the same open instance. See [the seasonal intent guide](docs/season-request-intent.md) for storage, expiration and cleanup.

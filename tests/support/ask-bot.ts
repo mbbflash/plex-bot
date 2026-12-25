@@ -1,10 +1,11 @@
 import type { Transformer } from 'grammy';
 import type { InlineKeyboardButton, BotFullInfo } from 'grammy/types';
-import { createPlexBot } from '../../src/bot/create-bot';
+import { createPlexBot, type PlexBot } from '../../src/bot/create-bot';
 import type { AvailabilityResult } from '../../src/domain/plex-availability';
 import type { TitleDetails, TitleMatch } from '../../src/domain/title-catalog';
-import { SheetRequestStore } from '../../src/infrastructure/sheet-request-store';
-import { sheetMemory } from './sheet-memory';
+import { BotDatabase, type SqlDatabase } from '../../src/infrastructure/bot-database';
+import { SqlRequestStore } from '../../src/infrastructure/sql-request-store';
+import { memoryDatabase } from './memory-database';
 import { memoryUserAccess } from './user-access';
 
 type Payload = Record<string, unknown>;
@@ -22,47 +23,12 @@ export const ANNA = 7;
 export const BRUNO = 8;
 
 const botInfo = { id: 99, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as BotFullInfo;
-const headers = [
-  'episode_goals',
-  'legacy_verification',
-  'season_intents',
-  'action_ids',
-  'log_coverage',
-  'log_observed_at',
-  'delivery_status',
-];
-
 const user = (id: number, username: string | undefined) => ({
   id,
   is_bot: false,
   first_name: `Nome${id}`,
   ...(username ? { username } : {}),
 });
-
-const stateSheet = () => {
-  const rows: Payload[] = [];
-  return {
-    headerValues: ['id', 'payload'],
-    loadHeaderRow: async () => {},
-    getRows: async () =>
-      rows.map((row) => ({
-        get: (key: string) => row[key],
-        assign: (update: Payload) => Object.assign(row, update),
-        save: async () => {},
-      })),
-    addRow: async (row: Payload) => void rows.push(row),
-  };
-};
-
-const storage = () => {
-  const { doc, raw, requestSheet, follows } = sheetMemory();
-  requestSheet.headerValues.push(...headers);
-  Object.assign(raw.sheetsByTitle, {
-    content_issues: stateSheet(),
-    series_request_batches: stateSheet(),
-  });
-  return { doc, requests: requestSheet.data, follows: follows.data };
-};
 
 /** Telegram finto: tiene i messaggi sullo schermo e registra ogni chiamata in uscita. */
 const telegram = () => {
@@ -113,31 +79,72 @@ const startingWorld = () => ({
   username: 'anna' as string | undefined,
 });
 
+/** Il bot acceso adesso. Uno riavviato conosce soltanto ciò che sta nel database. */
+const instance = (sql: SqlDatabase, start: (store: SqlRequestStore) => PlexBot) => {
+  const store = () => new SqlRequestStore(new BotDatabase(sql));
+  let bot = start(store());
+  let latest: Parameters<PlexBot['handleUpdate']>[0];
+  return {
+    current: () => bot,
+    receive: (update: object) => {
+      latest = update as typeof latest;
+      return bot.handleUpdate(latest);
+    },
+    /** Telegram riconsegna l'ultimo update, identico, quando non ha avuto risposta. */
+    redeliver: async ({ restarted = false } = {}) => {
+      bot = restarted ? start(store()) : bot;
+      await bot.handleUpdate(latest);
+    },
+    /** Matteo completa le richieste di Anna. */
+    closeRequests: async () => {
+      const open = store();
+      for (const request of await open.getRowsByUser(ANNA)) {
+        await open.updateRequest(request, { status: 'completata' });
+      }
+    },
+  };
+};
+
+/** L'ultimo messaggio della chat che mostra quel pulsante. */
+const findButton = (screen: Sent[], chat: number, label: string) => {
+  const named = (item?: Sent) =>
+    item?.reply_markup?.inline_keyboard?.flat().find((button) => button.text === label);
+  const message = screen.findLast((item) => item.chat.id === chat && named(item));
+  const data = named(message)?.callback_data;
+  if (!message || !data) {
+    throw new Error(`Nessun pulsante "${label}"`);
+  }
+  expect(Buffer.byteLength(data)).toBeLessThanOrEqual(64);
+  return { message, data };
+};
+
 /**
  * Bot completo sopra un archivio in memoria. I messaggi inviati restano su uno schermo finto, così
  * ogni prova legge e tocca esattamente ciò che vedrebbe la persona.
  */
 export const askBot = () => {
-  const { doc, requests, follows } = storage();
+  const { sql, rows, seed } = memoryDatabase();
   const { screen, calls, transformer, nextId } = telegram();
   const world = startingWorld();
   const access = memoryUserAccess(...approved);
   const find = jest.fn(async () => world.plex);
   const search = jest.fn(async (_text: string) => world.matches);
-  const bot = createPlexBot({
-    token: '99:test',
-    botInfo,
-    logChannel: String(LOG),
-    store: new SheetRequestStore(doc),
-    access: access.store,
-    plex: { find },
-    metadata: { find: async () => ({ status: 'unavailable' }) },
-    titles: { search, details: async () => world.details },
-    simpleFlow: true,
-    tvFlowEnabled: true,
+  const { receive, redeliver, closeRequests, current } = instance(sql, (store) => {
+    const started = createPlexBot({
+      token: '99:test',
+      botInfo,
+      logChannel: String(LOG),
+      store,
+      access: access.store,
+      plex: { find },
+      metadata: { find: async () => ({ status: 'unavailable' }) },
+      titles: { search, details: async () => world.details },
+      simpleFlow: true,
+      tvFlowEnabled: true,
+    });
+    started.api.config.use(transformer);
+    return started;
   });
-  bot.api.config.use(transformer);
-
   let update = 0;
   const written = new Map<number, object>();
   const write = async (text: string, from = ANNA, extra: Payload = {}) => {
@@ -150,28 +157,15 @@ export const askBot = () => {
       ...extra,
     };
     written.set(message.message_id, message);
-    await bot.handleUpdate({ update_id: ++update, message } as Parameters<
-      typeof bot.handleUpdate
-    >[0]);
+    await receive({ update_id: ++update, message });
   };
   const last = (chat = ANNA) => screen.findLast((item) => item.chat.id === chat)!;
   const buttons = (chat = ANNA) =>
     (last(chat).reply_markup?.inline_keyboard ?? []).flat().map((button) => button.text);
   const tap = async (label: string, from = ANNA, chat = from) => {
-    const message = screen.findLast(
-      (item) =>
-        item.chat.id === chat &&
-        item.reply_markup?.inline_keyboard?.flat().some((button) => button.text === label)
-    );
-    const data = message?.reply_markup?.inline_keyboard
-      ?.flat()
-      .find((button) => button.text === label)?.callback_data;
-    if (!message || !data) {
-      throw new Error(`Nessun pulsante "${label}"`);
-    }
-    expect(Buffer.byteLength(data)).toBeLessThanOrEqual(64);
+    const { message, data } = findButton(screen, chat, label);
     const reply = (message.reply_parameters as { message_id?: number } | undefined)?.message_id;
-    await bot.handleUpdate({
+    await receive({
       update_id: ++update,
       callback_query: {
         id: `q${update}`,
@@ -180,10 +174,14 @@ export const askBot = () => {
         data,
         message: { ...message, ...(reply ? { reply_to_message: written.get(reply) } : {}) },
       },
-    } as Parameters<typeof bot.handleUpdate>[0]);
+    });
   };
   return {
-    bot,
+    get bot() {
+      return current();
+    },
+    redeliver,
+    closeRequests,
     world,
     screen,
     calls,
@@ -193,7 +191,12 @@ export const askBot = () => {
     buttons,
     find,
     search,
-    requests,
-    follows,
+    seed,
+    get requests() {
+      return rows('requests');
+    },
+    get follows() {
+      return rows('series_follows');
+    },
   };
 };
