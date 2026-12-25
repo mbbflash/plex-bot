@@ -1,5 +1,4 @@
 import { ExpiringCache } from '../domain/expiring-cache';
-import nameToImdb from 'name-to-imdb';
 import {
   AvailableLocalizedContentMetadata,
   LocalizedContentMetadata,
@@ -7,22 +6,10 @@ import {
   metadataUnavailable,
 } from '../domain/content-metadata';
 import type { ContentType } from '../domain/content-type';
+import { searchImdbSuggestions, type ImdbMeta, type ImdbSearch } from './imdb-suggestions';
 
 export type { ContentType } from '../domain/content-type';
 export type FindContent = (name: string, type: ContentType) => Promise<string | undefined>;
-
-export type NameToImdbClient = typeof nameToImdb;
-
-interface ImdbMeta {
-  id?: unknown;
-  name?: unknown;
-  year?: unknown;
-  type?: unknown;
-}
-
-interface ImdbInfo {
-  meta?: ImdbMeta;
-}
 
 const IMDB_ID = /^tt\d{7,8}$/;
 const IMDB_TIMEOUT_MS = 5_000;
@@ -37,44 +24,30 @@ const normalizedYear = (value: unknown): number | undefined => {
   return Number.isSafeInteger(year) && year >= 1_000 && year <= 9_999 ? year : undefined;
 };
 
-const callNameToImdb = (
-  client: NameToImdbClient,
+/** Un errore o un ritardo di IMDb equivale a nessun risultato. */
+const lookup = async (
+  search: ImdbSearch,
   name: string,
   type: ContentType,
   timeoutMs: number
-): Promise<{ id?: string; info?: ImdbInfo }> =>
-  new Promise((resolve) => {
-    let settled = false;
-    const finish = (result: { id?: string; info?: ImdbInfo }) => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timer);
-        resolve(result);
-      }
-    };
-    const timer = setTimeout(() => finish({}), timeoutMs);
-    try {
-      client({ name, type, providers: ['imdbFind'] }, (error, result, info) => {
-        if (error || !result || !IMDB_ID.test(result)) {
-          finish({});
-          return;
-        }
-        finish({ id: result, info: info as ImdbInfo | undefined });
-      });
-    } catch {
-      finish({});
-    }
-  });
+): Promise<{ id: string; meta: ImdbMeta } | undefined> => {
+  try {
+    const meta = await search(name, type, AbortSignal.timeout(timeoutMs));
+    const id = String(meta?.id ?? '');
+    return meta && IMDB_ID.test(id) ? { id, meta } : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 const metadataFrom = (
   id: string,
-  info: ImdbInfo | undefined,
+  meta: ImdbMeta,
   type: ContentType,
   now: () => Date
 ): LocalizedContentMetadata => {
-  const meta = info?.meta;
-  const title = typeof meta?.name === 'string' ? meta.name.trim() : '';
-  if (!meta || meta.id !== id || !title || !expectedImdbType(meta.type, type)) {
+  const title = typeof meta.name === 'string' ? meta.name.trim() : '';
+  if (meta.id !== id || !title || !expectedImdbType(meta.type, type)) {
     return metadataUnavailable();
   }
   const year = normalizedYear(meta.year);
@@ -93,17 +66,17 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
   );
 
   constructor(
-    private readonly client: NameToImdbClient = nameToImdb,
+    private readonly client: ImdbSearch = searchImdbSuggestions,
     private readonly timeoutMs = IMDB_TIMEOUT_MS,
     private readonly now: () => Date = () => new Date()
   ) {}
 
   async search(name: string, type: ContentType): Promise<string | undefined> {
-    const result = await callNameToImdb(this.client, name, type, this.timeoutMs);
-    if (!result.id) {
+    const result = await lookup(this.client, name, type, this.timeoutMs);
+    if (!result) {
       return undefined;
     }
-    const metadata = metadataFrom(result.id, result.info, type, this.now);
+    const metadata = metadataFrom(result.id, result.meta, type, this.now);
     if (metadata.status === 'available') {
       this.metadataCache.set(result.id, metadata, 24 * 60 * 60_000);
     }
@@ -124,11 +97,11 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
     if (cached) {
       return cached;
     }
-    const result = await callNameToImdb(this.client, id, type, this.timeoutMs);
-    if (result.id !== id) {
+    const result = await lookup(this.client, id, type, this.timeoutMs);
+    if (result?.id !== id) {
       return metadataUnavailable();
     }
-    const metadata = metadataFrom(id, result.info, type, this.now);
+    const metadata = metadataFrom(id, result.meta, type, this.now);
     if (metadata.status === 'available') {
       this.metadataCache.set(id, metadata, 24 * 60 * 60_000);
     }
@@ -139,5 +112,5 @@ export class ImdbAdapter implements LocalizedMetadataProvider {
 export const imdbAdapter = new ImdbAdapter();
 export const imdbMetadataProvider: LocalizedMetadataProvider = imdbAdapter;
 
-/** Converte l'API callback-based di name-to-imdb in una Promise usabile dagli handler. */
+/** Ricerca per titolo usata dagli handler. */
 export const findContent: FindContent = (name, type) => imdbAdapter.search(name, type);

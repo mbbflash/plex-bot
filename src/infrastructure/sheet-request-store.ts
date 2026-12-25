@@ -1,6 +1,5 @@
 import type { Table, TableDocument, TableRow } from './table-document';
 import { findRequestRow, matchesRequestId } from './sheet-request-selector';
-import { createDocument } from './google-document';
 import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/request';
 import type { RequestMetadataUpdate } from '../domain/request-metadata';
 import { requestActions, validateCell, withRequestAction } from '../domain/request-actions';
@@ -32,7 +31,7 @@ import { compactRequestEvents } from './notification-archive';
 export type { RequestSelector, RequestStore } from './request-store';
 
 export class SheetRequestStore implements RequestStore {
-  constructor(private readonly doc: TableDocument = createDocument()) {}
+  constructor(private readonly doc: TableDocument) {}
 
   withReadScope = withSheetReadScope;
 

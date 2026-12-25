@@ -1,42 +1,15 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import type { Update } from 'grammy/types';
-import { createPlexBot, startPolling } from './bot/create-bot';
-import type { PlexEnvironment } from './config/environment';
+import { startPolling } from './bot/create-bot';
+import { configuredBot, prepareTables } from './configured-bot';
 import { lambdaOkResponse, lambdaUnauthorizedResponse, runtimeEnvironment } from './config/runtime';
-import { CachedPlexAvailability } from './infrastructure/plex-availability';
-import { imdbMetadataProvider } from './infrastructure/imdb';
-import { PlexClient } from './infrastructure/plex-client';
-import { LivePlexServerStatus } from './infrastructure/plex-server-status';
 import { createDocument } from './infrastructure/google-document';
 import { dynamoDocument } from './infrastructure/dynamo-document';
 import { SheetMirror } from './infrastructure/sheet-mirror';
-import { SheetRequestStore } from './infrastructure/sheet-request-store';
-import { prepareUserAccess, SheetUserAccessStore } from './infrastructure/sheet-user-access';
-import {
-  prepareRecoveryControl,
-  SheetRecoveryStateStore,
-} from './infrastructure/sheet-recovery-control';
-import {
-  prepareRecoveryPanel,
-  SheetRecoveryPanelStore,
-} from './infrastructure/sheet-recovery-panel';
+import { prepareUserAccess } from './infrastructure/sheet-user-access';
 import { AwsRecoveryScheduler } from './infrastructure/aws-recovery-scheduler';
 import type { FastRecoveryTick } from './domain/recovery-control';
 import { authenticWebhook } from './domain/webhook-secret';
-import { TmdbCatalog } from './infrastructure/tmdb-catalog';
-import { createTitleCatalog } from './infrastructure/titles';
-
-/** Disponibilità e stato del server condividono lo stesso client Plex. */
-const plexServices = (config?: PlexEnvironment) => {
-  if (!config) {
-    return {};
-  }
-  const client = new PlexClient(config);
-  return {
-    plex: new CachedPlexAvailability(config, client),
-    plexStatus: new LivePlexServerStatus(client),
-  };
-};
 
 // Con DYNAMODB_TABLE il database è DynamoDB e Google Sheets ne riceve solo una copia.
 const database = dynamoDocument();
@@ -45,40 +18,14 @@ const mirror =
     ? new SheetMirror(database, createDocument)
     : undefined;
 
-// TMDB richiede di mostrare il proprio logo: senza logo la chiave resta inutilizzata.
-const tmdbToken = process.env.TMDB_ATTRIBUTION_LOGO_URL
-  ? process.env.TMDB_READ_ACCESS_TOKEN
-  : undefined;
-
 // Il bot viene creato una volta per container Lambda e riutilizzato nelle invocazioni successive.
-const bot = createPlexBot({
-  token: runtimeEnvironment.token,
-  botInfo: runtimeEnvironment.botInfo,
-  logChannel: runtimeEnvironment.logChannel,
-  donationUrl: runtimeEnvironment.donationUrl,
-  simpleFlow: runtimeEnvironment.simpleFlow,
-  titles: createTitleCatalog(tmdbToken),
-  ...(database && {
-    store: new SheetRequestStore(database),
-    access: new SheetUserAccessStore(database),
-  }),
-  ...plexServices(runtimeEnvironment.plex),
-  metadata: imdbMetadataProvider,
-  tvCatalog: new TmdbCatalog(tmdbToken),
-  tvAttributionLogoUrl: process.env.TMDB_ATTRIBUTION_LOGO_URL,
-  tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',
-  recoveryAdapters:
-    process.env.RECOVERY_CLOCK_RULE && process.env.RECOVERY_CLOCK_FUNCTION
-      ? {
-          store: new SheetRecoveryStateStore(database),
-          panelStore: new SheetRecoveryPanelStore(database),
-          scheduler: new AwsRecoveryScheduler(
-            process.env.RECOVERY_CLOCK_RULE,
-            process.env.RECOVERY_CLOCK_FUNCTION
-          ),
-        }
-      : undefined,
-});
+const bot = configuredBot(
+  runtimeEnvironment,
+  database ? () => database : createDocument,
+  process.env.RECOVERY_CLOCK_RULE && process.env.RECOVERY_CLOCK_FUNCTION
+    ? new AwsRecoveryScheduler(process.env.RECOVERY_CLOCK_RULE, process.env.RECOVERY_CLOCK_FUNCTION)
+    : undefined
+);
 
 if (runtimeEnvironment.polling) {
   // Non blocchiamo il caricamento del modulo mentre grammY avvia il polling locale.
@@ -93,9 +40,7 @@ const prepareStorage = async (): Promise<void> => {
     throw new Error('Storage preparation requires DynamoDB');
   }
   await mirror?.prepare();
-  await prepareUserAccess(database);
-  await prepareRecoveryControl(database);
-  await prepareRecoveryPanel(database);
+  await prepareTables(database);
   if (mirror && !(await mirror.copyAll())) {
     throw new Error('Google Sheets copy failed');
   }

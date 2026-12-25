@@ -2,13 +2,11 @@ import { Bot } from 'grammy';
 import { serializeBotUpdate } from '../domain/serial-queue';
 import { recoverRequestLogs } from './request-log-delivery';
 import type { UserFromGetMe } from 'grammy/types';
-import { SheetRequestStore } from '../infrastructure/sheet-request-store';
-import { withStoreReads, type RequestStore } from '../infrastructure/request-store';
+import { withStoreReads } from '../infrastructure/request-store';
 import { registerAdminCommands, registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
 import { createMessageHandler } from './handlers/message-handler';
 import type { HandlerDependencies } from './types';
-import { SheetUserAccessStore } from '../infrastructure/sheet-user-access';
 import type { UserAccessStore } from '../domain/user-access';
 import { createAccessGate } from './access-gate';
 import { recoverAccessCards, type AccessDependencies } from './access-decisions';
@@ -22,11 +20,10 @@ import { RecoveryPanel } from './recovery-panel';
 import { recoverTvSeries } from './tv-progress';
 import { withDefaultDependencies } from './dependencies';
 
-interface BotOptions extends Omit<HandlerDependencies, 'api' | 'store'> {
+interface BotOptions extends Omit<HandlerDependencies, 'api'> {
   token: string;
   botInfo?: UserFromGetMe;
-  store?: RequestStore;
-  access?: UserAccessStore;
+  access: UserAccessStore;
   recoveryAdapters?: RecoveryAdapters;
 }
 
@@ -78,17 +75,16 @@ export const createPlexBot = ({
   ...options
 }: BotOptions): PlexBot => {
   const bot = new Bot(token, { botInfo });
-  // Lo store può essere sostituito dai test senza inizializzare Google Sheets.
   const dependencies: HandlerDependencies = {
     ...options,
     api: bot.api,
-    store: store ?? new SheetRequestStore(),
+    store,
   };
   const accessDependencies = {
     api: bot.api,
     logChannel: options.logChannel,
     simpleFlow: options.simpleFlow,
-    access: access ?? new SheetUserAccessStore(),
+    access,
   };
   const write = <Value>(work: () => Promise<Value>) =>
     serializeBotUpdate(() => withStoreReads(dependencies.store, work));

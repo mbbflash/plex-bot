@@ -5,7 +5,6 @@ import {
   type RecoveryPanelStore,
 } from '../domain/recovery-panel';
 import { serializeSheetMutation } from '../domain/serial-queue';
-import { createDocument } from './google-document';
 import { requireSheetHeaders } from './sheet-season-contexts';
 
 export const recoveryPanelHeaders = ['key', 'chat_id', 'message_id'];
@@ -44,7 +43,7 @@ export const prepareRecoveryPanel = async (doc: TableDocument): Promise<void> =>
 };
 
 export class SheetRecoveryPanelStore implements RecoveryPanelStore {
-  constructor(private readonly doc: TableDocument = createDocument()) {}
+  constructor(private readonly doc: TableDocument) {}
 
   async read(): Promise<RecoveryPanelReference | undefined> {
     return parseRecoveryPanelReference((await panelRow(this.doc)).toObject());

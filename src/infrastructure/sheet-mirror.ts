@@ -1,6 +1,6 @@
 import type { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { deliveryMetric } from '../bot/delivery-metrics';
-import { tableNames, tableSchemas, type DynamoDocument, type StoredRow } from './dynamo-document';
+import { tableNames, tableSchemas, type StoredDocument, type StoredRow } from './stored-tables';
 import type { TableName } from './table-document';
 
 const RETRY_MS = 5 * 60_000;
@@ -52,7 +52,7 @@ const worksheet = (
   name === 'requests' ? doc.sheetsById[0] : doc.sheetsByTitle[name];
 
 /**
- * Tiene su Google Sheets una copia in sola lettura di DynamoDB. La riga N del foglio è sempre la
+ * Tiene su Google Sheets una copia in sola lettura del database. La riga N del foglio è sempre la
  * riga N della tabella, quindi ogni passaggio corregge da solo errori precedenti e modifiche a mano.
  * Un problema di Google non arriva mai all'utente.
  */
@@ -62,8 +62,8 @@ export class SheetMirror {
   private ownsSheets = false;
 
   constructor(
-    private readonly source: DynamoDocument,
-    private readonly sheets: () => GoogleSpreadsheet,
+    private readonly source: StoredDocument,
+    private readonly sheets: () => GoogleSpreadsheet | Promise<GoogleSpreadsheet>,
     private readonly now = Date.now
   ) {}
 
@@ -84,7 +84,7 @@ export class SheetMirror {
 
   /** Crea fogli e intestazioni mancanti in un documento nuovo. */
   async prepare(): Promise<void> {
-    const doc = this.sheets();
+    const doc = await this.sheets();
     await doc.loadInfo();
     for (const name of tableNames) {
       const { headers } = tableSchemas[name];
@@ -124,7 +124,7 @@ export class SheetMirror {
 
   private async copyPending(): Promise<boolean> {
     try {
-      const doc = this.sheets();
+      const doc = await this.sheets();
       await doc.loadInfo();
       await this.assertOwnership(doc);
       for (const name of this.pending) {

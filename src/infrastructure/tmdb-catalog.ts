@@ -4,6 +4,7 @@ import {
   type EpisodeCatalog,
   type TvEpisodeCatalog,
 } from '../domain/tv-catalog';
+import { globalFetch } from './global-fetch';
 
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -17,7 +18,7 @@ export class TmdbCatalog implements TvEpisodeCatalog {
   private readonly cache = new Map<string, { expires: number; value: unknown }>();
   constructor(
     private readonly token?: string,
-    private readonly fetcher = fetch,
+    private readonly fetcher = globalFetch,
     private readonly now = () => Date.now()
   ) {}
 

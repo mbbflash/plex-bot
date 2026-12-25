@@ -191,9 +191,13 @@ for explicitly authorized incident recovery after confirming the AWS account.
 
 ## Staging
 
-`npm run deploy:staging` creates or updates a separate staging bot, with its own
-Telegram bot, table and spreadsheet, in the AWS account named in `.env.staging`.
-It needs neither Serverless nor GitHub Actions. See [the staging guide](docs/staging.md).
+`npm run deploy:cloudflare` creates or updates a separate staging bot, with its own
+Telegram bot, database and spreadsheet, on the Cloudflare Free account named in
+`.env.staging`. `npm run measure:cloudflare` shows the real CPU time of each
+operation. See [the Cloudflare guide](docs/cloudflare-staging.md).
+
+`npm run deploy:staging` does the same on AWS, as an alternative; see
+[the AWS staging guide](docs/staging.md). Neither needs Serverless or GitHub Actions.
 
 ## CI/CD
 

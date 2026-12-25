@@ -5,7 +5,7 @@ import { createTvContext } from '../src/bot/tv-common';
 import { newGoal } from '../src/domain/episode-goals';
 import { romeDay } from '../src/domain/calendar-day';
 import { seasonContext, seasonIntent } from '../src/domain/season-intent';
-import { ImdbAdapter, type NameToImdbClient } from '../src/infrastructure/imdb';
+import { ImdbAdapter } from '../src/infrastructure/imdb';
 
 it('expires cache entries and evicts the least recently used key at capacity', () => {
   let time = 0;
@@ -24,11 +24,7 @@ it('expires cache entries and evicts the least recently used key at capacity', (
 
 it('refreshes IMDb metadata after the one-day cache lifetime', async () => {
   let time = 0;
-  const client = jest.fn((_options, callback) =>
-    callback(null, 'tt1234567', {
-      meta: { id: 'tt1234567', name: 'Title', type: 'feature' },
-    })
-  ) as unknown as NameToImdbClient;
+  const client = jest.fn(async () => ({ id: 'tt1234567', name: 'Title', type: 'feature' }));
   const adapter = new ImdbAdapter(client, 100, () => new Date(time));
   await adapter.find('tt1234567', 'movie');
   time += 24 * 60 * 60_000;

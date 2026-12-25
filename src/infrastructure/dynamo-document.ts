@@ -7,85 +7,17 @@ import {
   PutCommand,
   QueryCommand,
 } from '@aws-sdk/lib-dynamodb';
-import type { SideTable, Table, TableDocument, TableName, TableRow } from './table-document';
+import {
+  mergeCells,
+  storedRow,
+  tableNames,
+  tableSchemas,
+  type StoredDocument,
+  type StoredRow,
+} from './stored-tables';
+import type { SideTable, Table, TableName } from './table-document';
 
-type Data = Record<string, string>;
-export interface StoredRow {
-  /** Chiave di partizione: tutte le righe di una tabella si leggono con una sola query. */
-  table: string;
-  id: string;
-  /** Ordine di inserimento, lo stesso delle righe nella copia su Sheets. */
-  position: number;
-  /** Cambia a ogni scrittura: impedisce a due esecuzioni di sovrascriversi. */
-  revision: string;
-  data: Data;
-}
-
-const eventTable = { key: 'id', headers: ['id', 'payload'] };
-export const tableSchemas: Record<TableName, { key: string; headers: string[] }> = {
-  requests: {
-    key: 'request_id',
-    headers: [
-      'id',
-      'season',
-      'madeby',
-      'users',
-      'timestamp',
-      'chat_id',
-      'msg_id',
-      'status',
-      'title',
-      'year',
-      'content_type',
-      'metadata_updated_at',
-      'request_id',
-      'action_ids',
-      'delivery_status',
-      'delivery_attempts',
-      'delivery_next_retry_at',
-      'log_kind',
-      'log_coverage',
-      'log_observed_at',
-      'season_intents',
-      'episode_goals',
-      'episode_events',
-      'legacy_verification',
-    ],
-  },
-  season_contexts: { key: 'token', headers: ['token', 'chat_id', 'expires_at', 'payload'] },
-  series_request_batches: eventTable,
-  series_follows: eventTable,
-  content_issues: eventTable,
-  notification_archive: { key: 'id', headers: ['id', 'owner', 'payload'] },
-  bot_control: { key: 'key', headers: ['key', 'mode', 'started_at', 'last_tick_at'] },
-  bot_panels: { key: 'key', headers: ['key', 'chat_id', 'message_id'] },
-  bot_users: {
-    key: 'user_id',
-    headers: [
-      'user_id',
-      'username',
-      'name',
-      'status',
-      'requested_at',
-      'decided_at',
-      'decided_by',
-      'card_message_id',
-    ],
-  },
-};
-export const tableNames = Object.keys(tableSchemas) as TableName[];
-
-/** Come una riga di Sheets: solo testo, celle mancanti vuote, `undefined` lascia la cella com'è. */
-const merge = (data: Data, values: object): Data => ({
-  ...data,
-  ...Object.fromEntries(
-    Object.entries(values)
-      .filter(([, value]) => value !== undefined && value !== null)
-      .map(([key, value]) => [key, String(value)])
-  ),
-});
-
-export class DynamoDocument implements TableDocument {
+export class DynamoDocument implements StoredDocument {
   readonly sheetsById: Record<number, Table>;
   readonly sheetsByTitle: Record<SideTable, Table>;
   private readonly changed = new Set<TableName>();
@@ -137,7 +69,7 @@ export class DynamoDocument implements TableDocument {
 
   /** Inserisce una riga nuova; una chiave già presente è un errore, mai una sovrascrittura. */
   async insert(name: TableName, values: object, position = this.nextPosition()): Promise<void> {
-    const data = merge({}, values);
+    const data = mergeCells({}, values);
     const id = data[tableSchemas[name].key];
     if (!id) {
       throw new Error(`Missing ${name} row identity`);
@@ -191,36 +123,18 @@ export class DynamoDocument implements TableDocument {
     }
   }
 
-  private row(name: TableName, stored: StoredRow): TableRow {
-    const { key, headers } = tableSchemas[name];
-    const blank = Object.fromEntries(headers.map((header) => [header, '']));
-    let current = stored;
-    let data = merge(blank, stored.data);
-    return {
-      get: (field) => data[field],
-      set: (field, value) => {
-        data = merge(data, { [field]: value });
-      },
-      assign: (values) => {
-        data = merge(data, values);
-      },
-      toObject: () => ({ ...data }),
-      save: async () => {
-        if (data[key] !== current.id) {
-          throw new Error(`The ${name} row identity is immutable`);
-        }
-        const next = { ...current, revision: randomUUID(), data };
-        await this.put(next, current.revision);
-        current = next;
-      },
-    };
-  }
-
   private table(name: TableName): Table {
     return {
       headerValues: tableSchemas[name].headers,
       loadHeaderRow: async () => {},
-      getRows: async () => (await this.read(name)).map((stored) => this.row(name, stored)),
+      getRows: async () =>
+        (await this.read(name)).map((stored) =>
+          storedRow(name, stored, async (current, data) => {
+            const next = { ...current, revision: randomUUID(), data };
+            await this.put(next, current.revision);
+            return next;
+          })
+        ),
       addRow: (values) => this.insert(name, values),
       addRows: async (items) => {
         for (const values of items) {

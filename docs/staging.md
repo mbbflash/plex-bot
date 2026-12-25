@@ -1,4 +1,7 @@
-# Staging
+# Staging on AWS
+
+This is the alternative to [staging on Cloudflare](cloudflare-staging.md), which is
+the one in use since 25 December 2026.
 
 Staging is a complete second bot. It has its own Telegram bot, admin channel,
 DynamoDB table and, if wanted, spreadsheet. It shares nothing with production, so

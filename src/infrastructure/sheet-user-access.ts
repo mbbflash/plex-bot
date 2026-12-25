@@ -7,7 +7,6 @@ import {
   type AccessUserChanges,
   type UserAccessStore,
 } from '../domain/user-access';
-import { createDocument } from './google-document';
 import { mutateSheets } from './sheet-read-scope';
 import { requireSheetHeaders } from './sheet-season-contexts';
 import { listTvState } from './sheet-tv-state';
@@ -71,7 +70,7 @@ export class SheetUserAccessStore implements UserAccessStore {
   private cached?: { users: Map<string, AccessUser>; expiresAt: number };
 
   constructor(
-    private readonly doc: TableDocument = createDocument(),
+    private readonly doc: TableDocument,
     private readonly now = Date.now
   ) {}
 

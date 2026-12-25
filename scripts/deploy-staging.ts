@@ -2,13 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'dotenv';
-import { Bot, GrammyError, type Api } from 'grammy';
-import { registerAdminCommands, registerTelegramCommands } from '../src/bot/commands';
-import { webhookSecretHeader } from '../src/domain/webhook-secret';
+import { Bot } from 'grammy';
 import { assert, aws, awsText, CheckFailure } from './aws-cli';
 import type { Stacks } from './production-contracts';
-import { stackName, stackParameters, stagingConfig, type StagingConfig } from './staging-config';
+import { stackName, stackParameters, stagingConfig } from './staging-config';
 import { packageBot } from './staging-package';
+import { assertFreeBot, connectTelegram, reportFailure, verifyUrl } from './staging-telegram';
 
 const botFunction = `${stackName}-bot`;
 
@@ -25,15 +24,6 @@ const currentStack = () => {
 };
 const stackUrl = (stack: ReturnType<typeof currentStack>) =>
   stack?.Outputs?.find((output) => output.OutputKey === 'Url')?.OutputValue;
-
-/** Un bot già collegato altrove potrebbe essere quello live: spostarlo lo spegnerebbe. */
-const assertFreeBot = async (api: Api, ownUrl?: string) => {
-  const { url } = await api.getWebhookInfo();
-  assert(
-    !url || url === ownUrl || process.argv.includes('--take-over-webhook'),
-    'This Telegram bot is already connected to another server. If it is certainly the staging bot, repeat with --take-over-webhook'
-  );
-};
 
 const printFailures = () => {
   const { StackEvents: events } = aws<{
@@ -106,29 +96,6 @@ const prepareStorage = (directory: string) => {
   );
 };
 
-const connectTelegram = async (bot: Bot, config: StagingConfig, url: string) => {
-  await bot.api.setWebhook(url, {
-    secret_token: config.webhookSecret,
-    // Senza esecuzione riservata è questo a garantire un solo aggiornamento alla volta.
-    max_connections: 1,
-    allowed_updates: ['message', 'channel_post', 'callback_query'],
-  });
-  await registerTelegramCommands(bot);
-  await registerAdminCommands(bot, config.logChannel);
-};
-
-const verifyUrl = async (url: string, secret: string) => {
-  const post = (headers: Record<string, string>) =>
-    fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ update_id: 0 }),
-      signal: AbortSignal.timeout(30_000),
-    });
-  assert((await post({})).status === 401, 'The bot accepts updates without the webhook secret');
-  assert((await post({ [webhookSecretHeader]: secret })).ok, 'The bot does not answer');
-};
-
 const main = async () => {
   const config = stagingConfig(parse(readFileSync('.env.staging', 'utf8')));
   const { Account: account } = aws<{ Account: string }>('sts', 'get-caller-identity');
@@ -138,7 +105,8 @@ const main = async () => {
   );
   const bot = new Bot(config.token);
   const me = await bot.api.getMe();
-  await assertFreeBot(bot.api, stackUrl(currentStack()));
+  const ownUrl = stackUrl(currentStack());
+  await assertFreeBot(bot.api, (url) => url === ownUrl);
   const quota = aws<{ AccountLimit: { ConcurrentExecutions: number } }>(
     'lambda',
     'get-account-settings'
@@ -166,15 +134,4 @@ const main = async () => {
   );
 };
 
-main().catch((error: unknown) => {
-  // Gli errori grezzi di Telegram e AWS possono contenere token o configurazione.
-  const known = error instanceof CheckFailure;
-  const telegram = error instanceof GrammyError && `Telegram ${error.method}: ${error.description}`;
-  const missing = (error as NodeJS.ErrnoException)?.code === 'ENOENT';
-  console.error(
-    known
-      ? error.message
-      : telegram || (missing ? 'Missing .env.staging' : 'Staging deployment failed')
-  );
-  process.exitCode = 1;
-});
+main().catch(reportFailure);

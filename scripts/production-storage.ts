@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { aws, assert } from './aws-cli';
-import { tableNames, type DynamoDocument } from '../src/infrastructure/dynamo-document';
+import type { DynamoDocument } from '../src/infrastructure/dynamo-document';
+import { tableNames } from '../src/infrastructure/stored-tables';
 import type { TableDocument } from '../src/infrastructure/table-document';
 
 const cells = (row: Record<string, unknown>) =>

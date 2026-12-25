@@ -6,7 +6,6 @@ import {
   type RecoveryStateStore,
 } from '../domain/recovery-control';
 import { serializeSheetMutation } from '../domain/serial-queue';
-import { createDocument } from './google-document';
 import { requireSheetHeaders } from './sheet-season-contexts';
 
 export const recoveryControlHeaders = ['key', 'mode', 'started_at', 'last_tick_at'];
@@ -52,7 +51,7 @@ export const prepareRecoveryControl = async (doc: TableDocument): Promise<void> 
 };
 
 export class SheetRecoveryStateStore implements RecoveryStateStore {
-  constructor(private readonly doc: TableDocument = createDocument()) {}
+  constructor(private readonly doc: TableDocument) {}
 
   async read(): Promise<RecoveryState> {
     return parseRecoveryState((await controlRow(this.doc)).toObject());

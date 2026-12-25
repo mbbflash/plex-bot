@@ -4,6 +4,7 @@ import type { UserFromGetMe } from 'grammy/types';
 import { createPlexBot } from '../src/bot/create-bot';
 import { initialRecoveryState } from '../src/domain/recovery-control';
 import { buildStore } from './support/present-series';
+import { memoryUserAccess } from './support/user-access';
 
 const update = (id: number, action: string) => ({
   update_id: id,
@@ -38,6 +39,7 @@ it('serializes successive panel clicks and edits the same card without creating 
     botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
     logChannel: '-100',
     store,
+    access: memoryUserAccess().store,
     recoveryAdapters: {
       store: {
         read: async () => ({ ...state }),

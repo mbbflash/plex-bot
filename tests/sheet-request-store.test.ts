@@ -27,7 +27,7 @@ const makeRow = (data: Record<string, string>) => ({
 });
 
 const buildSheet = (rows: Record<string, string>[]) => {
-  const sheet = new SheetRequestStore();
+  const sheet = new SheetRequestStore({} as never);
   sheet.loadSheet = jest.fn().mockResolvedValue({
     getRows: jest.fn().mockResolvedValue(rows.map(makeRow)),
   }) as unknown as SheetRequestStore['loadSheet'];
@@ -183,7 +183,7 @@ describe('addUser', () => {
     const closed: Record<string, string> = { id: 'x', status: 'completata', users: '1' };
     const open: Record<string, string> = { id: 'x', status: '', users: '2' };
     const rows = [mutableRow(closed), mutableRow(open)];
-    const sheet = new SheetRequestStore();
+    const sheet = new SheetRequestStore({} as never);
     sheet.loadSheet = jest.fn().mockResolvedValue({
       getRows: jest.fn().mockResolvedValue(rows),
     }) as unknown as SheetRequestStore['loadSheet'];
@@ -196,7 +196,7 @@ describe('addUser', () => {
     const season3: Record<string, string> = { id: 'x', season: '3', status: '', users: '1' };
     const season4: Record<string, string> = { id: 'x', season: '4', status: '', users: '2' };
     const rows = [mutableRow(season3), mutableRow(season4)];
-    const sheet = new SheetRequestStore();
+    const sheet = new SheetRequestStore({} as never);
     sheet.loadSheet = jest.fn().mockResolvedValue({
       getRows: jest.fn().mockResolvedValue(rows),
     }) as unknown as SheetRequestStore['loadSheet'];
@@ -213,7 +213,7 @@ describe('updateMetadata', () => {
       { id: 'x', timestamp: 'same', request_id: 'two', users: '8' },
     ];
     const rows = data.map(mutableRow);
-    const sheet = new SheetRequestStore();
+    const sheet = new SheetRequestStore({} as never);
     sheet.loadSheet = jest.fn().mockResolvedValue({ getRows: jest.fn().mockResolvedValue(rows) });
     await sheet.updateMetadata(
       { id: 'x', timestamp: 'same', request_id: 'two' },
@@ -239,7 +239,7 @@ describe('updateMetadata', () => {
       users: '2',
     };
     const rows = [mutableRow(closed), mutableRow(open)];
-    const sheet = new SheetRequestStore();
+    const sheet = new SheetRequestStore({} as never);
     sheet.loadSheet = jest.fn().mockResolvedValue({
       getRows: jest.fn().mockResolvedValue(rows),
     }) as unknown as SheetRequestStore['loadSheet'];
@@ -263,7 +263,7 @@ describe('updateMetadata', () => {
       title: 'Matrix',
     };
     const row = mutableRow(data);
-    const sheet = new SheetRequestStore();
+    const sheet = new SheetRequestStore({} as never);
     sheet.loadSheet = jest.fn().mockResolvedValue({
       getRows: jest.fn().mockResolvedValue([row]),
     }) as unknown as SheetRequestStore['loadSheet'];
@@ -302,7 +302,7 @@ it('rejects duplicate legacy message references and preserves another reopened i
     msg_id: '200',
     status: '',
   });
-  const sheet = new SheetRequestStore();
+  const sheet = new SheetRequestStore({} as never);
   sheet.loadSheet = jest
     .fn()
     .mockResolvedValue({ getRows: jest.fn().mockResolvedValue([first, second]) });

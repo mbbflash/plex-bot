@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { crc32, inflateRawSync } from 'node:zlib';
 import type { UserFromGetMe } from 'grammy/types';
-import { stackParameters, stagingConfig } from '../scripts/staging-config';
+import {
+  isStagingWorker,
+  stackParameters,
+  stagingConfig,
+  workerSecrets,
+} from '../scripts/staging-config';
 import { zipFiles } from '../scripts/staging-package';
 
 const required = {
@@ -23,6 +28,7 @@ it.each([
   [{ AWS_ACCOUNT_ID: '12' }, '12 digits'],
   [{ GOOGLE_SPREADSHEET_ID: 'sheet' }, 'both Google values'],
   [{ PLEX_TOKEN: 'token' }, 'all Plex values'],
+  [{ TMDB_READ_ACCESS_TOKEN: 'token' }, 'both TMDB values'],
   [{ DONATION_URL: 'http://example.test' }, 'DONATION_URL'],
 ])('refuses an incomplete configuration %j', (values, message) => {
   expect(() => stagingConfig({ ...required, ...values })).toThrow(message);
@@ -65,4 +71,26 @@ it('writes a standard archive with readable Unix permissions', () => {
   const directory = archive.readUInt32LE(archive.length - 6);
   expect(archive.readUInt32LE(directory)).toBe(0x02014b50);
   expect(archive.readUInt32LE(directory + 38) >>> 16).toBe(0o100644);
+});
+
+it('asks only for the Cloudflare account and uploads only the values that are set', () => {
+  const cloudflare = { ...required, AWS_ACCOUNT_ID: '', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) };
+  const config = stagingConfig(cloudflare, 'cloudflare');
+  expect(config.accountId).toBe('a'.repeat(32));
+  expect(workerSecrets(config, me)).toEqual({
+    TELEGRAM_BOT_TOKEN: '1:token',
+    TELEGRAM_BOT_INFO_JSON: JSON.stringify(me),
+    TELEGRAM_LOG_CHANNEL_ID: '-100',
+    TELEGRAM_WEBHOOK_SECRET: config.webhookSecret,
+  });
+  expect(() => stagingConfig(required, 'cloudflare')).toThrow('Missing CLOUDFLARE_ACCOUNT_ID');
+  expect(() => stagingConfig({ ...cloudflare, CLOUDFLARE_ACCOUNT_ID: 'x' }, 'cloudflare')).toThrow(
+    '32 hexadecimal'
+  );
+});
+
+it('recognizes only its own workers.dev address', () => {
+  expect(isStagingWorker('https://plex-bot-staging.prova.workers.dev')).toBe(true);
+  expect(isStagingWorker('https://other.prova.workers.dev')).toBe(false);
+  expect(isStagingWorker('https://plex-bot-staging.prova.workers.dev.other.test')).toBe(false);
 });

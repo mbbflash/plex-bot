@@ -1,14 +1,18 @@
-import { ImdbAdapter, type NameToImdbClient } from '../src/infrastructure/imdb';
+import { ImdbAdapter } from '../src/infrastructure/imdb';
+import type { ImdbSearch } from '../src/infrastructure/imdb-suggestions';
+
+const hangingClient: ImdbSearch = (_name, _type, signal) =>
+  new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason));
+  });
 
 const result = (
   id: string,
   meta: { name: string; year?: number; type: string }
-): NameToImdbClient =>
-  jest.fn((_options, callback) =>
-    callback(null, id, { match: 'imdbFind', meta: { id, ...meta } })
-  ) as unknown as NameToImdbClient;
+): jest.MockedFunction<ImdbSearch> =>
+  jest.fn<ReturnType<ImdbSearch>, Parameters<ImdbSearch>>(async () => ({ id, ...meta }));
 
-it('searches with imdbFind only and caches normalized movie metadata by IMDb ID', async () => {
+it('searches once and caches normalized movie metadata by IMDb ID', async () => {
   const client = result('tt0499549', { name: 'Avatar', year: 2009, type: 'feature' });
   const adapter = new ImdbAdapter(client, 100, () => new Date('2026-07-19T12:00:00.000Z'));
 
@@ -21,10 +25,7 @@ it('searches with imdbFind only and caches normalized movie metadata by IMDb ID'
     acquiredAt: '2026-07-19T12:00:00.000Z',
   });
   expect(client).toHaveBeenCalledTimes(1);
-  expect(client).toHaveBeenCalledWith(
-    { name: 'Avatar', type: 'movie', providers: ['imdbFind'] },
-    expect.any(Function)
-  );
+  expect(client).toHaveBeenCalledWith('Avatar', 'movie', expect.any(AbortSignal));
 });
 
 it('looks up series metadata directly by IMDb ID and accepts an English title', async () => {
@@ -43,10 +44,7 @@ it('looks up series metadata directly by IMDb ID and accepts an English title', 
       contentType: 'series',
     })
   );
-  expect(client).toHaveBeenCalledWith(
-    { name: 'tt5753856', type: 'series', providers: ['imdbFind'] },
-    expect.any(Function)
-  );
+  expect(client).toHaveBeenCalledWith('tt5753856', 'series', expect.any(AbortSignal));
 });
 
 it('rejects incompatible types and invalid years without blocking the lookup', async () => {
@@ -64,18 +62,17 @@ it('rejects incompatible types and invalid years without blocking the lookup', a
 });
 
 it('converts provider errors, malformed IDs and timeouts into unavailable results', async () => {
-  const errorClient = jest.fn((_options, callback) => callback(new Error('offline'), null));
-  const hangingClient = jest.fn();
+  const errorClient = jest.fn().mockRejectedValue(new Error('offline'));
 
-  await expect(
-    new ImdbAdapter(errorClient as unknown as NameToImdbClient).find('tt0133093', 'movie')
-  ).resolves.toEqual({ status: 'unavailable' });
-  await expect(
-    new ImdbAdapter(hangingClient as unknown as NameToImdbClient, 1).find('tt0133093', 'movie')
-  ).resolves.toEqual({ status: 'unavailable' });
-  await expect(
-    new ImdbAdapter(errorClient as unknown as NameToImdbClient).find('not-an-id', 'movie')
-  ).resolves.toEqual({ status: 'unavailable' });
+  await expect(new ImdbAdapter(errorClient).find('tt0133093', 'movie')).resolves.toEqual({
+    status: 'unavailable',
+  });
+  await expect(new ImdbAdapter(hangingClient, 1).find('tt0133093', 'movie')).resolves.toEqual({
+    status: 'unavailable',
+  });
+  await expect(new ImdbAdapter(errorClient).find('not-an-id', 'movie')).resolves.toEqual({
+    status: 'unavailable',
+  });
 });
 
 it('reads cached metadata without calling IMDb', async () => {

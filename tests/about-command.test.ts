@@ -11,10 +11,10 @@ it.each(['/about', '/ABOUT@plex_bot'])(
     const { api, methods } = buildApi();
     const handler = createMessageHandler({ api, store: buildStore(), logChannel: '-100' });
     await handler({ text, chat: { id: 10 } } as Message);
-    expect(appVersion).toEqual({ version: '2.11', buildNumber: 0, releaseDate: '2026-12-25' });
+    expect(appVersion).toEqual({ version: '2.12', buildNumber: 0, releaseDate: '2026-12-25' });
     expect(methods.sendMessage).toHaveBeenCalledWith(
       10,
-      'Matflix bot ver 2.11 build 0\nrilasciato il 25/12/2026'
+      'Matflix bot ver 2.12 build 0\nrilasciato il 25/12/2026'
     );
   }
 );
@@ -64,7 +64,7 @@ it('makes consumers use the generated production values', () => {
   }));
   const { about } =
     jest.requireActual<typeof import('../src/bot/templates')>('../src/bot/templates');
-  expect(about()).toBe('Matflix bot ver 2.11 build 47\nrilasciato il 05/10/2026');
+  expect(about()).toBe('Matflix bot ver 2.12 build 47\nrilasciato il 05/10/2026');
   jest.dontMock('../src/domain/app-build');
   jest.resetModules();
 });
@@ -86,6 +86,6 @@ it('shows the TMDB credit notice and configured logo in /about', async () => {
   });
   expect(methods.sendMessage).toHaveBeenCalledWith(
     10,
-    expect.stringContaining('Matflix bot ver 2.11')
+    expect.stringContaining('Matflix bot ver 2.12')
   );
 });

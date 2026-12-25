@@ -23,12 +23,22 @@ const compactJson = (name: string, value: string): string => {
   }
 };
 
-export const stagingConfig = (values: Values) => {
+const accounts = {
+  aws: { name: 'AWS_ACCOUNT_ID', pattern: /^\d{12}$/, format: '12 digits' },
+  cloudflare: {
+    name: 'CLOUDFLARE_ACCOUNT_ID',
+    pattern: /^[a-f\d]{32}$/,
+    format: '32 hexadecimal characters',
+  },
+};
+
+export const stagingConfig = (values: Values, platform: keyof typeof accounts = 'aws') => {
+  const account = accounts[platform];
   const value = (name: string) => values[name]?.trim() ?? '';
-  for (const name of ['AWS_ACCOUNT_ID', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_LOG_CHANNEL_ID']) {
+  for (const name of [account.name, 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_LOG_CHANNEL_ID']) {
     assert(value(name), `Missing ${name} in .env.staging`);
   }
-  assert(/^\d{12}$/.test(value('AWS_ACCOUNT_ID')), 'AWS_ACCOUNT_ID must have 12 digits');
+  assert(account.pattern.test(value(account.name)), `${account.name} must have ${account.format}`);
   assert(
     Boolean(value('GOOGLE_SERVICE_ACCOUNT_JSON')) === Boolean(value('GOOGLE_SPREADSHEET_ID')),
     'Set both Google values, or leave both empty to skip the Sheets copy'
@@ -38,9 +48,13 @@ export const stagingConfig = (values: Values) => {
     !plex.length || plexNames.every((name) => value(name)),
     'Set all Plex values, or leave them empty to skip Plex checks'
   );
+  assert(
+    Boolean(value('TMDB_READ_ACCESS_TOKEN')) === Boolean(value('TMDB_ATTRIBUTION_LOGO_URL')),
+    'Set both TMDB values, or leave both empty to search titles on IMDb'
+  );
   const google = value('GOOGLE_SERVICE_ACCOUNT_JSON');
   return {
-    accountId: value('AWS_ACCOUNT_ID'),
+    accountId: value(account.name),
     token: value('TELEGRAM_BOT_TOKEN'),
     logChannel: value('TELEGRAM_LOG_CHANNEL_ID'),
     // Nuovo a ogni rilascio e registrato subito dopo su Telegram: non serve conservarlo.
@@ -53,6 +67,9 @@ export const stagingConfig = (values: Values) => {
     plexMovies: value('PLEX_MOVIE_LIBRARY_IDS'),
     plexShows: value('PLEX_SHOW_LIBRARY_IDS'),
     donationUrl: parseDonationUrl(value('DONATION_URL')) ?? '',
+    simpleFlow: value('SIMPLE_FLOW_ENABLED'),
+    tmdbToken: value('TMDB_READ_ACCESS_TOKEN'),
+    tmdbLogo: value('TMDB_ATTRIBUTION_LOGO_URL'),
   };
 };
 export type StagingConfig = ReturnType<typeof stagingConfig>;
@@ -88,4 +105,30 @@ export const stackParameters = (
   const size = Buffer.byteLength(Object.values(parameters).join(''));
   assert(size < ENVIRONMENT_LIMIT - 500, 'The configuration exceeds the 4 KB Lambda limit');
   return Object.entries(parameters).map(([key, value]) => `${key}=${value}`);
+};
+
+export const isStagingWorker = (url: string) =>
+  new RegExp(`^https://${stackName}\\.[^./]+\\.workers\\.dev/?$`).test(url);
+
+/** Su Cloudflare ogni valore è un segreto del Worker; quelli facoltativi vuoti non si caricano. */
+export const workerSecrets = (config: StagingConfig, me: UserFromGetMe): Record<string, string> => {
+  const { id, is_bot, first_name, username } = me;
+  const secrets = {
+    TELEGRAM_BOT_TOKEN: config.token,
+    TELEGRAM_BOT_INFO_JSON: JSON.stringify({ id, is_bot, first_name, username }),
+    TELEGRAM_LOG_CHANNEL_ID: config.logChannel,
+    TELEGRAM_WEBHOOK_SECRET: config.webhookSecret,
+    GOOGLE_SERVICE_ACCOUNT_JSON: config.google,
+    GOOGLE_SPREADSHEET_ID: config.spreadsheet,
+    PLEX_BASE_URL: config.plexBaseUrl,
+    PLEX_TOKEN: config.plexToken,
+    PLEX_SERVER_MACHINE_ID: config.plexMachineId,
+    PLEX_MOVIE_LIBRARY_IDS: config.plexMovies,
+    PLEX_SHOW_LIBRARY_IDS: config.plexShows,
+    DONATION_URL: config.donationUrl,
+    SIMPLE_FLOW_ENABLED: config.simpleFlow,
+    TMDB_READ_ACCESS_TOKEN: config.tmdbToken,
+    TMDB_ATTRIBUTION_LOGO_URL: config.tmdbLogo,
+  };
+  return Object.fromEntries(Object.entries(secrets).filter(([, value]) => value));
 };

@@ -6,7 +6,8 @@ import {
   QueryCommand,
   type DynamoDBDocumentClient,
 } from '@aws-sdk/lib-dynamodb';
-import { DynamoDocument, type StoredRow } from '../../src/infrastructure/dynamo-document';
+import { DynamoDocument } from '../../src/infrastructure/dynamo-document';
+import type { StoredRow } from '../../src/infrastructure/stored-tables';
 
 const itemKey = (key: { table: string; id: string }) => `${key.table}/${key.id}`;
 const refused = () => new ConditionalCheckFailedException({ message: 'refused', $metadata: {} });

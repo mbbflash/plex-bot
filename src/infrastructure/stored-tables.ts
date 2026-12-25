@@ -1,0 +1,119 @@
+import type { TableDocument, TableName, TableRow } from './table-document';
+
+type Data = Record<string, string>;
+
+export interface StoredRow {
+  /** Chiave di partizione: tutte le righe di una tabella si leggono con una sola query. */
+  table: string;
+  id: string;
+  /** Ordine di inserimento, lo stesso delle righe nella copia su Sheets. */
+  position: number;
+  /** Cambia a ogni scrittura: impedisce a due esecuzioni di sovrascriversi. */
+  revision: string;
+  data: Data;
+}
+
+const eventTable = { key: 'id', headers: ['id', 'payload'] };
+export const tableSchemas: Record<TableName, { key: string; headers: string[] }> = {
+  requests: {
+    key: 'request_id',
+    headers: [
+      'id',
+      'season',
+      'madeby',
+      'users',
+      'timestamp',
+      'chat_id',
+      'msg_id',
+      'status',
+      'title',
+      'year',
+      'content_type',
+      'metadata_updated_at',
+      'request_id',
+      'action_ids',
+      'delivery_status',
+      'delivery_attempts',
+      'delivery_next_retry_at',
+      'log_kind',
+      'log_coverage',
+      'log_observed_at',
+      'season_intents',
+      'episode_goals',
+      'episode_events',
+      'legacy_verification',
+    ],
+  },
+  season_contexts: { key: 'token', headers: ['token', 'chat_id', 'expires_at', 'payload'] },
+  series_request_batches: eventTable,
+  series_follows: eventTable,
+  content_issues: eventTable,
+  notification_archive: { key: 'id', headers: ['id', 'owner', 'payload'] },
+  bot_control: { key: 'key', headers: ['key', 'mode', 'started_at', 'last_tick_at'] },
+  bot_panels: { key: 'key', headers: ['key', 'chat_id', 'message_id'] },
+  bot_users: {
+    key: 'user_id',
+    headers: [
+      'user_id',
+      'username',
+      'name',
+      'status',
+      'requested_at',
+      'decided_at',
+      'decided_by',
+      'card_message_id',
+    ],
+  },
+};
+export const tableNames = Object.keys(tableSchemas) as TableName[];
+
+/** Come una riga di Sheets: solo testo, celle mancanti vuote, `undefined` lascia la cella com'è. */
+export const mergeCells = (data: Data, values: object): Data => ({
+  ...data,
+  ...Object.fromEntries(
+    Object.entries(values)
+      .filter(([, value]) => value !== undefined && value !== null)
+      .map(([key, value]) => [key, String(value)])
+  ),
+});
+
+/** Database proprio del bot, di cui Google Sheets può ricevere una copia. */
+export interface StoredDocument extends TableDocument {
+  read(name: TableName): Promise<StoredRow[]>;
+  /** Tabelle scritte dall'ultima chiamata; servono alla copia su Sheets. */
+  takeChanged(): TableName[];
+}
+
+const blanks = Object.fromEntries(
+  tableNames.map((name) => [
+    name,
+    Object.fromEntries(tableSchemas[name].headers.map((header) => [header, ''])),
+  ])
+) as Record<TableName, Data>;
+
+/** Riga modificabile in memoria; `save` riceve la versione letta e restituisce quella scritta. */
+export const storedRow = (
+  name: TableName,
+  stored: StoredRow,
+  save: (current: StoredRow, data: Data) => Promise<StoredRow>
+): TableRow => {
+  let current = stored;
+  let data = stored.data;
+  return {
+    // Una lettura completa crea un oggetto per riga: le celle si copiano solo quando servono.
+    get: (field) => data[field] ?? blanks[name][field],
+    set: (field, value) => {
+      data = mergeCells(data, { [field]: value });
+    },
+    assign: (values) => {
+      data = mergeCells(data, values);
+    },
+    toObject: () => ({ ...blanks[name], ...data }),
+    save: async () => {
+      if (data[tableSchemas[name].key] !== current.id) {
+        throw new Error(`The ${name} row identity is immutable`);
+      }
+      current = await save(current, data);
+    },
+  };
+};

@@ -22,6 +22,14 @@ import {
   untilAborted,
 } from './plex-availability-policy';
 import { PlexClient, PlexMetadata, PlexSection } from './plex-client';
+import {
+  loadInventory,
+  saveInventory,
+  type Inventory,
+  type InventoryItem,
+  type InventoryStorage,
+  type TimedInventory,
+} from './plex-inventory';
 import { imdbIdFromMetadata, summarizeEpisodes, toDate } from './plex-metadata';
 
 export type {
@@ -31,20 +39,9 @@ export type {
 } from './plex-availability-policy';
 export { imdbIdFromMetadata, summarizeEpisodes } from './plex-metadata';
 
-interface InventoryItem {
-  ratingKey: string;
-  addedAt?: Date;
-  libraryId: string;
-  libraryTitle: string;
-}
-
-interface Inventory {
-  movie: Map<string, InventoryItem[]>;
-  series: Map<string, InventoryItem[]>;
-}
-
 export class CachedPlexAvailability implements PlexAvailability {
-  private cached?: { value: Inventory; expiresAt: number };
+  private cached?: TimedInventory;
+  private readonly storage?: InventoryStorage;
   private refreshPromise?: Promise<Inventory>;
   private unavailable?: { until: number; reason: AvailabilityResult & { status: 'unknown' } };
   private readonly results = new ExpiringCache<AvailabilityResult>(256, () => this.now());
@@ -59,6 +56,7 @@ export class CachedPlexAvailability implements PlexAvailability {
     private readonly client = new PlexClient(config),
     options: CachedPlexAvailabilityOptions = {}
   ) {
+    this.storage = options.storage;
     this.ttlMs = options.ttlMs ?? 10 * 60 * 1_000;
     this.now = options.now ?? Date.now;
     this.policy = { ...defaultPolicy, ...options.policy };
@@ -186,8 +184,11 @@ export class CachedPlexAvailability implements PlexAvailability {
     signal: AbortSignal,
     trace: CheckTrace
   ): Promise<Inventory> {
-    if (!forceRefresh && this.cached && this.cached.expiresAt > this.now()) {
-      return this.cached.value;
+    if (!forceRefresh) {
+      this.cached ??= this.storage && loadInventory(this.storage, this.now());
+      if (this.cached && this.cached.expiresAt > this.now()) {
+        return this.cached.value;
+      }
     }
     trace.awaitedRefresh = true;
     return untilAborted(this.refreshPromise ?? this.startRefresh(), signal);
@@ -242,6 +243,9 @@ export class CachedPlexAvailability implements PlexAvailability {
     );
     await runWithConcurrency(jobs, 3);
     this.cached = { value: inventory, expiresAt: this.now() + this.ttlMs };
+    if (this.storage) {
+      saveInventory(this.storage, this.cached);
+    }
     return inventory;
   }
 

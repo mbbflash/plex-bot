@@ -105,7 +105,11 @@ it('uses cached bot info and handles Lambda updates without runtime initializati
 });
 
 it('shares one Plex client between availability and status services', () => {
-  expect(availabilityArguments).toEqual([runtimeEnvironment.plex, sharedClient]);
+  expect(availabilityArguments).toEqual([
+    runtimeEnvironment.plex,
+    sharedClient,
+    { storage: undefined },
+  ]);
   expect(statusArguments).toEqual([sharedClient]);
   expect(botOptions).toEqual(expect.objectContaining({ plex: availability, plexStatus: status }));
 });

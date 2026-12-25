@@ -1,4 +1,5 @@
 import type { AvailabilityResult, PlexFailureReason } from '../domain/plex-availability';
+import type { InventoryStorage } from './plex-inventory';
 import { isTimeoutError, PlexClientError } from './plex-client-error';
 
 export type AvailabilityPath = 'fast' | 'inventory' | 'recent' | 'cooldown';
@@ -33,6 +34,8 @@ export interface PlexInventoryRefreshDiagnostic {
 }
 
 export interface CachedPlexAvailabilityOptions {
+  /** Assente su Lambda, dove il processo resta vivo più a lungo. */
+  storage?: InventoryStorage;
   ttlMs?: number;
   now?: () => number;
   policy?: Partial<PlexAvailabilityPolicy>;

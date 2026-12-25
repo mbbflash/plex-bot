@@ -1,5 +1,5 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
-import { tableNames, tableSchemas } from '../../src/infrastructure/dynamo-document';
+import { tableNames, tableSchemas } from '../../src/infrastructure/stored-tables';
 import type { TableDocument, TableName } from '../../src/infrastructure/table-document';
 
 type Cells = Record<string, string>;

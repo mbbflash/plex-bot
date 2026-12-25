@@ -11,8 +11,11 @@ These instructions apply to every automated agent working in this repository.
   on-demand capacity, autoscaling or other billed services without a new decision.
 - Until the `migrate-dynamodb` operation has run in production, Sheets is still the
   active database. Keep both paths working. See `docs/dynamodb-storage.md`.
-- Try risky changes on staging first (`docs/staging.md`). Never point it at the
-  production bot, spreadsheet or AWS account.
+- On 25 December 2026 the user chose Cloudflare Free for staging only, to measure
+  real CPU times against the 10 ms limit. Production stays on AWS until those numbers
+  are discussed. Code shared by both must keep working on Lambda and on Workers.
+- Try risky changes on staging first (`docs/cloudflare-staging.md`; `docs/staging.md`
+  is the AWS alternative). Never point it at the production bot, spreadsheet or account.
 
 ## Protect `main`
 

@@ -3,6 +3,7 @@ import { isTimeoutError, PlexClientError } from './plex-client-error';
 import { CachedPlexEndpointResolver } from './plex-endpoint-resolver';
 import type { PlexEndpointResolver, ResolvedPlexEndpoint } from './plex-endpoint';
 import { PlexResourceClient } from './plex-resource-client';
+import { globalFetch } from './global-fetch';
 
 export interface PlexGuid {
   id?: string;
@@ -50,6 +51,14 @@ interface PlexRequestOptions {
   timeoutMs?: number;
 }
 
+/** Pagine più grandi fanno meno richieste: Cloudflare Free ne ammette 50 per operazione. */
+const PAGE_SIZE = 300;
+/** L'inventario usa solo ID, titolo e data: il resto costerebbe rete e tempo di lettura. */
+const lightItems = {
+  excludeFields: 'summary,tagline',
+  excludeElements: 'Media,Genre,Country,Collection,Director,Writer,Producer,Role',
+};
+
 export class PlexClient {
   private verifiedBaseUrl?: string;
   private readonly resolver: PlexEndpointResolver;
@@ -58,7 +67,7 @@ export class PlexClient {
 
   constructor(
     private readonly config: PlexEnvironment,
-    private readonly fetcher: Fetch = fetch,
+    private readonly fetcher: Fetch = globalFetch,
     options: PlexClientOptions = {}
   ) {
     this.timeoutMs = options.timeoutMs ?? 5_000;
@@ -100,7 +109,7 @@ export class PlexClient {
   async sectionItems(sectionId: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
     return this.paginate(
       `/library/sections/${encodeURIComponent(sectionId)}/all`,
-      { includeGuids: '1' },
+      { includeGuids: '1', ...lightItems },
       signal
     );
   }
@@ -142,7 +151,7 @@ export class PlexClient {
             {
               ...query,
               'X-Plex-Container-Start': String(offset),
-              'X-Plex-Container-Size': '100',
+              'X-Plex-Container-Size': String(PAGE_SIZE),
             },
             { signal }
           ),

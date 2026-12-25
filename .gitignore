@@ -16,3 +16,6 @@ coverage
 
 # Local Google service-account keys
 product-dealer-bot-*.json
+
+# Wrangler local state
+.wrangler/
