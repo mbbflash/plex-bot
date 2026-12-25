@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { crc32, inflateRawSync } from 'node:zlib';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import {
   isStagingWorker,
   stackParameters,
@@ -14,7 +14,7 @@ const required = {
   TELEGRAM_BOT_TOKEN: '1:token',
   TELEGRAM_LOG_CHANNEL_ID: '-100',
 };
-const me = { id: 1, is_bot: true, first_name: 'Prova', username: 'prova_bot' } as UserFromGetMe;
+const me = { id: 1, is_bot: true, first_name: 'Prova', username: 'prova_bot' } as BotFullInfo;
 
 it('needs only the account, the bot and the channel', () => {
   const config = stagingConfig(required);

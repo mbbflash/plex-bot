@@ -3,7 +3,7 @@ jest.mock('google-auth-library', () => ({ JWT: jest.fn() }));
 
 import { createPlexBot } from '../src/bot/create-bot';
 import type { Transformer } from 'grammy';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import { buildStore } from './support/present-series';
 import { accessUser, memoryUserAccess } from './support/user-access';
 
@@ -66,7 +66,7 @@ it('queues fast recovery behind an ongoing Telegram update before reading contro
   };
   const bot = createPlexBot({
     token: '1:test',
-    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
+    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as BotFullInfo,
     logChannel: '-100',
     access: memoryUserAccess(accessUser('7')).store,
     store,
@@ -111,7 +111,7 @@ it('routes admin channel posts through recovery command handling', async () => {
   const read = jest.fn(async () => ({ mode: 'normal' as const, startedAt: 0, lastTickAt: 0 }));
   const bot = createPlexBot({
     token: '1:test',
-    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
+    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as BotFullInfo,
     logChannel: '-100',
     access: memoryUserAccess(accessUser('7')).store,
     store: buildStore(),
@@ -153,7 +153,7 @@ it('runs scheduled recovery and Telegram middleware through the same writer queu
   });
   const bot = createPlexBot({
     token: '1:test',
-    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
+    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as BotFullInfo,
     logChannel: '-100',
     access: memoryUserAccess(accessUser('7')).store,
     store,

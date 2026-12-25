@@ -1,6 +1,6 @@
 jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));
 import type { Transformer } from 'grammy';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import { createPlexBot } from '../src/bot/create-bot';
 import { initialRecoveryState } from '../src/domain/recovery-control';
 import { buildStore } from './support/present-series';
@@ -36,7 +36,7 @@ it('serializes successive panel clicks and edits the same card without creating 
   const store = buildStore();
   const bot = createPlexBot({
     token: '1:test',
-    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe,
+    botInfo: { id: 1, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as BotFullInfo,
     logChannel: '-100',
     store,
     access: memoryUserAccess().store,

@@ -1,4 +1,4 @@
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import {
   cleanName,
   type AccessStatus,
@@ -141,6 +141,9 @@ export const botLink = async (
   deps: Pick<AccessDependencies, 'api'>,
   start?: string
 ): Promise<string> => {
-  const me: UserFromGetMe = await deps.api.getMe();
+  const me: BotFullInfo = await deps.api.getMe();
+  if (!me.username) {
+    throw new Error('Telegram returned no username for this bot.');
+  }
   return `https://t.me/${me.username}${start ? `?start=${start}` : ''}`;
 };

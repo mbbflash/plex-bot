@@ -1,5 +1,5 @@
 import type { Transformer } from 'grammy';
-import type { InlineKeyboardButton, UserFromGetMe } from 'grammy/types';
+import type { InlineKeyboardButton, BotFullInfo } from 'grammy/types';
 import { createPlexBot } from '../../src/bot/create-bot';
 import type { AvailabilityResult } from '../../src/domain/plex-availability';
 import type { TitleDetails, TitleMatch } from '../../src/domain/title-catalog';
@@ -21,7 +21,7 @@ export const ADMIN = 1;
 export const ANNA = 7;
 export const BRUNO = 8;
 
-const botInfo = { id: 99, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe;
+const botInfo = { id: 99, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as BotFullInfo;
 const headers = [
   'episode_goals',
   'legacy_verification',

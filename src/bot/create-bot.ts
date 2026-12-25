@@ -1,7 +1,7 @@
 import { Bot } from 'grammy';
 import { serializeBotUpdate } from '../domain/serial-queue';
 import { recoverRequestLogs } from './request-log-delivery';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import { withStoreReads } from '../infrastructure/request-store';
 import { registerAdminCommands, registerTelegramCommands } from './commands';
 import { createCallbackQueryHandler } from './handlers/callback-query-handler';
@@ -23,7 +23,7 @@ import { withDefaultDependencies } from './dependencies';
 
 interface BotOptions extends Omit<HandlerDependencies, 'api'> {
   token: string;
-  botInfo?: UserFromGetMe;
+  botInfo?: BotFullInfo;
   access: UserAccessStore;
   recoveryAdapters?: RecoveryAdapters;
   label?: string;

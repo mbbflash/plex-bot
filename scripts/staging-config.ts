@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import { parseContacts } from '../src/domain/contact-url';
 import { parseDonationUrl } from '../src/domain/donation-url';
 import { assert } from './aws-cli';
@@ -88,7 +88,7 @@ const ENVIRONMENT_LIMIT = 4096;
 
 export const stackParameters = (
   config: StagingConfig,
-  me: UserFromGetMe,
+  me: BotFullInfo,
   concurrencyQuota: number
 ): string[] => {
   const { id, is_bot, first_name, username } = me;
@@ -127,7 +127,7 @@ export const isStagingWorker = (url: string) =>
   new RegExp(`^https://${stackName}\\.[^./]+\\.workers\\.dev/?$`).test(url);
 
 /** Su Cloudflare ogni valore è un segreto del Worker; quelli facoltativi vuoti non si caricano. */
-export const workerSecrets = (config: StagingConfig, me: UserFromGetMe): Record<string, string> => {
+export const workerSecrets = (config: StagingConfig, me: BotFullInfo): Record<string, string> => {
   const { id, is_bot, first_name, username } = me;
   const secrets = {
     TELEGRAM_BOT_TOKEN: config.token,

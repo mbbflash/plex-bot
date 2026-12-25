@@ -183,7 +183,7 @@ deploy also needs:
 - An AWS profile with the Lambda, API Gateway, CloudFormation, IAM, S3, and
   CloudWatch permissions needed by Serverless Framework.
 - A Serverless Framework account. Run
-  `npx --yes serverless@4.39.0 login` once, or provide a
+  `npx --yes serverless@4.50.0 login` once, or provide a
   `SERVERLESS_ACCESS_KEY` in the deployment environment. Set `SERVERLESS_ORG_NAME` to
   stop the deployment when the key belongs to another organization.
 
@@ -191,7 +191,7 @@ Confirm the intended AWS identity before deploying:
 
 ```powershell
 aws sts get-caller-identity
-npx --yes serverless@4.39.0 --version
+npx --yes serverless@4.50.0 --version
 ```
 
 Deploy with the pinned, release-only Serverless CLI:

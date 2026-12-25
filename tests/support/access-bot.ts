@@ -1,5 +1,5 @@
 import type { Transformer } from 'grammy';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import { createPlexBot } from '../../src/bot/create-bot';
 import type { AccessUser, UserAccessStore } from '../../src/domain/user-access';
 import { mockRequestStore } from './mock-request-store';
@@ -9,7 +9,7 @@ export const ADMIN = 1;
 export const LOG = -100;
 type Payload = Record<string, unknown>;
 
-const botInfo = { id: 99, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as UserFromGetMe;
+const botInfo = { id: 99, is_bot: true, first_name: 'Bot', username: 'plex_bot' } as BotFullInfo;
 const channel = { id: LOG, type: 'channel' as const, title: 'Admin' };
 const privateChat = (id: number) => ({ id, type: 'private' as const, first_name: `Nome${id}` });
 const sender = (id: number) => ({

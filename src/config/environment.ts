@@ -1,4 +1,4 @@
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import { parseContacts, type Contacts } from '../domain/contact-url';
 import { parseDonationUrl } from '../domain/donation-url';
 import { validWebhookSecret } from '../domain/webhook-secret';
@@ -8,7 +8,7 @@ export interface Environment {
   token: string;
   logChannel: string;
   polling: boolean;
-  botInfo?: UserFromGetMe;
+  botInfo?: BotFullInfo;
   /** Assente solo in locale, dove il polling non espone alcun endpoint. */
   webhookSecret?: string;
   plex?: PlexEnvironment;
@@ -78,7 +78,7 @@ const googleServiceAccount = (): GoogleServiceAccount =>
     'must be valid JSON with client_email and private_key fields.'
   );
 
-const telegramBotInfo = (): UserFromGetMe =>
+const telegramBotInfo = (): BotFullInfo =>
   jsonEnvironmentVariable(
     'TELEGRAM_BOT_INFO_JSON',
     isTelegramBotInfo,
@@ -151,8 +151,8 @@ const plexEnvironment = (
   };
 };
 
-const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
-  const botInfo = value as Partial<UserFromGetMe> | null;
+const isTelegramBotInfo = (value: unknown): value is BotFullInfo => {
+  const botInfo = value as Partial<BotFullInfo> | null;
   return (
     typeof botInfo?.id === 'number' &&
     botInfo.is_bot === true &&

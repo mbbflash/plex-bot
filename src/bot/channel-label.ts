@@ -19,5 +19,6 @@ export const labelChannelMessages =
   };
 
 /** In un canale condiviso risponde solo il bot nominato, ad esempio `/utenti@nome_del_bot`. */
-export const isAddressedTo = (post: Pick<Message, 'text'>, username: string): boolean =>
+export const isAddressedTo = (post: Pick<Message, 'text'>, username?: string): boolean =>
+  username !== undefined &&
   post.text?.match(/^\/\w+@(\w+)/)?.[1].toLowerCase() === username.toLowerCase();
