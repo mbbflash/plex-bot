@@ -25,15 +25,27 @@ there, so a tap needs no extra catalogue call. Keep this rule when adding messag
 
 ## Titles
 
-`TitleCatalog` has two sources. TMDB gives Italian titles and released seasons, and needs
-`TMDB_READ_ACCESS_TOKEN` together with `TMDB_ATTRIBUTION_LOGO_URL`. IMDb suggestions need
-no key and are the fallback; titles are often in English and released seasons are unknown,
-so the card says that it does not know whether something else is out.
+`TitleCatalog` has two sources. IMDb suggestions need no key and answer searches, choices and
+film cards; titles are often in English. TMDB needs `TMDB_READ_ACCESS_TOKEN` together with
+`TMDB_ATTRIBUTION_LOGO_URL` and is called only in two cases:
+
+- IMDb finds nothing or does not answer;
+- someone opens a series, because IMDb does not say which seasons are out. Without TMDB the
+  card says that it does not know whether something else is out.
+
+IMDb results carry no votes, so with namesakes the bot always lets the person choose.
+
+An administrator of the log channel turns TMDB off and on with `/tmdb` in private. The choice is
+the `tmdb` row of `bot_control`, applies at once and survives a release; without the row TMDB is
+on. While off the bot behaves as if it had no key, and `/about` drops the TMDB credit. Cards
+sent before the change keep working: a result that only has a TMDB ID is found again on IMDb by
+type and year.
 
 ## Cost
 
-A search costs one catalogue call, one Plex check and one Telegram message (two catalogue
-calls with TMDB). A film request costs four Telegram calls. `tests/ask-film.test.ts` guards
-these numbers, because each outgoing call uses CPU time on Cloudflare.
+A search costs one catalogue call, one Plex check and one Telegram message. A series adds two
+TMDB calls, kept in memory for 15 minutes. A film request costs four Telegram calls.
+`tests/ask-film.test.ts` guards these numbers, because each outgoing call uses CPU time on
+Cloudflare.
 
 Code lives in `src/bot/ask/`, `src/domain/title-catalog.ts` and `src/domain/series-plan.ts`.

@@ -5,7 +5,7 @@ import type { HandlerDependencies } from './types';
 
 type AboutDependencies = Pick<
   HandlerDependencies,
-  'api' | 'plex' | 'tvAttributionLogoUrl' | 'onCloudflare'
+  'api' | 'plex' | 'tvAttributionLogoUrl' | 'onCloudflare' | 'tmdb'
 >;
 
 interface Credit {
@@ -25,7 +25,7 @@ const activeCredits = (deps: AboutDependencies): Credit[] => [
         {
           name: 'TMDB',
           url: 'https://www.themoviedb.org',
-          role: 'per titoli in italiano, locandine e stagioni uscite',
+          role: 'per le stagioni uscite e i titoli che IMDb non trova',
         },
       ]
     : []),
@@ -64,14 +64,16 @@ export const aboutMessage = (
 };
 
 export const sendAbout = async (deps: AboutDependencies, chat: number): Promise<void> => {
-  const { text, entities } = aboutMessage(deps);
+  // Un TMDB spento dagli amministratori non è in uso: spariscono la voce, il logo e la frase.
+  const logo = (await deps.tmdb?.enabled()) === false ? undefined : deps.tvAttributionLogoUrl;
+  const { text, entities } = aboutMessage({ ...deps, tvAttributionLogoUrl: logo });
   await deps.api.sendMessage(chat, text, {
     entities,
     link_preview_options: { is_disabled: true },
   });
   // Logo e frase in inglese sono imposti da TMDB; restano fuori dall'elenco, uguale per tutti.
-  if (deps.tvAttributionLogoUrl) {
-    await deps.api.sendPhoto(chat, deps.tvAttributionLogoUrl, {
+  if (logo) {
+    await deps.api.sendPhoto(chat, logo, {
       caption: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
       disable_notification: true,
     });

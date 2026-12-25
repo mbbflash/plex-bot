@@ -4,6 +4,7 @@ import { obviousMatch, sameTitle, searchTitles, type TitleMatch } from '../../do
 import type { ResolvedDependencies } from '../types';
 import {
   askButton,
+  cardTitle,
   knownTitle,
   parseAskAction,
   searchedText,
@@ -86,7 +87,13 @@ const showOthers = async (
 ): Promise<void> => {
   const typed = searchedText(asker.query);
   const matches = ref && typed ? ((await searchTitles(deps.titles, searchQuery(typed))) ?? []) : [];
-  const others = matches.filter((match) => !sameTitle(match.ref, ref!));
+  // Le due fonti usano ID diversi: se TMDB è cambiato nel frattempo, vale il titolo mostrato.
+  const shown = cardTitle(asker.query);
+  const others = matches.filter(
+    (match) =>
+      !sameTitle(match.ref, ref!) &&
+      !(match.ref.type === ref!.type && match.title === shown?.title && match.year === shown.year)
+  );
   if (others.length) {
     await showChoices(deps, asker, others);
   } else {

@@ -1,7 +1,6 @@
 import { obviousMatch, parseTitleRef, searchTitles, splitYear } from '../src/domain/title-catalog';
 import { seasonNeed, seriesPlan } from '../src/domain/series-plan';
 import { ImdbTitles } from '../src/infrastructure/imdb-titles';
-import { createTitleCatalog } from '../src/infrastructure/titles';
 import { releasedSeasons, TmdbTitles } from '../src/infrastructure/tmdb-titles';
 import { film, onPlex, upTo } from './support/ask-titles';
 
@@ -107,11 +106,6 @@ describe('TMDB titles', () => {
   });
   it('does not guess releases without a last aired episode', () => {
     expect(releasedSeasons({ seasons: [{ season_number: 1, episode_count: 8 }] })).toBeUndefined();
-  });
-  it('falls back to IMDb when TMDB is down', async () => {
-    const imdb = { search: async () => [film()], details: async () => undefined };
-    const down = new TmdbTitles('key', respond({}, false));
-    expect(await createTitleCatalog('key', imdb, down).search('dune')).toEqual([film()]);
   });
 });
 

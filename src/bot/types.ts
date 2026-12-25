@@ -7,6 +7,7 @@ import type { RecoveryControl } from './recovery-control';
 import type { RecoveryPanel } from './recovery-panel';
 import type { TvEpisodeCatalog } from '../domain/tv-catalog';
 import type { TitleCatalog } from '../domain/title-catalog';
+import type { TmdbSwitch } from '../domain/tmdb-switch';
 
 /** Porzione delle API grammY consumata dagli handler. */
 export type TelegramApi = Bot['api'];
@@ -22,8 +23,10 @@ export interface HandlerDependencies {
   recovery?: RecoveryControl;
   recoveryPanel?: RecoveryPanel;
   tvCatalog?: TvEpisodeCatalog;
-  /** Presente solo quando TMDB è attivo: il logo è la condizione per usarlo. */
+  /** Presente solo quando TMDB è configurato: il logo è la condizione per usarlo. */
   tvAttributionLogoUrl?: string;
+  /** Assente quando TMDB non è configurato: non c'è nulla da accendere. */
+  tmdb?: TmdbSwitch;
   /** Vero quando il bot gira su Cloudflare e non sul computer di chi sviluppa. */
   onCloudflare?: boolean;
   tvFlowEnabled?: boolean;

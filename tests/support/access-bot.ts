@@ -1,3 +1,4 @@
+import type { TmdbSwitch } from '../../src/domain/tmdb-switch';
 import type { Transformer } from 'grammy';
 import type { BotFullInfo } from 'grammy/types';
 import { createPlexBot } from '../../src/bot/create-bot';
@@ -23,6 +24,8 @@ interface Options {
   users?: AccessUser[];
   access?: UserAccessStore;
   label?: string;
+  tmdb?: TmdbSwitch;
+  tvAttributionLogoUrl?: string;
 }
 
 /** Bot completo con Telegram simulato: ogni prova attraversa davvero tutti gli ingressi. */

@@ -11,6 +11,7 @@ export const telegramCommands: BotCommand[] = [
 
 export const adminRecoveryCommands: BotCommand[] = [
   { command: 'utenti', description: 'Gestisci chi può usare il bot.' },
+  { command: 'tmdb', description: 'Attiva o disattiva TMDB.' },
   { command: 'verifica_avvia', description: 'Avvia recupero rapido, circa ogni 30 secondi.' },
   { command: 'verifica_ferma', description: 'Torna al recupero ogni 30 minuti.' },
   { command: 'verifica_stato', description: 'Mostra la modalità di recupero attiva.' },

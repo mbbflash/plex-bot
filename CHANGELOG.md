@@ -41,10 +41,14 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   un altro comando torna al server precedente (Claude per @mbbflash).
 - `/about` elenca i servizi e le tecnologie che il bot usa davvero, con i relativi link (Claude per
   @mbbflash).
+- `/tmdb`, per gli amministratori, attiva o disattiva TMDB senza ripubblicare il bot; da spento la
+  ricerca usa solo IMDb (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 
 ### Modificato
 
+- Ricerche e film passano da IMDb; TMDB si chiama solo per un titolo che IMDb non trova e per sapere
+  quali stagioni di una serie sono uscite (Claude per @mbbflash).
 - Avvisi più rapidi sui nuovi episodi; ogni 30 minuti si controllano tutte le serie seguite e le
   richieste aperte, non più una sola serie per volta (Claude per @mbbflash).
 - Google Sheets diventa una copia in sola lettura del database; il bot non lo usa più come

@@ -15,7 +15,8 @@ import {
 import { prepareRecoveryPanel, SqlRecoveryPanelStore } from './infrastructure/sql-recovery-panel';
 import { SqlRequestStore } from './infrastructure/sql-request-store';
 import { prepareUserAccess, SqlUserAccessStore } from './infrastructure/sql-user-access';
-import { createTitleCatalog } from './infrastructure/titles';
+import { SqlTmdbSwitch } from './infrastructure/sql-tmdb-switch';
+import { createTitleCatalog, switchedTvCatalog } from './infrastructure/titles';
 import { TmdbCatalog } from './infrastructure/tmdb-catalog';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
@@ -41,6 +42,8 @@ export const configuredBot = (
   scheduler?: RecoveryScheduler,
   inventoryStorage?: InventoryStorage
 ): PlexBot => {
+  const token = tmdbToken();
+  const tmdb = token ? new SqlTmdbSwitch(database) : undefined;
   setContacts(environment.contacts);
   return createPlexBot({
     token: environment.token,
@@ -49,13 +52,14 @@ export const configuredBot = (
     donationUrl: environment.donationUrl,
     simpleFlow: environment.simpleFlow,
     label: environment.label,
-    titles: createTitleCatalog(tmdbToken()),
+    titles: createTitleCatalog(token, tmdb),
     store: new SqlRequestStore(database),
     access: new SqlUserAccessStore(database),
     ...plexServices(environment.plex, inventoryStorage),
     metadata: imdbMetadataProvider,
-    tvCatalog: new TmdbCatalog(tmdbToken()),
-    tvAttributionLogoUrl: tmdbToken() && process.env.TMDB_ATTRIBUTION_LOGO_URL,
+    tvCatalog: tmdb && switchedTvCatalog(new TmdbCatalog(token), tmdb),
+    tmdb,
+    tvAttributionLogoUrl: token && process.env.TMDB_ATTRIBUTION_LOGO_URL,
     // Gli allarmi che fanno da orologio esistono solo su Cloudflare, mai in locale.
     onCloudflare: scheduler !== undefined,
     tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',

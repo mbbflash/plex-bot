@@ -2,7 +2,7 @@ import type { Transformer } from 'grammy';
 import type { InlineKeyboardButton, BotFullInfo } from 'grammy/types';
 import { createPlexBot, type PlexBot } from '../../src/bot/create-bot';
 import type { AvailabilityResult } from '../../src/domain/plex-availability';
-import type { TitleDetails, TitleMatch } from '../../src/domain/title-catalog';
+import type { TitleCatalog, TitleDetails, TitleMatch } from '../../src/domain/title-catalog';
 import { BotDatabase, type SqlDatabase } from '../../src/infrastructure/bot-database';
 import { SqlRequestStore } from '../../src/infrastructure/sql-request-store';
 import { memoryDatabase } from './memory-database';
@@ -122,7 +122,7 @@ const findButton = (screen: Sent[], chat: number, label: string) => {
  * Bot completo sopra un archivio in memoria. I messaggi inviati restano su uno schermo finto, così
  * ogni prova legge e tocca esattamente ciò che vedrebbe la persona.
  */
-export const askBot = () => {
+export const askBot = (titles?: TitleCatalog) => {
   const { sql, rows, seed } = memoryDatabase();
   const { screen, calls, transformer, nextId } = telegram();
   const world = startingWorld();
@@ -138,7 +138,7 @@ export const askBot = () => {
       access: access.store,
       plex: { find },
       metadata: { find: async () => ({ status: 'unavailable' }) },
-      titles: { search, details: async () => world.details },
+      titles: titles ?? { search, details: async () => world.details },
       simpleFlow: true,
       tvFlowEnabled: true,
     });
