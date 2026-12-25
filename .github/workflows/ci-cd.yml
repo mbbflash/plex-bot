@@ -20,6 +20,7 @@ jobs:
   operations:
     name: Production operations
     if: >-
+      vars.AWS_RELEASE_ENABLED == 'true' &&
       github.event_name == 'workflow_dispatch' &&
       inputs.operation != 'checks'
     needs: quality
@@ -123,7 +124,8 @@ jobs:
     name: Deploy production
     if: >-
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      vars.AWS_RELEASE_ENABLED == 'true'
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
