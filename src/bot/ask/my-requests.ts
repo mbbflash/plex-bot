@@ -88,6 +88,7 @@ export const showMyRequest = async (
   const scope = season === undefined ? '' : `Stagione ${season}. `;
   await showCard(deps, asker, {
     title: rowTitle(row),
+    imdb: ref.imdb,
     body: `${scope}${
       row.status === 'attesa'
         ? 'È in pausa perché per ora non si trova. Resta in lista e ti scrivo io se arriva.'

@@ -15,6 +15,7 @@ const FRESH_SECONDS = 60 * 60;
 
 const filmCard = (known: KnownTitle, line: string, keyboard: Card['keyboard']): Card => ({
   title: known.title,
+  imdb: known.ref.imdb,
   body: `${kindLine('movie', known.year)} ${line}`,
   keyboard,
 });
@@ -34,8 +35,7 @@ const requestedCard = (known: KnownTitle, line: string): Card =>
 export const showFilm = async (
   deps: AskDependencies,
   asker: Asker,
-  known: KnownTitle,
-  poster?: string
+  known: KnownTitle
 ): Promise<void> => {
   const [availability, open] = await Promise.all([
     checkFilm(deps, known),
@@ -54,7 +54,7 @@ export const showFilm = async (
               [askButton('Non è questo', 'other', known.ref)],
             ]
           );
-  await showCard(deps, asker, { ...card, poster });
+  await showCard(deps, asker, card);
 };
 
 /** Un tocco solo: la richiesta parte subito e si può annullare dalla stessa scheda. */

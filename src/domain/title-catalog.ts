@@ -12,7 +12,6 @@ export interface TitleMatch {
   ref: TitleRef;
   title: string;
   year?: number;
-  poster?: string;
   /** Voti ricevuti: distingue il titolo famoso dagli omonimi che nessuno cerca. */
   votes?: number;
 }

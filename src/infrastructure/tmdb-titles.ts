@@ -35,12 +35,14 @@ const toMatch = (item: Json, type: ContentType): TitleMatch | undefined => {
     ref: { type, tmdb },
     title,
     ...(year ? { year: Number(year) } : {}),
-    ...(typeof item.poster_path === 'string'
-      ? { poster: `https://image.tmdb.org/t/p/w342${item.poster_path}` }
-      : {}),
     votes: whole(item.vote_count) ?? 0,
   };
 };
+
+/** Le voci senza data né locandina sono segnaposto, non titoli che qualcuno cerca. */
+const isDescribed = (item: Json): boolean =>
+  /^\d{4}/.test(String(item.release_date ?? item.first_air_date ?? '')) ||
+  typeof item.poster_path === 'string';
 
 /**
  * Stagioni uscite ricavate dalla sola scheda della serie: l'elenco degli episodi di ogni stagione
@@ -64,7 +66,7 @@ export const releasedSeasons = (series: Json): ReleasedSeason[] | undefined => {
   return seasons.length ? seasons.toSorted((a, b) => a.season - b.season) : undefined;
 };
 
-/** Titoli e locandine in italiano da The Movie Database. */
+/** Titoli in italiano da The Movie Database. */
 export class TmdbTitles implements TitleCatalog {
   private readonly cache = new ExpiringCache<Json>(128);
 
@@ -112,9 +114,9 @@ export class TmdbTitles implements TitleCatalog {
       );
       return records(data.results)
         .filter((item) => item.media_type === 'movie' || item.media_type === 'tv')
+        .filter(isDescribed)
         .map((item) => toMatch(item, item.media_type === 'movie' ? 'movie' : 'series'))
         .filter((match) => match !== undefined)
-        .filter((match) => match.year !== undefined || match.poster !== undefined)
         .slice(0, MAX_MATCHES);
     } catch {
       return undefined;

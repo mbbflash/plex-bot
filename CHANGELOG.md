@@ -50,6 +50,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 
 ### Modificato
 
+- La scheda di un titolo mostra l'anteprima della pagina italiana di IMDb, con titolo italiano, voto e
+  genere, al posto della sola locandina; toccando il titolo si apre la pagina (Claude per @mbbflash).
 - Ricerche e film passano da IMDb; TMDB si chiama solo per un titolo che IMDb non trova e per sapere
   quali stagioni di una serie sono uscite (Claude per @mbbflash).
 - Ricerca delle serie più veloce; la libreria di Plex si rilegge in anticipo ogni 30 minuti e chi

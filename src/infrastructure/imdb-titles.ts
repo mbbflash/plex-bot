@@ -15,24 +15,16 @@ const types: Record<string, ContentType> = {
 
 const get: typeof fetch = (...request) => fetch(...request);
 
-/** Le locandine arrivano come `[url, larghezza, altezza]`. */
-const posterUrl = (image: unknown): string | undefined => {
-  const url: unknown = Array.isArray(image) ? image[0] : undefined;
-  return typeof url === 'string' && url.startsWith('https://') ? url : undefined;
-};
-
 const toMatch = (value: unknown): TitleMatch | undefined => {
   const item = (value ?? {}) as Record<string, unknown>;
   const type = types[String(item.q)];
   if (!type || typeof item.l !== 'string' || !/^tt\d+$/.test(String(item.id))) {
     return undefined;
   }
-  const poster = posterUrl(item.i);
   return {
     ref: { type, imdb: String(item.id) },
     title: item.l,
     ...(Number.isSafeInteger(item.y) ? { year: Number(item.y) } : {}),
-    ...(poster ? { poster } : {}),
   };
 };
 

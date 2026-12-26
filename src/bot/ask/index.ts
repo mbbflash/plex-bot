@@ -28,15 +28,8 @@ const MAX_TITLE = 100;
 const enabled = (deps: ResolvedDependencies): deps is AskDependencies =>
   !!deps.simpleFlow && !!deps.titles;
 
-const showTitle = (
-  deps: AskDependencies,
-  asker: Asker,
-  known: KnownTitle,
-  poster?: string
-): Promise<void> =>
-  known.ref.type === 'movie'
-    ? showFilm(deps, asker, known, poster)
-    : showSeries(deps, asker, known, poster);
+const showTitle = (deps: AskDependencies, asker: Asker, known: KnownTitle): Promise<void> =>
+  known.ref.type === 'movie' ? showFilm(deps, asker, known) : showSeries(deps, asker, known);
 
 const showMatch = async (deps: AskDependencies, asker: Asker, match: TitleMatch): Promise<void> => {
   const { imdb } = match.ref;
@@ -44,7 +37,7 @@ const showMatch = async (deps: AskDependencies, asker: Asker, match: TitleMatch)
     ? { ref: { ...match.ref, imdb }, title: match.title, year: match.year }
     : await deps.titles.details(match.ref);
   if (known) {
-    await showTitle(deps, asker, known, match.poster);
+    await showTitle(deps, asker, known);
   } else {
     await showCard(deps, asker, { title: match.title, body: text.incomplete });
   }
@@ -111,6 +104,7 @@ const undo = async (
   const cancelled = await cancelRequest(deps, asker.user.id, { imdb, season });
   await showCard(deps, asker, {
     title: known.title,
+    imdb,
     body: `${known.year ? `${known.ref.type === 'movie' ? 'Film' : 'Serie TV'} del ${known.year}. ` : ''}${cancelled ? text.cancelled : text.alreadyClosed}`,
     keyboard: cancelled
       ? [

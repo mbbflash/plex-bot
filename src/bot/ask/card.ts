@@ -1,11 +1,6 @@
-import type {
-  CallbackQuery,
-  InlineKeyboardButton,
-  LinkPreviewOptions,
-  Message,
-  User,
-} from 'grammy/types';
+import type { CallbackQuery, InlineKeyboardButton, Message, User } from 'grammy/types';
 import type { ContentType } from '../../domain/content-type';
+import { formatItalianImdbUrl } from '../../domain/imdb-identity';
 import {
   formatTitleRef,
   parseTitleRef,
@@ -31,7 +26,8 @@ export interface Card {
   title?: string;
   body: string;
   keyboard?: InlineKeyboardButton[][];
-  poster?: string;
+  /** ID IMDb del titolo: ne mostra l'anteprima e rende toccabile la prima riga. */
+  imdb?: string;
 }
 
 /** Titolo riconosciuto: la prima riga di ogni scheda è sempre il titolo. */
@@ -167,12 +163,26 @@ export const knownTitle = async (
   return { ref: details.ref, title: details.title, year: details.year };
 };
 
-const previewOf = (card: Card, query?: CallbackQuery): LinkPreviewOptions => {
-  if (card.poster) {
-    return { url: card.poster, prefer_large_media: true, show_above_text: true };
-  }
-  const current = messageOf(query)?.link_preview_options;
-  return card.title && current?.url ? current : { is_disabled: true };
+/**
+ * L'anteprima la prepara Telegram dalla pagina italiana di IMDb, senza chiamate del bot. Se manca,
+ * il messaggio parte lo stesso e il link resta sul titolo.
+ */
+const titleLink = ({ title, imdb }: Card) => {
+  const url = title && imdb ? formatItalianImdbUrl(imdb) : undefined;
+  const range = { offset: 0, length: title?.length ?? 0 };
+  return {
+    link_preview_options: url
+      ? { url, prefer_large_media: true, show_above_text: true }
+      : { is_disabled: true },
+    ...(title
+      ? {
+          entities: [
+            { type: 'bold' as const, ...range },
+            ...(url ? [{ type: 'text_link' as const, ...range, url }] : []),
+          ],
+        }
+      : {}),
+  };
 };
 
 /** Mostra una scheda: dopo un tocco aggiorna quella sotto le dita invece di aggiungerne altre. */
@@ -184,10 +194,7 @@ export const showCard = async (
   const text = card.title ? `${card.title}\n${card.body}` : card.body;
   const options = {
     reply_markup: { inline_keyboard: card.keyboard ?? [] },
-    link_preview_options: previewOf(card, asker.query),
-    ...(card.title
-      ? { entities: [{ type: 'bold' as const, offset: 0, length: card.title.length }] }
-      : {}),
+    ...titleLink(card),
   };
   const message = asker.query?.message;
   if (message) {

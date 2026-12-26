@@ -21,6 +21,7 @@ const UNKNOWN_GRID = 8;
 
 const seriesCard = (known: KnownTitle, line: string, keyboard: Card['keyboard']): Card => ({
   title: known.title,
+  imdb: known.ref.imdb,
   body: `${kindLine('series', known.year)} ${line}`,
   keyboard,
 });
@@ -114,8 +115,7 @@ const undoButton = (known: KnownTitle, season?: number) =>
 export const showSeries = async (
   deps: AskDependencies,
   asker: Asker,
-  known: KnownTitle,
-  poster?: string
+  known: KnownTitle
 ): Promise<void> => {
   const [{ availability, details }, open] = await Promise.all([
     readSeries(deps, known),
@@ -123,8 +123,10 @@ export const showSeries = async (
   ]);
   const plan = seriesPlan(availability, details?.seasons);
   const single = open.length === 1 ? open[0] : undefined;
-  await showCard(deps, asker, {
-    ...seriesCard(
+  await showCard(
+    deps,
+    asker,
+    seriesCard(
       known,
       [describe(plan, details?.seasons), ...(open.length ? [openLine(open)] : [])].join('\n'),
       [
@@ -134,9 +136,8 @@ export const showSeries = async (
         ...(plan.status === 'present' ? [[askButton('Mi serve altro', 'more', known.ref)]] : []),
         [askButton('Non è questa', 'other', known.ref)],
       ]
-    ),
-    poster: poster ?? details?.poster,
-  });
+    )
+  );
 };
 
 const done = (known: KnownTitle, what: string, season?: number): Card =>

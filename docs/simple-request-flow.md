@@ -23,6 +23,12 @@ unchanged. Buttons of older messages keep working in both modes.
 The first line of every message about a title is the title itself. Buttons read it from
 there, so a tap needs no extra catalogue call. Keep this rule when adding messages.
 
+That line links to the Italian IMDb page and Telegram shows its preview above the text, with the
+Italian title, rating and genre. Telegram builds the preview, so it costs no outgoing call; the
+bot cannot read it, and buttons and `/richieste` keep the title of the catalogue. If Telegram has no
+preview the card still arrives and the title still opens the page. A result without an IMDb ID
+cannot be requested and has neither link nor preview.
+
 ## Titles
 
 `TitleCatalog` has two sources. IMDb suggestions need no key and answer searches, choices and

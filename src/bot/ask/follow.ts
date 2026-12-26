@@ -57,6 +57,7 @@ export const followSeries = async (
   }
   await showCard(deps, asker, {
     title: known.title,
+    imdb: known.ref.imdb,
     body: `${kindLine('series', known.year)} Va bene, ti scrivo quando su Plex arrivano nuovi episodi.`,
     keyboard: [
       [askButton('Non avvisarmi più', 'unfollow', known.ref)],
@@ -84,6 +85,7 @@ export const unfollowSeries = async (
   await stopFollowing(deps, asker.user.id, known.ref.imdb);
   await showCard(deps, asker, {
     title: known.title,
+    imdb: known.ref.imdb,
     body: `${kindLine('series', known.year)} Va bene, non ti avviso più dei nuovi episodi.`,
     keyboard: [[askButton('Avvisami di nuovo', 'follow', known.ref)]],
   });

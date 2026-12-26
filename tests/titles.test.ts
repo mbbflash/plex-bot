@@ -54,9 +54,7 @@ describe('IMDb suggestions', () => {
     'imdb$dune({"v":1,"q":"dune","d":[{"l":"Dune","id":"tt1160419","q":"feature","y":2021,"i":["https://img/x.jpg",1,2]},{"l":"Dune gioco","id":"tt9","q":"video game"},{"l":"Tizio","id":"nm1"}]})';
   it('keeps films and series from the JSONP answer', async () => {
     const fetcher = respond(body);
-    expect(await new ImdbTitles(fetcher).search('Dùne')).toEqual([
-      { ...film(), poster: 'https://img/x.jpg' },
-    ]);
+    expect(await new ImdbTitles(fetcher).search('Dùne')).toEqual([film()]);
     expect(fetcher.mock.calls[0][0]).toBe('https://sg.media-imdb.com/suggests/d/dune.json');
   });
   it('tells an outage from an empty answer', async () => {
@@ -70,6 +68,7 @@ describe('TMDB titles', () => {
     const fetcher = respond({
       results: [
         { media_type: 'tv', id: 5, name: 'La casa di carta', first_air_date: '2017-05-02' },
+        { media_type: 'tv', id: 7, name: 'La casa di carta', first_air_date: '' },
         { media_type: 'person', id: 6, name: 'Tizio' },
       ],
     });

@@ -27,6 +27,7 @@ export const showProblems = (
 ): Promise<void> =>
   showCard(deps, asker, {
     title: known.title,
+    imdb: known.ref.imdb,
     body: `${season === undefined ? '' : `Stagione ${season}. `}Che cosa non va?`,
     keyboard: [
       ...reasons.map(({ reason, label }) => [
@@ -88,7 +89,7 @@ export const reportProblem = async (
     issue.retryAt = 0;
     await deliverTvIssue(deps, issue);
   }
-  await showCard(deps, asker, { title: known.title, body: thanks });
+  await showCard(deps, asker, { title: known.title, imdb: known.ref.imdb, body: thanks });
   const detail =
     known.ref.type === 'movie'
       ? 'Se vuoi aggiungere qualcosa, scrivimelo qui.'
