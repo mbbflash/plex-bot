@@ -1,6 +1,13 @@
 import type { CallbackQuery, Message } from 'grammy/types';
+import type { ContentType } from '../../domain/content-type';
 import { extractImdbId } from '../../domain/imdb-identity';
-import { obviousMatch, sameTitle, searchTitles, type TitleMatch } from '../../domain/title-catalog';
+import {
+  sameTitle,
+  searchTitles,
+  type TitleMatch,
+  type TitleRef,
+} from '../../domain/title-catalog';
+import { startSelection } from '../start-menu';
 import type { ResolvedDependencies } from '../types';
 import {
   askButton,
@@ -16,11 +23,18 @@ import {
 } from './card';
 import { askFilm, showFilm } from './film';
 import { followSeries, stopFollowing, unfollowSeries } from './follow';
-import { sendWelcome, showHelp } from './help';
+import { mainKeyboard, sendWelcome, showHelp } from './help';
 import { showMyRequest, showMyRequests } from './my-requests';
 import { addProblemNote, reportProblem, showProblems } from './problems';
 import { cancelRequest } from './requests';
-import { askSeason, askWholeSeries, showMore, showSeasons, showSeries } from './series';
+import {
+  askNewEpisodes,
+  askSeason,
+  askWholeSeries,
+  showMore,
+  showSeasons,
+  showSeries,
+} from './series';
 import * as text from './texts';
 
 const MAX_TITLE = 100;
@@ -39,58 +53,117 @@ const showMatch = async (deps: AskDependencies, asker: Asker, match: TitleMatch)
   if (known) {
     await showTitle(deps, asker, known);
   } else {
-    await showCard(deps, asker, { title: match.title, body: text.incomplete });
+    await showCard(deps, asker, {
+      title: match.title,
+      body: text.incomplete,
+      keyboard: [[askButton('Non è questo', 'other', match.ref)]],
+    });
   }
 };
-
-const choiceLabel = ({ ref, title, year }: TitleMatch): string =>
-  `${title}${year ? ` (${year})` : ''}${ref.type === 'series' ? ', serie TV' : ''}`;
-
-const showChoices = (deps: AskDependencies, asker: Asker, matches: TitleMatch[]): Promise<void> =>
-  showCard(deps, asker, {
-    body: text.choose,
-    keyboard: [
-      ...matches.map((match) => [askButton(choiceLabel(match), 'view', match.ref)]),
-      [askButton('Nessuno di questi', 'other')],
-    ],
-  });
 
 /** Lo stesso testo deve dare gli stessi risultati anche quando si preme "Non è questo". */
 const searchQuery = (typed: string): string =>
   extractImdbId(typed) ?? typed.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
 
-const search = async (deps: AskDependencies, asker: Asker, typed: string): Promise<void> => {
-  const query = searchQuery(typed);
-  const matches = await searchTitles(deps.titles, query);
-  const obvious = matches && obviousMatch(query, matches);
-  if (obvious) {
-    await showMatch(deps, asker, obvious);
-  } else if (matches?.length) {
-    await showChoices(deps, asker, matches);
+/**
+ * Fa una domanda a cui Telegram aggancia la risposta: da lì si sa se cercare un film o una serie.
+ * Finché si risponde i bottoni fissi spariscono; tornano con il messaggio che segue.
+ */
+const ask = (
+  deps: AskDependencies,
+  chat: number,
+  question: keyof typeof text.questions,
+  type: ContentType
+) =>
+  deps.api.sendMessage(chat, text.questions[question][type], {
+    reply_markup: { force_reply: true, input_field_placeholder: 'Scrivi il titolo' },
+  });
+
+/** Propone un solo titolo, il più probabile. */
+const propose = async (
+  deps: AskDependencies,
+  asker: Asker,
+  matches: TitleMatch[] | undefined,
+  type: ContentType
+): Promise<void> => {
+  if (matches?.length) {
+    await showMatch(deps, asker, matches[0]);
+  } else if (matches) {
+    await ask(deps, asker.chat, 'notFound', type);
   } else {
-    await showCard(deps, asker, { body: matches ? text.notFound : text.searchDown });
+    await showCard(deps, asker, { body: text.searchDown });
   }
 };
 
-/** "Non è questo" mostra gli altri risultati della stessa ricerca, senza far riscrivere nulla. */
-const showOthers = async (
+/** Il titolo resta nel messaggio a cui si risponde: dopo la scelta non va riscritto. */
+const askKind = (deps: AskDependencies, asker: Asker): Promise<void> =>
+  showCard(deps, asker, {
+    body: text.which,
+    keyboard: [
+      [
+        askButton(text.KINDS.movie, 'kind', undefined, 'movie'),
+        askButton(text.KINDS.series, 'kind', undefined, 'series'),
+      ],
+    ],
+  });
+
+const search = async (deps: AskDependencies, asker: Asker, message: Message): Promise<void> => {
+  const query = searchQuery(message.text!);
+  const prompt = message.reply_to_message;
+  const type = prompt?.from?.is_bot ? text.askedKind(prompt.text) : undefined;
+  if (type) {
+    const [matches] = await Promise.all([
+      // Con un link di IMDb vale il titolo indicato, anche se il tipo scelto è un altro.
+      searchTitles(deps.titles, query, extractImdbId(query) ? undefined : type),
+      deps.api.sendMessage(asker.chat, text.searching, mainKeyboard),
+    ]);
+    await propose(deps, asker, matches, type);
+    return;
+  }
+  const [linked] = extractImdbId(query) ? ((await deps.titles.search(query)) ?? []) : [];
+  await (linked ? showMatch(deps, asker, linked) : askKind(deps, asker));
+};
+
+const searchKind = async (
   deps: AskDependencies,
   asker: Asker,
-  { ref }: AskAction
+  type: ContentType
 ): Promise<void> => {
   const typed = searchedText(asker.query);
-  const matches = ref && typed ? ((await searchTitles(deps.titles, searchQuery(typed))) ?? []) : [];
-  // Le due fonti usano ID diversi: se TMDB è cambiato nel frattempo, vale il titolo mostrato.
-  const shown = cardTitle(asker.query);
-  const others = matches.filter(
-    (match) =>
-      !sameTitle(match.ref, ref!) &&
-      !(match.ref.type === ref!.type && match.title === shown?.title && match.year === shown.year)
-  );
-  if (others.length) {
-    await showChoices(deps, asker, others);
+  if (typed) {
+    await propose(deps, asker, await searchTitles(deps.titles, searchQuery(typed), type), type);
   } else {
-    await showCard(deps, asker, { body: text.noneOfThese });
+    await ask(deps, asker.chat, 'title', type);
+  }
+};
+
+/**
+ * Le due fonti usano ID diversi: se TMDB è cambiato nel frattempo, vale il titolo mostrato. Prima però
+ * conta l'ID, perché due omonimi dello stesso anno si ripresenterebbero senza fine.
+ */
+const position = (
+  matches: TitleMatch[],
+  ref: TitleRef,
+  shown: ReturnType<typeof cardTitle>
+): number => {
+  const same = matches.findIndex((match) => sameTitle(match.ref, ref));
+  return same >= 0
+    ? same
+    : matches.findIndex(({ title, year }) => title === shown?.title && year === shown.year);
+};
+
+/** "Non è questo" passa al titolo successivo della stessa ricerca, senza far riscrivere nulla. */
+const showNext = async (deps: AskDependencies, asker: Asker, ref: TitleRef): Promise<void> => {
+  const typed = searchedText(asker.query);
+  const matches = typed ? await searchTitles(deps.titles, searchQuery(typed), ref.type) : [];
+  const next = matches?.[position(matches, ref, cardTitle(asker.query)) + 1];
+  if (next) {
+    await showMatch(deps, asker, next);
+  } else if (matches) {
+    // L'ultima scheda resta com'è: chi ha premuto per sbaglio può ancora chiederla.
+    await ask(deps, asker.chat, 'noMore', ref.type);
+  } else {
+    await showCard(deps, asker, { body: text.searchDown });
   }
 };
 
@@ -139,12 +212,14 @@ const onTitle = async (
     await (known.ref.type === 'movie' ? askFilm : askWholeSeries)(deps, asker, known);
   } else if (verb === 'season' && number) {
     await askSeason(deps, asker, known, number);
+  } else if (verb === 'fresh' && number) {
+    await askNewEpisodes(deps, asker, known, number);
   } else if (verb === 'undo') {
     await undo(deps, asker, known, number);
   } else if (verb === 'more') {
     await showMore(deps, asker, known);
   } else if (verb === 'grid') {
-    await showSeasons(deps, asker, known);
+    await showSeasons(deps, asker, known, number);
   } else if (verb === 'follow') {
     await followSeries(deps, asker, known);
   } else if (verb === 'unfollow') {
@@ -169,14 +244,21 @@ export const handleAskCallback = async (
     await sendWelcome(deps, chat);
     return true;
   }
+  const selected = startSelection(query.data);
+  if (selected) {
+    await ask(deps, chat, 'title', selected);
+    return true;
+  }
   const action = parseAskAction(query.data);
   if (!action) {
     return false;
   }
   const asker: Asker = { user: query.from, chat, query };
   const { verb, ref, arg } = action;
-  if (verb === 'other') {
-    await showOthers(deps, asker, action);
+  if (verb === 'kind') {
+    await searchKind(deps, asker, arg === 'series' ? 'series' : 'movie');
+  } else if (verb === 'other') {
+    await (ref ? showNext(deps, asker, ref) : askKind(deps, asker));
   } else if (verb === 'help') {
     await showHelp(deps, asker, arg);
   } else if (verb === 'requests') {
@@ -210,10 +292,13 @@ export const handleAskCommand = async (
   }
   const asker: Asker = { user: message.from, chat: message.chat.id };
   const name = command(message);
+  const kind = (['movie', 'series'] as const).find((type) => message.text === text.KINDS[type]);
   if (name === 'start') {
     await sendWelcome(deps, message.chat.id);
   } else if (name === 'richieste' || message.text === text.MY_REQUESTS) {
     await showMyRequests(deps, asker);
+  } else if (kind) {
+    await ask(deps, message.chat.id, 'title', kind);
   } else if (name === 'help' || name === 'aiuto' || message.text === text.HELP) {
     await showHelp(deps, asker);
   } else {
@@ -222,7 +307,7 @@ export const handleAskCommand = async (
   return true;
 };
 
-/** Ogni testo libero in privato è un titolo da cercare. */
+/** Ogni testo libero in privato è un titolo; se manca la scelta tra film e serie, la si chiede. */
 export const handleAskMessage = async (
   message: Message,
   deps: ResolvedDependencies
@@ -238,7 +323,7 @@ export const handleAskMessage = async (
   }
   if (!(await addProblemNote(deps, message))) {
     const asker = { user: message.from, chat: message.chat.id, source: message.message_id };
-    await search(deps, asker, message.text);
+    await search(deps, asker, message);
   }
   return true;
 };

@@ -26,8 +26,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Accesso su approvazione; gli amministratori approvano o rifiutano chi scrive al bot e
   gestiscono le persone con `/utenti`. Chi aveva già fatto richieste resta abilitato
   (Claude per @mbbflash).
-- Richiesta con un solo tocco, attivabile nella configurazione; basta scrivere un titolo,
-  si può annullare subito e non serve più uno username (Claude per @mbbflash).
+- Richiesta con un solo tocco, attivabile nella configurazione; si sceglie tra film e serie, si scrive
+  il titolo e il bot ne propone uno alla volta. Si può annullare subito e non serve più uno
+  username (Claude per @mbbflash).
 - Bot e database su Cloudflare Workers, con dati nell'Unione europea e comandi per copiare,
   esportare, importare e ripristinare il database (Claude per @mbbflash).
 - Avvisi nel canale degli amministratori quando qualcosa non funziona; messaggi non consegnati,
@@ -52,6 +53,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 
 - La scheda di un titolo mostra l'anteprima della pagina italiana di IMDb, con titolo italiano, voto e
   genere, al posto della sola locandina; toccando il titolo si apre la pagina (Claude per @mbbflash).
+- Se non si sa quali stagioni sono uscite, si possono chiedere lo stesso i nuovi episodi, la stagione
+  successiva o una stagione qualsiasi (Claude per @mbbflash).
 - Ricerche e film passano da IMDb; TMDB si chiama solo per un titolo che IMDb non trova e per sapere
   quali stagioni di una serie sono uscite (Claude per @mbbflash).
 - Ricerca delle serie più veloce; la libreria di Plex si rilegge in anticipo ogni 30 minuti e chi

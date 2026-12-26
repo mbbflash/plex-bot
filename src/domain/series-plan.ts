@@ -11,7 +11,7 @@ export interface SeriesPlan {
   status: 'unknown' | 'absent' | 'present';
   /** Stagioni regolari con almeno un episodio su Plex. */
   present: number[];
-  /** Stagioni uscite del tutto assenti da Plex. */
+  /** Stagioni del tutto assenti da Plex: quelle uscite o, senza catalogo, i salti tra le presenti. */
   absent: number[];
   /** Ultima stagione con episodi mancanti, se non manca una stagione intera. */
   gap?: { season: number; episodes: number[] };
@@ -20,6 +20,13 @@ export interface SeriesPlan {
 }
 
 const range = (length: number): number[] => Array.from({ length }, (_, index) => index + 1);
+
+/** Alcuni programmi usano l'anno come numero di stagione: lì i salti non vogliono dire nulla. */
+const MAX_NUMBERED = 100;
+const skippable = (present: number[]): number[] => {
+  const latest = present.at(-1) ?? 0;
+  return latest > MAX_NUMBERED ? [] : range(latest);
+};
 
 export const plexSeasons = (availability: AvailabilityResult): number[] =>
   availability.status === 'present'
@@ -74,8 +81,9 @@ export const seriesPlan = (
   return {
     status: 'present',
     present,
-    absent:
-      released?.map((item) => item.season).filter((season) => !present.includes(season)) ?? [],
+    absent: (released?.map((item) => item.season) ?? skippable(present)).filter(
+      (season) => !present.includes(season)
+    ),
     gap: gaps.at(-1),
     verified,
   };

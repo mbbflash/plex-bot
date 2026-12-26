@@ -1,4 +1,4 @@
-import { obviousMatch, parseTitleRef, searchTitles, splitYear } from '../src/domain/title-catalog';
+import { parseTitleRef, searchTitles, splitYear } from '../src/domain/title-catalog';
 import { seasonNeed, seriesPlan } from '../src/domain/series-plan';
 import { ImdbTitles } from '../src/infrastructure/imdb-titles';
 import { releasedSeasons, TmdbTitles } from '../src/infrastructure/tmdb-titles';
@@ -12,25 +12,38 @@ const respond = (body: unknown, ok = true) =>
       })
   );
 
-describe('obviousMatch', () => {
-  it('trusts a single result or a title far more famous than its namesakes', () => {
-    expect(obviousMatch('qualcosa', [film()])).toBeDefined();
-    const titanic = [
-      { ...film('Titanic'), votes: 25_000 },
-      { ...film('Titanic', 'tt1'), votes: 90 },
-    ];
-    expect(obviousMatch('titanic', titanic)?.votes).toBe(25_000);
+const order = async (text: string, ...matches: ReturnType<typeof film>[]) =>
+  (await searchTitles({ search: async () => matches, details: async () => undefined }, text))?.map(
+    ({ ref }) => ref.imdb
+  );
+
+describe('order of the proposals', () => {
+  it('puts the exact title first and keeps the order of the catalogue for the others', async () => {
+    const wonderful = film('It’s a Wonderful Life', 'tt1', 1946);
+    expect(await order('it', wonderful, film('It', 'tt2'), film('It Follows', 'tt3'))).toEqual([
+      'tt2',
+      'tt1',
+      'tt3',
+    ]);
+    expect(await order('amelie', film('Altro', 'tt1'), film('Amélie!', 'tt2'))).toEqual([
+      'tt2',
+      'tt1',
+    ]);
+    expect(await order('office', film('Office Space', 'tt1'), film('The Office', 'tt2'))).toEqual([
+      'tt2',
+      'tt1',
+    ]);
   });
-  it('asks when namesakes are both known or the text does not match', () => {
-    const dunes = [
-      { ...film(), votes: 13_000 },
-      { ...film('Dune', 'tt1'), votes: 3_000 },
-    ];
-    expect(obviousMatch('dune', dunes)).toBeUndefined();
-    expect(obviousMatch('dun', [film(), film('Dunkirk', 'tt2')])).toBeUndefined();
+  it('trusts the catalogue for an Italian title it returns in English', async () => {
+    const godfather = film('The Godfather', 'tt1');
+    const similar = film('3 Supermen contro il Padrino', 'tt2');
+    expect(await order('il padrino', godfather, similar)).toEqual(['tt1', 'tt2']);
   });
-  it('ignores accents, case and punctuation', () => {
-    expect(obviousMatch('amelie', [film('Amélie!'), film('Altro', 'tt3')])?.title).toBe('Amélie!');
+  it('uses the year written after the title', async () => {
+    expect(await order('dune 1984', film('Dune', 'tt1'), film('Dune', 'tt2', 1984))).toEqual([
+      'tt2',
+      'tt1',
+    ]);
   });
 });
 
@@ -75,7 +88,7 @@ describe('TMDB titles', () => {
     const titles = new TmdbTitles('key', fetcher);
     await titles.search('la casa di carta');
     expect(await titles.search('la casa di carta')).toEqual([
-      { ref: { type: 'series', tmdb: 5 }, title: 'La casa di carta', year: 2017, votes: 0 },
+      { ref: { type: 'series', tmdb: 5 }, title: 'La casa di carta', year: 2017 },
     ]);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0][0]).toContain('language=it-IT');
@@ -118,6 +131,10 @@ describe('series plan', () => {
       absent: [2],
       gap: { season: 1, episodes: [7, 8] },
     });
+  });
+  it('sees skipped seasons without a catalogue, unless seasons are years', () => {
+    expect(seriesPlan(onPlex({ 1: [1], 4: [1] })).absent).toEqual([2, 3]);
+    expect(seriesPlan(onPlex({ 2024: [1] })).absent).toEqual([]);
   });
   it('does not call episodes missing when the numbering does not match', () => {
     expect(seasonNeed(onPlex({ 1: upTo(20) }), 1, released).kind).toBe('present');

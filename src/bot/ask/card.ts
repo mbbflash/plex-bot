@@ -5,7 +5,6 @@ import {
   formatTitleRef,
   parseTitleRef,
   type TitleCatalog,
-  type TitleDetails,
   type TitleRef,
 } from '../../domain/title-catalog';
 import { isMessageNotModified } from '../telegram-messages';
@@ -41,6 +40,7 @@ export type AskVerb =
   | 'view'
   | 'ask'
   | 'season'
+  | 'fresh'
   | 'undo'
   | 'more'
   | 'grid'
@@ -49,6 +49,7 @@ export type AskVerb =
   | 'problem'
   | 'report'
   | 'other'
+  | 'kind'
   | 'detail'
   | 'requests'
   | 'help';
@@ -63,6 +64,7 @@ const codes: Record<AskVerb, string> = {
   view: 'v',
   ask: 'q',
   season: 's',
+  fresh: 'e',
   undo: 'x',
   more: 'm',
   grid: 'g',
@@ -71,6 +73,7 @@ const codes: Record<AskVerb, string> = {
   problem: 'p',
   report: 'i',
   other: 'n',
+  kind: 'k',
   detail: 'd',
   requests: 'r',
   help: 'h',
@@ -115,33 +118,13 @@ export const cardTitle = (query?: CallbackQuery): { title: string; year?: number
   const pressed = message?.reply_markup?.inline_keyboard
     .flat()
     .find((button) => 'callback_data' in button && button.callback_data === query?.data);
-  // Nell'elenco dei risultati il titolo sta sul pulsante, nelle altre schede sulla prima riga.
   if (!pressed) {
     // Un pulsante che non è su questo messaggio non dice nulla del titolo mostrato.
     return undefined;
   }
-  const choice = pressed.text.match(/^(.+?)(?: \((\d{4})\))?(?:, serie TV)?$/);
-  if (parseAskAction(query?.data)?.verb === 'view' && choice && pressed.text !== 'Indietro') {
-    return { title: choice[1], ...(choice[2] ? { year: Number(choice[2]) } : {}) };
-  }
   const [title, line] = message?.text?.split('\n') ?? [];
   const year = line?.match(/ del (\d{4})\./)?.[1];
   return title && line ? { title, ...(year ? { year: Number(year) } : {}) } : undefined;
-};
-
-/**
- * Un risultato di TMDB non porta l'ID IMDb: se nel frattempo TMDB è stato spento o non risponde,
- * lo stesso titolo si ritrova per tipo e anno. La scheda che segue mostra ciò che è stato trovato.
- */
-const sameElsewhere = async (
-  deps: AskDependencies,
-  ref: TitleRef,
-  shown: { title: string; year?: number }
-): Promise<TitleDetails | undefined> => {
-  const match = (await deps.titles.search(shown.title))?.find(
-    (item) => item.ref.imdb && item.ref.type === ref.type && item.year === shown.year
-  );
-  return match && { ...match, ref: { ...match.ref, imdb: match.ref.imdb! } };
 };
 
 /** Ricava il titolo dalla scheda; interroga il catalogo solo se la scheda non basta. */
@@ -154,13 +137,8 @@ export const knownTitle = async (
   if (ref.imdb && shown) {
     return { ref: { ...ref, imdb: ref.imdb }, ...shown };
   }
-  const details =
-    (await deps.titles.details(ref)) ??
-    (shown && !ref.imdb && (await sameElsewhere(deps, ref, shown)));
-  if (!details) {
-    return undefined;
-  }
-  return { ref: details.ref, title: details.title, year: details.year };
+  const details = await deps.titles.details(ref);
+  return details && { ref: details.ref, title: details.title, year: details.year };
 };
 
 /**

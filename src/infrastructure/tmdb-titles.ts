@@ -13,7 +13,7 @@ type Json = Record<string, unknown>;
 
 const TIMEOUT_MS = 5_000;
 const CACHE_MS = 15 * 60_000;
-const MAX_MATCHES = 6;
+const MAX_MATCHES = 10;
 const MAX_BYTES = 4 * 1024 * 1024;
 
 const get: typeof fetch = (...request) => fetch(...request);
@@ -35,7 +35,6 @@ const toMatch = (item: Json, type: ContentType): TitleMatch | undefined => {
     ref: { type, tmdb },
     title,
     ...(year ? { year: Number(year) } : {}),
-    votes: whole(item.vote_count) ?? 0,
   };
 };
 
@@ -103,10 +102,10 @@ export class TmdbTitles implements TitleCatalog {
       .map((match) => ({ ...match, ref: { ...match.ref, imdb } }));
   }
 
-  async search(text: string): Promise<TitleMatch[] | undefined> {
+  async search(text: string, type?: ContentType): Promise<TitleMatch[] | undefined> {
     try {
       if (/^tt\d+$/.test(text)) {
-        return await this.byImdb(text);
+        return (await this.byImdb(text)).filter((match) => !type || match.ref.type === type);
       }
       const query = encodeURIComponent(text);
       const data = await this.read(
@@ -117,6 +116,7 @@ export class TmdbTitles implements TitleCatalog {
         .filter(isDescribed)
         .map((item) => toMatch(item, item.media_type === 'movie' ? 'movie' : 'series'))
         .filter((match) => match !== undefined)
+        .filter((match) => !type || match.ref.type === type)
         .slice(0, MAX_MATCHES);
     } catch {
       return undefined;

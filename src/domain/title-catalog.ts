@@ -12,8 +12,6 @@ export interface TitleMatch {
   ref: TitleRef;
   title: string;
   year?: number;
-  /** Voti ricevuti: distingue il titolo famoso dagli omonimi che nessuno cerca. */
-  votes?: number;
 }
 
 export interface ReleasedSeason {
@@ -30,7 +28,7 @@ export interface TitleDetails extends TitleMatch {
 
 export interface TitleCatalog {
   /** `undefined` indica un catalogo irraggiungibile, non un titolo inesistente. */
-  search(text: string): Promise<TitleMatch[] | undefined>;
+  search(text: string, type?: ContentType): Promise<TitleMatch[] | undefined>;
   details(ref: TitleRef): Promise<TitleDetails | undefined>;
 }
 
@@ -59,28 +57,8 @@ const comparable = (text: string): string =>
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-
-const FAMOUS_VOTES = 500;
-const FAMOUS_RATIO = 20;
-
-/** Il titolo da proporre subito, se la ricerca non lascia dubbi; altrimenti sceglie l'utente. */
-export const obviousMatch = (text: string, matches: TitleMatch[]): TitleMatch | undefined => {
-  const [first, ...others] = matches;
-  if (!first || !others.length) {
-    return first;
-  }
-  if (comparable(first.title) !== comparable(text)) {
-    return undefined;
-  }
-  const rivals = others.filter((match) => comparable(match.title) === comparable(text));
-  const votes = first.votes ?? 0;
-  return rivals.every(
-    (rival) => votes >= FAMOUS_VOTES && votes >= FAMOUS_RATIO * (rival.votes ?? 0)
-  )
-    ? first
-    : undefined;
-};
+    .trim()
+    .replace(/^the /, '');
 
 /** Anno scritto in coda al titolo, come in "Dune 1984" o "Dune (1984)". */
 export const splitYear = (text: string): { name: string; year: number } | undefined => {
@@ -94,17 +72,39 @@ export const splitYear = (text: string): { name: string; year: number } | undefi
   return match && end ? { name: typed.slice(0, end), year: Number(match[1]) } : undefined;
 };
 
-/** Cerca il testo com'è; solo se non trova nulla prova a leggere l'anno in coda. */
+/**
+ * Prima i titoli uguali al testo, poi gli altri come li ordina il catalogo. Una somiglianza parziale
+ * non conta: IMDb riconosce i titoli italiani ma li restituisce in inglese, e "Il padrino" somiglia
+ * più a "3 Supermen contro il Padrino" che a "The Godfather".
+ */
+const exactFirst = (text: string, matches: TitleMatch[]): TitleMatch[] => {
+  const split = splitYear(text);
+  const whole = comparable(text);
+  const name = split && comparable(split.name);
+  const isExact = ({ title, year }: TitleMatch): boolean => {
+    const found = comparable(title);
+    return found === whole || (found === name && year === split?.year);
+  };
+  return [...matches.filter(isExact), ...matches.filter((match) => !isExact(match))];
+};
+
+/**
+ * I titoli da proporre uno alla volta, dal più probabile. Cerca il testo com'è; solo se non trova
+ * nulla prova a leggere l'anno in coda.
+ */
 export const searchTitles = async (
   catalog: TitleCatalog,
-  text: string
+  text: string,
+  type?: ContentType
 ): Promise<TitleMatch[] | undefined> => {
-  const matches = await catalog.search(text);
+  const matches = await catalog.search(text, type);
   const split = matches?.length === 0 ? splitYear(text) : undefined;
   if (!split) {
-    return matches;
+    return matches && exactFirst(text, matches);
   }
-  const wider = await catalog.search(split.name);
+  const wider = await catalog.search(split.name, type);
   const sameYear = wider?.filter((match) => match.year === split.year);
-  return sameYear?.length ? sameYear : wider;
+  return sameYear?.length
+    ? exactFirst(split.name, sameYear)
+    : wider && exactFirst(split.name, wider);
 };

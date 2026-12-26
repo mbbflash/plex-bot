@@ -4,10 +4,13 @@ import { contactButtons } from '../contact';
 import { askButton, showCard, type AskDependencies, type Asker } from './card';
 import * as text from './texts';
 
-/** I due bottoni restano sempre sotto la tastiera: nessun comando da ricordare. */
+/** I bottoni restano sempre sotto la tastiera: nessun comando da ricordare. */
 export const mainKeyboard = {
   reply_markup: {
-    keyboard: [[{ text: text.MY_REQUESTS }, { text: text.HELP }]],
+    keyboard: [
+      [{ text: text.KINDS.movie }, { text: text.KINDS.series }],
+      [{ text: text.MY_REQUESTS }, { text: text.HELP }],
+    ],
     is_persistent: true,
     resize_keyboard: true,
     input_field_placeholder: 'Scrivi un titolo',
@@ -46,7 +49,7 @@ export const showHelp = async (
     return;
   }
   await showCard(deps, asker, {
-    body: 'Per chiedere un film o una serie scrivimi il titolo, senza altro. Se invece qualcosa non va, scegli qui sotto.',
+    body: 'Per chiedere qualcosa premi Film oppure Serie TV / Anime e scrivimi il titolo. Se invece qualcosa non va, scegli qui sotto.',
     keyboard: [
       [askButton('Plex non si apre', 'help', undefined, 'plex')],
       [askButton('Un film o una serie ha un problema', 'help', undefined, 'title')],

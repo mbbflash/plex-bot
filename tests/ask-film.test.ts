@@ -6,7 +6,7 @@ jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest
 it('asks for a film with one tap and undoes it from the same message', async () => {
   const chat = askBot();
   chat.world.matches = [film()];
-  await chat.write('dune');
+  await chat.film('dune');
   expect(chat.last().text).toBe('Dune\nFilm del 2021. Non c’è ancora su Plex.');
   expect(chat.buttons()).toEqual(['Chiedi questo film', 'Non è questo']);
   const card = chat.last().message_id;
@@ -34,7 +34,7 @@ it('keeps the request open for the others when one person cancels', async () => 
   const chat = askBot();
   chat.world.matches = [film()];
   for (const person of [ANNA, BRUNO]) {
-    await chat.write('dune', person);
+    await chat.film('dune', person);
     await chat.tap('Chiedi questo film', person);
   }
   expect(chat.requests).toHaveLength(1);
@@ -43,7 +43,7 @@ it('keeps the request open for the others when one person cancels', async () => 
   expect(chat.requests[0]).toMatchObject({ users: '8' });
   expect(chat.requests[0].status ?? '').toBe('');
   expect(chat.last(LOG).text).toContain('Utenti in attesa: 1');
-  await chat.write('dune', BRUNO);
+  await chat.film('dune', BRUNO);
   expect(chat.last(BRUNO).text).toContain('Lo hai già chiesto');
 });
 
@@ -51,46 +51,33 @@ it('works without a username and never invents a Telegram mention', async () => 
   const chat = askBot();
   chat.world.matches = [film()];
   chat.world.username = undefined;
-  await chat.write('dune');
+  await chat.film('dune');
   await chat.tap('Chiedi questo film');
   expect(chat.last(LOG).text).toContain('Creatore: Nome7 (ID 7)');
-});
-
-it('lets the person choose among namesakes and go back to the others', async () => {
-  const chat = askBot();
-  chat.world.matches = [film(), film('Dune', 'tt0087182', 1984)];
-  await chat.write('Dune');
-  expect(chat.buttons()).toEqual(['Dune (2021)', 'Dune (1984)', 'Nessuno di questi']);
-  await chat.tap('Dune (1984)');
-  expect(chat.last().text).toContain('Dune\nFilm del 1984.');
-  await chat.tap('Non è questo');
-  expect(chat.buttons()).toEqual(['Dune (2021)', 'Nessuno di questi']);
-  await chat.tap('Nessuno di questi');
-  expect(chat.last().text).toContain('magari con l’anno');
 });
 
 it('says when the film is already there, when Plex cannot be read and when search is down', async () => {
   const chat = askBot();
   chat.world.matches = [film()];
   chat.world.plex = filmOnPlex;
-  await chat.write('dune');
+  await chat.film('dune');
   expect(chat.last().text).toContain('È già su Plex. Buona visione!');
   chat.world.plex = { status: 'unknown', reason: 'timeout' };
-  await chat.write('dune');
+  await chat.film('dune');
   expect(chat.last().text).toContain('puoi chiederlo lo stesso');
   expect(chat.buttons()[0]).toBe('Chiedi questo film');
   chat.world.matches = [];
-  await chat.write('zzz');
-  expect(chat.last().text).toContain('Non trovo questo titolo');
+  await chat.film('zzz');
+  expect(chat.last().text).toContain('Non trovo nessun film');
   chat.world.matches = undefined;
-  await chat.write('zzz');
+  await chat.film('zzz');
   expect(chat.last().text).toContain('Ora non riesco a cercare');
 });
 
 it('checks Plex again before asking from an old card', async () => {
   const chat = askBot();
   chat.world.matches = [film()];
-  await chat.write('dune');
+  await chat.film('dune');
   chat.last().date -= 2 * 60 * 60;
   chat.world.plex = filmOnPlex;
   await chat.tap('Chiedi questo film');
@@ -101,7 +88,7 @@ it('checks Plex again before asking from an old card', async () => {
 it('tells the title when the film arrives and takes a problem from the notice', async () => {
   const chat = askBot();
   chat.world.matches = [film()];
-  await chat.write('dune');
+  await chat.film('dune');
   await chat.tap('Chiedi questo film');
   await chat.tap('AGGIUNTO', ADMIN, LOG);
   const notice = chat.last();
@@ -126,8 +113,9 @@ it('tells the title when the film arrives and takes a problem from the notice', 
 it('uses few outgoing calls for a search and for a request', async () => {
   const chat = askBot();
   chat.world.matches = [film()];
-  await chat.write('dune');
-  expect(chat.calls.map((call) => call.method)).toEqual(['sendMessage']);
+  await chat.film('dune');
+  // Domanda, avviso che riporta i bottoni fissi e scheda.
+  expect(chat.calls.map((call) => call.method)).toEqual(Array(3).fill('sendMessage'));
   expect(chat.search).toHaveBeenCalledTimes(1);
   expect(chat.find).toHaveBeenCalledTimes(1);
   chat.calls.length = 0;
@@ -151,7 +139,7 @@ it('asks a newcomer for a name and shows it to Matteo without a second card', as
 
 const problem = async (chat: ReturnType<typeof askBot>, from: number) => {
   chat.world.plex = filmOnPlex;
-  await chat.write('dune', from);
+  await chat.film('dune', from);
   await chat.tap('Ha un problema', from);
   await chat.tap('Altro', from);
 };

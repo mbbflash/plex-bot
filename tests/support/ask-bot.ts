@@ -3,6 +3,8 @@ import type { InlineKeyboardButton, BotFullInfo } from 'grammy/types';
 import { createPlexBot, type PlexBot } from '../../src/bot/create-bot';
 import type { AvailabilityResult } from '../../src/domain/plex-availability';
 import type { TitleCatalog, TitleDetails, TitleMatch } from '../../src/domain/title-catalog';
+import type { ContentType } from '../../src/domain/content-type';
+import { KINDS } from '../../src/bot/ask/texts';
 import { BotDatabase, type SqlDatabase } from '../../src/infrastructure/bot-database';
 import { SqlRequestStore } from '../../src/infrastructure/sql-request-store';
 import { memoryDatabase } from './memory-database';
@@ -118,6 +120,26 @@ const findButton = (screen: Sent[], chat: number, label: string) => {
   return { message, data };
 };
 
+const catalogSearch = (world: ReturnType<typeof startingWorld>) =>
+  jest.fn(async (_text: string, type?: ContentType) =>
+    world.matches?.filter((match) => !type || match.ref.type === type)
+  );
+
+type Write = (text: string, from?: number, extra?: Payload) => Promise<void>;
+
+const replies = (write: Write, last: (chat: number) => Sent) => {
+  /** Risponde all'ultima domanda del bot, come fa Telegram dopo una risposta obbligata. */
+  const answer = (text: string, from = ANNA) =>
+    write(text, from, { reply_to_message: { text: last(from).text, from: { is_bot: true } } });
+  const choose =
+    (type: ContentType) =>
+    async (title: string, from = ANNA) => {
+      await write(KINDS[type], from);
+      await answer(title, from);
+    };
+  return { answer, film: choose('movie'), series: choose('series') };
+};
+
 /**
  * Bot completo sopra un archivio in memoria. I messaggi inviati restano su uno schermo finto, così
  * ogni prova legge e tocca esattamente ciò che vedrebbe la persona.
@@ -128,7 +150,7 @@ export const askBot = (titles?: TitleCatalog) => {
   const world = startingWorld();
   const access = memoryUserAccess(...approved);
   const find = jest.fn(async () => world.plex);
-  const search = jest.fn(async (_text: string) => world.matches);
+  const search = catalogSearch(world);
   const { receive, redeliver, closeRequests, current } = instance(sql, (store) => {
     const started = createPlexBot({
       token: '99:test',
@@ -186,6 +208,7 @@ export const askBot = (titles?: TitleCatalog) => {
     screen,
     calls,
     write,
+    ...replies(write, last),
     tap,
     last,
     buttons,

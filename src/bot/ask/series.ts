@@ -1,6 +1,7 @@
 import type { InlineKeyboardButton } from 'grammy/types';
 import type { AvailabilityResult } from '../../domain/plex-availability';
 import type { RequestRecord } from '../../domain/request';
+import { seasonState } from '../../domain/series-overview';
 import { plexSeasons, seasonNeed, seriesPlan, type SeriesPlan } from '../../domain/series-plan';
 import type { ReleasedSeason } from '../../domain/title-catalog';
 import {
@@ -18,6 +19,7 @@ import * as text from './texts';
 const MAX_SEASON_BUTTONS = 3;
 const MAX_GRID = 30;
 const UNKNOWN_GRID = 8;
+const LAST_SEASON = 100;
 
 const seriesCard = (known: KnownTitle, line: string, keyboard: Card['keyboard']): Card => ({
   title: known.title,
@@ -63,7 +65,32 @@ const describe = (plan: SeriesPlan, released?: ReleasedSeason[]): string => {
     return 'Su Plex c’è tutto quello che è uscito finora.';
   }
   const there = `Su Plex ${plan.present.length === 1 ? 'c’è' : 'ci sono'} ${text.seasons(plan.present)}.`;
-  return [there, ...(missing.length ? missing : ['Non so se è uscito altro.'])].join('\n');
+  return [there, ...missing, ...(plan.verified ? [] : ['Non so se è uscito altro.'])].join('\n');
+};
+
+/**
+ * Senza catalogo il bot non sa che cosa è uscito, quindi lo lascia dire a chi chiede: altri episodi
+ * dell'ultima stagione, la stagione dopo e, se c'è, una stagione saltata.
+ */
+const guesses = (
+  { ref }: KnownTitle,
+  { present, absent, gap }: SeriesPlan,
+  asked: (season: number) => boolean
+): InlineKeyboardButton[][] => {
+  const latest = present.at(-1)!;
+  const season = (number: number) =>
+    askButton(`Chiedi la stagione ${number}`, 'season', ref, number);
+  const skipped = absent.findLast((number) => !asked(number));
+  return [
+    ...(gap && !asked(gap.season)
+      ? [[askButton('Chiedi gli episodi che mancano', 'season', ref, gap.season)]]
+      : []),
+    ...(gap?.season === latest || asked(latest)
+      ? []
+      : [[askButton(`Nuovi episodi della stagione ${latest}`, 'fresh', ref, latest)]]),
+    ...(asked(latest + 1) ? [] : [[season(latest + 1)]]),
+    ...(skipped === undefined ? [] : [[season(skipped)]]),
+  ];
 };
 
 /** Prima ciò che manca davvero; una stagione già chiesta non viene riproposta. */
@@ -83,6 +110,9 @@ const suggestions = (
         : [[askButton('Solo una stagione', 'grid', ref)]]),
     ];
   }
+  if (!plan.verified) {
+    return guesses(known, plan, asked);
+  }
   const wanted = plan.absent.filter((season) => !asked(season));
   const latest = plan.present.at(-1)!;
   const nearest = [
@@ -97,7 +127,7 @@ const suggestions = (
   if (plan.gap && !asked(plan.gap.season)) {
     return [[askButton('Chiedi gli episodi che mancano', 'season', ref, plan.gap.season)]];
   }
-  return plan.verified && !plan.absent.length && !plan.gap
+  return !plan.absent.length && !plan.gap
     ? [[askButton('Avvisami dei nuovi episodi', 'follow', ref, latest)]]
     : [];
 };
@@ -158,6 +188,14 @@ export const askWholeSeries = async (
   await showCard(deps, asker, done(known, 'tutta la serie'));
 };
 
+const complete = (season: number): string => `La stagione ${season} è già su Plex. Buona visione!`;
+
+const upToNow = (availability: AvailabilityResult, season: number): string => {
+  const state = seasonState(availability, season);
+  const reach = state.kind === 'present' ? ` fino all’episodio ${state.latest}` : '';
+  return `La stagione ${season} è già su Plex${reach}. Se ne sono usciti altri, puoi chiederli.`;
+};
+
 export const askSeason = async (
   deps: AskDependencies,
   asker: Asker,
@@ -170,10 +208,12 @@ export const askSeason = async (
   ]);
   const need = seasonNeed(availability, season, details?.seasons);
   if (need.kind === 'present') {
+    const verified = details?.seasons?.some((item) => item.season === season);
     await showCard(
       deps,
       asker,
-      seriesCard(known, `La stagione ${season} è già su Plex. Buona visione!`, [
+      seriesCard(known, verified ? complete(season) : upToNow(availability, season), [
+        ...(verified ? [] : [[askButton('Chiedi i nuovi episodi', 'fresh', known.ref, season)]]),
         [askButton('Avvisami dei nuovi episodi', 'follow', known.ref, season)],
         [askButton('Ha un problema', 'problem', known.ref, season)],
         [askButton('Indietro', 'grid', known.ref)],
@@ -189,6 +229,23 @@ export const askSeason = async (
       ? `${text.episodes(need.episodes)} della stagione ${season}`
       : `la stagione ${season}`;
   await showCard(deps, asker, done(known, what, season));
+};
+
+/** Chi chiede sa che è uscito altro e il bot no: gli episodi restano da precisare per Matteo. */
+export const askNewEpisodes = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  season: number
+): Promise<void> => {
+  const [availability, open] = await Promise.all([
+    deps.plex.find(known.ref.imdb, 'series', { title: known.title }),
+    openRequests(deps, asker.user.id, known.ref.imdb),
+  ]);
+  if (!open.some((row) => row.season === season)) {
+    await requestSeason(deps, asker, known, { season, episodes: [], availability });
+  }
+  await showCard(deps, asker, done(known, `i nuovi episodi della stagione ${season}`, season));
 };
 
 export const showMore = (deps: AskDependencies, asker: Asker, known: KnownTitle): Promise<void> =>
@@ -216,10 +273,15 @@ const gridSeasons = (availability: AvailabilityResult, released?: ReleasedSeason
 export const showSeasons = async (
   deps: AskDependencies,
   asker: Asker,
-  known: KnownTitle
+  known: KnownTitle,
+  from?: number
 ): Promise<void> => {
   const { availability, details } = await readSeries(deps, known);
-  const buttons = gridSeasons(availability, details?.seasons).map((season) =>
+  const seasons = from
+    ? Array.from({ length: UNKNOWN_GRID }, (_, index) => from + index)
+    : gridSeasons(availability, details?.seasons);
+  const after = seasons.at(-1)! + 1;
+  const buttons = seasons.map((season) =>
     askButton(`Stagione ${season}`, 'season', known.ref, season)
   );
   const rows = Array.from({ length: Math.ceil(buttons.length / 2) }, (_, index) =>
@@ -230,6 +292,9 @@ export const showSeasons = async (
     asker,
     seriesCard(known, 'Quale stagione ti serve?', [
       ...rows,
+      ...(details?.seasons?.length || after > LAST_SEASON
+        ? []
+        : [[askButton('Altre stagioni', 'grid', known.ref, after)]]),
       [askButton('Indietro', 'view', known.ref)],
     ])
   );

@@ -1,5 +1,6 @@
 import { searchTitles, type TitleCatalog, type TitleMatch } from '../src/domain/title-catalog';
 import type { TvEpisodeCatalog } from '../src/domain/tv-catalog';
+import { ImdbTitles } from '../src/infrastructure/imdb-titles';
 import { createTitleCatalog, switchedTvCatalog } from '../src/infrastructure/titles';
 import { ANNA, askBot } from './support/ask-bot';
 import { film, series } from './support/ask-titles';
@@ -89,35 +90,39 @@ it('switches the detailed season screens at once', async () => {
   expect(await catalog.seasons!('tt1', [1])).toEqual(new Map());
 });
 
-it('keeps a list from TMDB working after TMDB is turned off', async () => {
-  const { catalog, state, imdb, tmdb } = sources();
+it('goes on from a TMDB card after TMDB is turned off', async () => {
+  const { catalog, state, imdb } = sources();
   imdb.search.mockResolvedValueOnce([]);
   const chat = askBot(catalog);
-  const other = { ref: { type: 'movie' as const, tmdb: 8 }, title: 'Dune', year: 1984 };
-  tmdb.search.mockResolvedValueOnce([fromTmdb, other]);
-  await chat.write('dune');
-  state.enabled = false;
-  imdb.search.mockReset().mockResolvedValue([film('Dune', 'tt0087182', 1984), film()]);
-  await chat.tap('Dune (2021)');
+  await chat.film('dune');
   expect(chat.last(ANNA).text).toContain('Dune\nFilm del 2021.');
+  state.enabled = false;
+  imdb.search.mockResolvedValue([film(), film('Dune', 'tt0087182', 1984)]);
+  await chat.tap('Non è questo');
+  expect(chat.last(ANNA).text).toContain('Dune\nFilm del 1984.');
   await chat.tap('Chiedi questo film');
-  expect(chat.requests[0]).toMatchObject({ id: 'imdb.com/title/tt1160419' });
+  expect(chat.requests[0]).toMatchObject({ id: 'imdb.com/title/tt0087182' });
 });
 
 it('keeps a card from IMDb working after TMDB is turned on', async () => {
   const { catalog, state, tmdb } = sources(false);
   const chat = askBot(catalog);
-  await chat.write('dune');
+  await chat.film('dune');
   state.enabled = true;
   await chat.tap('Chiedi questo film');
   expect(chat.requests).toHaveLength(1);
   expect(tmdb.details).not.toHaveBeenCalled();
 });
 
-it('lets the person choose between namesakes, since IMDb gives no votes', async () => {
-  const { catalog, imdb } = sources();
-  imdb.search.mockResolvedValue([film(), film('Dune', 'tt0087182', 1984)]);
-  const chat = askBot(catalog);
-  await chat.write('dune');
-  expect(chat.buttons()).toEqual(['Dune (2021)', 'Dune (1984)', 'Nessuno di questi']);
+it('asks TMDB when IMDb knows only titles of the other kind', async () => {
+  const { catalog, tmdb } = sources();
+  const imdb = new ImdbTitles(
+    jest.fn(async () => new Response('x({"d":[{"l":"Dune","id":"tt1","q":"TV series"}]})'))
+  );
+  const mixed = createTitleCatalog('key', { enabled: async () => true }, imdb, tmdb);
+  expect(await mixed.search('dune', 'series')).toHaveLength(1);
+  expect(tmdb.search).not.toHaveBeenCalled();
+  expect(await mixed.search('dune', 'movie')).toEqual([fromTmdb]);
+  expect(tmdb.search).toHaveBeenCalledWith('dune', 'movie');
+  expect(await catalog.search('dune')).toEqual([film()]);
 });

@@ -17,7 +17,7 @@ const linked = (imdb: string, length: number) => {
 it('keeps the Italian IMDb preview and link on a film card after every tap', async () => {
   const chat = askBot();
   chat.world.matches = [film()];
-  await chat.write('dune');
+  await chat.film('dune');
   expect(chat.last()).toMatchObject(linked('tt1160419', 4));
   for (const button of ['Chiedi questo film', 'Annulla la richiesta', 'Ho cambiato idea']) {
     await chat.tap(button);
@@ -25,15 +25,15 @@ it('keeps the Italian IMDb preview and link on a film card after every tap', asy
   }
 });
 
-it('shows the preview of the chosen title and none on the list of choices', async () => {
+it('changes the preview with the next title and shows none on a question', async () => {
   const chat = askBot();
   chat.world.matches = [film(), film('Dune', 'tt0087182', 1984)];
   await chat.write('Dune');
   expect(chat.last().link_preview_options).toEqual({ is_disabled: true });
-  await chat.tap('Dune (1984)');
-  expect(chat.last()).toMatchObject(linked('tt0087182', 4));
+  await chat.tap('Film');
+  expect(chat.last()).toMatchObject(linked('tt1160419', 4));
   await chat.tap('Non è questo');
-  expect(chat.last().link_preview_options).toEqual({ is_disabled: true });
+  expect(chat.last()).toMatchObject(linked('tt0087182', 4));
 });
 
 it('keeps the preview through the series cards and in the details of a request', async () => {
@@ -42,7 +42,7 @@ it('keeps the preview through the series cards and in the details of a request',
   chat.world.details = series;
   chat.world.plex = onPlex({ 1: [1] });
   const card = linked(series.ref.imdb, series.title.length);
-  await chat.write('the bear');
+  await chat.series('the bear');
   expect(chat.last()).toMatchObject(card);
   for (const button of ['Mi serve altro', 'C’è un problema', 'Indietro', 'Chiedi la stagione 2']) {
     await chat.tap(button);
@@ -57,11 +57,13 @@ it('keeps the preview through the series cards and in the details of a request',
 it('has no link when the catalogue cannot give the IMDb ID', async () => {
   const chat = askBot();
   chat.world.matches = [{ ref: { type: 'movie', tmdb: 5 }, title: 'Raro' }];
-  await chat.write('raro');
+  await chat.film('raro');
   expect(chat.last().text).toContain('Raro\nDi questo titolo non trovo i dati');
   expect(chat.last()).toMatchObject({
     link_preview_options: { is_disabled: true },
     entities: [{ type: 'bold', offset: 0, length: 4 }],
   });
   expect(chat.last().entities).toHaveLength(1);
+  await chat.tap('Non è questo');
+  expect(chat.last().text).toContain('Non ho altri film');
 });

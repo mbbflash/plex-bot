@@ -6,7 +6,7 @@ jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest
 const askedFilm = async () => {
   const chat = askBot();
   chat.world.matches = [film()];
-  await chat.write('dune');
+  await chat.film('dune');
   await chat.tap('Chiedi questo film');
   return chat;
 };
@@ -23,7 +23,7 @@ describe.each([{ restarted: false }, { restarted: true }])('redelivery %j', (opt
 
   it('counts a person who joins only once', async () => {
     const chat = await askedFilm();
-    await chat.write('dune', BRUNO);
+    await chat.film('dune', BRUNO);
     await chat.tap('Chiedi questo film', BRUNO);
     await chat.redeliver(options);
     expect(chat.requests).toHaveLength(1);
@@ -42,7 +42,7 @@ describe.each([{ restarted: false }, { restarted: true }])('redelivery %j', (opt
     chat.world.matches = [series];
     chat.world.details = series;
     chat.world.plex = onPlex({ 1: upTo(8), 2: upTo(10), 3: upTo(10) });
-    await chat.write('the bear');
+    await chat.series('the bear');
     await chat.tap('Chiedi la stagione 4');
     await chat.redeliver(options);
     expect(chat.requests).toHaveLength(1);

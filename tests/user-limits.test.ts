@@ -71,7 +71,7 @@ it('explains the limit in the chat instead of failing', async () => {
   const chat = askBot();
   await chat.seed('requests', ...many(MAX_OPEN_REQUESTS));
   chat.world.matches = [film()];
-  await chat.write('dune');
+  await chat.film('dune');
   await chat.tap('Chiedi questo film');
   expect(chat.last().text).toContain('richieste aperte');
   expect(chat.requests).toHaveLength(MAX_OPEN_REQUESTS);

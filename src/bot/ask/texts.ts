@@ -1,18 +1,47 @@
+import type { ContentType } from '../../domain/content-type';
 import type { ReleasedSeason } from '../../domain/title-catalog';
 
 // Frasi brevi, senza codici e senza Markdown: chi legge spesso usa solo questa chat.
 export const MY_REQUESTS = 'Le mie richieste';
 export const HELP = 'Aiuto';
+export const KINDS: Record<ContentType, string> = { movie: 'Film', series: 'Serie TV / Anime' };
 
-export const welcome = 'Ciao! Scrivimi il titolo di un film o di una serie e penso a tutto io.';
+export const welcome =
+  'Ciao! Scegli qui sotto Film oppure Serie TV / Anime, poi scrivimi il titolo. Al resto penso io.';
 export const onlyText =
   'Per ora leggo solo il testo. Scrivimi il titolo di un film o di una serie.';
-export const notFound =
-  'Non trovo questo titolo. Controlla come è scritto e mandamelo di nuovo; va bene anche in inglese.';
+export const which = 'È un film o una serie?';
+export const searching = 'Cerco il titolo…';
+
+/**
+ * Domande a cui si risponde con un titolo. Il tipo scelto si riconosce dalla domanda, quindi il bot
+ * non deve ricordarlo: ogni testo deve restare diverso tra film e serie.
+ */
+export const questions = {
+  title: {
+    movie: 'Ok, qual è il titolo del film?',
+    series: 'Ok, qual è il titolo della serie o dell’anime?',
+  },
+  notFound: {
+    movie:
+      'Non trovo nessun film con questo titolo. Controlla come è scritto e mandamelo di nuovo; va bene anche in inglese.',
+    series:
+      'Non trovo nessuna serie con questo titolo. Controlla come è scritto e mandamelo di nuovo; va bene anche in inglese.',
+  },
+  noMore: {
+    movie:
+      'Non ho altri film da proporti. Scrivimi il titolo in modo più preciso, magari con l’anno; per esempio Dune 1984.',
+    series:
+      'Non ho altre serie da proporti. Scrivimi il titolo in modo più preciso, magari con l’anno; per esempio Shogun 2024.',
+  },
+} satisfies Record<string, Record<ContentType, string>>;
+
+export const askedKind = (question?: string): ContentType | undefined =>
+  (['movie', 'series'] as const).find((type) =>
+    Object.values(questions).some((texts) => texts[type] === question)
+  );
+
 export const searchDown = 'Ora non riesco a cercare i titoli. Riprova tra qualche minuto.';
-export const choose = 'Ne ho trovati diversi. Quale cercavi?';
-export const noneOfThese =
-  'Va bene. Scrivimi il titolo in modo più preciso, magari con l’anno; per esempio Dune 1984.';
 export const incomplete =
   'Di questo titolo non trovo i dati che mi servono. Prova a cercarlo con il titolo originale.';
 
