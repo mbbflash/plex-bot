@@ -86,7 +86,8 @@ the user's explicit authorization.
    `npm run deploy:production`.
 7. Verify the Worker, the Telegram webhook status, the `/credits` version and any user-visible
    behavior changed by the release.
-8. Tag the released `main` commit as `vX.Y.Z`.
+8. Tag the released `main` commit as `vX.Y.Z`, run `npm run sbom` on it and attach the file to the
+   GitHub release of that tag.
 
 Credentials stay in ignored files or in the secrets of the Worker; never commit them or print
 their values in logs.

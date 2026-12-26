@@ -16,6 +16,7 @@
     "test:coverage": "jest --coverage --runInBand",
     "test:watch": "jest --watch",
     "check:version": "tsx scripts/check-version-bump.ts",
+    "sbom": "tsx scripts/sbom.ts",
     "start": "tsx watch src/local.ts",
     "debug": "tsx watch --inspect src/local.ts",
     "deploy:cloudflare": "tsx scripts/deploy-cloudflare.ts",

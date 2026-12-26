@@ -70,6 +70,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   seguiti che su Plex mancano, con "Non mi interessa" per non rivederli. Si chiedono anche con
   `/uscite` e `/tendenze`. Servono Plex e TMDB; con TMDB spento si fermano (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
+- Elenco dei componenti software (SBOM) in formato CycloneDX, creato con `npm run sbom` a ogni
+  versione; distingue ciò che gira nel bot dagli strumenti di sviluppo (Claude per @mbbflash).
 
 ### Modificato
 

@@ -51,6 +51,19 @@ si leggono con `boundedText`, che si ferma oltre una misura massima.
 Gli errori non gestiti passano da `withSafeErrors`: nei log restano tipo, codice e righe di
 codice. Usare la stessa forma per ogni nuovo errore da registrare.
 
+## Elenco dei componenti (SBOM)
+
+`npm run sbom`, dopo `npm ci`, crea `plex-bot-X.Y.Z.cdx.json` in formato CycloneDX con tutti i
+pacchetti di `package-lock.json`, le licenze e gli hash. Non servono credenziali e non pubblica nulla.
+
+- `scope: required` indica i pacchetti con codice nel Worker pubblicato, letti dal pacchetto che
+  prepara Wrangler;
+- `scope: excluded` indica strumenti di sviluppo e dipendenze che non arrivano nel Worker.
+
+Il file non sta nella repository, perché ripete il lockfile e invecchia a ogni aggiornamento; si
+allega alla release di GitHub. Il runtime di Cloudflare e i servizi esterni non sono pacchetti e
+non compaiono.
+
 ## Google Sheets
 
 `GOOGLE_SPREADSHEET_ID` indica il foglio della copia, facoltativo; senza, il bot funziona e non
