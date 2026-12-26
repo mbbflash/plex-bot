@@ -131,4 +131,5 @@ const main = async () => {
   }
 };
 
-main().catch(reportFailure);
+/** Finisce con il comando, anche se fallisce; serve ai test. */
+export const finished = main().catch(reportFailure);

@@ -112,20 +112,13 @@ const run = async (script: 'switch-production' | 'deploy-cloudflare', ...flags: 
   world.steps = [];
   printed.length = 0;
   process.argv = ['node', script, ...flags];
-  let finished = false;
   const done = (line: unknown) => printed.push(String(line));
   jest.spyOn(console, 'log').mockImplementation(done);
   jest.spyOn(console, 'error').mockImplementation(done);
   await jest.isolateModulesAsync(async () => {
-    await import(`../scripts/${script}`);
+    const { finished } = (await import(`../scripts/${script}`)) as { finished: Promise<void> };
+    await finished;
   });
-  while (!finished) {
-    const before = printed.length;
-    // I comandi non restituiscono nulla: sono finiti quando non scrivono più.
-    // oxlint-disable-next-line no-await-in-loop
-    await new Promise((resolve) => setTimeout(resolve, 40));
-    finished = printed.length === before;
-  }
   return printed.join('\n');
 };
 

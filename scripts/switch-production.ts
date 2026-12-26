@@ -119,4 +119,5 @@ const main = async () => {
   console.log('Telegram now points to this bot. To go back: npm run switch:production -- --back');
 };
 
-main().catch(reportFailure);
+/** Finisce con il comando, anche se fallisce; serve ai test. */
+export const finished = main().catch(reportFailure);
