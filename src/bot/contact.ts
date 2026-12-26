@@ -7,13 +7,9 @@ export const setContacts = (value: Contacts = {}): void => {
   contacts = value;
 };
 
-/** Pulsanti per scrivere alle persone configurate; nessuno se non ci sono contatti. */
-export const contactButtons = (): { text: string; url: string }[] => [
-  ...(contacts.owner ? [{ text: 'Scrivi a Matteo', url: contacts.owner }] : []),
-  ...(contacts.second
-    ? [{ text: `Scrivi a ${contacts.second.name}`, url: contacts.second.url }]
-    : []),
-];
+/** Pulsante per scrivere a chi gestisce il bot, l'unica persona da contattare; assente senza contatto. */
+export const contactButtons = (): { text: string; url: string }[] =>
+  contacts.owner ? [{ text: 'Scrivi a Matteo', url: contacts.owner }] : [];
 
 /** Aggiunta a "scrivi a Matteo" nei testi senza Markdown. */
 export const contactPlace = (): string =>
@@ -25,12 +21,6 @@ const markdownLink = (name: string, url: string): string =>
 /** Nome in MarkdownV2, con il link quando c'è un contatto. */
 export const ownerName = (): string =>
   contacts.owner ? markdownLink('Matteo', contacts.owner) : 'Matteo';
-
-/** Le persone a cui chiedere informazioni, in MarkdownV2. */
-export const contactNames = (): string =>
-  contacts.second
-    ? `${ownerName()} o ${markdownLink(contacts.second.name, contacts.second.url)}`
-    : ownerName();
 
 /** `@nome` per un profilo Telegram; per ogni altra pagina resta il nome della persona. */
 const handle = (name: string, url: string): string => {

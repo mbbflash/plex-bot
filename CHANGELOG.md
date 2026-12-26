@@ -65,8 +65,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   archivio, nemmeno in sviluppo (Claude per @mbbflash).
 - Sul proprio computer il bot si avvia senza account Google; i dati stanno in un file locale
   (Claude per @mbbflash).
-- Link per le donazioni e persone da contattare si scelgono nella configurazione; senza,
-  il bot funziona e non mostra link (Claude per @mbbflash).
+- Link per le donazioni e contatto di chi gestisce il bot si scelgono nella configurazione; senza, il
+  bot funziona e non mostra link. Chi ha bisogno di aiuto trova un solo contatto, gli altri autori
+  compaiono soltanto in `/credits` (Claude per @mbbflash).
 - Richieste, stagioni seguite e segnalazioni hanno un massimo per persona, molto sopra l'uso
   normale; il bot lo spiega in chat (Claude per @mbbflash).
 - L'indirizzo fisso di Plex, facoltativo, deve iniziare con `https://` (Claude per @mbbflash).

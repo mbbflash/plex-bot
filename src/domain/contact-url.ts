@@ -15,7 +15,7 @@ const contactUrl = (name: string, value?: string): string | undefined => {
 export interface Contacts {
   /** Chi gestisce il server Plex. */
   owner?: string;
-  /** Un'altra persona a cui si può scrivere. */
+  /** Chi ha realizzato il bot insieme a chi lo gestisce; compare solo nei crediti. */
   second?: { name: string; url: string };
 }
 

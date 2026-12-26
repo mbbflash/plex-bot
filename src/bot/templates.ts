@@ -3,7 +3,7 @@ import type { InlineKeyboardMarkup } from 'grammy/types';
 import { appVersion } from '../domain/app-version';
 import type { ContentType } from '../domain/content-type';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
-import { contactNames, contactPlace, ownerName } from './contact';
+import { contactPlace, ownerName } from './contact';
 
 export const about = () =>
   `Matflix bot ver ${appVersion.version} build ${appVersion.buildNumber}\nrilasciato il ${format(parseISO(appVersion.releaseDate), 'dd/MM/yyyy')}`;
@@ -102,7 +102,7 @@ export const stall = (id: string, seasonCode?: string) =>
 
 Per garantire la miglior qualità possibile dei contenuti, *i film e le serie sono solitamente disponibili quando escono le versioni DVD\\/Blu\\-ray \\(italiane\\)*\\.
 
-Per maggiori informazioni contatta ${contactNames()}\\.
+Per maggiori informazioni contatta ${ownerName()}\\.
 
 ⏸`;
 
@@ -127,7 +127,7 @@ Solitamente la causa rientra tra una di queste possibilità\\:
 • L'elemento richiesto è di scarsissima reperibilità, per cui risulta impossibile aggiungerlo all'archivio\\.
 • È stata richiesta una produzione seriale molto lunga, che richiede uno spazio di archiviazione eccessivo\\.
 
-Per maggiori informazioni contatta ${contactNames()}\\.
+Per maggiori informazioni contatta ${ownerName()}\\.
 
 ❌`;
 

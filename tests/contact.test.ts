@@ -19,24 +19,20 @@ it('names the administrator without a link when there is no contact', () => {
   }
 });
 
-it('links the configured people', () => {
+it('sends people only to whoever runs the bot', () => {
   setContacts(parseContacts({ CONTACT_URL: 'example.test/uno', ...second }));
-  expect(contactButtons()).toEqual([
-    { text: 'Scrivi a Matteo', url: 'https://example.test/uno' },
-    { text: 'Scrivi a Prova', url: 'https://example.test/due' },
-  ]);
+  expect(contactButtons()).toEqual([{ text: 'Scrivi a Matteo', url: 'https://example.test/uno' }]);
   expect(access().every((text) => text.endsWith(' su example.test/uno'))).toBe(true);
   for (const text of outcomes()) {
-    expect(text).toContain(
-      '[Matteo](https://example.test/uno) o [Prova](https://example.test/due)'
-    );
+    expect(text).toContain('contatta [Matteo](https://example.test/uno)\\.');
+    expect(text).not.toContain('Prova');
   }
   expect(template.donate()).toContain('[Matteo](https://example.test/uno)');
 });
 
-it('accepts only one of the two people and keeps button notices short enough', () => {
+it('offers no button for the other author alone and keeps button notices short enough', () => {
   setContacts(parseContacts(second));
-  expect(contactButtons()).toHaveLength(1);
+  expect(contactButtons()).toEqual([]);
   setContacts(parseContacts({ CONTACT_URL: `https://example.test/${'a'.repeat(59)}` }));
   expect(Math.max(...access().map((text) => text.length))).toBeLessThanOrEqual(200);
 });
