@@ -6,6 +6,7 @@ import { saveTvState, tvStates } from '../tv-common';
 import { assertCanFollow } from '../user-limits';
 import {
   askButton,
+  backButton,
   showCard,
   titleCard,
   type AskDependencies,
@@ -58,10 +59,12 @@ export const followSeries = async (
   await showCard(
     deps,
     asker,
-    titleCard(known, 'Va bene, ti scrivo quando su Plex arrivano nuovi episodi.', [
-      [askButton('Non avvisarmi più', 'unfollow', known.ref)],
-      [askButton('Indietro', 'view', known.ref)],
-    ])
+    titleCard(
+      known,
+      'Va bene, ti scrivo quando su Plex arrivano nuovi episodi.',
+      [[askButton('Non avvisarmi più', 'unfollow', known.ref)]],
+      backButton('view', known.ref)
+    )
   );
 };
 
@@ -85,8 +88,11 @@ export const unfollowSeries = async (
   await showCard(
     deps,
     asker,
-    titleCard(known, 'Va bene, non ti avviso più dei nuovi episodi.', [
-      [askButton('Avvisami di nuovo', 'follow', known.ref)],
-    ])
+    titleCard(
+      known,
+      'Va bene, non ti avviso più dei nuovi episodi.',
+      [[askButton('Avvisami di nuovo', 'follow', known.ref)]],
+      backButton('view', known.ref)
+    )
   );
 };

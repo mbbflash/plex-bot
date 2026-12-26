@@ -8,7 +8,12 @@ it('asks for a film with one tap and undoes it from the same message', async () 
   chat.world.matches = [film()];
   await chat.film('dune');
   expect(chat.last().text).toBe('Dune\nFilm del 2021\n\n📭 Non c’è ancora su Plex.');
-  expect(chat.buttons()).toEqual(['Chiedi questo film', 'ℹ️ Scheda su IMDb', 'Non è questo']);
+  expect(chat.buttons()).toEqual([
+    'Chiedi questo film',
+    'ℹ️ Scheda su IMDb',
+    'Non è questo',
+    '🏠 Ricomincia',
+  ]);
   const card = chat.last().message_id;
 
   await chat.tap('Chiedi questo film');
@@ -68,7 +73,7 @@ it('says when the film is already there, when Plex cannot be read and when searc
   expect(chat.buttons()[0]).toBe('Chiedi questo film');
   chat.world.matches = [];
   await chat.film('zzz');
-  expect(chat.last().text).toContain('Non trovo nessun film');
+  expect(chat.screen.at(-2)?.text).toContain('Non trovo nessun film');
   chat.world.matches = undefined;
   await chat.film('zzz');
   expect(chat.last().text).toContain('Ora non riesco a cercare');
@@ -95,9 +100,10 @@ it('says since when the film can be watched, also from an old card', async () =>
   expect(chat.last().text).toBe(present);
   expect(chat.last().reply_markup?.inline_keyboard).toEqual([
     [{ text: 'ℹ️ Scheda su IMDb', url: 'https://www.imdb.com/it/title/tt1160419/' }],
+    [expect.objectContaining({ text: 'Ha un problema' })],
     [
-      expect.objectContaining({ text: 'Ha un problema' }),
       expect.objectContaining({ text: 'Non è questo' }),
+      expect.objectContaining({ text: '🏠 Ricomincia' }),
     ],
   ]);
 });
@@ -153,8 +159,8 @@ it('uses few outgoing calls for a search and for a request', async () => {
   const chat = askBot();
   chat.world.matches = [film()];
   await chat.film('dune');
-  // Domanda, avviso che riporta i bottoni fissi e scheda.
-  expect(chat.calls.map((call) => call.method)).toEqual(Array(3).fill('sendMessage'));
+  // Tipo scelto con l'uscita, domanda, avviso che riporta i bottoni fissi e scheda.
+  expect(chat.calls.map((call) => call.method)).toEqual(Array(4).fill('sendMessage'));
   expect(chat.search).toHaveBeenCalledTimes(1);
   expect(chat.find).toHaveBeenCalledTimes(1);
   chat.calls.length = 0;

@@ -27,6 +27,7 @@ import { followSeries, stopFollowing, unfollowSeries } from './follow';
 import { mainKeyboard, sendWelcome, showHelp } from './help';
 import { showMyRequest, showMyRequests } from './my-requests';
 import { addProblemNote, reportProblem, showProblems } from './problems';
+import { ask, askKind, asReply, showHome } from './questions';
 import { cancelRequest } from './requests';
 import {
   askNewEpisodes,
@@ -57,7 +58,7 @@ const showMatch = async (deps: AskDependencies, asker: Asker, match: TitleMatch)
     await showCard(deps, asker, {
       title: match.title,
       body: text.incomplete,
-      keyboard: [[askButton('Non è questo', 'other', match.ref)]],
+      back: askButton('Non è questo', 'other', match.ref),
     });
   }
 };
@@ -66,18 +67,10 @@ const showMatch = async (deps: AskDependencies, asker: Asker, match: TitleMatch)
 const searchQuery = (typed: string): string =>
   extractImdbId(typed) ?? typed.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
 
-/**
- * Fa una domanda a cui Telegram aggancia la risposta: da lì si sa se cercare un film o una serie.
- * Finché si risponde i bottoni fissi spariscono; tornano con il messaggio che segue.
- */
-const ask = (
-  deps: AskDependencies,
-  chat: number,
-  question: keyof typeof text.questions,
-  type: ContentType
-) =>
-  deps.api.sendMessage(chat, text.questions[question][type], {
-    reply_markup: { force_reply: true, input_field_placeholder: 'Scrivi il titolo' },
+const showDown = (deps: AskDependencies, asker: Asker, type: ContentType): Promise<void> =>
+  showCard(deps, asker, {
+    body: text.searchDown,
+    keyboard: [[askButton('Riprova', 'kind', undefined, type)]],
   });
 
 /** Propone un solo titolo, il più probabile. */
@@ -90,23 +83,11 @@ const propose = async (
   if (matches?.length) {
     await showMatch(deps, asker, matches[0]);
   } else if (matches) {
-    await ask(deps, asker.chat, 'notFound', type);
+    await ask(deps, asker, 'notFound', type);
   } else {
-    await showCard(deps, asker, { body: text.searchDown });
+    await showDown(deps, asker, type);
   }
 };
-
-/** Il titolo resta nel messaggio a cui si risponde: dopo la scelta non va riscritto. */
-const askKind = (deps: AskDependencies, asker: Asker): Promise<void> =>
-  showCard(deps, asker, {
-    body: text.which,
-    keyboard: [
-      [
-        askButton(text.KINDS.movie, 'kind', undefined, 'movie'),
-        askButton(text.KINDS.series, 'kind', undefined, 'series'),
-      ],
-    ],
-  });
 
 const search = async (deps: AskDependencies, asker: Asker, message: Message): Promise<void> => {
   const query = searchQuery(message.text!);
@@ -125,17 +106,24 @@ const search = async (deps: AskDependencies, asker: Asker, message: Message): Pr
   await (linked ? showMatch(deps, asker, linked) : askKind(deps, asker));
 };
 
-const searchKind = async (
-  deps: AskDependencies,
-  asker: Asker,
-  type: ContentType
-): Promise<void> => {
+/** Cerca il titolo già scritto, se c'è. Sotto una domanda ancora aperta serve una scheda nuova. */
+const searchKind = async (deps: AskDependencies, asker: Asker, arg = ''): Promise<void> => {
+  const [kind, fresh] = arg.split(':');
+  const type = kind === 'series' ? 'series' : 'movie';
   const typed = searchedText(asker.query);
-  if (typed) {
-    await propose(deps, asker, await searchTitles(deps.titles, searchQuery(typed), type), type);
-  } else {
-    await ask(deps, asker.chat, 'title', type);
+  if (!typed) {
+    await ask(deps, asker, 'title', type);
+    return;
   }
+  if (fresh) {
+    await deps.api.sendMessage(asker.chat, text.searching, mainKeyboard);
+  }
+  await propose(
+    deps,
+    fresh ? asReply(asker) : asker,
+    await searchTitles(deps.titles, searchQuery(typed), type),
+    type
+  );
 };
 
 /**
@@ -162,9 +150,9 @@ const showNext = async (deps: AskDependencies, asker: Asker, ref: TitleRef): Pro
     await showMatch(deps, asker, next);
   } else if (matches) {
     // L'ultima scheda resta com'è: chi ha premuto per sbaglio può ancora chiederla.
-    await ask(deps, asker.chat, 'noMore', ref.type);
+    await ask(deps, asker, 'noMore', ref.type);
   } else {
-    await showCard(deps, asker, { body: text.searchDown });
+    await showDown(deps, asker, ref.type);
   }
 };
 
@@ -239,24 +227,25 @@ export const handleAskCallback = async (
   if (!enabled(deps) || !query.message) {
     return false;
   }
-  const chat = query.message.chat.id;
+  const asker: Asker = { user: query.from, chat: query.message.chat.id, query };
   if (query.data === 'start:new') {
-    await sendWelcome(deps, chat);
+    await showHome(deps, asker);
     return true;
   }
   const selected = startSelection(query.data);
   if (selected) {
-    await ask(deps, chat, 'title', selected);
+    await ask(deps, asker, 'title', selected);
     return true;
   }
   const action = parseAskAction(query.data);
   if (!action) {
     return false;
   }
-  const asker: Asker = { user: query.from, chat, query };
   const { verb, ref, arg } = action;
   if (verb === 'kind') {
-    await searchKind(deps, asker, arg === 'series' ? 'series' : 'movie');
+    await searchKind(deps, asker, arg);
+  } else if (verb === 'home') {
+    await showHome(deps, asker);
   } else if (verb === 'other') {
     await (ref ? showNext(deps, asker, ref) : askKind(deps, asker));
   } else if (verb === 'help') {
@@ -298,7 +287,9 @@ export const handleAskCommand = async (
   } else if (name === 'richieste' || message.text === text.MY_REQUESTS) {
     await showMyRequests(deps, asker);
   } else if (kind) {
-    await ask(deps, message.chat.id, 'title', kind);
+    await ask(deps, asker, 'title', kind);
+  } else if (text.wantsRestart(message.text)) {
+    await showHome(deps, asker);
   } else if (name === 'help' || name === 'aiuto' || message.text === text.HELP) {
     await showHelp(deps, asker);
   } else {
@@ -317,7 +308,7 @@ export const handleAskMessage = async (
   }
   if (!message.text?.trim()) {
     if (message.photo ?? message.voice ?? message.audio ?? message.sticker ?? message.video) {
-      await deps.api.sendMessage(message.chat.id, text.onlyText);
+      await deps.api.sendMessage(message.chat.id, text.onlyText, mainKeyboard);
     }
     return true;
   }

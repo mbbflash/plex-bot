@@ -1,7 +1,14 @@
 import type { PlexServerStatusResult } from '../../domain/plex-server-status';
 import type { HandlerDependencies } from '../types';
 import { contactButtons } from '../contact';
-import { askButton, showCard, type AskDependencies, type Asker } from './card';
+import {
+  askButton,
+  backButton,
+  kindButtons,
+  showCard,
+  type AskDependencies,
+  type Asker,
+} from './card';
 import * as text from './texts';
 
 /** I bottoni restano sempre sotto la tastiera: nessun comando da ricordare. */
@@ -32,24 +39,26 @@ export const showHelp = async (
   asker: Asker,
   topic?: string
 ): Promise<void> => {
-  const back = [askButton('Indietro', 'help')];
+  const back = backButton('help');
   if (topic === 'plex') {
     const status = await deps.plexStatus.check();
     await showCard(deps, asker, {
       body: plexLines[status],
-      keyboard: [...contactButtons().map((button) => [button]), back],
+      keyboard: contactButtons().map((button) => [button]),
+      back,
     });
     return;
   }
   if (topic === 'title') {
     await showCard(deps, asker, {
-      body: 'Scrivimi il titolo. Quando lo trovo, premi "Ha un problema" o "Mi serve altro".',
-      keyboard: [back],
+      body: 'Scegli che cosa cerchi e scrivimi il titolo. Quando lo trovo, premi "Ha un problema" o "Mi serve altro".',
+      keyboard: [kindButtons()],
+      back,
     });
     return;
   }
   await showCard(deps, asker, {
-    body: 'Per chiedere qualcosa premi Film oppure Serie TV / Anime e scrivimi il titolo. Se invece qualcosa non va, scegli qui sotto.',
+    body: 'Per chiedere qualcosa premi Film oppure Serie TV / Anime e scrivimi il titolo. Se invece qualcosa non va, scegli qui sotto. Se ti perdi, premi sempre 🏠 Ricomincia.',
     keyboard: [
       [askButton('Plex non si apre', 'help', undefined, 'plex')],
       [askButton('Un film o una serie ha un problema', 'help', undefined, 'title')],

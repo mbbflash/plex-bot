@@ -28,13 +28,12 @@ const presentCard = (known: KnownTitle, availability: AvailabilityResult): Card 
         )
       : []
   );
-  return titleCard(known, `✅ È già su Plex${since ? ` ${since}` : ''}. ${text.enjoy}`, [
-    [imdbButton(known)],
-    [
-      askButton('Ha un problema', 'problem', known.ref),
-      askButton('Non è questo', 'other', known.ref),
-    ],
-  ]);
+  return titleCard(
+    known,
+    `✅ È già su Plex${since ? ` ${since}` : ''}. ${text.enjoy}`,
+    [[imdbButton(known)], [askButton('Ha un problema', 'problem', known.ref)]],
+    askButton('Non è questo', 'other', known.ref)
+  );
 };
 
 const requestedCard = (known: KnownTitle, line: string): Card =>
@@ -57,10 +56,12 @@ export const showFilm = async (
       ? presentCard(known, availability)
       : open.length
         ? requestedCard(known, `⏳ Lo hai già chiesto. ${text.promise}`)
-        : titleCard(known, availability.status === 'unknown' ? text.plexUnknown : text.absent, [
-            [askButton('Chiedi questo film', 'ask', known.ref)],
-            [imdbButton(known), askButton('Non è questo', 'other', known.ref)],
-          ]);
+        : titleCard(
+            known,
+            availability.status === 'unknown' ? text.plexUnknown : text.absent,
+            [[askButton('Chiedi questo film', 'ask', known.ref)], [imdbButton(known)]],
+            askButton('Non è questo', 'other', known.ref)
+          );
   await showCard(deps, asker, card);
 };
 

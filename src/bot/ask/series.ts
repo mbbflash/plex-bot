@@ -7,6 +7,7 @@ import { plexSeasons, seasonNeed, seriesPlan, type SeriesPlan } from '../../doma
 import type { ReleasedSeason } from '../../domain/title-catalog';
 import {
   askButton,
+  backButton,
   imdbButton,
   showCard,
   titleCard,
@@ -167,9 +168,12 @@ export const showSeries = async (
         ...suggestions(known, plan, open),
         ...(single ? [[undoButton(known, single.season)]] : []),
         ...(open.length > 1 ? [[askButton(text.MY_REQUESTS, 'requests')]] : []),
-        ...(plan.status === 'present' ? [[askButton('Mi serve altro', 'more', known.ref)]] : []),
-        [imdbButton(known), askButton('Non è questa', 'other', known.ref)],
-      ]
+        [
+          ...(plan.status === 'present' ? [askButton('Mi serve altro', 'more', known.ref)] : []),
+          imdbButton(known),
+        ],
+      ],
+      askButton('Non è questa', 'other', known.ref)
     )
   );
 };
@@ -177,8 +181,7 @@ export const showSeries = async (
 const done = (known: KnownTitle, what: string, season?: number): Card =>
   titleCard(known, `👍 Fatto, ho chiesto ${what} a Matteo. ${text.promise}`, [
     [undoButton(known, season)],
-    [askButton('Mi serve altro', 'more', known.ref)],
-    [imdbButton(known)],
+    [askButton('Mi serve altro', 'more', known.ref), imdbButton(known)],
   ]);
 
 export const askWholeSeries = async (
@@ -218,12 +221,16 @@ export const askSeason = async (
     await showCard(
       deps,
       asker,
-      titleCard(known, verified ? complete(season) : upToNow(availability, season), [
-        ...(verified ? [] : [[askButton('Chiedi i nuovi episodi', 'fresh', known.ref, season)]]),
-        [askButton('Avvisami dei nuovi episodi', 'follow', known.ref, season)],
-        [askButton('Ha un problema', 'problem', known.ref, season)],
-        [askButton('Indietro', 'grid', known.ref)],
-      ])
+      titleCard(
+        known,
+        verified ? complete(season) : upToNow(availability, season),
+        [
+          ...(verified ? [] : [[askButton('Chiedi i nuovi episodi', 'fresh', known.ref, season)]]),
+          [askButton('Avvisami dei nuovi episodi', 'follow', known.ref, season)],
+          [askButton('Ha un problema', 'problem', known.ref, season)],
+        ],
+        backButton('grid', known.ref)
+      )
     );
     return;
   }
@@ -258,12 +265,16 @@ export const showMore = (deps: AskDependencies, asker: Asker, known: KnownTitle)
   showCard(
     deps,
     asker,
-    titleCard(known, 'Che cosa ti serve?', [
-      [askButton('Un’altra stagione', 'grid', known.ref)],
-      [askButton('Avvisami dei nuovi episodi', 'follow', known.ref)],
-      [askButton('C’è un problema', 'problem', known.ref)],
-      [askButton('Indietro', 'view', known.ref)],
-    ])
+    titleCard(
+      known,
+      'Che cosa ti serve?',
+      [
+        [askButton('Un’altra stagione', 'grid', known.ref)],
+        [askButton('Avvisami dei nuovi episodi', 'follow', known.ref)],
+        [askButton('C’è un problema', 'problem', known.ref)],
+      ],
+      backButton('view', known.ref)
+    )
   );
 
 /** Le stagioni uscite o, se il catalogo non le conosce, quelle di Plex più qualcuna. */
@@ -296,12 +307,16 @@ export const showSeasons = async (
   await showCard(
     deps,
     asker,
-    titleCard(known, 'Quale stagione ti serve?', [
-      ...rows,
-      ...(details?.seasons?.length || after > LAST_SEASON
-        ? []
-        : [[askButton('Altre stagioni', 'grid', known.ref, after)]]),
-      [askButton('Indietro', 'view', known.ref)],
-    ])
+    titleCard(
+      known,
+      'Quale stagione ti serve?',
+      [
+        ...rows,
+        ...(details?.seasons?.length || after > LAST_SEASON
+          ? []
+          : [[askButton('Altre stagioni', 'grid', known.ref, after)]]),
+      ],
+      backButton(from ? 'grid' : 'view', known.ref)
+    )
   );
 };

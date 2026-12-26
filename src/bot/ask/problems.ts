@@ -7,12 +7,14 @@ import { deliverTvIssue } from '../tv-issues';
 import { assertCanReport } from '../user-limits';
 import {
   askButton,
+  backButton,
   showCard,
   titleCard,
   type AskDependencies,
   type Asker,
   type KnownTitle,
 } from './card';
+import { mainKeyboard } from './help';
 
 const reasons: { reason: IssueReason; label: string }[] = [
   { reason: 'audio', label: 'Non è in italiano' },
@@ -24,7 +26,7 @@ const reasons: { reason: IssueReason; label: string }[] = [
 
 /** Una persona può aggiungere più dettagli, ma non occupare lo spazio di tutti. */
 const PERSONAL_NOTE = 400;
-const thanks = 'Grazie, l’ho detto a Matteo.';
+const thanks = '👍 Grazie, l’ho detto a Matteo.';
 
 export const showProblems = (
   deps: AskDependencies,
@@ -35,8 +37,10 @@ export const showProblems = (
   showCard(
     deps,
     asker,
-    titleCard(known, `${season === undefined ? '' : `Stagione ${season}. `}Che cosa non va?`, [
-      ...reasons.map(({ reason, label }) => [
+    titleCard(
+      known,
+      `${season === undefined ? '' : `Stagione ${season}. `}Che cosa non va?`,
+      reasons.map(({ reason, label }) => [
         askButton(
           label,
           'report',
@@ -44,8 +48,8 @@ export const showProblems = (
           `${reason}${season === undefined ? '' : `:${season}`}`
         ),
       ]),
-      [askButton('Indietro', 'view', known.ref)],
-    ])
+      backButton('view', known.ref)
+    )
   );
 
 const isOpen = (issue: ContentIssue): boolean => ['active', 'paused'].includes(issue.status);
@@ -95,11 +99,11 @@ export const reportProblem = async (
     issue.retryAt = 0;
     await deliverTvIssue(deps, issue);
   }
-  await showCard(deps, asker, titleCard(known, thanks));
+  await showCard(deps, asker, titleCard(known, thanks, [], backButton('view', known.ref)));
   const detail =
     known.ref.type === 'movie'
-      ? 'Se vuoi aggiungere qualcosa, scrivimelo qui.'
-      : 'Se vuoi, scrivimi qui quale puntata era.';
+      ? 'Se vuoi aggiungere qualcosa, scrivimelo qui. Altrimenti è tutto a posto così.'
+      : 'Se vuoi, scrivimi qui quale puntata era. Altrimenti è tutto a posto così.';
   await deps.api.sendMessage(asker.chat, `${known.title}\n${detail}`, {
     reply_markup: { force_reply: true, input_field_placeholder: 'Facoltativo' },
   });
@@ -130,7 +134,8 @@ export const addProblemNote = async (deps: AskDependencies, message: Message): P
   if (!note) {
     await deps.api.sendMessage(
       message.chat.id,
-      'Per questo problema non c’è più spazio; quello che hai già scritto è arrivato.'
+      'Per questo problema non c’è più spazio; quello che hai già scritto è arrivato.',
+      mainKeyboard
     );
     return true;
   }
@@ -143,7 +148,8 @@ export const addProblemNote = async (deps: AskDependencies, message: Message): P
     message.chat.id,
     note.length < whole.length
       ? 'Ho aggiunto solo la prima parte, il resto era troppo lungo. Ti scrivo io quando è sistemato.'
-      : 'Aggiunto. Ti scrivo io quando è sistemato.'
+      : 'Aggiunto. Ti scrivo io quando è sistemato.',
+    mainKeyboard
   );
   return true;
 };

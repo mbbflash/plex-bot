@@ -9,6 +9,7 @@ import {
 } from '../../domain/title-catalog';
 import { isMessageNotModified } from '../telegram-messages';
 import type { ResolvedDependencies } from '../types';
+import { KINDS, RESTART } from './texts';
 
 export type AskDependencies = ResolvedDependencies & { titles: TitleCatalog };
 
@@ -25,6 +26,10 @@ export interface Card {
   title?: string;
   body: string;
   keyboard?: InlineKeyboardButton[][];
+  /** Il passo precedente, quando c'è; sta sempre in fondo, accanto a "Ricomincia". */
+  back?: InlineKeyboardButton;
+  /** Manca solo dove si sceglie tra film e serie: lì si è già all'inizio. */
+  home?: false;
   /** ID IMDb del titolo: ne mostra l'anteprima e rende toccabile la prima riga. */
   imdb?: string;
 }
@@ -52,7 +57,8 @@ export type AskVerb =
   | 'kind'
   | 'detail'
   | 'requests'
-  | 'help';
+  | 'help'
+  | 'home';
 
 export interface AskAction {
   verb: AskVerb;
@@ -77,6 +83,7 @@ const codes: Record<AskVerb, string> = {
   detail: 'd',
   requests: 'r',
   help: 'h',
+  home: 'o',
 };
 const verbs = new Map(Object.entries(codes).map(([verb, code]) => [code, verb as AskVerb]));
 
@@ -96,6 +103,18 @@ export const askButton = (
   ].join(':'),
 });
 
+/** Un solo modo di tornare al passo precedente, scritto sempre uguale. */
+export const backButton = (verb: AskVerb, ref?: TitleRef) => askButton('⬅️ Indietro', verb, ref);
+
+export const kindButtons = (): InlineKeyboardButton[] => [
+  askButton(KINDS.movie, 'kind', undefined, 'movie'),
+  askButton(KINDS.series, 'kind', undefined, 'series'),
+];
+
+/** L'ultima riga è uguale ovunque: chi si perde trova l'uscita sempre nello stesso posto. */
+const withExit = ({ keyboard = [], back, home }: Card): InlineKeyboardButton[][] =>
+  home === false ? keyboard : [...keyboard, [...(back ? [back] : []), askButton(RESTART, 'home')]];
+
 export const parseAskAction = (data?: string): AskAction | undefined => {
   const match = data?.match(/^a:(\w):([ms-]):([^:]+)(?::(.+))?$/);
   const verb = match && verbs.get(match[1]);
@@ -106,7 +125,7 @@ export const parseAskAction = (data?: string): AskAction | undefined => {
   return ref || match[2] === '-' ? { verb, ref, arg: match[4] } : undefined;
 };
 
-const messageOf = (query?: CallbackQuery): Message | undefined =>
+export const messageOf = (query?: CallbackQuery): Message | undefined =>
   query?.message && 'text' in query.message ? (query.message as Message) : undefined;
 
 /** Il testo che la persona aveva cercato: la scheda è sempre una risposta a quel messaggio. */
@@ -172,7 +191,7 @@ export const showCard = async (
 ): Promise<void> => {
   const text = card.title ? `${card.title}\n${card.body}` : card.body;
   const options = {
-    reply_markup: { inline_keyboard: card.keyboard ?? [] },
+    reply_markup: { inline_keyboard: withExit(card) },
     ...titleLink(card),
   };
   const message = asker.query?.message;
@@ -198,11 +217,17 @@ const kindLine = (type: ContentType, year?: number): string =>
   `${type === 'movie' ? 'Film' : 'Serie TV'}${year ? ` del ${year}` : ''}`;
 
 /** Ogni scheda di un titolo: titolo, tipo e anno, poi una riga vuota e ciò che c'è da sapere. */
-export const titleCard = (known: KnownTitle, line: string, keyboard?: Card['keyboard']): Card => ({
+export const titleCard = (
+  known: KnownTitle,
+  line: string,
+  keyboard?: Card['keyboard'],
+  back?: Card['back']
+): Card => ({
   title: known.title,
   imdb: known.ref.imdb,
   body: `${kindLine(known.ref.type, known.year)}\n\n${line}`,
   keyboard,
+  back,
 });
 
 /** Dalla sola locandina non si capisce che la pagina si può aprire. */

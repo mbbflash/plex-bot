@@ -5,6 +5,7 @@ import type { RequestRecord } from '../../domain/request';
 import type { TitleRef } from '../../domain/title-catalog';
 import {
   askButton,
+  backButton,
   imdbButton,
   showCard,
   titleCard,
@@ -72,7 +73,9 @@ export const showMyRequests = async (deps: AskDependencies, asker: Asker): Promi
     ]),
   ];
   await showCard(deps, asker, {
-    body: body || 'Non hai ancora chiesto niente. Scrivimi un titolo e ci penso io.',
+    body:
+      body ||
+      'Non hai ancora chiesto niente. Premi Ricomincia, scegli che cosa cerchi e scrivimi il titolo.',
     keyboard,
   });
 };
@@ -107,9 +110,11 @@ export const showMyRequest = async (
   await showCard(
     deps,
     asker,
-    titleCard(known, line, [
-      [askButton('Annulla la richiesta', 'undo', ref, season)],
-      [imdbButton(known), askButton('Indietro', 'requests')],
-    ])
+    titleCard(
+      known,
+      line,
+      [[askButton('Annulla la richiesta', 'undo', ref, season)], [imdbButton(known)]],
+      backButton('requests')
+    )
   );
 };

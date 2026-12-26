@@ -13,7 +13,14 @@ unchanged. Buttons of older messages keep working in both modes.
   asks for a more precise title and the last card stays usable.
 - The kind is never stored. It is recognised from the question being answered, so the texts in
   `questions` must stay different for films and series. A forced reply hides the fixed buttons on
-  some apps; the "Cerco il titolo…" message brings them back.
+  some apps and cannot have buttons of its own, so the message just above it offers the other kind and
+  "Ricomincia"; the "Cerco il titolo…" message brings the fixed buttons back.
+- Every card ends with the same row: "🏠 Ricomincia" always last and, on its left, "⬅️ Indietro" when
+  there is a previous step or "Non è questo" on a proposed title. `showCard` adds it, so a new card
+  has it too. Only the choice between film and series has none, because it is the starting point.
+- "Ricomincia" sends the first choice again and never touches requests, follows or reports. Writing
+  "ricomincia", "indietro" or "menu" does the same.
+- When a title is not found, the button for the other kind searches the same title at once.
 - The first tap registers the request. "Annulla la richiesta" sits below, instead of a
   confirmation before. The last person who cancels closes the row as `annullata` and
   the admin panel loses its buttons; other requesters are never affected.
@@ -63,8 +70,8 @@ survives a release; without the row TMDB is on. While off the bot behaves as if 
 
 ## Cost
 
-A search costs one catalogue call, one Plex check and three Telegram messages: question, notice and
-card. "Non è questo" repeats the catalogue call, checks Plex and edits the card. A series adds two
+A search costs one catalogue call, one Plex check and four Telegram messages: chosen kind,
+question, notice and card. "Non è questo" repeats the catalogue call, checks Plex and edits the card. A series adds two
 TMDB calls, kept in memory for 15 minutes. A film request costs four Telegram calls.
 `tests/ask-film.test.ts` guards these numbers, because each outgoing call uses CPU time on
 Cloudflare.

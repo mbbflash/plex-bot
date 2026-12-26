@@ -6,6 +6,13 @@ export const MY_REQUESTS = 'Le mie richieste';
 export const HELP = 'Aiuto';
 export const KINDS: Record<ContentType, string> = { movie: 'Film', series: 'Serie TV / Anime' };
 
+export const RESTART = '🏠 Ricomincia';
+/** Chi non vede il pulsante può scriverlo; un titolo che si chiama solo così è raro. */
+export const wantsRestart = (typed = ''): boolean =>
+  /^(?:🏠\s*)?(?:ricomincia|(?:torna )?indietro|menu|menù)[.!]?$/iu.test(typed.trim());
+export const restarted = 'Ricominciamo. Le richieste che hai già fatto restano valide.';
+export const whatNow = 'Che cosa cerchi?';
+
 export const welcome =
   'Ciao! Scegli qui sotto Film oppure Serie TV / Anime, poi scrivimi il titolo. Al resto penso io.';
 export const onlyText =
@@ -23,18 +30,35 @@ export const questions = {
     series: 'Ok, qual è il titolo della serie o dell’anime?',
   },
   notFound: {
-    movie:
-      'Non trovo nessun film con questo titolo. Controlla come è scritto e mandamelo di nuovo; va bene anche in inglese.',
-    series:
-      'Non trovo nessuna serie con questo titolo. Controlla come è scritto e mandamelo di nuovo; va bene anche in inglese.',
+    movie: 'Controlla il titolo del film e mandamelo di nuovo; va bene anche in inglese.',
+    series: 'Controlla il titolo della serie e mandamelo di nuovo; va bene anche in inglese.',
   },
   noMore: {
     movie:
-      'Non ho altri film da proporti. Scrivimi il titolo in modo più preciso, magari con l’anno; per esempio Dune 1984.',
+      'Scrivimi il titolo del film in modo più preciso, magari con l’anno; per esempio Dune 1984.',
     series:
-      'Non ho altre serie da proporti. Scrivimi il titolo in modo più preciso, magari con l’anno; per esempio Shogun 2024.',
+      'Scrivimi il titolo della serie in modo più preciso, magari con l’anno; per esempio Shogun 2024.',
   },
 } satisfies Record<string, Record<ContentType, string>>;
+
+/** Detto appena sopra ogni domanda, insieme ai pulsanti per cambiare strada. */
+export const situations: Record<keyof typeof questions, Record<ContentType, string>> = {
+  title: {
+    movie: '🎬 Stai cercando un film.',
+    series: '📺 Stai cercando una serie TV o un anime.',
+  },
+  notFound: {
+    movie: 'Non trovo nessun film con questo titolo.',
+    series: 'Non trovo nessuna serie con questo titolo.',
+  },
+  noMore: { movie: 'Non ho altri film da proporti.', series: 'Non ho altre serie da proporti.' },
+};
+
+/** Per chi ha scelto il tipo sbagliato; un titolo già scritto si cerca subito nell'altro. */
+export const OTHER_KIND: Record<ContentType, string> = {
+  movie: 'Cerco una serie TV o un anime',
+  series: 'Cerco un film',
+};
 
 export const askedKind = (question?: string): ContentType | undefined =>
   (['movie', 'series'] as const).find((type) =>

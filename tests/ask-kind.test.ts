@@ -56,7 +56,8 @@ it('proposes one title at a time and then asks to write it better', async () => 
   expect(chat.last().text).toContain('Film del 1984\n');
   const card = chat.last();
   await chat.tap('Non è questo');
-  expect(chat.last().text).toContain('Non ho altri film da proporti.');
+  expect(chat.screen.at(-2)?.text).toBe('Non ho altri film da proporti.');
+  expect(chat.last().text).toContain('film in modo più preciso');
   expect(card.text).toContain('Film del 1984\n');
   chat.world.matches = [film('Dune', 'tt3', 1990)];
   await chat.answer('dune 1990');
@@ -76,7 +77,7 @@ it('keeps the kind when nothing is found and the title is written again', async 
   const chat = chatWithBoth();
   chat.world.matches = [movie];
   await chat.series('the bear');
-  expect(chat.last().text).toContain('Non trovo nessuna serie');
+  expect(chat.screen.at(-2)?.text).toContain('Non trovo nessuna serie');
   chat.world.matches = [movie, series];
   await chat.answer('the bear');
   expect(chat.last().text).toContain('Serie TV del 2022\n');

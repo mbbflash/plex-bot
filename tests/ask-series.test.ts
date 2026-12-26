@@ -23,6 +23,7 @@ it('recommends the season that is out and missing', async () => {
     'Mi serve altro',
     'ℹ️ Scheda su IMDb',
     'Non è questa',
+    '🏠 Ricomincia',
   ]);
   await chat.tap('Chiedi la stagione 4');
   expect(chat.last().text).toContain('Fatto, ho chiesto la stagione 4 a Matteo.');
@@ -38,6 +39,7 @@ it('recommends the season that is out and missing', async () => {
     'Mi serve altro',
     'ℹ️ Scheda su IMDb',
     'Non è questa',
+    '🏠 Ricomincia',
   ]);
   await chat.tap('Annulla la richiesta');
   expect(chat.requests[0].status).toBe('annullata');
@@ -102,6 +104,7 @@ it('asks for the next season or new episodes when the catalogue does not know th
     'Mi serve altro',
     'ℹ️ Scheda su IMDb',
     'Non è questa',
+    '🏠 Ricomincia',
   ]);
   await chat.tap('Nuovi episodi della stagione 3');
   expect(chat.last().text).toContain('ho chiesto i nuovi episodi della stagione 3');
@@ -176,7 +179,7 @@ it('welcomes with fixed buttons and answers help', async () => {
   await chat.write('Aiuto');
   await chat.tap('Plex non si apre');
   expect(chat.last().text).toContain('non riesco a controllare Plex');
-  await chat.tap('Indietro');
+  await chat.tap('⬅️ Indietro');
   expect(chat.buttons()).not.toContain('Scrivi a Matteo');
   setContacts({ owner: 'https://example.test/uno' });
   await chat.write('Aiuto');

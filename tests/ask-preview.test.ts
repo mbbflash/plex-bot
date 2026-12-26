@@ -44,7 +44,12 @@ it('keeps the preview through the series cards and in the details of a request',
   const card = linked(series.ref.imdb, series.title.length);
   await chat.series('the bear');
   expect(chat.last()).toMatchObject(card);
-  for (const button of ['Mi serve altro', 'C’è un problema', 'Indietro', 'Chiedi la stagione 2']) {
+  for (const button of [
+    'Mi serve altro',
+    'C’è un problema',
+    '⬅️ Indietro',
+    'Chiedi la stagione 2',
+  ]) {
     await chat.tap(button);
     expect(chat.last()).toMatchObject(card);
   }
@@ -65,5 +70,5 @@ it('has no link when the catalogue cannot give the IMDb ID', async () => {
   });
   expect(chat.last().entities).toHaveLength(1);
   await chat.tap('Non è questo');
-  expect(chat.last().text).toContain('Non ho altri film');
+  expect(chat.last().text).toContain('film in modo più preciso');
 });
