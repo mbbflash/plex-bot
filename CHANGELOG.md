@@ -42,6 +42,10 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   uno quando è risolto (Claude per @mbbflash).
 - Messaggio nel canale degli amministratori quando Plex va offline e quando torna online, con la
   durata dell'interruzione (Claude per @mbbflash).
+- Avvisi nel canale degli amministratori sul piano gratuito di Cloudflare; un'informazione al 50% di un
+  limite, un allarme al 90% e un messaggio a limite raggiunto, ognuno una volta sola al giorno e con
+  l'ora in cui il conto riparte. `/limiti` mostra tutti i consumi di oggi e di ieri. Facoltativo, con
+  un token di sola lettura (Claude per @mbbflash).
 - Backup cifrato ogni notte su Google Drive, conservato 30 giorni, ed email se il bot smette di
   rispondere; facoltativo, con uno script gratuito nel proprio account Google (Claude per
   @mbbflash).

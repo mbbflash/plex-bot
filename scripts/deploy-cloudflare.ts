@@ -13,7 +13,7 @@ import {
   workerSecrets,
   type DeployConfig,
 } from './deploy-config';
-import { checkGoogle, checkTmdb, checkWatchdog } from './deploy-services';
+import { checkGoogle, checkTmdb, checkUsage, checkWatchdog } from './deploy-services';
 import {
   assertFreeBot,
   assertLogChannel,
@@ -98,6 +98,7 @@ const main = async () => {
   await checkGoogle(config);
   await checkTmdb(config);
   await checkWatchdog(config);
+  await checkUsage(config);
   const secrets = { ...workerSecrets(config, me), ...(!awake && { [standbySecret]: 'true' }) };
   const url = await deploy(config, target, secrets);
   console.log('Waiting for the bot to answer, up to a few minutes on the first deployment');
@@ -116,6 +117,7 @@ const main = async () => {
       plexChecks: Boolean(config.plexToken),
       tmdbTitles: Boolean(config.tmdbToken),
       driveBackup: Boolean(config.watchdog),
+      freeLimits: Boolean(config.usage),
     })
   );
   if (withExercise) {

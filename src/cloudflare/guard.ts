@@ -5,7 +5,9 @@ import type { ContentIssue, TvNotification } from '../domain/tv-state';
 import { serializeBotUpdate } from '../domain/serial-queue';
 import type { SqlDatabase, BotDatabase } from '../infrastructure/bot-database';
 import { sealBackup } from './backup-file';
+import type { Usage } from '../domain/free-limits';
 import { savedTables } from './maintenance';
+import { UsageWatch } from './usage-watch';
 import { Watch } from './watch';
 import { callWatchdog, type WatchdogConfig, type WatchdogMessage } from './watchdog';
 
@@ -23,6 +25,8 @@ interface GuardOptions {
   webhook: () => Promise<Pick<WebhookInfo, 'url' | 'last_error_date' | 'pending_update_count'>>;
   /** Assente quando Plex non è configurato. */
   plexReachable?: () => Promise<boolean>;
+  /** Assente senza il token per leggere i consumi. */
+  usage?: () => Promise<Usage>;
   watchdog?: WatchdogConfig;
   now?: () => number;
   fetcher?: typeof fetch;
@@ -44,11 +48,13 @@ export const nextNight = (last: number): number =>
 /** Un backup a notte e un controllo ogni 30 minuti; i problemi si dicono una volta sola. */
 export class Guard {
   private readonly watch: Watch;
+  private readonly usageWatch: UsageWatch;
   private readonly now: () => number;
 
   constructor(private readonly options: GuardOptions) {
     this.now = options.now ?? Date.now;
     this.watch = new Watch(options.sql, this.now);
+    this.usageWatch = new UsageWatch(options.sql);
     options.sql.exec('CREATE TABLE IF NOT EXISTS bot_marks (name TEXT PRIMARY KEY, at INTEGER)');
   }
 
@@ -74,6 +80,25 @@ export class Guard {
     const back = this.watch.observe('plex', await this.plexMissing());
     await this.report();
     return back;
+  }
+
+  /** Una sola chiamata, ogni 5 minuti: un consumo che sale di colpo va visto prima che finisca. */
+  async checkUsage(): Promise<void> {
+    const { usage, tell } = this.options;
+    if (!usage) {
+      return;
+    }
+    const current = await this.attempt('usage-check', usage);
+    this.watch.observe('usage', !current);
+    const news = current && this.usageWatch.news(current, this.now());
+    if (news) {
+      // Senza conferma si riprova al controllo successivo.
+      await this.attempt('usage-alert', async () => {
+        await tell(news.text);
+        news.confirm();
+      });
+    }
+    await this.report();
   }
 
   backupDue(): boolean {

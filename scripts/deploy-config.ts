@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 import type { BotFullInfo } from 'grammy/types';
 import { parseContacts } from '../src/domain/contact-url';
+import { usageConfig } from '../src/infrastructure/cloudflare-usage';
 import { watchdogConfig } from '../src/cloudflare/watchdog';
 import { parseDonationUrl } from '../src/domain/donation-url';
 import { assert } from './checks';
@@ -102,6 +103,8 @@ export const deployConfig = (values: Values, target = staging) => {
     simpleFlow: value('SIMPLE_FLOW_ENABLED'),
     /** Segnale e backup verso lo script Google. */
     watchdog: watchdog(values),
+    /** Legge i consumi del piano gratuito, per avvisare quando un limite si avvicina. */
+    usage: usageConfig(values),
     tmdbToken: value('TMDB_READ_ACCESS_TOKEN'),
     tmdbLogo: value('TMDB_ATTRIBUTION_LOGO_URL'),
   };
@@ -142,6 +145,8 @@ export const workerSecrets = (config: DeployConfig, me: BotFullInfo): Record<str
     WATCHDOG_URL: config.watchdog?.url ?? '',
     WATCHDOG_SECRET: config.watchdog?.secret ?? '',
     BACKUP_PUBLIC_KEY: config.watchdog?.publicKey ?? '',
+    CLOUDFLARE_ANALYTICS_TOKEN: config.usage?.token ?? '',
+    CLOUDFLARE_ACCOUNT_ID: config.usage?.account ?? '',
     BOT_LABEL: config.label,
     SIMPLE_FLOW_ENABLED: config.simpleFlow,
     TMDB_READ_ACCESS_TOKEN: config.tmdbToken,

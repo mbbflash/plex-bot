@@ -3,6 +3,7 @@ import { createPlexBot, type PlexBot } from './bot/create-bot';
 import type { Environment, PlexEnvironment } from './config/environment';
 import type { RecoveryScheduler } from './domain/recovery-control';
 import type { BotDatabase } from './infrastructure/bot-database';
+import { readUsage, usageConfig } from './infrastructure/cloudflare-usage';
 import { imdbMetadataProvider } from './infrastructure/imdb';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
@@ -44,6 +45,7 @@ export const configuredBot = (
 ): PlexBot => {
   const token = tmdbToken();
   const tmdb = token ? new SqlTmdbSwitch(database) : undefined;
+  const usage = usageConfig(process.env);
   setContacts(environment.contacts);
   return createPlexBot({
     token: environment.token,
@@ -67,6 +69,7 @@ export const configuredBot = (
     },
     // Gli allarmi che fanno da orologio esistono solo su Cloudflare, mai in locale.
     onCloudflare: scheduler !== undefined,
+    usage: usage && (() => readUsage(usage)),
     tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',
     recoveryAdapters: scheduler && {
       store: new SqlRecoveryStateStore(database),

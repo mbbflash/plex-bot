@@ -36,6 +36,13 @@ export const isCallbackAdministrator = async (
     : isChatAdministrator(api, chat.id, query.from);
 };
 
+/** Un comando può nominare il bot a cui è rivolto, quando nella chat ce n'è più di uno. */
+export const isForAnotherBot = async (
+  api: Pick<TelegramApi, 'getMe'>,
+  name: string | undefined
+): Promise<boolean> =>
+  Boolean(name) && (await api.getMe()).username?.toLowerCase() !== name!.toLowerCase();
+
 /** Messaggi scritti nella chat admin: post del canale, admin anonimi o amministratori. */
 export const isAdminChatMessage = async (
   message: Message,

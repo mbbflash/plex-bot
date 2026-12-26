@@ -1,5 +1,5 @@
 import type { Message } from 'grammy/types';
-import { isAdminChatMessage } from '../admin-access';
+import { isAdminChatMessage, isForAnotherBot } from '../admin-access';
 import type { HandlerDependencies } from '../types';
 
 /** Commands are scoped to the existing admin chat; no public mode control is exposed. */
@@ -11,11 +11,8 @@ export const handleRecoveryCommand = async (
   if (!match) {
     return false;
   }
-  if (match[2]) {
-    const me = await dependencies.api.getMe();
-    if (me.username?.toLowerCase() !== match[2].toLowerCase()) {
-      return true;
-    }
+  if (await isForAnotherBot(dependencies.api, match[2])) {
+    return true;
   }
   if (!(await isAdminChatMessage(message, dependencies))) {
     return true;

@@ -8,6 +8,7 @@ import { withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
 import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { BotDatabase } from '../infrastructure/bot-database';
+import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
 import { savedInventory } from './saved-inventory';
 import { newSeriesRound } from '../bot/tv-recovery';
 import { AlarmJobs, FAST_RECOVERY_MS, PLEX_CHECK_MS, type JobName } from './alarm-jobs';
@@ -25,6 +26,7 @@ export class PlexBotObject extends DurableObject {
   private readonly database: BotDatabase;
   private readonly mirror?: SheetMirror;
   private readonly guard: Guard;
+  private readonly usage = usageConfig(process.env);
   private round = newSeriesRound();
   private cold = true;
 
@@ -49,6 +51,7 @@ export class PlexBotObject extends DurableObject {
       tell: (text) => this.bot.api.sendMessage(environment.logChannel, text),
       webhook: () => this.bot.api.getWebhookInfo(),
       plexReachable: this.bot.plexReachable,
+      usage: this.usage && (() => readUsage(this.usage!)),
       watchdog: watchdogConfig(process.env),
     });
     void ctx.blockConcurrencyWhile(async () => {
@@ -133,8 +136,10 @@ export class PlexBotObject extends DurableObject {
       });
     },
     plex: () => this.bot.refreshPlex(),
+    // Controlla anche i consumi: una sveglia in più userebbe altra quota.
     'plex-check': async () => {
       await this.jobs.schedule('plex-check', Date.now() + PLEX_CHECK_MS);
+      await this.guard.checkUsage();
       if (await this.guard.checkPlex()) {
         await this.jobs.schedule('plex', Date.now());
       }
@@ -173,7 +178,7 @@ export class PlexBotObject extends DurableObject {
     await this.jobs.schedule('series', now + 1);
     await this.jobs.schedule('sheets-check', now + 2);
     await this.jobs.schedule('guard', now + 3);
-    if (this.bot.plexReachable) {
+    if (this.bot.plexReachable || this.usage) {
       // Da qui si ripete da solo; il giro lo rimette in moto se si fosse interrotto.
       await this.jobs.schedule('plex-check', now + 4);
     }

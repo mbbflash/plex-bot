@@ -17,6 +17,7 @@ import { handleAccessCallback, handleAccessMessage } from './handlers/access-pan
 import { RecoveryControl, type RecoveryAdapters } from './recovery-control';
 import type { FastRecoveryTick } from '../domain/recovery-control';
 import { handleRecoveryCommand } from './handlers/recovery-command-handler';
+import { handleLimitsCommand } from './handlers/limits-command-handler';
 import { handleResendCommand } from './handlers/resend-command-handler';
 import { handleCreditsCallback } from './handlers/credits-handler';
 import { RecoveryPanel } from './recovery-panel';
@@ -70,7 +71,8 @@ const registerUpdates = (
     }
     if (
       !(await handleAccessMessage(channelPost, access)) &&
-      !(await handleRecoveryCommand(channelPost, dependencies))
+      !(await handleRecoveryCommand(channelPost, dependencies)) &&
+      !(await handleLimitsCommand(channelPost, dependencies))
     ) {
       await handleResendCommand(channelPost, dependencies);
     }

@@ -11,6 +11,7 @@ import { searchQuestion, startMenuOptions } from '../start-menu';
 import * as template from '../templates';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import { explainLimits } from '../user-limits';
+import { handleLimitsCommand } from './limits-command-handler';
 import { handleRecoveryCommand } from './recovery-command-handler';
 import { handleResendCommand } from './resend-command-handler';
 import { handleTvReply } from './tv-flow-handler';
@@ -199,6 +200,7 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
   const text = message.text ?? '';
   if (
     (await handleRecoveryCommand(message, dependencies)) ||
+    (await handleLimitsCommand(message, dependencies)) ||
     (await handleResendCommand(message, dependencies))
   ) {
     return true;

@@ -8,6 +8,7 @@ import type { RecoveryPanel } from './recovery-panel';
 import type { TvEpisodeCatalog } from '../domain/tv-catalog';
 import type { TitleCatalog } from '../domain/title-catalog';
 import type { OpenCards } from '../domain/open-card';
+import type { Usage } from '../domain/free-limits';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
 
 /** Porzione delle API grammY consumata dagli handler. */
@@ -32,6 +33,8 @@ export interface HandlerDependencies {
   tmdb?: TmdbSwitch;
   /** Vero quando il bot gira su Cloudflare e non sul computer di chi sviluppa. */
   onCloudflare?: boolean;
+  /** Il consumo del piano gratuito; assente senza il token per leggerlo. */
+  usage?: () => Promise<Usage>;
   tvFlowEnabled?: boolean;
   /** Se manca, `/dona` non esiste e le notifiche non la citano. */
   donationUrl?: string;

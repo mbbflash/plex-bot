@@ -3,7 +3,7 @@ import type { SqlDatabase } from '../infrastructure/bot-database';
 const HOUR_MS = 3_600_000;
 const REMIND_MS = 24 * HOUR_MS;
 
-export type Problem = 'delivery' | 'telegram' | 'sheets' | 'plex' | 'backup' | 'watchdog';
+export type Problem = 'delivery' | 'telegram' | 'sheets' | 'plex' | 'backup' | 'watchdog' | 'usage';
 
 /** `wait` è quanto deve durare un problema prima di disturbare qualcuno. */
 interface Rule {
@@ -46,6 +46,11 @@ const problems: Record<Problem, Rule> = {
     wait: 6 * HOUR_MS,
     text: 'Lo script Google che controlla il bot non risponde da almeno sei ore',
     solved: 'Lo script Google che controlla il bot risponde di nuovo',
+  },
+  usage: {
+    wait: 6 * HOUR_MS,
+    text: 'Da almeno sei ore non riesco a leggere i consumi del piano gratuito; il token di Cloudflare può essere scaduto. Il bot funziona, ma non può avvisare se un limite si avvicina',
+    solved: 'Leggo di nuovo i consumi del piano gratuito',
   },
 };
 

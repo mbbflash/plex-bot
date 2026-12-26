@@ -44,6 +44,7 @@ jest.mock('../scripts/build-metadata', () => ({
 jest.mock('../scripts/deploy-services', () => ({
   checkGoogle: jest.fn(),
   checkTmdb: jest.fn(),
+  checkUsage: jest.fn(),
   checkWatchdog: jest.fn(),
 }));
 jest.mock('../scripts/deploy-config', () => ({

@@ -1,6 +1,7 @@
 import type { GoogleSpreadsheet } from 'google-spreadsheet';
 import { assert, CheckFailure } from './checks';
 import type { DeployConfig } from './deploy-config';
+import { readUsage } from '../src/infrastructure/cloudflare-usage';
 import { callWatchdog } from '../src/cloudflare/watchdog';
 import type { GoogleServiceAccount } from '../src/config/environment';
 import { prepareWorksheets } from '../src/infrastructure/sheet-mirror';
@@ -38,6 +39,20 @@ export const checkWatchdog = async (config: DeployConfig, fetcher?: typeof fetch
   } catch {
     throw new CheckFailure(
       'The Google script does not answer; run "setup" in it, deploy it as a web app executed as you with access for anyone, and check WATCHDOG_URL'
+    );
+  }
+};
+
+/** Un token sbagliato si scoprirebbe solo quando l'avviso non arriva. */
+export const checkUsage = async (config: DeployConfig, fetcher?: typeof fetch) => {
+  if (!config.usage) {
+    return;
+  }
+  try {
+    await readUsage(config.usage, Date.now(), fetcher);
+  } catch {
+    throw new CheckFailure(
+      'Cloudflare does not return the usage; create CLOUDFLARE_ANALYTICS_TOKEN with the only permission Account, Account Analytics, Read on this account'
     );
   }
 };

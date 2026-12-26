@@ -144,6 +144,7 @@ starts, once a day while it lasts and once when it is solved:
 | The Google Sheets copy does not complete                  | 2 hours        |
 | The Google script does not answer                         | 6 hours        |
 | The backup on Google Drive fails                          | 2 days         |
+| The usage of the free plan cannot be read                 | 6 hours        |
 
 When Plex is configured the bot also checks every five minutes that it can reach it, with one or
 two calls. After two failed checks in a row the channel receives "Plex è offline"; when Plex answers
@@ -187,6 +188,42 @@ Changing the script requires Deploy, Manage deployments, Edit, New version, so t
 stays the same. Before removing a bot delete its triggers, or the script keeps writing that the
 bot is silent. To change the secret, replace it in the script and in `.env.staging`, then deploy
 both.
+
+## Free plan limits
+
+Workers Free never bills: above a limit Cloudflare refuses the work until the count restarts, at
+midnight UTC. With `CLOUDFLARE_ANALYTICS_TOKEN` the bot reads the usage counted by Cloudflare every
+five minutes, together with the Plex check, and writes to the admin channel at 50%, at 90% and when
+a limit is reached. Each level is told once a day for each limit; when the usage jumps, only the
+highest. `/limiti`, written in the admin channel, shows today and yesterday.
+
+| Limit                                    | Free plan       | Above it                   |
+| ---------------------------------------- | --------------- | -------------------------- |
+| Requests to the public Workers           | 100,000 a day   | Telegram waits and retries |
+| Durable Object requests, alarms included | 100,000 a day   | the bot stops              |
+| Durable Object duration                  | 13,000 GB-s/day | the bot stops              |
+| Rows read                                | 5 million a day | the bot cannot start       |
+| Rows written                             | 100,000 a day   | the bot cannot start       |
+| Stored data, which never restarts        | 5 GB            | the bot cannot save        |
+
+Checked on 26 December 2026 in the Cloudflare documentation. The values are in
+`src/domain/free-limits.ts`.
+
+- The limits belong to the account, so the count includes every Worker in it. Staging and
+  production, each with the token, both write to their own channel.
+- The data is a few minutes late and may be estimated from a sample. If the usage explodes within
+  those minutes, the first message can be the one about the limit reached.
+- When the public Worker is refused, the alarms of the bot still run and can tell. When a limit of the
+  Durable Object is reached the bot cannot write; the Google script sends its email after two hours.
+- If the usage cannot be read for six hours, for example because the token expired, the channel is told.
+- Left out: 50 external calls and 10 ms of CPU for each execution, and five cron triggers, which are
+  fixed by the code and do not add up; the daily volume of logs, above which logs are only
+  dropped; Google and TMDB, whose limits are per minute or far from the use of the bot.
+
+To create the token, in the Cloudflare dashboard open Manage account, Account API tokens, Create
+token, Custom token. Give it one permission, Account, Account Analytics, Read, and only this account. Put
+it in `.env.staging`, never in a chat or in Git, then deploy: the command stops if it does not work. The
+token can read statistics and change nothing. Leave the value empty to do without the check.
 
 ## Measure the CPU
 
