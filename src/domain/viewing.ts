@@ -4,6 +4,7 @@ export interface Viewing {
   at: number;
   /** Manca quando il titolo non è più nella libreria. */
   key?: string;
+  /** Vuoto se Plex non lo dice: un film si riconosce allora dal numero. */
   title: string;
   released?: string;
   /** Presente solo per gli episodi. */
@@ -53,7 +54,7 @@ export const filmIds = ({
   released,
 }: Pick<LibraryFilm, 'title' | 'released'> & { key?: string }): string[] => [
   ...(key ? [`#${key}`] : []),
-  `${title.toLowerCase()}|${released ?? ''}`,
+  ...(title ? [`${title.toLowerCase()}|${released ?? ''}`] : []),
 ];
 
 export const showId = (title: string): string => title.toLowerCase();

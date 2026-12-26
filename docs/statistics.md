@@ -18,6 +18,8 @@ exist.
   full duration, a series episode for the usual duration of that series, a deleted title for the
   average. A title left halfway is not in the history. How much must be watched for a title to count
   as finished is a setting of the server.
+- Plex sometimes leaves the title out of a film play. The play still counts, and the title comes from
+  the library; if the film is no longer there, it stays out of the rankings only.
 - Titles are ranked by how many people finished them, then by number of plays.
 - The time of a play is the one Plex records, close to the end of the title.
 - Only the film and series libraries of the bot count. Plays of deleted titles count when Plex no
@@ -30,8 +32,8 @@ exist.
   cannot say whether the person who asked has watched them.
 - "Serie lasciate a metà" are those with unseen episodes and no plays for two months, counting
   everyone together.
-- "Fermi da più di 3 mesi" uses the accounts known to the server, which can include people who no
-  longer have access.
+- "Fermi da più di 3 mesi" names those who watched something in the last year. The other accounts known
+  to the server are only counted, because they can include people who no longer have access.
 - How many people watch together, and how often the computer converts the video, are not in the
   history. The bot looks every five minutes, together with the check that Plex is online, and counts
   from the day it was first deployed.

@@ -156,19 +156,21 @@ const inMonth = (time: number) => {
   return `${month.startsWith('a') ? 'ad' : 'a'} ${month}`;
 };
 
-const idleText = ({ idle }: ViewingSummary): Piece[] =>
-  idle.length
-    ? [
-        '\n\n😴 ',
-        bold('Fermi da più di 3 mesi'),
-        ...idle
-          .slice(0, SHOWN)
-          .map(({ name, last }) =>
-            last ? `\n${name}, ultima volta ${inMonth(last)}` : `\n${name}, niente da un anno`
-          ),
-        ...(idle.length > SHOWN ? [`\ne altri ${idle.length - SHOWN}`] : []),
-      ]
-    : [];
+const idleText = ({ idle }: ViewingSummary): Piece[] => {
+  const recent = idle.flatMap(({ name, last }) => (last ? [{ name, last }] : []));
+  // Plex ricorda anche chi non ha più accesso: elencarli tutti nasconderebbe chi si è fermato ora.
+  const silent = idle.length - recent.length;
+  return [
+    ...(recent.length ? ['\n\n😴 ', bold('Fermi da più di 3 mesi')] : []),
+    ...recent.slice(0, SHOWN).map(({ name, last }) => `\n${name}, ultima volta ${inMonth(last)}`),
+    ...(recent.length > SHOWN ? [`\ne altri ${recent.length - SHOWN}`] : []),
+    ...(silent
+      ? [
+          `\n\n${count(silent, 'account non guarda', 'account non guardano')} niente da un anno. Plex può contare anche chi non ha più accesso.`,
+        ]
+      : []),
+  ];
+};
 
 const finished = (person: PeriodStats['people'][number]) =>
   [

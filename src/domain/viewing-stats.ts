@@ -77,6 +77,15 @@ const average = (values: (number | undefined)[], fallback: number): number => {
   return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : fallback;
 };
 
+/** Titolo e data come nella libreria: nella cronologia possono mancare o essere di prima. */
+const named = (viewings: Viewing[], { films }: ViewingLibrary): Viewing[] => {
+  const byKey = new Map(films.map((film) => [film.key, film]));
+  return viewings.map((viewing) => {
+    const film = viewing.episode ? undefined : byKey.get(viewing.key ?? '');
+    return film ? { ...viewing, title: film.title, released: film.released } : viewing;
+  });
+};
+
 /** Plex non dice quanto è durata una visione: si usa la durata del titolo, o quella media. */
 const withMinutes = (viewings: Viewing[], { films, shows }: ViewingLibrary): Timed[] => {
   const filmMinutes = new Map(
@@ -161,9 +170,10 @@ const periodStats = (
         episodes: group.filter(({ episode }) => episode).length,
       }))
       .toSorted((a, b) => b.minutes - a.minutes),
-    topFilms: ranking(films, (viewing) => filmIds({ ...viewing, key: undefined })[0]).map(
-      ({ group, people }) => ({ title: group[0].title, people })
-    ),
+    topFilms: ranking(
+      films.filter(({ title }) => title),
+      (viewing) => filmIds({ ...viewing, key: undefined })[0]
+    ).map(({ group, people }) => ({ title: group[0].title, people })),
     topShows: ranking(episodes, ({ episode }) => showId(episode!.show)).map(
       ({ group, people }) => ({
         title: group[0].episode!.show,
@@ -220,7 +230,7 @@ const tidyStats = ({ now, library, seen, requested }: ViewingInput): TidyStats =
 /** Tutto ciò che si può chiedere, già pronto: chi apre le statistiche non fa rileggere Plex. */
 export const summarizeViewings = (input: ViewingInput): ViewingSummary => {
   const { now, accounts } = input;
-  const timed = withMinutes(input.viewings, input.library);
+  const timed = withMinutes(named(input.viewings, input.library), input.library);
   const between = (from: number, to: number) =>
     timed.filter(({ at }) => at > now - from * DAY_MS && at <= now - to * DAY_MS);
   const stats = (days: number, compare: boolean): PeriodStats => ({

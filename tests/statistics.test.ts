@@ -76,12 +76,31 @@ it('leaves out music, other libraries and broken rows', async () => {
   expect(bot.store.summary!.periods.m.topFilms).toEqual([{ title: 'Cancellato', people: 1 }]);
 });
 
+it('counts films that Plex leaves without a title, and takes the name from the library', async () => {
+  const bot = await ready(({ plex }) => {
+    plex.films = [film('Alfa', { duration: 60 * 60_000 }), film('Mai visto')];
+    const untitled = { title: undefined, originallyAvailableAt: undefined };
+    plex.history = [
+      filmPlay('Alfa', 1),
+      filmPlay('', 2, SATURDAY, { ...untitled, ratingKey: 'Alfa' }),
+      // Non è più nella libreria: il nome non si può sapere.
+      filmPlay('', 3, SATURDAY, { ...untitled, ratingKey: 'tolto-1' }),
+      filmPlay('', 3, SATURDAY, { ...untitled, ratingKey: 'tolto-2' }),
+    ];
+  });
+  const { periods, tidy } = bot.store.summary!;
+  // Un'ora ad Alfa, due volte; per i titoli tolti vale la durata media della libreria.
+  expect(periods.m).toMatchObject({ films: 4, minutes: 60 + 60 + 90 + 90 });
+  expect(periods.m.topFilms).toEqual([{ title: 'Alfa', people: 2 }]);
+  expect(tidy.unwatchedFilms.map(({ title }) => title)).toEqual(['Mai visto']);
+});
+
 it('says who has stopped watching', async () => {
   const bot = await ready(({ plex }) => {
     plex.history = [filmPlay('Alfa', 1), filmPlay('Alfa', 2, Date.parse('2026-08-10T12:00:00Z'))];
   });
   expect((await bot.press('st:p:w')).text).toContain(
-    'Fermi da più di 3 mesi\nPersona B, ultima volta ad agosto 2026\nPersona C, niente da un anno'
+    'Fermi da più di 3 mesi\nPersona B, ultima volta ad agosto 2026\n\n1 account non guarda niente da un anno.'
   );
 });
 

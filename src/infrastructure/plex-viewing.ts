@@ -55,7 +55,8 @@ const toViewing = (row: PlexMetadata, libraries: Set<string>): Viewing | undefin
     title,
     released: row.originallyAvailableAt,
   };
-  if (row.type === 'movie' && title) {
+  // Plex può lasciare un film senza titolo: conta lo stesso, il nome si cerca nella libreria.
+  if (row.type === 'movie' && (title || row.ratingKey)) {
     return viewing;
   }
   const code = `${row.parentIndex ?? '?'}-${row.index ?? title}`;
