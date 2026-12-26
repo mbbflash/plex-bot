@@ -11,6 +11,7 @@ import type { OpenCards } from '../domain/open-card';
 import type { Usage } from '../domain/free-limits';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
 import type { Recap } from './recap/recap';
+import type { Statistics } from './statistics/statistics';
 
 /** Porzione delle API grammY consumata dagli handler. */
 export type TelegramApi = Bot['api'];
@@ -41,6 +42,8 @@ export interface HandlerDependencies {
   donationUrl?: string;
   /** Recap delle novità; assente finché non è configurato il suo canale. */
   recap?: Recap;
+  /** Statistiche di visione; assenti quando Plex non è configurato. */
+  statistics?: Statistics;
   /** Percorso semplificato: si scrive il titolo e si chiede con un tocco. */
   simpleFlow?: boolean;
   titles?: TitleCatalog;

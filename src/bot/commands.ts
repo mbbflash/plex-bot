@@ -12,6 +12,7 @@ export const telegramCommands: BotCommand[] = [
 export const adminRecoveryCommands: BotCommand[] = [
   { command: 'utenti', description: 'Gestisci chi può usare il bot.' },
   { command: 'limiti', description: 'Quanto resta del piano gratuito di Cloudflare.' },
+  { command: 'statistiche', description: 'Chi guarda Plex, quanto e che cosa.' },
   { command: 'recap', description: 'Prepara il recap delle novità su Plex.' },
   { command: 'verifica_avvia', description: 'Avvia recupero rapido, circa ogni 30 secondi.' },
   { command: 'verifica_ferma', description: 'Torna al recupero ogni 30 minuti.' },

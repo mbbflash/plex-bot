@@ -5,6 +5,7 @@ import type { ContentIssue, TvNotification } from '../domain/tv-state';
 import { serializeBotUpdate } from '../domain/serial-queue';
 import type { SqlDatabase, BotDatabase } from '../infrastructure/bot-database';
 import { sealBackup } from './backup-file';
+import { nextNight } from '../domain/night';
 import type { Usage } from '../domain/free-limits';
 import { savedTables } from './maintenance';
 import { UsageWatch } from './usage-watch';
@@ -12,8 +13,6 @@ import { Watch } from './watch';
 import { callWatchdog, type WatchdogConfig, type WatchdogMessage } from './watchdog';
 
 const DAY_MS = 86_400_000;
-/** Le 2 UTC: le 3 in Italia d'inverno, le 4 d'estate. */
-const NIGHT_MS = 2 * 3_600_000;
 const RECENT_MS = 35 * 60_000;
 const MAX_ATTEMPTS = 5;
 
@@ -40,10 +39,6 @@ const parsed = <Value>(payload: string): Partial<Value> => {
     return {};
   }
 };
-
-/** La prima notte dopo l'ultimo backup; senza backup precedenti è già il momento. */
-export const nextNight = (last: number): number =>
-  last ? Math.floor((last - NIGHT_MS) / DAY_MS) * DAY_MS + NIGHT_MS + DAY_MS : 0;
 
 /** Un backup a notte e un controllo ogni 30 minuti; i problemi si dicono una volta sola. */
 export class Guard {

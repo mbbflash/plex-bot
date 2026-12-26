@@ -5,41 +5,9 @@ import type { PlexEndpointResolver, ResolvedPlexEndpoint } from './plex-endpoint
 import { PlexResourceClient } from './plex-resource-client';
 import { boundedText } from './bounded-body';
 import { globalFetch } from './global-fetch';
+import type { MediaContainer, PlexMetadata, PlexResponse, PlexSection } from './plex-types';
 
-export interface PlexGuid {
-  id?: string;
-}
-
-export interface PlexMetadata {
-  ratingKey?: string;
-  title?: string;
-  year?: number;
-  addedAt?: number;
-  parentRatingKey?: string;
-  parentIndex?: number;
-  index?: number;
-  guid?: string;
-  Guid?: PlexGuid[];
-}
-
-interface MediaContainer<T> {
-  machineIdentifier?: string;
-  offset?: number;
-  size?: number;
-  totalSize?: number;
-  Metadata?: T[];
-  Directory?: PlexSection[];
-}
-
-interface PlexResponse<T> {
-  MediaContainer?: MediaContainer<T>;
-}
-
-export interface PlexSection {
-  key?: string;
-  title?: string;
-  type?: string;
-}
+export type { PlexMetadata, PlexSection } from './plex-types';
 
 type Fetch = typeof fetch;
 
@@ -125,6 +93,31 @@ export class PlexClient {
       `/library/sections/${encodeURIComponent(sectionId)}/all`,
       { type: '3', ...lightItems },
       signal
+    );
+  }
+
+  /** Come `sectionItems`, ma con il peso dei file. */
+  async sectionFilms(sectionId: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
+    return this.paginate(
+      `/library/sections/${encodeURIComponent(sectionId)}/all`,
+      {
+        includeGuids: '1',
+        ...lightItems,
+        excludeElements: lightItems.excludeElements.replace('Media,', ''),
+      },
+      signal
+    );
+  }
+
+  /** Una sola lettura, per ciò che non appartiene a una libreria. */
+  async read(
+    path: string,
+    query: Record<string, string>,
+    options: PlexRequestOptions
+  ): Promise<MediaContainer<PlexMetadata>> {
+    return this.withServer(
+      (endpoint) => this.request<PlexMetadata>(endpoint, path, query, options),
+      options.signal
     );
   }
 

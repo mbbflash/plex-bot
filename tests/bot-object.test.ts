@@ -18,6 +18,8 @@ const bot = {
   recoverSeries: jest.fn(async (_round: SeriesRound) => false),
   fastRecovery: jest.fn(async () => {}),
   handleUpdate: jest.fn(async (_update: object) => {}),
+  statistics: undefined as
+    { due: () => boolean; run: () => Promise<boolean>; sample: () => Promise<void> } | undefined,
   recap: undefined as { due: () => boolean; run: () => Promise<void> } | undefined,
   api: { getWebhookInfo: jest.fn(async () => ({ url: 'x' })), sendMessage: jest.fn() },
 };
@@ -165,5 +167,23 @@ it('checks Plex every five minutes and reads the library when it is back', async
   } finally {
     bot.plexReachable = undefined;
     clock.mockRestore();
+  }
+});
+
+it('prepares the statistics in their own executions, and samples Plex with its check', async () => {
+  const instance = object();
+  const run = jest.fn(async () => false).mockResolvedValueOnce(true);
+  const sample = jest.fn(async () => {});
+  bot.statistics = { due: () => true, run, sample };
+  bot.plexReachable = async () => true;
+  try {
+    await instance.recover();
+    await alarms(instance, 9);
+    expect(operations().filter((name) => name === 'statistics')).toHaveLength(2);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(sample).toHaveBeenCalledTimes(1);
+  } finally {
+    bot.statistics = undefined;
+    bot.plexReachable = undefined;
   }
 });

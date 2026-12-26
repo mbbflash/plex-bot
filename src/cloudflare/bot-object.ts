@@ -9,6 +9,7 @@ import { resetSerialQueues } from '../domain/serial-queue';
 import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { BotDatabase } from '../infrastructure/bot-database';
 import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
+import { SqlViewing } from '../infrastructure/sql-viewing';
 import { SqlRecap } from '../infrastructure/sql-recap';
 import { savedInventory } from './saved-inventory';
 import { newSeriesRound } from '../bot/tv-recovery';
@@ -43,6 +44,10 @@ export class PlexBotObject extends DurableObject {
       recap: {
         store: new SqlRecap(ctx.storage.sql, database),
         schedule: () => this.jobs.schedule('recap', Date.now()),
+      },
+      statistics: {
+        store: new SqlViewing(ctx.storage.sql),
+        schedule: () => this.jobs.schedule('statistics', Date.now()),
       },
     });
     if (process.env.GOOGLE_SPREADSHEET_ID?.trim()) {
@@ -150,6 +155,7 @@ export class PlexBotObject extends DurableObject {
       if (await this.guard.checkPlex()) {
         await this.jobs.schedule('plex', Date.now());
       }
+      await this.bot.statistics?.sample();
     },
     series: async () => {
       if (await this.bot.recoverSeries(this.round)) {
@@ -173,6 +179,11 @@ export class PlexBotObject extends DurableObject {
         await this.scheduleCopy();
       }
     },
+    statistics: async () => {
+      if (await this.bot.statistics?.run()) {
+        await this.jobs.schedule('statistics', Date.now());
+      }
+    },
     guard: async () => {
       await this.guard.check();
       if (this.guard.backupDue()) {
@@ -194,6 +205,9 @@ export class PlexBotObject extends DurableObject {
     await this.jobs.schedule('guard', now + 3);
     if (this.bot.recap?.due()) {
       await this.jobs.schedule('recap', now + 5);
+    }
+    if (this.bot.statistics?.due()) {
+      await this.jobs.schedule('statistics', now + 6);
     }
     if (this.bot.plexReachable || this.usage) {
       // Da qui si ripete da solo; il giro lo rimette in moto se si fosse interrotto.

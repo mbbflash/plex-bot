@@ -1,4 +1,5 @@
-import { Guard, nextNight } from '../src/cloudflare/guard';
+import { Guard } from '../src/cloudflare/guard';
+import { nextNight } from '../src/domain/night';
 import { openBackup } from '../src/cloudflare/backup-file';
 import { BotDatabase } from '../src/infrastructure/bot-database';
 import { tableSchemas, type TableName } from '../src/infrastructure/stored-tables';

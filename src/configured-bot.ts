@@ -1,6 +1,7 @@
 import { setContacts } from './bot/contact';
 import { createPlexBot, type PlexBot } from './bot/create-bot';
 import type { RecapOptions } from './bot/recap/recap';
+import type { StatisticsOptions } from './bot/statistics/statistics';
 import type { Environment, PlexEnvironment } from './config/environment';
 import type { RecoveryScheduler } from './domain/recovery-control';
 import type { BotDatabase } from './infrastructure/bot-database';
@@ -9,6 +10,8 @@ import { imdbMetadataProvider } from './infrastructure/imdb';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
 import type { InventoryStorage } from './infrastructure/plex-inventory';
+import { PlexViewing } from './infrastructure/plex-viewing';
+import { requestedTitles } from './infrastructure/requested-titles';
 import { readLibraryTitles } from './infrastructure/plex-titles';
 import { LivePlexServerStatus } from './infrastructure/plex-server-status';
 import {
@@ -43,6 +46,8 @@ interface CloudflareParts {
   inventory?: InventoryStorage;
   /** Il recap ha bisogno di un orologio, quindi esiste solo su Cloudflare. */
   recap?: Pick<RecapOptions, 'store' | 'schedule'>;
+  /** Come il recap, si preparano da sole di notte. */
+  statistics?: Pick<StatisticsOptions, 'store' | 'schedule'>;
 }
 
 /** Una lettura lenta non fa aspettare nessuno, ma deve finire. */
@@ -65,7 +70,7 @@ export const configuredBot = (
   environment: Environment,
   database: BotDatabase,
   scheduler?: RecoveryScheduler,
-  { inventory, recap }: CloudflareParts = {}
+  { inventory, recap, statistics }: CloudflareParts = {}
 ): PlexBot => {
   const token = tmdbToken();
   const { client, ...plex } = plexServices(environment.plex, inventory);
@@ -85,6 +90,13 @@ export const configuredBot = (
     access: new SqlUserAccessStore(database),
     ...plex,
     recap: client && recap && recapOptions(environment, client, recap),
+    statistics: client &&
+      environment.plex &&
+      statistics && {
+        ...statistics,
+        source: new PlexViewing(client, environment.plex),
+        requested: () => requestedTitles(database),
+      },
     metadata: imdbMetadataProvider,
     tvCatalog: tmdb && switchedTvCatalog(new TmdbCatalog(token), tmdb),
     tmdb,

@@ -11,6 +11,7 @@ come riuscito senza evidenza specifica.
 - [ ] Ricerca, conferma film/serie, accodamento e `/richieste` con metadati IMDb disponibili e non disponibili; preview italiana, filtri, paginazione e aggiornamento dello stesso messaggio.
 - [ ] Disponibilità Plex per film e serie, paginazione, assenza e fallback `unknown`; prima scheda serie dopo un riavvio ed eventi `Plex availability` / `Plex inventory refresh`.
 - [ ] `/recap` nel canale admin di prova: anteprima con copertina, «Pubblica», «Non ora» e un secondo `/recap` senza titoli ripetuti.
+- [ ] `/statistiche` nel canale admin di prova: riepilogo, titoli, persone, «Da sistemare» e file degli elenchi, confrontando qualche visione con la cronologia di Plex.
 - [ ] Risposta `/credits` scritta da un amministratore, anche con suffisso bot, con immagine, versione, conteggio completo dei commit e data Europe/Rome leggibili: sono verificati pacchetto e menu, non la risposta in chat.
 - [ ] Conferme/join concorrenti, azioni terminali, callback storiche e riconsegne del webhook con conteggi utenti persistiti, secondo `single-writer.md`.
 - [ ] Riparazione di tutte le schede legacy, retry dopo un riavvio e feedback pending, secondo `request-log-recovery.md`.

@@ -13,6 +13,7 @@ import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import { explainLimits } from '../user-limits';
 import { handleLimitsCommand } from './limits-command-handler';
 import { handleRecoveryCommand } from './recovery-command-handler';
+import { handleStatisticsCommand } from './statistics-handler';
 import { handleResendCommand } from './resend-command-handler';
 import { handleTvReply } from './tv-flow-handler';
 import { handleTvAdminReply } from './tv-admin-handler';
@@ -201,6 +202,7 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
   if (
     (await handleRecoveryCommand(message, dependencies)) ||
     (await handleLimitsCommand(message, dependencies)) ||
+    (await handleStatisticsCommand(message, dependencies)) ||
     (await handleResendCommand(message, dependencies))
   ) {
     return true;
