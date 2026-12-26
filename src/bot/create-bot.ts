@@ -20,7 +20,9 @@ import { handleRecoveryCommand } from './handlers/recovery-command-handler';
 import { handleLimitsCommand } from './handlers/limits-command-handler';
 import { handleResendCommand } from './handlers/resend-command-handler';
 import { handleCreditsCallback } from './handlers/credits-handler';
+import { handleRadarCallback, handleRadarCommand } from './handlers/radar-handler';
 import { handleRecapCallback, handleRecapCommand } from './handlers/recap-handler';
+import { Radar, type RadarOptions } from './radar/radar';
 import { Recap, type RecapOptions } from './recap/recap';
 import { handleStatisticsCallback, handleStatisticsCommand } from './handlers/statistics-handler';
 import { Statistics, type StatisticsOptions } from './statistics/statistics';
@@ -29,13 +31,14 @@ import { newSeriesRound, recoverSeriesPass, type SeriesRound } from './tv-recove
 import { recoverOneIssue } from './tv-issue-recovery';
 import { withDefaultDependencies } from './dependencies';
 
-interface BotOptions extends Omit<HandlerDependencies, 'api' | 'recap' | 'statistics'> {
+interface BotOptions extends Omit<HandlerDependencies, 'api' | 'recap' | 'statistics' | 'radar'> {
   token: string;
   botInfo?: BotFullInfo;
   access: UserAccessStore;
   recoveryAdapters?: RecoveryAdapters;
   recap?: RecapOptions;
   statistics?: StatisticsOptions;
+  radar?: RadarOptions;
   label?: string;
 }
 
@@ -58,6 +61,8 @@ export type PlexBot = Bot & {
   recap?: Recap;
   /** Assenti quando Plex non è configurato o manca un orologio. */
   statistics?: Statistics;
+  /** Assente senza TMDB o senza Plex. */
+  radar?: Radar;
 };
 
 /** Le azioni admin verificano da sé i permessi; tutto il resto passa dal controllo accessi. */
@@ -83,6 +88,7 @@ const registerUpdates = (
       !(await handleAccessMessage(channelPost, access)) &&
       !(await handleRecapCommand(channelPost, dependencies)) &&
       !(await handleStatisticsCommand(channelPost, dependencies)) &&
+      !(await handleRadarCommand(channelPost, dependencies)) &&
       !(await handleRecoveryCommand(channelPost, dependencies)) &&
       !(await handleLimitsCommand(channelPost, dependencies))
     ) {
@@ -97,6 +103,7 @@ const registerUpdates = (
         !(await handleCreditsCallback(query, dependencies)) &&
         !(await handleRecapCallback(query, dependencies)) &&
         !(await handleStatisticsCallback(query, dependencies)) &&
+        !(await handleRadarCallback(query, dependencies)) &&
         (await gate.callback(query));
     })(callbackQuery);
     if (admitted) {
@@ -151,11 +158,17 @@ const plexCheck = ({ plexStatus }: Pick<BotOptions, 'plexStatus'>) =>
   plexStatus && (async () => (await plexStatus.check()) === 'up');
 
 const adminReports = (
-  { recap, statistics, logChannel }: Pick<BotOptions, 'recap' | 'statistics' | 'logChannel'>,
+  {
+    recap,
+    statistics,
+    radar,
+    logChannel,
+  }: Pick<BotOptions, 'recap' | 'statistics' | 'radar' | 'logChannel'>,
   api: HandlerDependencies['api']
 ) => ({
   recap: recap && new Recap(recap, api, logChannel),
   statistics: statistics && new Statistics(statistics, api, logChannel),
+  radar: radar && new Radar(radar, api, logChannel),
 });
 
 export const createPlexBot = ({
@@ -232,6 +245,7 @@ export const createPlexBot = ({
     plexReachable: plexCheck(options),
     recap: dependencies.recap,
     statistics: dependencies.statistics,
+    radar: dependencies.radar,
     refreshPlex: async () => options.plex?.refresh?.(),
     fastRecovery: (event: FastRecoveryTick) =>
       serializeBotUpdate(async () => {

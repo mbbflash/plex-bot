@@ -1,5 +1,6 @@
 import { setContacts } from './bot/contact';
 import { createPlexBot, type PlexBot } from './bot/create-bot';
+import type { RadarOptions } from './bot/radar/radar';
 import type { RecapOptions } from './bot/recap/recap';
 import type { StatisticsOptions } from './bot/statistics/statistics';
 import type { Environment, PlexEnvironment } from './config/environment';
@@ -9,7 +10,7 @@ import { readUsage, usageConfig } from './infrastructure/cloudflare-usage';
 import { imdbMetadataProvider } from './infrastructure/imdb';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
-import type { InventoryStorage } from './infrastructure/plex-inventory';
+import { loadInventory, type InventoryStorage } from './infrastructure/plex-inventory';
 import { PlexViewing } from './infrastructure/plex-viewing';
 import { requestedTitles } from './infrastructure/requested-titles';
 import { readLibraryTitles } from './infrastructure/plex-titles';
@@ -24,6 +25,8 @@ import { prepareUserAccess, SqlUserAccessStore } from './infrastructure/sql-user
 import { SqlTmdbSwitch } from './infrastructure/sql-tmdb-switch';
 import { createTitleCatalog, switchedTvCatalog } from './infrastructure/titles';
 import { TmdbCatalog } from './infrastructure/tmdb-catalog';
+import { TmdbRadar } from './infrastructure/tmdb-radar';
+import { wantedSeries } from './infrastructure/wanted-series';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
 const plexServices = (config?: PlexEnvironment, storage?: InventoryStorage) => {
@@ -48,6 +51,7 @@ interface CloudflareParts {
   recap?: Pick<RecapOptions, 'store' | 'schedule'>;
   /** Come il recap, si preparano da sole di notte. */
   statistics?: Pick<StatisticsOptions, 'store' | 'schedule'>;
+  radar?: Pick<RadarOptions, 'store' | 'schedule'>;
 }
 
 /** Una lettura lenta non fa aspettare nessuno, ma deve finire. */
@@ -70,7 +74,7 @@ export const configuredBot = (
   environment: Environment,
   database: BotDatabase,
   scheduler?: RecoveryScheduler,
-  { inventory, recap, statistics }: CloudflareParts = {}
+  { inventory, recap, statistics, radar }: CloudflareParts = {}
 ): PlexBot => {
   const token = tmdbToken();
   const { client, ...plex } = plexServices(environment.plex, inventory);
@@ -97,6 +101,17 @@ export const configuredBot = (
         source: new PlexViewing(client, environment.plex),
         requested: () => requestedTitles(database),
       },
+    radar:
+      radar && inventory && client && token && tmdb
+        ? {
+            ...radar,
+            tmdb,
+            catalog: new TmdbRadar(token),
+            // La libreria che il bot rilegge ogni 30 minuti: nessuna chiamata in più a Plex.
+            library: () => loadInventory(inventory, Date.now())?.value,
+            wanted: () => wantedSeries(database),
+          }
+        : undefined,
     metadata: imdbMetadataProvider,
     tvCatalog: tmdb && switchedTvCatalog(new TmdbCatalog(token), tmdb),
     tmdb,

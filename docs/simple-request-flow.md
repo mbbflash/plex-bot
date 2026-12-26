@@ -83,11 +83,13 @@ requested and has neither link nor preview.
 
 `TitleCatalog` has two sources. IMDb suggestions need no key and answer searches, choices and
 film cards; titles are often in English. TMDB needs `TMDB_READ_ACCESS_TOKEN` together with
-`TMDB_ATTRIBUTION_LOGO_URL` and is called only in two cases:
+`TMDB_ATTRIBUTION_LOGO_URL` and, for who asks a title, is called only in two cases:
 
 - IMDb finds nothing or does not answer;
 - someone confirms a series, because IMDb does not say which seasons are out and whether more will
   come. Without TMDB the bot says that it does not know and asks "Ti basta così?".
+
+The messages for administrators in [releases and trends](releases-and-trends.md) use it too.
 
 An administrator of the log channel turns TMDB off and on with the button at the end of
 `/credits`, in private. The choice is the `tmdb` row of `bot_control`, applies at once and

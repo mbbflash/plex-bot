@@ -280,6 +280,8 @@ With `RECAP_CHANNEL_ID` administrators can publish in a channel what is new on P
 
 `/statistiche` in the admin channel shows who watches Plex, how much and what. See [the statistics guide](docs/statistics.md).
 
+Every Sunday the admin channel receives the series coming out in the next seven days, and once a month the popular titles missing from Plex. See [the releases and trends guide](docs/releases-and-trends.md).
+
 ### Recoverable admin logs
 
 Registered requests retain admin delivery state on their own row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery wakes the same writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for legacy repair and monitoring.

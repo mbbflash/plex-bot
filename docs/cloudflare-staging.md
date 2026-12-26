@@ -21,7 +21,7 @@ plan allows 10 ms for each HTTP request.
   CPU and its own 50 external calls, the Workers Free limit. The jobs are the thirty-second
   recovery, only while it is enabled, the copy on Google Sheets, the read of the Plex library, the
   check of the TV series, the [recap](recap.md) when it is due, the nightly
-  [statistics](statistics.md), the checks described in "Alerts and backups" and the nightly backup.
+  [statistics](statistics.md), the [releases and trends](releases-and-trends.md), the checks described in "Alerts and backups" and the nightly backup.
 - Every thirty minutes the bot checks on Plex all the followed series and the open requests that
   need it, five series for each execution, one execution after the other. With many series the
   round takes longer, but none has to wait for the next one.

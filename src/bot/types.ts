@@ -10,6 +10,7 @@ import type { TitleCatalog } from '../domain/title-catalog';
 import type { OpenCards } from '../domain/open-card';
 import type { Usage } from '../domain/free-limits';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
+import type { Radar } from './radar/radar';
 import type { Recap } from './recap/recap';
 import type { Statistics } from './statistics/statistics';
 
@@ -44,6 +45,8 @@ export interface HandlerDependencies {
   recap?: Recap;
   /** Statistiche di visione; assenti quando Plex non è configurato. */
   statistics?: Statistics;
+  /** Uscite e titoli che mancano, per chi gestisce il bot; assente senza TMDB o senza Plex. */
+  radar?: Radar;
   /** Percorso semplificato: si scrive il titolo e si chiede con un tocco. */
   simpleFlow?: boolean;
   titles?: TitleCatalog;

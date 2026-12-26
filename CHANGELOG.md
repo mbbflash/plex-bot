@@ -64,6 +64,10 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   più, giorni e orari di punta, quante persone guardano insieme. Segnala anche i titoli mai visti con lo
   spazio che occupano, quelli chiesti e mai guardati e le serie lasciate a metà. I dati vengono da Plex,
   una volta a notte, e il bot conserva solo i riepiloghi (Claude per @mbbflash).
+- Segnalazioni nel canale degli amministratori. Ogni domenica sera le serie in uscita nei sette giorni
+  dopo, con prima quelle che sono già su Plex o che qualcuno ha chiesto; il 15 del mese i titoli più
+  seguiti che su Plex mancano, con "Non mi interessa" per non rivederli. Si chiedono anche con
+  `/uscite` e `/tendenze`. Servono Plex e TMDB; con TMDB spento si fermano (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 
 ### Modificato

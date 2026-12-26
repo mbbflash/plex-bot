@@ -14,6 +14,8 @@ export const adminRecoveryCommands: BotCommand[] = [
   { command: 'limiti', description: 'Quanto resta del piano gratuito di Cloudflare.' },
   { command: 'statistiche', description: 'Chi guarda Plex, quanto e che cosa.' },
   { command: 'recap', description: 'Prepara il recap delle novità su Plex.' },
+  { command: 'uscite', description: 'Le serie in uscita nei prossimi sette giorni.' },
+  { command: 'tendenze', description: 'I titoli di successo che mancano su Plex.' },
   { command: 'verifica_avvia', description: 'Avvia recupero rapido, circa ogni 30 secondi.' },
   { command: 'verifica_ferma', description: 'Torna al recupero ogni 30 minuti.' },
   { command: 'verifica_stato', description: 'Mostra la modalità di recupero attiva.' },
