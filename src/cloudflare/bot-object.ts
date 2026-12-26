@@ -4,7 +4,7 @@ import type { PlexBot } from '../bot/create-bot';
 import { operationName } from '../bot/operation-name';
 import environmentConfig from '../config/environment';
 import { configuredBot, prepareTables } from '../configured-bot';
-import { withSafeErrors } from '../domain/safe-error';
+import { safeError, withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
 import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { BotDatabase } from '../infrastructure/bot-database';
@@ -15,6 +15,7 @@ import { SqlRecap } from '../infrastructure/sql-recap';
 import { savedInventory } from './saved-inventory';
 import { newSeriesRound } from '../bot/tv-recovery';
 import { AlarmJobs, FAST_RECOVERY_MS, PLEX_CHECK_MS, type JobName } from './alarm-jobs';
+import { FailedUpdates } from './failed-updates';
 import { Guard } from './guard';
 import { watchdogConfig } from './watchdog';
 import { maintenance, type MaintenanceRequest, type MaintenanceResult } from './maintenance';
@@ -29,6 +30,7 @@ export class PlexBotObject extends DurableObject {
   private readonly database: BotDatabase;
   private readonly mirror?: SheetMirror;
   private readonly guard: Guard;
+  private readonly failures: FailedUpdates;
   private readonly usage = usageConfig(process.env);
   private round = newSeriesRound();
   private cold = true;
@@ -39,6 +41,7 @@ export class PlexBotObject extends DurableObject {
     const database = new BotDatabase(ctx.storage.sql);
     this.database = database;
     this.jobs = new AlarmJobs(ctx.storage);
+    this.failures = new FailedUpdates(ctx.storage.sql);
     const environment = environmentConfig.production();
     this.bot = configuredBot(environment, database, this.jobs, {
       inventory: savedInventory(ctx.storage.sql),
@@ -85,6 +88,11 @@ export class PlexBotObject extends DurableObject {
     await withSafeErrors(async () => {
       try {
         await this.bot.handleUpdate(update);
+      } catch (error) {
+        if (!this.failures.shouldGiveUp(update.update_id)) {
+          throw error;
+        }
+        console.error('Update abandoned after repeated failures', safeError(error));
       } finally {
         await this.scheduleCopy();
       }

@@ -117,11 +117,19 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 
 - Un tocco che Telegram consegna di nuovo quando la richiesta è già stata chiusa viene
   riconosciuto e non dà più errore (Claude per @mbbflash).
+- Un messaggio che continua a dare errore non trattiene più quelli arrivati dopo; il bot riprova per
+  un minuto e poi passa avanti (Claude per @mbbflash).
+- Gli avvisi arrivano solo a chi ha ancora accesso al bot (Claude per @mbbflash).
+- Una scheda nel canale degli amministratori aggiornata molte volte non smette più di aggiornarsi
+  (Claude per @mbbflash).
+- Lo stato di Plex chiesto più volte di seguito viene letto una volta sola ogni venti secondi
+  (Claude per @mbbflash).
 
 ### Sicurezza
 
 - Rafforzati i controlli di sicurezza del bot, dell'archivio, dei comandi di rilascio e dei
   controlli automatici (Claude per @mbbflash).
+- Limiti più stretti contro gli abusi, molto sopra l'uso normale (Claude per @mbbflash).
 
 ### Dipendenze
 

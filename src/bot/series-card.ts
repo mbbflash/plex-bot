@@ -19,7 +19,7 @@ const persistButtons = async (
       if (!('callback_data' in button)) {
         continue;
       }
-      const match = button.callback_data.match(/^series-season:(tt\d+):(\d+)$/);
+      const match = button.callback_data.match(/^series-season:(tt\d{1,10}):(\d{1,4})$/);
       if (!match) {
         continue;
       }

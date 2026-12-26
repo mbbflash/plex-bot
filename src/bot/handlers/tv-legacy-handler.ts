@@ -33,7 +33,9 @@ export const handleTvLegacy = async (query: CallbackQuery, deps: ResolvedDepende
     }
     return true;
   }
-  const legacy = action.match(/^(?:ss|series-season|season:update):(tt\d+):(\d+)(?::\d+)?$/);
+  const legacy = action.match(
+    /^(?:ss|series-season|season:update):(tt\d{1,10}):(\d{1,4})(?::\d+)?$/
+  );
   if (legacy) {
     await prepareTvUpdate(deps, {
       user: user,
@@ -44,7 +46,7 @@ export const handleTvLegacy = async (query: CallbackQuery, deps: ResolvedDepende
     });
     return true;
   }
-  const card = action.match(/^sc:(tt\d+)(?::(back|pick))?$/);
+  const card = action.match(/^sc:(tt\d{1,10})(?::(back|pick))?$/);
   if (card) {
     if (card[2] === 'pick') {
       await showTvPicker(deps, {
@@ -63,7 +65,7 @@ export const handleTvLegacy = async (query: CallbackQuery, deps: ResolvedDepende
     }
     return true;
   }
-  const oldWhole = action.match(/^series:(tt\d+)$/);
+  const oldWhole = action.match(/^series:(tt\d{1,10})$/);
   if (oldWhole) {
     await prepareTvWhole(deps, {
       user: user,

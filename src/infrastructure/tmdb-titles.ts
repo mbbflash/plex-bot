@@ -48,6 +48,7 @@ const isDescribed = (item: Json): boolean =>
  * Stagioni uscite ricavate dalla sola scheda della serie: l'elenco degli episodi di ogni stagione
  * peserebbe centinaia di KB, troppo per i millisecondi di calcolo disponibili.
  */
+const MAX_EPISODES = 10_000;
 export const releasedSeasons = (series: Json): ReleasedSeason[] | undefined => {
   const last = record(series.last_episode_to_air);
   const lastSeason = whole(last.season_number);
@@ -58,7 +59,7 @@ export const releasedSeasons = (series: Json): ReleasedSeason[] | undefined => {
   const seasons = records(series.seasons).flatMap((item) => {
     const season = whole(item.season_number);
     const count = whole(item.episode_count);
-    if (!season || !count || season > lastSeason) {
+    if (!season || !count || count > MAX_EPISODES || season > lastSeason) {
       return [];
     }
     return [{ season, episodes: season === lastSeason ? Math.min(count, lastEpisode) : count }];
@@ -105,7 +106,7 @@ export class TmdbTitles implements TitleCatalog {
 
   async search(text: string): Promise<TitleMatch[] | undefined> {
     try {
-      if (/^tt\d+$/.test(text)) {
+      if (/^tt\d{1,10}$/.test(text)) {
         return await this.byImdb(text);
       }
       const query = encodeURIComponent(text);
@@ -134,9 +135,14 @@ export class TmdbTitles implements TitleCatalog {
       const data = await this.read(
         `${ref.type === 'movie' ? 'movie' : 'tv'}/${tmdb}?language=it-IT&append_to_response=external_ids`
       );
-      const imdb = ref.imdb ?? record(data.external_ids).imdb_id;
+      const known = record(data.external_ids).imdb_id;
+      if (ref.imdb && typeof known === 'string' && known && known !== ref.imdb) {
+        // Un pulsante non può dare a un titolo il nome di un altro.
+        return undefined;
+      }
+      const imdb = ref.imdb ?? known;
       const match = toMatch(data, ref.type);
-      if (!match || typeof imdb !== 'string' || !/^tt\d+$/.test(imdb)) {
+      if (!match || typeof imdb !== 'string' || !/^tt\d{1,10}$/.test(imdb)) {
         return undefined;
       }
       const seasons = ref.type === 'series' ? releasedSeasons(data) : undefined;

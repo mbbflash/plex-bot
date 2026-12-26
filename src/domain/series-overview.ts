@@ -28,9 +28,10 @@ export const seasonState = (result: AvailabilityResult, season: number): SeasonS
   if (progress.length === 0) {
     return { kind: 'absent', season };
   }
-  const episodes = [...new Set(progress.flatMap((item) => item.episodes))].toSorted(
-    (a, b) => a - b
-  );
+  // Un episodio 0 è uno speciale: non si può chiedere né seguire.
+  const episodes = [...new Set(progress.flatMap((item) => item.episodes))]
+    .filter((episode) => episode > 0)
+    .toSorted((a, b) => a - b);
   const latest = episodes.at(-1);
   if (latest === undefined) {
     return { kind: 'unnumbered', season };

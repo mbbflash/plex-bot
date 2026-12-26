@@ -44,6 +44,7 @@ interface BotOptions extends Omit<HandlerDependencies, 'api' | 'recap' | 'statis
 
 /** Nessuno arriva a tanto con le dita; oltre, gli update si scartano prima di toccare i dati. */
 const UPDATES_PER_MINUTE = 40;
+const UPDATES_PER_DAY = 2_000;
 const RECOVERY_BUDGET_MS = 45_000;
 
 /** Costruisce il bot e collega gli adapter esterni ai due handler applicativi. */
@@ -113,10 +114,20 @@ const registerUpdates = (
 };
 
 /** Primo passaggio di ogni update, prima della coda e di qualsiasi scrittura. */
-const updateBoundary = (write: (work: () => Promise<void>) => Promise<void>) => {
-  const senders = new RateLimit(UPDATES_PER_MINUTE, 60_000);
-  return async ({ from }: Context, next: NextFunction): Promise<void> => {
-    if (from && !senders.allows(String(from.id))) {
+const updateBoundary = (
+  write: (work: () => Promise<void>) => Promise<void>,
+  logChannel: string
+) => {
+  const minute = new RateLimit(UPDATES_PER_MINUTE, 60_000);
+  const day = new RateLimit(UPDATES_PER_DAY, 24 * 60 * 60_000);
+  return async ({ from, senderChat, channelPost }: Context, next: NextFunction): Promise<void> => {
+    if (channelPost && String(channelPost.chat.id) !== logChannel) {
+      // Chiunque può aggiungere il bot a un proprio canale: lì non risponde.
+      return;
+    }
+    // Gli amministratori anonimi di tutti i gruppi hanno lo stesso mittente; la chat li distingue.
+    const sender = senderChat?.id ?? from?.id;
+    if (sender !== undefined && !(minute.allows(String(sender)) && day.allows(String(sender)))) {
       return;
     }
     try {
@@ -189,8 +200,8 @@ export const createPlexBot = ({
     api: bot.api,
     ...adminReports(options, bot.api),
     store,
-    excluded: async (user) =>
-      ['denied', 'revoked'].includes((await access.get(user))?.status ?? ''),
+    // Vale anche per chi amministrava il canale ed è tornato in attesa.
+    excluded: async (user) => ((await access.get(user))?.status ?? 'approved') !== 'approved',
   };
   const { logChannel, simpleFlow, openCards } = options;
   const accessDependencies = { api: bot.api, logChannel, simpleFlow, openCards, access };
@@ -222,7 +233,7 @@ export const createPlexBot = ({
     recoverSeriesPass(withDefaultDependencies(dependencies), { round, deadline, turn });
 
   bot.catch((error) => console.error(safeError(error)));
-  bot.use(updateBoundary(serializeBotUpdate));
+  bot.use(updateBoundary(serializeBotUpdate, logChannel));
   registerUpdates(bot, dependencies, accessDependencies, label);
   return Object.assign(bot, {
     recoverLogs: async ({ series = true } = {}) => {

@@ -38,7 +38,7 @@ export const formatTitleRef = (ref: TitleRef): string =>
   `${ref.type === 'movie' ? 'm' : 's'}:${ref.imdb ?? ''}${ref.tmdb ? `.${ref.tmdb}` : ''}`;
 
 export const parseTitleRef = (kind: string, ids: string): TitleRef | undefined => {
-  const match = ids.match(/^(tt\d+)?(?:\.(\d+))?$/);
+  const match = ids.match(/^(tt\d{1,10})?(?:\.(\d+))?$/);
   if (!match || !ids || (kind !== 'm' && kind !== 's')) {
     return undefined;
   }

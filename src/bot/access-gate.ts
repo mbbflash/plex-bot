@@ -9,6 +9,9 @@ import * as template from './templates';
 /** Chi non ha accesso riceve poche risposte: insistere non deve riempire il canale né le quote. */
 const REPLIES = 6;
 const REPLIES_WINDOW_MS = 10 * 60_000;
+/** Schede nuove in un'ora, da chiunque: le altre arrivano poche alla volta con il controllo periodico. */
+const CARDS = 20;
+const CARDS_WINDOW_MS = 60 * 60_000;
 /** Chi è entrato da solo perché amministra il canale; il ruolo si ricontrolla ogni ora. */
 const CHANNEL_ADMINISTRATOR = 'amministratore del canale';
 const ROLE_CHECK_MS = 60 * 60_000;
@@ -41,10 +44,11 @@ const register = async (deps: AccessDependencies, from: User): Promise<AccessUse
 const requestAccess = async (
   deps: AccessDependencies,
   known: AccessUser | undefined,
-  from: User
+  from: User,
+  cards: RateLimit
 ): Promise<AccessUser> => {
   const user = known ?? (await register(deps, from));
-  return user.status === 'pending' && user.cardMessageId === undefined
+  return user.status === 'pending' && user.cardMessageId === undefined && cards.allows('')
     ? publishAccessCard(deps, user)
     : user;
 };
@@ -94,6 +98,7 @@ const reply = async (send: () => Promise<unknown>): Promise<void> => {
  */
 export const createAccessGate = (deps: AccessDependencies) => {
   const strangers = new RateLimit(REPLIES, REPLIES_WINDOW_MS);
+  const cards = new RateLimit(CARDS, CARDS_WINDOW_MS);
   const confirmRole = roleGuard(deps);
   const lookup = async (from: User): Promise<AccessUser | undefined> => {
     const user = await deps.access.get(String(from.id));
@@ -123,7 +128,7 @@ export const createAccessGate = (deps: AccessDependencies) => {
         }
         return false;
       }
-      const user = await requestAccess(deps, known, from);
+      const user = await requestAccess(deps, known, from, cards);
       if (user.status === 'approved') {
         return true;
       }
@@ -156,7 +161,7 @@ export const createAccessGate = (deps: AccessDependencies) => {
       if (!strangers.allows(String(query.from.id))) {
         return false;
       }
-      const user = await requestAccess(deps, known, query.from);
+      const user = await requestAccess(deps, known, query.from, cards);
       if (user.status === 'approved') {
         return true;
       }

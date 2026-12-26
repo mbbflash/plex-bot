@@ -5,6 +5,7 @@ import {
   type EpisodeCatalog,
   type TvEpisodeCatalog,
 } from '../domain/tv-catalog';
+import { ExpiringCache } from '../domain/expiring-cache';
 import { globalFetch } from './global-fetch';
 
 const object = (value: unknown): Record<string, unknown> => {
@@ -16,17 +17,20 @@ const object = (value: unknown): Record<string, unknown> => {
 
 /** Each lookup has at most three requests; failures are a manual-selection fallback. */
 export class TmdbCatalog implements TvEpisodeCatalog {
-  private readonly cache = new Map<string, { expires: number; value: unknown }>();
+  /** Poche voci: una risposta può essere grande e la memoria del bot è poca. */
+  private readonly cache: ExpiringCache<Record<string, unknown>>;
   constructor(
     private readonly token?: string,
     private readonly fetcher = globalFetch,
     private readonly now = () => Date.now()
-  ) {}
+  ) {
+    this.cache = new ExpiringCache(16, now);
+  }
 
   private async read(path: string): Promise<Record<string, unknown>> {
     const cached = this.cache.get(path);
-    if (cached && cached.expires > this.now()) {
-      return object(cached.value);
+    if (cached) {
+      return cached;
     }
     if (!this.token) {
       throw new Error('Catalog unavailable');
@@ -40,15 +44,12 @@ export class TmdbCatalog implements TvEpisodeCatalog {
       throw new Error('Catalog unavailable');
     }
     const value = object(JSON.parse(await boundedText(response, 4 * 1024 * 1024)));
-    if (this.cache.size >= 256) {
-      this.cache.delete(this.cache.keys().next().value!);
-    }
-    this.cache.set(path, { expires: this.now() + 15 * 60_000, value });
+    this.cache.set(path, value, 15 * 60_000);
     return value;
   }
 
   private async identity(imdbId: string): Promise<number> {
-    if (!/^tt\d+$/.test(imdbId)) {
+    if (!/^tt\d{1,10}$/.test(imdbId)) {
       throw new Error('Invalid IMDb');
     }
     const data = await this.read(`find/${imdbId}?external_source=imdb_id`);

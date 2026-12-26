@@ -3,6 +3,7 @@ import { assert } from './checks';
 import type { SavedTables } from '../src/cloudflare/maintenance';
 import { requestConsistencyReport } from '../src/domain/request-consistency-report';
 import { planRequestIdBackfill } from '../src/domain/request-id-backfill';
+import { accessStatus, isTelegramUserId } from '../src/domain/user-access';
 import { tableNames, tableSchemas } from '../src/infrastructure/stored-tables';
 
 const RESTORE_DAYS = 30;
@@ -20,6 +21,9 @@ export const checkedTables = (tables: SavedTables): SavedTables => {
     assert(ids.every(Boolean), `A ${name} row has no identity`);
     assert(new Set(ids).size === ids.length, `Two ${name} rows have the same identity`);
   }
+  const people = tables.bot_users.map((row) => row.user_id.trim());
+  assert(people.every(isTelegramUserId), 'A bot_users row has an invalid Telegram ID');
+  assert(new Set(people).size === people.length, 'Two bot_users rows are the same person');
   return tables;
 };
 
@@ -89,12 +93,12 @@ export const restoreTarget = (value: string | undefined, now = Date.now()): numb
   return time;
 };
 
-/** Le righe di chi è stato rifiutato o escluso, per ID. */
+/** Le righe di chi è stato rifiutato o escluso, per ID; si leggono come le legge il bot. */
 export const blockedUsers = (tables: SavedTables): Map<string, Record<string, string>> =>
   new Map(
     tables.bot_users
-      .filter(({ status }) => ['denied', 'revoked'].includes(status))
-      .map((row) => [row.user_id, row])
+      .filter(({ status }) => ['denied', 'revoked'].includes(accessStatus(status.trim())))
+      .map((row) => [row.user_id.trim(), row])
   );
 
 /** Importare dati più vecchi non deve ridare l'accesso a chi nel frattempo è stato escluso. */
@@ -104,7 +108,7 @@ export const keepBlocks = (
 ): { tables: SavedTables; kept: number } => {
   const blocked = blockedUsers(current);
   const kept = [...blocked.keys()].filter((id) => !blockedUsers(source).has(id));
-  const others = source.bot_users.filter((row) => !kept.includes(row.user_id));
+  const others = source.bot_users.filter((row) => !kept.includes(row.user_id.trim()));
   return {
     tables: { ...source, bot_users: [...others, ...kept.map((id) => blocked.get(id)!)] },
     kept: kept.length,

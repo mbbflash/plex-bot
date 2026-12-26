@@ -41,6 +41,8 @@ export interface TvContext {
 export interface TvNotification {
   id: string;
   chat: number;
+  /** La persona a cui è destinato, quando si sa. */
+  user?: string;
   text: string;
   attempts: number;
   retryAt: number;
@@ -100,6 +102,7 @@ export const validNotifications = (events: unknown): events is TvNotification[] 
       event &&
       typeof event.id === 'string' &&
       Number.isSafeInteger(event.chat) &&
+      (event.user === undefined || /^\d+$/.test(event.user)) &&
       typeof event.text === 'string' &&
       event.text.length <= 4096 &&
       Number.isSafeInteger(event.attempts) &&
@@ -168,7 +171,7 @@ export const validateTvState = (item: TvState): TvState => {
     }
     return item;
   }
-  if (!/^tt\d+$/.test(item.imdb) || !Number.isSafeInteger(item.season) || item.season < 0) {
+  if (!/^tt\d{1,10}$/.test(item.imdb) || !Number.isSafeInteger(item.season) || item.season < 0) {
     throw new Error('Invalid TV identity');
   }
   if (item.kind === 'context') {

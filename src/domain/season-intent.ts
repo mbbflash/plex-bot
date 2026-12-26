@@ -110,7 +110,7 @@ export const compareSeasonIntent = (
 
 const validIntent = (intent: SeasonIntent): boolean =>
   !!intent &&
-  /^tt\d+$/.test(intent.imdbId) &&
+  /^tt\d{1,10}$/.test(intent.imdbId) &&
   Number.isSafeInteger(intent.season) &&
   intent.season >= 0 &&
   ['absent-season', 'missing-episodes', 'new-episodes', 'unverified'].includes(intent.kind) &&

@@ -68,6 +68,9 @@ const when = ({ date, season, episode }: SeriesNews['episode'], far: boolean): s
 
 const anyWanted = (items: SeriesNews[]) => items.some(({ wanted }) => wanted);
 
+/** Telegram accetta 4.096 caratteri: oltre questa misura non si aggiungono altre serie. */
+const MESSAGE_ROOM = 3_600;
+
 export const weekMessage = (news: WeekNews): RadarMessage => {
   const { from, to } = news;
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
@@ -77,8 +80,14 @@ export const weekMessage = (news: WeekNews): RadarMessage => {
     if (!items.length) {
       return;
     }
+    if (message.text.length > MESSAGE_ROOM) {
+      return;
+    }
     message.add(`\n\n${icon} `).bold(heading);
     for (const { series, episode, wanted } of items) {
+      if (message.text.length > MESSAGE_ROOM) {
+        return;
+      }
       const known = heading.includes('Plex') ? [] : vote(series.vote);
       const details = [
         when(episode, far),

@@ -10,7 +10,11 @@ import { readUsage, usageConfig } from './infrastructure/cloudflare-usage';
 import { imdbMetadataProvider } from './infrastructure/imdb';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
-import { loadInventory, type InventoryStorage } from './infrastructure/plex-inventory';
+import {
+  inventorySource,
+  loadInventory,
+  type InventoryStorage,
+} from './infrastructure/plex-inventory';
 import { PlexViewing } from './infrastructure/plex-viewing';
 import { requestedTitles } from './infrastructure/requested-titles';
 import { readLibraryTitles } from './infrastructure/plex-titles';
@@ -109,7 +113,8 @@ export const configuredBot = (
             tmdb,
             catalog: new TmdbRadar(token),
             // La libreria che il bot rilegge ogni 30 minuti: nessuna chiamata in più a Plex.
-            library: () => loadInventory(inventory, Date.now())?.value,
+            library: () =>
+              loadInventory(inventory, Date.now(), inventorySource(environment.plex!))?.value,
             wanted: () => wantedSeries(database),
           }
         : undefined,

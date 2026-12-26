@@ -106,14 +106,15 @@ it('names operations without personal data', () => {
 
 it('restores the Plex inventory until it expires', () => {
   const storage = savedInventory(localDatabase());
-  expect(loadInventory(storage, 0)).toBeUndefined();
+  expect(loadInventory(storage, 0, 'casa')).toBeUndefined();
   const value = {
     movie: new Map([['tt1', [{ ...copy('1'), addedAt: new Date(5) }, copy('2')]]]),
     series: new Map(),
   };
-  saveInventory(storage, { value, expiresAt: 100 });
-  expect(loadInventory(storage, 99)).toEqual({ value, expiresAt: 100 });
-  expect(loadInventory(storage, 100)).toBeUndefined();
+  saveInventory(storage, { value, expiresAt: 100 }, 'casa');
+  expect(loadInventory(storage, 99, 'altro server')).toBeUndefined();
+  expect(loadInventory(storage, 99, 'casa')).toEqual({ value, expiresAt: 100 });
+  expect(loadInventory(storage, 100, 'casa')).toBeUndefined();
 });
 
 it('frees a queue whose last operation will never finish', async () => {

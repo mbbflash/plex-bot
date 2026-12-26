@@ -26,8 +26,8 @@ export const handleLimitsCommand = async (
     return false;
   }
   if (
-    !(await isForAnotherBot(dependencies.api, match[1])) &&
-    (await isAdminChatMessage(message, dependencies))
+    (await isAdminChatMessage(message, dependencies)) &&
+    !(await isForAnotherBot(dependencies.api, match[1]))
   ) {
     await dependencies.api.sendMessage(message.chat.id, await summary(dependencies));
   }

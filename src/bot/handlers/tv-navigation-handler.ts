@@ -17,11 +17,11 @@ export const handleTvNavigation = async (query: CallbackQuery, deps: ResolvedDep
     return false;
   }
   const action = query.data ?? '';
-  const oldManual = action.match(/^season:start:(tt\d+)(?::\d+)?$/);
+  const oldManual = action.match(/^season:start:(tt\d{1,10})(?::\d+)?$/);
   const route = action.match(
-    /^tv:(home|options|pick|update|episodes|manual|follow|issue|reason|generic|whole):(tt\d+)(?::(\d+))?(?::(audio|subtitles|file|quality|other))?$/
+    /^tv:(home|options|pick|update|episodes|manual|follow|issue|reason|generic|whole):(tt\d{1,10})(?::(\d{1,4}))?(?::(audio|subtitles|file|quality|other))?$/
   );
-  if (!route && !oldManual) {
+  if ((!route && !oldManual) || (route?.[1] === 'reason' && !route[4])) {
     return /^(?:tc|td|tl|tx|tu|tv):/.test(action);
   }
   const mode = oldManual ? 'manual' : route![1];

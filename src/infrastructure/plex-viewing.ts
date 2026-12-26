@@ -1,5 +1,6 @@
 import type { PlexEnvironment } from '../config/environment';
 import type { LibraryFilm, LibraryShow, Viewing, ViewingLibrary } from '../domain/viewing';
+import { singleLine } from '../domain/user-text';
 import type { PlexClient, PlexMetadata } from './plex-client';
 import { PlexClientError } from './plex-client-error';
 import { imdbIdFromMetadata, toDate } from './plex-metadata';
@@ -31,13 +32,7 @@ const milliseconds = (seconds: unknown) =>
 const minutes = (value: unknown) =>
   typeof value === 'number' && value > 0 && Number.isFinite(value) ? value / 60_000 : undefined;
 /** I nomi li scelgono le persone: niente caratteri invisibili che scambiano l'ordine del testo. */
-const cleaned = (text: unknown) =>
-  typeof text === 'string'
-    ? text
-        .replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ')
-        .trim()
-        .slice(0, 80)
-    : '';
+const cleaned = (text: unknown) => (typeof text === 'string' ? singleLine(text, 80) : '');
 
 /** Musica, foto e librerie che il bot non gestisce restano fuori. */
 const toViewing = (row: PlexMetadata, libraries: Set<string>): Viewing | undefined => {

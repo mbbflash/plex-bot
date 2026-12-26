@@ -91,7 +91,8 @@ describe('callback query handler', () => {
       expect.objectContaining({
         id: 'imdb.com/title/tt1234567',
         madeby: 'alice',
-        timestamp: '2023-11-14T22:13:20.000Z',
+        // La data del pulsante premuto non conta: può essere di settimane prima.
+        timestamp: expect.not.stringMatching(/^2023/),
         users: '7',
       })
     );

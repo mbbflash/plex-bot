@@ -23,7 +23,7 @@ export const handleStatisticsCommand = async (
   if (!match) {
     return false;
   }
-  if ((await isForAnotherBot(deps.api, match[1])) || !(await isAdminChatMessage(message, deps))) {
+  if (!(await isAdminChatMessage(message, deps)) || (await isForAnotherBot(deps.api, match[1]))) {
     return true;
   }
   if (deps.statistics) {

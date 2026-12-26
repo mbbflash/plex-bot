@@ -30,8 +30,16 @@ export const previousWebhook = (bot: number, info: WebhookInfo): PreviousWebhook
   };
 };
 
-export const savePrevious = (previous: PreviousWebhook, file = previousFile) =>
+export const savePrevious = (previous: PreviousWebhook, file = previousFile) => {
+  if (existsSync(file)) {
+    const { url } = JSON.parse(readFileSync(file, 'utf8')) as PreviousWebhook;
+    assert(
+      url === previous.url,
+      `${file} holds a different server; if you did not change it renew the bot token, otherwise move the file away`
+    );
+  }
   writeFileSync(file, JSON.stringify(previous, null, 2), { mode: 0o600 });
+};
 
 export const readPrevious = (bot: number, file = previousFile): PreviousWebhook => {
   assert(existsSync(file), `Missing ${file}: there is no previous server to go back to`);

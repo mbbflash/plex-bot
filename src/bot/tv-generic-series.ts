@@ -8,7 +8,7 @@ import { assertCanRequest } from './user-limits';
 import { createTvContext, saveTvState, tvButton, tvPresent } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
 export const prepareGenericSeries = async (query: CallbackQuery, deps: ResolvedDependencies) => {
-  const match = query.data?.match(/^tv:generic-series:(tt\d+)$/);
+  const match = query.data?.match(/^tv:generic-series:(tt\d{1,10})$/);
   if (!match || !query.message) {
     return false;
   }

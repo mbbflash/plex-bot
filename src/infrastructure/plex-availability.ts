@@ -25,6 +25,7 @@ import { PlexClient, PlexMetadata, PlexSection } from './plex-client';
 import { PlexClientError } from './plex-client-error';
 import {
   inventoryItem,
+  inventorySource,
   loadInventory,
   saveInventory,
   type Inventory,
@@ -196,7 +197,8 @@ export class CachedPlexAvailability implements PlexAvailability {
     trace: CheckTrace
   ): Promise<Inventory> {
     if (!forceRefresh) {
-      this.cached ??= this.storage && loadInventory(this.storage, this.now());
+      this.cached ??=
+        this.storage && loadInventory(this.storage, this.now(), inventorySource(this.config));
       if (this.cached && this.cached.expiresAt > this.now()) {
         this.refreshOlderThan(this.policy.freshMs);
         return this.cached.value;
@@ -264,7 +266,7 @@ export class CachedPlexAvailability implements PlexAvailability {
     await runWithConcurrency(jobs, 3);
     this.cached = { value: inventory, expiresAt: this.now() + this.ttlMs };
     if (this.storage) {
-      saveInventory(this.storage, this.cached);
+      saveInventory(this.storage, this.cached, inventorySource(this.config));
     }
     return inventory;
   }

@@ -162,7 +162,7 @@ export class Statistics {
       pages += 1;
     }
     // Se restano pagine ma la data non avanza, si va oltre: ripartire da lì non finirebbe mai.
-    store.saveSeen(titles, more && last === until ? until + 1_000 : last);
+    store.saveSeen(titles, more && last === until ? until + 1_000 : Math.min(last, this.now()));
     // Il riepilogo ha bisogno di molte chiamate: dopo una lettura lunga tocca alla prossima.
     return pages > 1;
   }

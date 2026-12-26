@@ -172,3 +172,24 @@ it('keeps the automatic access while Telegram does not answer', async () => {
   await test.write(20, '/start');
   expect(test.users.get('20')?.status).toBe('approved');
 });
+
+it('publishes at most twenty new access cards each hour', async () => {
+  const test = accessBot();
+  for (let id = 100; id < 125; id += 1) {
+    await test.write(id, '/start');
+  }
+  expect(test.sentTo(LOG)).toHaveLength(20);
+  expect(test.users.get('124')?.status).toBe('pending');
+  expect(test.users.get('124')?.cardMessageId).toBeUndefined();
+  expect(test.sentTo(124)).toEqual([template.accessRegistered]);
+});
+
+it('ignores the posts of any other channel', async () => {
+  const test = accessBot();
+  const chat = { id: -555, type: 'channel' as const, title: 'Altro' };
+  await test.bot.handleUpdate({
+    update_id: 900,
+    channel_post: { message_id: 1, date: 1, chat, sender_chat: chat, text: '/credits' },
+  });
+  expect(test.calls).toEqual([]);
+});

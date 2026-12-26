@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { assert } from './checks';
 import { chosenTarget } from './target';
 import { newBackupSetup } from './backup-keys';
@@ -21,7 +21,9 @@ const main = async () => {
   // Prima la chiave: se manca, i backup chiusi con quella pubblica non si aprono.
   writeFileSync(KEY_FILE, setup.privateKey, { flag: 'wx', mode: 0o600 });
   writeFileSync(SCRIPT_FILE, setup.script, { flag: 'wx', mode: 0o600 });
-  writeFileSync(envFile, setup.env, { mode: 0o600 });
+  // Il file esiste già, quindi i permessi vanno stretti a parte e prima di scrivere il segreto.
+  chmodSync(envFile, 0o600);
+  writeFileSync(envFile, setup.env);
   console.log(
     [
       `1. Keep ${KEY_FILE} in a password manager, not on Google Drive: without it the backups cannot be opened`,

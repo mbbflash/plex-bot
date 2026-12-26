@@ -47,9 +47,15 @@ export const refreshRequestPanel = async (
   }
   await deps.store.updateRequest(changed, {
     delivery_status: 'delivered',
+    delivery_attempts: 0,
     delivery_next_retry_at: '',
   });
-  return { ...changed, delivery_status: 'delivered' as const, delivery_next_retry_at: '' };
+  return {
+    ...changed,
+    delivery_status: 'delivered' as const,
+    delivery_attempts: 0,
+    delivery_next_retry_at: '',
+  };
 };
 
 export const refreshClosedTvLog = refreshRequestPanel;

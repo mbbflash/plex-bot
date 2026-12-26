@@ -9,7 +9,7 @@ const resendToLogChannel = async (
   text: string,
   dependencies: HandlerDependencies
 ): Promise<void> => {
-  const match = text.match(/^\/resend(?:@\w+)?\s+(tt\d+)(?:\s+(.+?))?\s*$/i);
+  const match = text.match(/^\/resend(?:@\w+)?\s+(tt\d{1,10})(?:\s+(.+?))?\s*$/i);
   if (!match) {
     return;
   }

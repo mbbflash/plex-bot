@@ -1,3 +1,4 @@
+import type { PlexEnvironment } from '../config/environment';
 import type { ContentType } from '../domain/content-type';
 import type { PlexMetadata, PlexSection } from './plex-client';
 import { toDate } from './plex-metadata';
@@ -73,10 +74,21 @@ const items = (saved: Row[]): Map<string, InventoryItem[]> => {
   return result;
 };
 
-export const saveInventory = (storage: InventoryStorage, { value, expiresAt }: TimedInventory) => {
+/** Server e librerie da cui viene l'inventario: cambiando la configurazione non vale più. */
+export const inventorySource = ({
+  machineId,
+  movieLibraryIds,
+  showLibraryIds,
+}: PlexEnvironment): string => JSON.stringify([machineId, movieLibraryIds, showLibraryIds]);
+
+export const saveInventory = (
+  storage: InventoryStorage,
+  { value, expiresAt }: TimedInventory,
+  source: string
+) => {
   try {
     storage.save(
-      JSON.stringify({ expiresAt, movie: rows(value.movie), series: rows(value.series) })
+      JSON.stringify({ source, expiresAt, movie: rows(value.movie), series: rows(value.series) })
     );
   } catch {
     // È solo una scorciatoia: senza, il prossimo avvio rilegge Plex.
@@ -87,12 +99,13 @@ export const saveInventory = (storage: InventoryStorage, { value, expiresAt }: T
 /** Solo se ancora valido: la durata resta quella decisa quando è stato letto da Plex. */
 export const loadInventory = (
   storage: InventoryStorage,
-  now: number
+  now: number,
+  source: string
 ): TimedInventory | undefined => {
   try {
     const saved = JSON.parse(storage.load() ?? 'null') as
-      { expiresAt: number; movie: Row[]; series: Row[] } | undefined;
-    return saved && saved.expiresAt > now
+      { source?: string; expiresAt: number; movie: Row[]; series: Row[] } | undefined;
+    return saved && saved.source === source && saved.expiresAt > now
       ? {
           expiresAt: saved.expiresAt,
           value: { movie: items(saved.movie), series: items(saved.series) },

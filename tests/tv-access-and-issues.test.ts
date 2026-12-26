@@ -1,5 +1,5 @@
 import { confirmTvFollow } from '../src/bot/tv-follow';
-import { confirmTvIssue } from '../src/bot/tv-issues';
+import { confirmTvIssue, deliverTvIssue } from '../src/bot/tv-issues';
 import { recoverOneIssue } from '../src/bot/tv-issue-recovery';
 import { reconcileTvFollow } from '../src/bot/tv-progress';
 import { recoverTvSeries } from './support/recover-series';
@@ -66,4 +66,32 @@ it('recovers the next issue when the first one cannot be saved', async () => {
   };
   await recoverOneIssue(h.deps, Date.now() + 60_000);
   expect(h.states.get('content_issues')!.get('healthy')).toHaveProperty('log');
+});
+
+it('checks the person and not the group before a notice', async () => {
+  const h = tvHarness();
+  await confirmTvFollow(
+    h.deps,
+    createTvContext(7, { chat: -50, imdb: IMDB, season: 3, mode: 'follow' })
+  );
+  h.deps.excluded = async (user) => user === '7';
+  h.methods.sendMessage.mockClear();
+  await reconcileTvFollow(h.deps, firstFollow(h), present(range(1, 8)));
+  expect(h.methods.sendMessage).not.toHaveBeenCalled();
+});
+
+it('keeps the card of an issue within one message and does not count a wait as a failure', async () => {
+  const h = tvHarness();
+  await confirmTvIssue(h.deps, issueContext(7));
+  const issue = firstIssue(h);
+  const note = `${'x\n'.repeat(900)}ultima nota`;
+  const waiting = { ...issue, note, log: undefined, deliveryAttempts: 0, retryAt: 0 };
+  h.methods.sendMessage.mockRejectedValueOnce(
+    Object.assign(new Error('Too Many Requests'), { error_code: 429 })
+  );
+  await deliverTvIssue(h.deps, waiting);
+  expect(waiting.deliveryAttempts).toBe(0);
+  const text = String(h.methods.sendMessage.mock.lastCall![1]);
+  expect(text.length).toBeLessThan(4_096);
+  expect(text).toContain('ultima nota');
 });

@@ -37,7 +37,7 @@ export const handleRadarCommand = async (
   if (!match) {
     return false;
   }
-  if (!(await isForAnotherBot(deps.api, match[2])) && (await isAdminChatMessage(message, deps))) {
+  if ((await isAdminChatMessage(message, deps)) && !(await isForAnotherBot(deps.api, match[2]))) {
     const name = match[1].toLowerCase() as keyof typeof commands;
     await deps.api.sendMessage(message.chat.id, await reply(name, deps.radar));
   }

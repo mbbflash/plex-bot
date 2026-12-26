@@ -25,6 +25,10 @@ it('saves the previous server and gives it back exactly as it was', async () => 
     expect(() => readPrevious(7, file)).toThrow('no previous server');
     savePrevious(previousWebhook(7, info), file);
     expect(() => readPrevious(8, file)).toThrow('another Telegram bot');
+    savePrevious(previousWebhook(7, info), file);
+    const other = previousWebhook(7, { ...info, url: 'https://other.test/bot' });
+    expect(() => savePrevious(other, file)).toThrow('a different server');
+    expect(readPrevious(7, file).url).toBe(info.url);
     const setWebhook = jest.fn();
     await restorePrevious({ setWebhook } as unknown as Api, readPrevious(7, file), '');
     // Senza valori espliciti Telegram terrebbe i limiti del bot nuovo.

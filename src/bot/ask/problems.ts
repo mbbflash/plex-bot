@@ -21,6 +21,7 @@ const isReason = (value: string): value is IssueReason => Object.hasOwn(reasons,
 
 /** Una persona può aggiungere più dettagli, ma non occupare lo spazio di tutti. */
 const PERSONAL_NOTE = 400;
+const NOTE_LINE = 40;
 /** Le domande sui dettagli, riconosciute quando arriva la risposta; "Se vuoi" era quella di prima. */
 const DETAILS = {
   episode: 'Scrivimi quale puntata, per esempio stagione 2 episodio 3.',
@@ -75,7 +76,7 @@ export const reportProblem = async (
   const [code, seasonText] = arg.split(':');
   const reason = isReason(code) ? code : 'other';
   const user = { user: String(asker.user.id), chat: asker.chat };
-  const season = Number(seasonText ?? 0);
+  const season = /^\d{1,4}$/.test(seasonText ?? '') ? Number(seasonText) : 0;
   const open = await openIssues(deps);
   const prior = open.find(
     (item) =>
@@ -103,6 +104,10 @@ export const reportProblem = async (
     assertCanReport(open, user.user);
     issue.users.push(user);
     issue.retryAt = 0;
+    issue.deliveryAttempts = 0;
+    issue.deliveryFailed = undefined;
+    // Salvata prima dell'invio: se il canale non risponde, la segnalazione resta.
+    await saveTvState(deps, 'content_issues', issue);
     await deliverTvIssue(deps, issue);
   }
   if (reason !== 'other' && known.ref.type === 'movie') {
@@ -140,8 +145,11 @@ export const addProblemNote = async (deps: AskDependencies, message: Message): P
     return true;
   }
   issue.note = [issue.note, note].filter(Boolean).join('\n');
-  person.noted = (person.noted ?? 0) + note.length;
-  issue.retryAt = 0;
+  // Anche una nota di una lettera occupa una riga della scheda.
+  person.noted = (person.noted ?? 0) + Math.max(note.length, NOTE_LINE);
+  if (!issue.deliveryAttempts) {
+    issue.retryAt = 0;
+  }
   await saveTvState(deps, 'content_issues', issue);
   await deliverTvIssue(deps, issue);
   const cut =

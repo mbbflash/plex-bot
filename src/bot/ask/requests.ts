@@ -10,6 +10,7 @@ import {
   sameSeason,
   type RequestRecord,
 } from '../../domain/request';
+import { accessProfile } from '../../domain/user-access';
 import { withRequestAction } from '../../domain/request-actions';
 import { metadataToRequestUpdate } from '../../domain/request-metadata';
 import { tryDeliverRequestLog } from '../request-log-delivery';
@@ -22,8 +23,7 @@ import type { AskDependencies, Asker, KnownTitle } from './card';
 
 /** Chi non ha uno username resta riconoscibile da nome e ID, senza doverne creare uno. */
 export const askerName = (user: User): string =>
-  user.username ??
-  `${[user.first_name, user.last_name].filter(Boolean).join(' ') || 'Senza nome'} (ID ${user.id})`;
+  user.username ?? `${accessProfile(user).name ?? 'Senza nome'} (ID ${user.id})`;
 
 const metadataOf = (known: KnownTitle): AvailableLocalizedContentMetadata => ({
   status: 'available',

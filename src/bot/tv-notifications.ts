@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { TvNotification } from '../domain/tv-state';
 import { requestNotificationEvents } from '../domain/request-notifications';
 import type { HandlerDependencies } from './types';
-export const notification = (chat: number, text: string): TvNotification => ({
+/** In un gruppo la chat non dice per chi è l'avviso: lo dice `user`. */
+export const notification = (chat: number, text: string, user?: string): TvNotification => ({
   id: randomUUID(),
   chat,
+  ...(user === undefined ? {} : { user }),
   text,
   attempts: 0,
   retryAt: 0,
@@ -32,7 +34,7 @@ export const deliverNotificationEvents = async (
     if (Date.now() >= deadline) {
       break;
     }
-    const excluded = await deps.excluded?.(String(event.chat));
+    const excluded = await deps.excluded?.(event.user ?? String(event.chat));
     if (event.attempts >= 5 || excluded) {
       event.failed = true;
       if (excluded) {

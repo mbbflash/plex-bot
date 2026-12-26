@@ -11,10 +11,10 @@ export const handleRecoveryCommand = async (
   if (!match) {
     return false;
   }
-  if (await isForAnotherBot(dependencies.api, match[2])) {
+  if (!(await isAdminChatMessage(message, dependencies))) {
     return true;
   }
-  if (!(await isAdminChatMessage(message, dependencies))) {
+  if (await isForAnotherBot(dependencies.api, match[2])) {
     return true;
   }
   const recovery = dependencies.recovery;

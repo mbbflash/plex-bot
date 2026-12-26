@@ -18,7 +18,7 @@ const get: typeof fetch = (...request) => fetch(...request);
 const toMatch = (value: unknown): TitleMatch | undefined => {
   const item = (value ?? {}) as Record<string, unknown>;
   const type = types[String(item.q)];
-  if (!type || typeof item.l !== 'string' || !/^tt\d+$/.test(String(item.id))) {
+  if (!type || typeof item.l !== 'string' || !/^tt\d{1,10}$/.test(String(item.id))) {
     return undefined;
   }
   return {

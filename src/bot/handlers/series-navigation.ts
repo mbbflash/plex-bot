@@ -16,7 +16,7 @@ export const handleSeriesNavigation = async (
 ): Promise<boolean> => {
   const chatId = message.chat.id;
   const editMessageId = message.message_id;
-  const card = action.match(/^sc:(tt\d+)(?::(back|pick))?$/);
+  const card = action.match(/^sc:(tt\d{1,10})(?::(back|pick))?$/);
   if (card) {
     const [, imdbId, mode] = card;
     if (mode === 'pick') {
@@ -30,7 +30,7 @@ export const handleSeriesNavigation = async (
     }
     return true;
   }
-  const season = action.match(/^ss:(tt\d+):(\d+)$/);
+  const season = action.match(/^ss:(tt\d{1,10}):(\d{1,4})$/);
   if (season) {
     await showSeasonCard(dependencies, {
       chatId,
@@ -41,7 +41,7 @@ export const handleSeriesNavigation = async (
     return true;
   }
   // Pulsanti legacy "Nuovi episodi" e "Nuova stagione": il riferimento al log viene ignorato.
-  const legacySeason = action.match(/^season:update:(tt\d+):(\d+)(?::\d+)?$/);
+  const legacySeason = action.match(/^season:update:(tt\d{1,10}):(\d{1,4})(?::\d+)?$/);
   if (legacySeason) {
     await clearInlineKeyboard(dependencies.api, chatId, editMessageId);
     await showSeasonCard(dependencies, {
@@ -51,7 +51,7 @@ export const handleSeriesNavigation = async (
     });
     return true;
   }
-  const otherSeason = action.match(/^season:start:(tt\d+)(?::\d+)?$/);
+  const otherSeason = action.match(/^season:start:(tt\d{1,10})(?::\d+)?$/);
   if (otherSeason) {
     await clearInlineKeyboard(dependencies.api, chatId, editMessageId);
     await dependencies.api.sendMessage(chatId, template.seasonPrompt(otherSeason[1]), {

@@ -48,7 +48,7 @@ it('persists an attempt, sends without buttons, associates, activates, then mark
       delivery_next_retry_at: '2026-10-04T12:01:00.000Z',
     },
     { chat_id: '-100', msg_id: '4321' },
-    { delivery_status: 'delivered', delivery_next_retry_at: '' },
+    { delivery_status: 'delivered', delivery_attempts: 0, delivery_next_retry_at: '' },
   ]);
   expect(store.updateRequest.mock.invocationCallOrder[1]).toBeLessThan(
     methods.editMessageText.mock.invocationCallOrder[0]
@@ -105,7 +105,8 @@ it('stops after five attempts and allows a fresh explicit recovery cycle', async
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);
   expect(deliveryMetric).toHaveBeenCalledWith('Failed');
   expect(await deliverRequestLog(row, dependencies, { explicit: true, now: NOW })).toBe(true);
-  expect(row.delivery_attempts).toBe(1);
+  // Consegnato, il conto riparte da zero per la prossima modifica della scheda.
+  expect(row.delivery_attempts).toBe(0);
 });
 
 it('marks an interrupted fifth attempt failed instead of blocking recovery forever', async () => {

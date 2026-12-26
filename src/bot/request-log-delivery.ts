@@ -104,6 +104,7 @@ export const deliverRequestLog = async (
     await editKnownLog(request, dependencies);
     await dependencies.store.updateRequest(request, {
       delivery_status: 'delivered',
+      delivery_attempts: 0,
       delivery_next_retry_at: '',
     });
     deliveryMetric('Delivered');

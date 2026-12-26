@@ -53,7 +53,8 @@ export const logSatisfiedRequest = async (
       {
         data: imdbId,
         from: { id: query.from.id, username: query.from.username },
-        message: { date: message.date },
+        // Non la data del messaggio premuto: con quella i limiti di un giorno non varrebbero.
+        message: { date: Math.floor(Date.now() / 1000) },
       },
       logChannel
     ),

@@ -25,14 +25,23 @@ const issueKeyboard = (issue: ContentIssue) => ({
     ],
   },
 });
-/** Le parole di chi segnala restano riconoscibili e non possono sembrare campi della scheda. */
-const noteLines = ({ note }: ContentIssue): string =>
-  note
+const MAX_NOTE_LINES = 3_000;
+
+/**
+ * Le parole di chi segnala restano riconoscibili e non possono sembrare campi della scheda. Se
+ * sono troppe per un messaggio di Telegram restano le più recenti.
+ */
+const noteLines = ({ note }: ContentIssue): string => {
+  const lines = note
     .split('\n')
     .map((line) => singleLine(line, MAX_NOTE))
     .filter(Boolean)
-    .map((line) => `Nota di chi segnala: “${line}”\n`)
-    .join('');
+    .map((line) => `Nota di chi segnala: “${line}”\n`);
+  while (lines.join('').length > MAX_NOTE_LINES) {
+    lines.shift();
+  }
+  return lines.join('');
+};
 const issueText = (issue: ContentIssue) =>
   `Segnalazione: ${issue.reason}\n${issue.title ? `${issue.title}\n` : ''}${formatItalianImdbUrl(issue.imdb)}\n${issue.title ? issueScope(issue) : `${formatSeason(issue.season)} · ${episodeList(issue.episodes)}`}\n${noteLines(issue)}Interessati: ${issue.users.length}\nStato: ${issue.status}\nRiferimento: ${issue.id}`;
 export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentIssue) => {
@@ -72,6 +81,9 @@ export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentI
     if (isMessageNotModified(error)) {
       issue.deliveryAttempts = 0;
       issue.retryAt = Number.MAX_SAFE_INTEGER;
+    } else if ((error as { error_code?: number }).error_code === 429) {
+      // Troppi messaggi insieme: passa da solo e non è un tentativo fallito.
+      issue.deliveryAttempts -= 1;
     } else if ((issue.deliveryAttempts ?? 0) >= 5) {
       issue.deliveryFailed = true;
     }
@@ -182,14 +194,15 @@ export const handleTvIssueAdmin = async (
   issue.status = match[2] as ContentIssue['status'];
   issue.actions.push(query.id);
   for (const user of issue.users) {
-    issue.events.push(
-      deps.simpleFlow
+    issue.events.push({
+      ...(deps.simpleFlow
         ? issueNotice(issue, user.chat)
         : notification(
             user.chat,
             `Segnalazione ${issue.reason} · ${formatSeason(issue.season)} · ${episodeList(issue.episodes)}: ${issue.status === 'resolved' ? 'risolta' : issue.status === 'paused' ? 'in attesa' : 'rifiutata'}.\n${formatItalianImdbUrl(issue.imdb)}`
-          )
-    );
+          )),
+      user: user.user,
+    });
   }
   await saveTvState(deps, 'content_issues', issue);
   await deps.api.editMessageText(

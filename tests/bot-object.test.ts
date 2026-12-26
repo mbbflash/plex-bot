@@ -205,3 +205,22 @@ it('goes on with the radar one execution at a time, after the wait it asks for',
     bot.radar = undefined;
   }
 });
+
+it('gives up on an update that always fails, after leaving time for a short outage', async () => {
+  const now = jest.spyOn(Date, 'now');
+  const instance = object();
+  const receive = async (update_id: number, at: number) => {
+    now.mockReturnValue(at);
+    return instance.update(JSON.stringify({ update_id }));
+  };
+  const broken = new Error('Bad data');
+  bot.handleUpdate.mockRejectedValue(broken);
+  for (const at of [0, 1_000, 2_000, 3_000]) {
+    await expect(receive(1, at)).rejects.toThrow();
+  }
+  await expect(receive(1, 60_000)).resolves.toBeUndefined();
+  // Ogni messaggio ha il suo conto.
+  await expect(receive(2, 60_000)).rejects.toThrow();
+  bot.handleUpdate.mockReset().mockResolvedValue(undefined);
+  await expect(receive(2, 61_000)).resolves.toBeUndefined();
+});

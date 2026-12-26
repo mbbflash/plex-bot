@@ -58,7 +58,7 @@ export const persistGoalProgress = async (
       continue;
     }
     if (deps.simpleFlow) {
-      events.push(goalNotice(request, goal, Boolean(deps.donationUrl)));
+      events.push({ ...goalNotice(request, goal, Boolean(deps.donationUrl)), user: goal.user });
       continue;
     }
     const state =
@@ -72,7 +72,8 @@ export const persistGoalProgress = async (
     events.push({
       ...notification(
         goal.chat,
-        `${formatSeason(request.season ?? 0)} · ${goal.generic ? 'stagione richiesta' : episodeList(goal.episodes)}: ${state}.\n${formatItalianImdbUrl(request.id)}${goal.status === 'satisfied' ? '\nBuona visione! 🍿 Puoi sostenere il servizio con /dona.' : ''}`
+        `${formatSeason(request.season ?? 0)} · ${goal.generic ? 'stagione richiesta' : episodeList(goal.episodes)}: ${state}.\n${formatItalianImdbUrl(request.id)}${goal.status === 'satisfied' ? '\nBuona visione! 🍿 Puoi sostenere il servizio con /dona.' : ''}`,
+        goal.user
       ),
       completion: goal.status === 'satisfied',
     });
@@ -172,14 +173,15 @@ export const reconcileTvFollow = async (
     const present = state.kind === 'present' ? state.episodes : [];
     const fresh = present.filter((n) => !follow.seen.includes(n));
     if (follow.baselineKnown !== false && fresh.length) {
-      follow.events.push(
-        deps.simpleFlow
+      follow.events.push({
+        ...(deps.simpleFlow
           ? followNotice(follow, fresh)
           : notification(
               follow.chat,
               `${formatSeason(follow.season)} · ${episodeList(fresh)} aggiunti su Plex. Audio italiano non verificato.\n${formatItalianImdbUrl(follow.imdb)}`
-            )
-      );
+            )),
+        user: follow.user,
+      });
     }
     follow.seen = [...new Set([...follow.seen, ...present])].toSorted((a, b) => a - b);
     follow.baselineKnown = true;

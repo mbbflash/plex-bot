@@ -137,10 +137,14 @@ it('uses the saved Plex library until it expires', () => {
   let saved = '';
   const storage = { load: () => saved, save: (value: string) => void (saved = value) };
   const item = { ratingKey: '1', libraryId: '1', libraryTitle: 'Serie' };
-  saveInventory(storage, {
-    expiresAt: 100,
-    value: { movie: new Map(), series: new Map([['tt1', [item]]]) },
-  });
-  expect(loadInventory(storage, 99)?.value.series.has('tt1')).toBe(true);
-  expect(loadInventory(storage, 101)).toBeUndefined();
+  saveInventory(
+    storage,
+    {
+      expiresAt: 100,
+      value: { movie: new Map(), series: new Map([['tt1', [item]]]) },
+    },
+    'casa'
+  );
+  expect(loadInventory(storage, 99, 'casa')?.value.series.has('tt1')).toBe(true);
+  expect(loadInventory(storage, 101, 'casa')).toBeUndefined();
 });

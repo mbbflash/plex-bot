@@ -101,7 +101,12 @@ const main = async () => {
     connected ? call({ action: 'status' }) : checkData(call, source)
   );
   console.log(
-    JSON.stringify({ bot: `@${me.username}`, connected, previousServer: !!info.url, ...report })
+    JSON.stringify({
+      bot: `@${me.username}`,
+      connected,
+      previousServer: info.url && !connected ? new URL(info.url).host : !!info.url,
+      ...report,
+    })
   );
   if (connected && 'asleep' in report && !report.asleep) {
     console.log('Telegram already points to this bot, and it is awake. Nothing to do');

@@ -81,7 +81,7 @@ export const bestSuggestion = (
   let closest: { meta: ImdbMeta; score: number; contains: boolean } | undefined;
   for (const raw of results) {
     const item = (raw ?? {}) as { id?: unknown; l?: unknown; y?: unknown; q?: unknown };
-    if (!/tt\d{7,8}/.test(String(item.id ?? '')) || !accepted[type].has(item.q)) {
+    if (!/^tt\d{7,8}$/.test(String(item.id ?? '')) || !accepted[type].has(item.q)) {
       continue;
     }
     const meta = { id: item.id, name: item.l, year: item.y, type: item.q };

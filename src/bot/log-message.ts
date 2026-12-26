@@ -5,6 +5,7 @@ import {
   formatLegacyRequestId,
 } from '../domain/imdb-identity';
 import { RequestRecord, statusLabel } from '../domain/request';
+import { singleLine } from '../domain/user-text';
 
 // Formati dei messaggi nel canale di log: il pannello admin rilegge ID e stagione da questo testo.
 
@@ -20,7 +21,8 @@ export interface LogMessageDetails {
 }
 
 /** Solo uno username è un riferimento Telegram: un nome con la @ indicherebbe un estraneo. */
-const creator = (madeby: string): string => (/^\w+$/.test(madeby) ? `@${madeby}` : madeby);
+const creator = (madeby: string): string =>
+  /^\w+$/.test(madeby) ? `@${madeby}` : singleLine(madeby, 160);
 
 /** Messaggio di una richiesta aperta, usato da creazione, join e `/resend`. */
 export const formatLogMessage = (

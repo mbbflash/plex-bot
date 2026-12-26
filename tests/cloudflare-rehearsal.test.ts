@@ -119,3 +119,13 @@ it('never gives access back to people excluded after the imported copy', () => {
   ]);
   expect([...blockedUsers(tables).keys()]).toEqual(['9', '8', '10']);
 });
+
+it('recognizes excluded people the way the bot does', () => {
+  const current = {
+    ...tablesWith('1'),
+    bot_users: [person(' 8 ', ' revoked '), person('9', 'Negato'), person('10', 'approved')],
+  };
+  const source = { ...tablesWith('1'), bot_users: [person('8', 'approved')] };
+  expect([...blockedUsers(current).keys()]).toEqual(['8', '9']);
+  expect(keepBlocks(source, current).tables.bot_users[0].status).toBe(' revoked ');
+});

@@ -38,6 +38,11 @@ export const putTvState = async (database: BotDatabase, table: TvTable, state: T
   assertTable(table, state);
   const rows = await database.table(table).getRows();
   const saved = rows.find((row) => row.get('id') === state.id);
+  if (state.kind === 'follow' && !state.active) {
+    // Chi smette di seguire non lascia righe: altrimenti il limite delle serie seguite non basta.
+    await saved?.delete();
+    return;
+  }
   const prior = saved && parseTvState(String(saved.get('payload')));
   const prepared =
     state.kind === 'follow' || state.kind === 'issue'

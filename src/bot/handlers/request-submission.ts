@@ -42,18 +42,18 @@ interface SubmissionContext extends Pick<LogMessageDetails, 'coverage' | 'kind'>
 /** Riconosce i pulsanti che inoltrano una richiesta, compresi quelli legacy. */
 export const parseRequestData = (query: CallbackQuery): RequestData | undefined => {
   // Il terzo segmento opzionale è il riferimento al log dei pulsanti legacy: viene ignorato.
-  const seasonMatch = query.data?.match(/^series-season:(tt\d+):(\d+)(?::\d+)?$/);
+  const seasonMatch = query.data?.match(/^series-season:(tt\d{1,10}):(\d{1,4})(?::\d+)?$/);
   if (seasonMatch) {
     const season = Number(seasonMatch[2]);
     return Number.isSafeInteger(season)
       ? { type: 'series', imdbId: seasonMatch[1], season }
       : undefined;
   }
-  const match = query.data?.match(/^(movie|series):(tt\d+)$/);
+  const match = query.data?.match(/^(movie|series):(tt\d{1,10})$/);
   if (match) {
     return { type: match[1] as ContentType, imdbId: match[2] };
   }
-  const legacy = query.data?.match(/^tt\d+$/)?.[0];
+  const legacy = query.data?.match(/^tt\d{1,10}$/)?.[0];
   if (!legacy) {
     return undefined;
   }
@@ -244,7 +244,7 @@ export const submitRequest = async (
       data: imdbId,
       season,
       from: { id: query.from.id, username: query.from.username! },
-      message: { date: message.date },
+      message: { date: Math.floor(Date.now() / 1000) },
     },
     logChannel
   );

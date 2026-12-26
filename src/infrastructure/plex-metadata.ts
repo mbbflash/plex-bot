@@ -12,7 +12,7 @@ export const toDate = (seconds?: number): Date | undefined => {
 export const imdbIdFromMetadata = (metadata: PlexMetadata): string | undefined => {
   const guids = [...(metadata.Guid ?? []).map(({ id }) => id), metadata.guid];
   for (const guid of guids) {
-    const match = guid?.match(/(?:^imdb|com\.plexapp\.agents\.imdb):\/\/(tt\d+)/i);
+    const match = guid?.match(/(?:^imdb|com\.plexapp\.agents\.imdb):\/\/(tt\d{1,10})/i);
     if (match) {
       return match[1].toLowerCase();
     }
