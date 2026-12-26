@@ -1,322 +1,213 @@
 import type { InlineKeyboardButton } from 'grammy/types';
-import type { AvailabilityResult } from '../../domain/plex-availability';
 import type { RequestRecord } from '../../domain/request';
 import { plexSince } from '../../domain/plex-format';
-import { latestUpload, seasonState } from '../../domain/series-overview';
-import { plexSeasons, seasonNeed, seriesPlan, type SeriesPlan } from '../../domain/series-plan';
-import type { ReleasedSeason } from '../../domain/title-catalog';
-import {
-  askButton,
-  backButton,
-  imdbButton,
-  showCard,
-  titleCard,
-  type AskDependencies,
-  type Asker,
-  type Card,
-  type KnownTitle,
-} from './card';
-import { openRequests, requestSeason, requestWhole } from './requests';
+import { latestUpload } from '../../domain/series-overview';
+import { seriesPlan, type SeriesPlan } from '../../domain/series-plan';
+import { askButton, type AskDependencies, type Asker, type KnownTitle } from './card';
+import { madeNow, unverified, waiting } from './film';
+import { activeFollows } from './follow';
+import { manySeasons, openRequests, PLEX_UNKNOWN, requestWhole } from './requests';
+import { bold } from './rich';
+import { say, type Screen } from './screen';
+import { ending, titleQuestion } from './screens';
 import * as text from './texts';
 
-const MAX_SEASON_BUTTONS = 3;
-const MAX_GRID = 30;
-const UNKNOWN_GRID = 8;
-const LAST_SEASON = 100;
-
-const readSeries = async (deps: AskDependencies, known: KnownTitle) => {
-  const [availability, details] = await Promise.all([
+export const readSeries = async (deps: AskDependencies, asker: Asker, known: KnownTitle) => {
+  const [availability, details, open] = await Promise.all([
     deps.plex.find(known.ref.imdb, 'series', { title: known.title }),
     deps.titles.details(known.ref),
-  ]);
-  return { availability, details };
-};
-
-const missingLines = (plan: SeriesPlan): string[] => {
-  const latest = plan.present.at(-1) ?? 0;
-  const { absent, gap } = plan;
-  return [
-    ...(absent.length === 1
-      ? [`La stagione ${absent[0]} ${absent[0] > latest ? 'è uscita e ' : ''}manca.`]
-      : absent.length
-        ? [`Mancano ${text.seasons(absent)}.`]
-        : []),
-    ...(gap
-      ? [
-          `Nella stagione ${gap.season} ${gap.episodes.length === 1 ? 'manca' : 'mancano'} ${text.episodes(gap.episodes)}.`,
-        ]
-      : []),
-  ];
-};
-
-const describe = (
-  plan: SeriesPlan,
-  availability: AvailabilityResult,
-  released?: ReleasedSeason[]
-): string => {
-  if (plan.status === 'unknown') {
-    return text.plexUnknown;
-  }
-  if (plan.status === 'absent') {
-    return text.releasedLine(released);
-  }
-  const missing = missingLines(plan);
-  if (!missing.length && plan.verified) {
-    // Se manca qualcosa la data non si dice: farebbe pensare che la serie sia completa.
-    const since = plexSince([latestUpload(availability)?.addedAt]);
-    return `✅ Su Plex c’è tutto quello che è uscito finora.${since ? ` L’ultimo episodio c’è ${since}.` : ''}`;
-  }
-  const there = `📺 Su Plex ${plan.present.length === 1 ? 'c’è' : 'ci sono'} ${text.seasons(plan.present)}.`;
-  return [there, ...missing, ...(plan.verified ? [] : ['Non so se è uscito altro.'])].join('\n');
-};
-
-/**
- * Senza catalogo il bot non sa che cosa è uscito, quindi lo lascia dire a chi chiede: altri episodi
- * dell'ultima stagione, la stagione dopo e, se c'è, una stagione saltata.
- */
-const guesses = (
-  { ref }: KnownTitle,
-  { present, absent, gap }: SeriesPlan,
-  asked: (season: number) => boolean
-): InlineKeyboardButton[][] => {
-  const latest = present.at(-1)!;
-  const season = (number: number) =>
-    askButton(`Chiedi la stagione ${number}`, 'season', ref, number);
-  const skipped = absent.findLast((number) => !asked(number));
-  return [
-    ...(gap && !asked(gap.season)
-      ? [[askButton('Chiedi gli episodi che mancano', 'season', ref, gap.season)]]
-      : []),
-    ...(gap?.season === latest || asked(latest)
-      ? []
-      : [[askButton(`Nuovi episodi della stagione ${latest}`, 'fresh', ref, latest)]]),
-    ...(asked(latest + 1) ? [] : [[season(latest + 1)]]),
-    ...(skipped === undefined ? [] : [[season(skipped)]]),
-  ];
-};
-
-/** Prima ciò che manca davvero; una stagione già chiesta non viene riproposta. */
-const suggestions = (
-  known: KnownTitle,
-  plan: SeriesPlan,
-  open: RequestRecord[]
-): InlineKeyboardButton[][] => {
-  const { ref } = known;
-  const whole = open.some((row) => row.season === undefined);
-  const asked = (season: number) => whole || open.some((row) => row.season === season);
-  if (plan.status !== 'present') {
-    return [
-      ...(open.length ? [] : [[askButton('Chiedi tutta la serie', 'ask', ref)]]),
-      ...(whole || (plan.status === 'absent' && plan.absent.length === 1)
-        ? []
-        : [[askButton('Solo una stagione', 'grid', ref)]]),
-    ];
-  }
-  if (!plan.verified) {
-    return guesses(known, plan, asked);
-  }
-  const wanted = plan.absent.filter((season) => !asked(season));
-  const latest = plan.present.at(-1)!;
-  const nearest = [
-    ...wanted.filter((season) => season > latest),
-    ...wanted.filter((season) => season < latest),
-  ].slice(0, MAX_SEASON_BUTTONS);
-  if (nearest.length) {
-    return nearest.map((season) => [
-      askButton(`Chiedi la stagione ${season}`, 'season', ref, season),
-    ]);
-  }
-  if (plan.gap && !asked(plan.gap.season)) {
-    return [[askButton('Chiedi gli episodi che mancano', 'season', ref, plan.gap.season)]];
-  }
-  return !plan.absent.length && !plan.gap
-    ? [[askButton('Avvisami dei nuovi episodi', 'follow', ref, latest)]]
-    : [];
-};
-
-const openLine = (open: RequestRecord[]): string => {
-  const seasons = open.flatMap((row) => (row.season === undefined ? [] : [row.season]));
-  return open.length > seasons.length
-    ? `⏳ Hai già chiesto tutta la serie. ${text.promise}`
-    : `⏳ Hai già chiesto ${text.seasons(seasons.toSorted((a, b) => a - b))}. ${text.promise}`;
-};
-
-const undoButton = (known: KnownTitle, season?: number) =>
-  askButton('Annulla la richiesta', 'undo', known.ref, season);
-
-export const showSeries = async (
-  deps: AskDependencies,
-  asker: Asker,
-  known: KnownTitle
-): Promise<void> => {
-  const [{ availability, details }, open] = await Promise.all([
-    readSeries(deps, known),
     openRequests(deps, asker.user.id, known.ref.imdb),
   ]);
   const plan = seriesPlan(availability, details?.seasons);
-  const single = open.length === 1 ? open[0] : undefined;
-  await showCard(
+  const whole = open.some((row) => row.season === undefined);
+  const asked = (season: number) => whole || open.some((row) => row.season === season);
+  return { availability, details, open, plan, asked };
+};
+export type Reading = Awaited<ReturnType<typeof readSeries>>;
+
+const onPlex = ({ present }: SeriesPlan): string =>
+  `Su Plex ${present.length === 1 ? 'c’è' : 'ci sono'} ${text.seasons(present)}.`;
+
+const seasonsAsked = (open: RequestRecord[]): string => {
+  const many = open.map(manySeasons).find(Boolean);
+  if (many) {
+    return `le ${many}`;
+  }
+  const seasons = open.flatMap((row) => (row.season === undefined ? [] : [row.season]));
+  return open.length > seasons.length ? '' : text.seasons(seasons.toSorted((a, b) => a - b));
+};
+
+/** `what` è già al singolare o al plurale, per esempio "le stagioni 4 e 5". */
+export const requested = ({ ref, title }: KnownTitle, what: string, note = ''): Screen =>
+  ending(
+    '✅ Fatto!',
+    [
+      `Ho chiesto ${what} di `,
+      bold(title),
+      ` a Matteo. ${note}Quando ${/^(?:gli|le|i) /.test(what) ? 'arrivano' : 'arriva'} su Plex ti scrivo io.`,
+    ],
+    { imdb: ref.imdb }
+  );
+
+const complete = async (
+  deps: AskDependencies,
+  asker: Asker,
+  { ref, title }: KnownTitle,
+  { availability, details }: Reading
+): Promise<Screen> => {
+  const since = plexSince([latestUpload(availability)?.addedAt]);
+  const followed = (await activeFollows(deps, asker.user.id)).some(({ imdb }) => imdb === ref.imdb);
+  return ending(
+    '✅ C’è già!',
+    [
+      bold(title),
+      ` è su Plex con tutto quello che è uscito finora.${since ? ` L’ultimo episodio c’è ${since}.` : ''} ${text.enjoy}`,
+      ...(followed ? ['\n\nTi scrivo io quando arrivano nuovi episodi.'] : []),
+    ],
+    {
+      imdb: ref.imdb,
+      closing: text.watchIt('series'),
+      // L'unica chiusura con un secondo pulsante: serve solo se la serie continua.
+      extra:
+        details?.ongoing && !followed
+          ? [[askButton('🔔 Avvisami dei nuovi episodi', 'follow', ref)]]
+          : [],
+    }
+  );
+};
+
+/** Prima le stagioni che mancano; gli episodi solo se non manca una stagione intera. */
+const missingQuestion = (known: KnownTitle, { plan, asked }: Reading): Screen | undefined => {
+  const { ref } = known;
+  const absent = plan.absent.filter((season) => !asked(season));
+  const no = [askButton('No, mi basta così', 'enough', ref)];
+  const question = (missing: string, ask: string, yes: InlineKeyboardButton) => ({
+    ...titleQuestion(known, `${onPlex(plan)} ${missing}`, ask, [[yes], no]),
+    yesNo: true as const,
+  });
+  if (absent.length === 1) {
+    const [season] = absent;
+    return question(
+      `Manca la ${season}.`,
+      'La chiedo a Matteo?',
+      askButton(`Sì, chiedi la stagione ${season}`, 'season', ref, season)
+    );
+  }
+  if (absent.length) {
+    return question(
+      `Mancano ${text.seasons(absent)}.`,
+      'Le chiedo a Matteo?',
+      askButton('Sì, chiedile', 'missing', ref)
+    );
+  }
+  if (plan.gap && !asked(plan.gap.season)) {
+    const { season, episodes } = plan.gap;
+    const one = episodes.length === 1;
+    return question(
+      `Nella stagione ${season} ${one ? 'manca' : 'mancano'} ${text.episodes(episodes)}.`,
+      one ? 'Lo chiedo a Matteo?' : 'Li chiedo a Matteo?',
+      askButton(one ? 'Sì, chiedilo' : 'Sì, chiedili', 'season', ref, season)
+    );
+  }
+  return undefined;
+};
+
+const requestAll = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  { availability, details }: Pick<Reading, 'availability' | 'details'>
+): Promise<void> => {
+  const unknown = availability.status === 'unknown';
+  const count = details?.seasons?.length;
+  await requestWhole(deps, asker, known, {
+    kind: `Serie intera${count ? `, stagioni uscite finora ${count}` : ''}${unknown ? `. ${PLEX_UNKNOWN}` : ''}`,
+  });
+  await say(
     deps,
     asker,
-    titleCard(
-      known,
+    ending(
+      '✅ Fatto!',
       [
-        describe(plan, availability, details?.seasons),
-        ...(open.length ? [openLine(open)] : []),
-      ].join('\n'),
-      [
-        ...suggestions(known, plan, open),
-        ...(single ? [[undoButton(known, single.season)]] : []),
-        ...(open.length > 1 ? [[askButton(text.MY_REQUESTS, 'requests')]] : []),
-        [
-          ...(plan.status === 'present' ? [askButton('Mi serve altro', 'more', known.ref)] : []),
-          imdbButton(known),
-        ],
+        'Ho chiesto ',
+        bold(known.title),
+        ` a Matteo, tutta la serie. ${unknown ? unverified : ''}Quando arriva su Plex ti scrivo io.`,
       ],
-      askButton('Non è questa', 'other', known.ref)
+      { imdb: known.ref.imdb }
     )
   );
 };
 
-const done = (known: KnownTitle, what: string, season?: number): Card =>
-  titleCard(known, `👍 Fatto, ho chiesto ${what} a Matteo. ${text.promise}`, [
-    [undoButton(known, season)],
-    [askButton('Mi serve altro', 'more', known.ref), imdbButton(known)],
-  ]);
+export const confirmSeries = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle
+): Promise<void> => {
+  const reading = await readSeries(deps, asker, known);
+  const { plan, open } = reading;
+  if (plan.status !== 'present') {
+    await (open.length && !madeNow(open, asker)
+      ? say(deps, asker, waiting(known, open, seasonsAsked(open)))
+      : requestAll(deps, asker, known, reading));
+    return;
+  }
+  const missing = plan.verified ? missingQuestion(known, reading) : undefined;
+  if (missing) {
+    await say(deps, asker, missing);
+  } else if (!plan.verified) {
+    const already = open.length ? ` Hai già chiesto ${seasonsAsked(open) || 'il resto'}.` : '';
+    await say(deps, asker, {
+      ...titleQuestion(
+        known,
+        `${onPlex(plan)}${already} Non so se è uscito altro.`,
+        'Ti basta così?',
+        [
+          [askButton('Sì, mi basta', 'enough', known.ref)],
+          [askButton('No, manca qualcosa', 'more', known.ref)],
+        ]
+      ),
+      yesNo: true,
+    });
+  } else if (plan.absent.length || plan.gap) {
+    await say(deps, asker, waiting(known, open, seasonsAsked(open)));
+  } else {
+    await say(deps, asker, await complete(deps, asker, known, reading));
+  }
+};
 
 export const askWholeSeries = async (
   deps: AskDependencies,
   asker: Asker,
   known: KnownTitle
-): Promise<void> => {
-  const count = (await deps.titles.details(known.ref))?.seasons?.length;
-  await requestWhole(deps, asker, known, {
-    kind: `Serie intera${count ? `, stagioni uscite finora ${count}` : ''}`,
-  });
-  await showCard(deps, asker, done(known, 'tutta la serie'));
-};
+): Promise<void> => requestAll(deps, asker, known, await readSeries(deps, asker, known));
 
-const complete = (season: number): string =>
-  `✅ La stagione ${season} è già su Plex. ${text.enjoy}`;
-
-const upToNow = (availability: AvailabilityResult, season: number): string => {
-  const state = seasonState(availability, season);
-  const reach = state.kind === 'present' ? ` fino all’episodio ${state.latest}` : '';
-  return `✅ La stagione ${season} è già su Plex${reach}. Se ne sono usciti altri, puoi chiederli.`;
-};
-
-export const askSeason = async (
+/** Più stagioni in una volta sono una riga e un messaggio solo, come una serie intera. */
+export const askMissing = async (
   deps: AskDependencies,
   asker: Asker,
-  known: KnownTitle,
-  season: number
+  known: KnownTitle
 ): Promise<void> => {
-  const [{ availability, details }, open] = await Promise.all([
-    readSeries(deps, known),
-    openRequests(deps, asker.user.id, known.ref.imdb),
-  ]);
-  const need = seasonNeed(availability, season, details?.seasons);
-  if (need.kind === 'present') {
-    const verified = details?.seasons?.some((item) => item.season === season);
-    await showCard(
-      deps,
-      asker,
-      titleCard(
-        known,
-        verified ? complete(season) : upToNow(availability, season),
-        [
-          ...(verified ? [] : [[askButton('Chiedi i nuovi episodi', 'fresh', known.ref, season)]]),
-          [askButton('Avvisami dei nuovi episodi', 'follow', known.ref, season)],
-          [askButton('Ha un problema', 'problem', known.ref, season)],
-        ],
-        backButton('grid', known.ref)
-      )
-    );
+  const { plan, open, asked } = await readSeries(deps, asker, known);
+  const absent = madeNow(open, asker)
+    ? plan.absent
+    : plan.absent.filter((season) => !asked(season));
+  if (!absent.length) {
+    await confirmSeries(deps, asker, known);
     return;
   }
-  if (!open.some((row) => row.season === season)) {
-    await requestSeason(deps, asker, known, { season, episodes: need.episodes, availability });
-  }
-  const what =
-    need.kind === 'missing'
-      ? `${text.episodes(need.episodes)} della stagione ${season}`
-      : `la stagione ${season}`;
-  await showCard(deps, asker, done(known, what, season));
+  const what = text.seasons(absent);
+  await requestWhole(deps, asker, known, {
+    kind: text.capital(what.replace(/^l(?:e|a) /, '')),
+  });
+  await say(deps, asker, requested(known, what));
 };
 
-/** Chi chiede sa che è uscito altro e il bot no: gli episodi restano da precisare per Matteo. */
-export const askNewEpisodes = async (
-  deps: AskDependencies,
-  asker: Asker,
-  known: KnownTitle,
-  season: number
-): Promise<void> => {
-  const [availability, open] = await Promise.all([
-    deps.plex.find(known.ref.imdb, 'series', { title: known.title }),
-    openRequests(deps, asker.user.id, known.ref.imdb),
-  ]);
-  if (!open.some((row) => row.season === season)) {
-    await requestSeason(deps, asker, known, { season, episodes: [], availability });
-  }
-  await showCard(deps, asker, done(known, `i nuovi episodi della stagione ${season}`, season));
-};
-
-export const showMore = (deps: AskDependencies, asker: Asker, known: KnownTitle): Promise<void> =>
-  showCard(
+export const enough = (deps: AskDependencies, asker: Asker, known: KnownTitle): Promise<void> =>
+  say(
     deps,
     asker,
-    titleCard(
-      known,
-      'Che cosa ti serve?',
-      [
-        [askButton('Un’altra stagione', 'grid', known.ref)],
-        [askButton('Avvisami dei nuovi episodi', 'follow', known.ref)],
-        [askButton('C’è un problema', 'problem', known.ref)],
-      ],
-      backButton('view', known.ref)
-    )
+    ending('✅ Va bene!', [bold(known.title), ` ti aspetta su Plex. ${text.enjoy}`], {
+      imdb: known.ref.imdb,
+      closing: text.watchIt(known.ref.type),
+    })
   );
-
-/** Le stagioni uscite o, se il catalogo non le conosce, quelle di Plex più qualcuna. */
-const gridSeasons = (availability: AvailabilityResult, released?: ReleasedSeason[]): number[] => {
-  const present = plexSeasons(availability);
-  const known = [...new Set([...present, ...(released ?? []).map((item) => item.season)])];
-  const length = released?.length ? 0 : Math.max(UNKNOWN_GRID, (present.at(-1) ?? 0) + 1);
-  return [...new Set([...known, ...Array.from({ length }, (_, index) => index + 1)])]
-    .toSorted((a, b) => a - b)
-    .slice(-MAX_GRID);
-};
-
-export const showSeasons = async (
-  deps: AskDependencies,
-  asker: Asker,
-  known: KnownTitle,
-  from?: number
-): Promise<void> => {
-  const { availability, details } = await readSeries(deps, known);
-  const seasons = from
-    ? Array.from({ length: UNKNOWN_GRID }, (_, index) => from + index)
-    : gridSeasons(availability, details?.seasons);
-  const after = seasons.at(-1)! + 1;
-  const buttons = seasons.map((season) =>
-    askButton(`Stagione ${season}`, 'season', known.ref, season)
-  );
-  const rows = Array.from({ length: Math.ceil(buttons.length / 2) }, (_, index) =>
-    buttons.slice(index * 2, index * 2 + 2)
-  );
-  await showCard(
-    deps,
-    asker,
-    titleCard(
-      known,
-      'Quale stagione ti serve?',
-      [
-        ...rows,
-        ...(details?.seasons?.length || after > LAST_SEASON
-          ? []
-          : [[askButton('Altre stagioni', 'grid', known.ref, after)]]),
-      ],
-      backButton(from ? 'grid' : 'view', known.ref)
-    )
-  );
-};

@@ -35,7 +35,7 @@ const toMatch = (value: unknown): TitleMatch | undefined => {
 export class ImdbTitles implements TitleCatalog {
   constructor(private readonly fetcher: typeof fetch = get) {}
 
-  async search(text: string, type?: ContentType): Promise<TitleMatch[] | undefined> {
+  async search(text: string): Promise<TitleMatch[] | undefined> {
     const term = text
       .normalize('NFD')
       .replace(/\p{M}/gu, '')
@@ -58,7 +58,6 @@ export class ImdbTitles implements TitleCatalog {
       return (Array.isArray(data.d) ? data.d : [])
         .map(toMatch)
         .filter((match) => match !== undefined)
-        .filter((match) => !type || match.ref.type === type)
         .slice(0, MAX_MATCHES);
     } catch {
       return undefined;

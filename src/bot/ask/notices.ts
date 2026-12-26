@@ -1,55 +1,73 @@
-import { extractImdbId } from '../../domain/imdb-identity';
 import { episodeList, remainingEpisodes, type EpisodeGoal } from '../../domain/episode-goals';
 import { requesterIds, type RequestRecord } from '../../domain/request';
-import type { TitleRef } from '../../domain/title-catalog';
 import type { ContentIssue, SeriesFollow, TvNotification } from '../../domain/tv-state';
 import type { AdminAction } from '../admin-actions';
 import { notification } from '../tv-notifications';
 import { contactButtons } from '../contact';
 import { askButton } from './card';
+import { manySeasons } from './requests';
 import * as text from './texts';
 
 type Buttons = NonNullable<TvNotification['buttons']>;
 
-/** La prima riga è il titolo, come in ogni scheda: il pulsante sul problema lo rilegge da lì. */
-const problem = (type: TitleRef['type'], id: string, season?: number): Buttons => [
-  askButton('Ha un problema', 'problem', { type, imdb: extractImdbId(id) }, `n${season ?? ''}`),
-];
+const home = (): Buttons => [askButton(text.HOME, 'home')];
 
-const notice = (chat: number, title: string, body: string, buttons: Buttons): TvNotification => ({
-  ...notification(chat, `${title}\n${body}`),
+/** Gli avvisi finiscono come ogni altro percorso: che cosa è successo e un solo modo di uscire. */
+const notice = (
+  chat: number,
+  headline: string,
+  body: string,
+  buttons: Buttons = home()
+): TvNotification => ({
+  ...notification(chat, `${headline}\n\n${body}`),
   buttons,
 });
 
 const donation = (donations: boolean): string =>
   donations ? '\n\nSe vuoi dare una mano con le spese, scrivi /dona.' : '';
 
-const contentType = (request: RequestRecord): TitleRef['type'] =>
-  request.content_type ?? (request.season === undefined ? 'movie' : 'series');
+interface Subject {
+  /** Per esempio "La stagione 4 di The Bear". */
+  name: string;
+  plural?: boolean;
+}
 
-const requestTitle = (request: RequestRecord): string => request.title ?? 'La tua richiesta';
+const subjectOf = (request: RequestRecord): Subject => {
+  const title = request.title ?? 'La tua richiesta';
+  if (request.season !== undefined) {
+    return { name: request.title ? `La stagione ${request.season} di ${title}` : title };
+  }
+  const seasons = manySeasons(request);
+  return seasons && request.title
+    ? { name: `Le ${seasons} di ${title}`, plural: true }
+    : { name: title };
+};
 
 const outcome = (
-  request: RequestRecord,
-  subject: string,
+  chat: number,
+  { name, plural }: Subject,
   action: AdminAction,
   donations: boolean
-): { body: string; buttons: Buttons } => {
+): TvNotification => {
   if (action === 'success') {
-    return {
-      body: `${subject} su Plex. ${text.enjoy}${donation(donations)}`,
-      buttons: problem(contentType(request), request.id, request.season),
-    };
+    return notice(
+      chat,
+      plural ? '✅ Sono arrivate!' : '✅ È arrivato!',
+      `${name} ${plural ? 'sono' : 'è'} su Plex. ${text.enjoy}${donation(donations)}`
+    );
   }
   return action === 'stall'
-    ? {
-        body: 'Per ora non si trova in buona qualità, di solito arriva quando esce in DVD o Blu-ray. Resta in lista e ti scrivo io se arriva.',
-        buttons: contactButtons(),
-      }
-    : {
-        body: 'Mi dispiace, non si può aggiungere a Plex. Di solito succede perché è introvabile o perché occuperebbe troppo spazio.',
-        buttons: contactButtons(),
-      };
+    ? notice(
+        chat,
+        '⏸️ Per ora non si trova',
+        `${name} non si ${plural ? 'trovano' : 'trova'} ancora in buona qualità, di solito succede fino all’uscita in DVD o Blu-ray. Resta in lista e ti scrivo io se arriva.\n\nNon devi fare altro.`
+      )
+    : notice(
+        chat,
+        '😔 Non si può aggiungere',
+        `${name} non si ${plural ? 'possono' : 'può'} aggiungere a Plex. Di solito succede perché è introvabile o perché occuperebbe troppo spazio.`,
+        [...contactButtons(), ...home()]
+      );
 };
 
 /** Esito di un film, di una serie intera o di una vecchia richiesta per stagione. */
@@ -57,13 +75,10 @@ export const requestNotices = (
   request: RequestRecord,
   action: AdminAction,
   donations: boolean
-): TvNotification[] => {
-  const subject = request.season === undefined ? 'È' : `La stagione ${request.season} è`;
-  const { body, buttons } = outcome(request, subject, action, donations);
-  return requesterIds(request.users).map((user) =>
-    notice(Number(user), requestTitle(request), body, buttons)
+): TvNotification[] =>
+  requesterIds(request.users).map((user) =>
+    outcome(Number(user), subjectOf(request), action, donations)
   );
-};
 
 /** Esito della stagione o degli episodi chiesti da una sola persona. */
 export const goalNotice = (
@@ -71,47 +86,41 @@ export const goalNotice = (
   goal: EpisodeGoal,
   donations: boolean
 ): TvNotification => {
-  const season = request.season ?? 0;
   if (goal.status === 'active') {
     const left = remainingEpisodes(goal);
     return notice(
       goal.chat,
-      requestTitle(request),
-      `Sono arrivati altri episodi della stagione ${season}. ${left.length === 1 ? 'Manca' : 'Mancano'} ancora ${text.episodes(left)}.`,
-      []
+      '📺 Sono arrivati altri episodi',
+      `${subjectOf(request).name} non è ancora completa. ${left.length === 1 ? 'Manca' : 'Mancano'} ${text.episodes(left)}, ti scrivo io quando ${left.length === 1 ? 'arriva' : 'arrivano'}.`
     );
   }
   const action = ({ satisfied: 'success', paused: 'stall', denied: 'deny' } as const)[goal.status];
-  const { body, buttons } = outcome(request, `La stagione ${season} è`, action, donations);
-  return notice(
-    goal.chat,
-    requestTitle(request),
-    action === 'success' ? body : `Stagione ${season}. ${body}`,
-    buttons
-  );
+  return outcome(goal.chat, subjectOf(request), action, donations);
 };
 
 export const followNotice = (follow: SeriesFollow, fresh: number[]): TvNotification =>
   notice(
     follow.chat,
-    follow.title ?? 'Una serie che segui',
-    `Su Plex ${fresh.length === 1 ? 'è arrivato' : 'sono arrivati'} ${text.episodes(fresh)} della stagione ${follow.season}. ${text.enjoy}`,
-    problem('series', follow.imdb, follow.season)
+    fresh.length === 1 ? '🔔 Nuovo episodio' : '🔔 Nuovi episodi',
+    `Su Plex ${fresh.length === 1 ? 'è arrivato' : 'sono arrivati'} ${text.episodes(fresh)} della stagione ${follow.season}${follow.title ? ` di ${follow.title}` : ''}. ${text.enjoy}`
   );
 
-const issueOutcomes: Partial<Record<ContentIssue['status'], string>> = {
-  resolved: `Il problema che avevi segnalato è sistemato. ${text.enjoy}`,
-  paused: 'Matteo sa del problema che avevi segnalato, ma per ora non si riesce a sistemare.',
-  denied: 'Il problema che avevi segnalato purtroppo non si può sistemare.',
+export const issueNotice = (issue: ContentIssue, chat: number): TvNotification => {
+  const name = issue.title ?? 'Il titolo che avevi segnalato';
+  if (issue.status === 'resolved') {
+    return notice(chat, '✅ Sistemato!', `${name} ora va bene. ${text.enjoy}`);
+  }
+  return issue.status === 'paused'
+    ? notice(
+        chat,
+        '⏸️ Ci vuole tempo',
+        `${name} ha ancora il problema che avevi segnalato. Matteo lo sa, ti scrivo io quando è sistemato.\n\nNon devi fare altro.`
+      )
+    : notice(chat, '😔 Non si può sistemare', `${name} purtroppo resta così com’è.`, [
+        ...contactButtons(),
+        ...home(),
+      ]);
 };
-
-export const issueNotice = (issue: ContentIssue, chat: number): TvNotification =>
-  notice(
-    chat,
-    issue.title ?? 'Una tua segnalazione',
-    issueOutcomes[issue.status] ?? 'C’è una novità sul problema che avevi segnalato.',
-    issue.status === 'resolved' ? [] : contactButtons()
-  );
 
 /** Riga con stagione ed episodi per il canale admin; un film non ne ha. */
 export const issueScope = (issue: ContentIssue): string =>

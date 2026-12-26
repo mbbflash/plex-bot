@@ -14,7 +14,7 @@ it('simulates only operations the bot understands and cancels every request', ()
     expect(query?.message).toMatchObject({ message_id: 5, text: step.card });
     return [parseAskAction(query?.data)];
   });
-  expect(actions.map((action) => action?.verb)).toEqual(['ask', 'undo', 'season', 'undo']);
+  expect(actions.map((action) => action?.verb)).toEqual(['yes', 'undo', 'season', 'undo']);
 });
 
 const timing = (ms: number, idle = false) => ({ name: '/start', idle, ms });

@@ -41,8 +41,7 @@ export const accessAskName =
 export const accessIntroduced =
   'Grazie, l’ho scritto a Matteo. Ti scrivo io appena sei dentro, non devi fare altro.';
 
-export const accessApprovedSimple =
-  'Matteo ti ha dato l’accesso. Scrivimi il titolo di un film o di una serie e penso a tutto io.';
+export const accessApprovedSimple = 'Matteo ti ha dato l’accesso 🎉';
 
 export const creation =
   'La tua richiesta è stata inoltrata 👍🏻\nVerrai avvisato quando sarà disponibile su Plex.';

@@ -7,6 +7,7 @@ import {
   type Table,
   type TableName,
 } from './stored-tables';
+import { SqlOpenCards } from './sql-open-cards';
 
 /** Parte di `ctx.storage.sql` usata qui: SQLite nello stesso processo, senza rete. */
 export interface SqlDatabase {
@@ -18,6 +19,8 @@ export interface SqlDatabase {
  * restano in memoria finché vive: le letture successive non interrogano né interpretano nulla.
  */
 export class BotDatabase {
+  /** Le schermate aperte nelle chat; non sono dati da copiare. */
+  readonly openCards: SqlOpenCards;
   private readonly tables: Record<TableName, Table>;
   private readonly loaded = new Map<TableName, StoredRow[]>();
   private readonly changed = new Set<TableName>();
@@ -28,6 +31,7 @@ export class BotDatabase {
     sql.exec(
       'CREATE TABLE IF NOT EXISTS bot_rows (name TEXT, id TEXT, position INTEGER, data TEXT, PRIMARY KEY (name, id)) WITHOUT ROWID'
     );
+    this.openCards = new SqlOpenCards(sql);
     this.tables = Object.fromEntries(tableNames.map((name) => [name, this.access(name)])) as Record<
       TableName,
       Table

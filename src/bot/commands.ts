@@ -3,10 +3,10 @@ import type { TelegramApi } from './types';
 
 /** Menu ufficiale mostrato da Telegram; deve restare sincronizzato con gli handler. */
 export const telegramCommands: BotCommand[] = [
-  { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
-  { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
-  { command: 'matflixstatus', description: 'Verifica se Matflix è raggiungibile.' },
-  { command: 'credits', description: 'Mostra versione del bot e servizi che usa.' },
+  { command: 'start', description: 'Torna all’inizio e cerca un titolo.' },
+  { command: 'richieste', description: 'Guarda che cosa hai chiesto.' },
+  { command: 'aiuto', description: 'Qualcosa non funziona o hai un dubbio.' },
+  { command: 'credits', description: 'Chi ha fatto il bot e con che cosa.' },
 ];
 
 export const adminRecoveryCommands: BotCommand[] = [

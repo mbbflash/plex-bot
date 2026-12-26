@@ -7,6 +7,7 @@ import type { RecoveryControl } from './recovery-control';
 import type { RecoveryPanel } from './recovery-panel';
 import type { TvEpisodeCatalog } from '../domain/tv-catalog';
 import type { TitleCatalog } from '../domain/title-catalog';
+import type { OpenCards } from '../domain/open-card';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
 
 /** Porzione delle API grammY consumata dagli handler. */
@@ -37,6 +38,8 @@ export interface HandlerDependencies {
   /** Percorso semplificato: si scrive il titolo e si chiede con un tocco. */
   simpleFlow?: boolean;
   titles?: TitleCatalog;
+  /** L'ultima schermata di ogni chat; senza, i pulsanti superati restano visibili. */
+  openCards?: OpenCards;
   /** Vero per chi è stato escluso o rifiutato: non deve ricevere più nessun avviso. */
   excluded?: (user: string) => Promise<boolean>;
 }

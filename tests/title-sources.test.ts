@@ -98,9 +98,9 @@ it('goes on from a TMDB card after TMDB is turned off', async () => {
   expect(chat.last(ANNA).text).toContain('Dune\nFilm del 2021\n');
   state.enabled = false;
   imdb.search.mockResolvedValue([film(), film('Dune', 'tt0087182', 1984)]);
-  await chat.tap('Non è questo');
+  await chat.tap('No, un altro');
   expect(chat.last(ANNA).text).toContain('Dune\nFilm del 1984\n');
-  await chat.tap('Chiedi questo film');
+  await chat.tap('Sì, è questo');
   expect(chat.requests[0]).toMatchObject({ id: 'imdb.com/title/tt0087182' });
 });
 
@@ -109,20 +109,18 @@ it('keeps a card from IMDb working after TMDB is turned on', async () => {
   const chat = askBot(catalog);
   await chat.film('dune');
   state.enabled = true;
-  await chat.tap('Chiedi questo film');
+  await chat.tap('Sì, è questo');
   expect(chat.requests).toHaveLength(1);
   expect(tmdb.details).not.toHaveBeenCalled();
 });
 
-it('asks TMDB when IMDb knows only titles of the other kind', async () => {
+it('keeps titles of both kinds and asks TMDB only when IMDb has none', async () => {
   const { catalog, tmdb } = sources();
   const imdb = new ImdbTitles(
     jest.fn(async () => new Response('x({"d":[{"l":"Dune","id":"tt1","q":"TV series"}]})'))
   );
   const mixed = createTitleCatalog('key', { enabled: async () => true }, imdb, tmdb);
-  expect(await mixed.search('dune', 'series')).toHaveLength(1);
+  expect(await mixed.search('dune')).toHaveLength(1);
   expect(tmdb.search).not.toHaveBeenCalled();
-  expect(await mixed.search('dune', 'movie')).toEqual([fromTmdb]);
-  expect(tmdb.search).toHaveBeenCalledWith('dune', 'movie');
   expect(await catalog.search('dune')).toEqual([film()]);
 });

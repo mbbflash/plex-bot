@@ -1,0 +1,160 @@
+import type { AvailabilityResult } from '../../domain/plex-availability';
+import { seasonState } from '../../domain/series-overview';
+import { plexSeasons, seasonNeed } from '../../domain/series-plan';
+import type { ReleasedSeason } from '../../domain/title-catalog';
+import { askButton, type AskDependencies, type Asker, type KnownTitle } from './card';
+import { requestSeason } from './requests';
+import { bold } from './rich';
+import { change, homeRow, say, type Screen } from './screen';
+import { ending, titleQuestion } from './screens';
+import { readSeries, requested, type Reading } from './series';
+import * as text from './texts';
+
+const MAX_GUESSES = 2;
+const MAX_GRID = 30;
+const UNKNOWN_GRID = 8;
+const LAST_SEASON = 100;
+
+const seasonThere = (
+  known: KnownTitle,
+  { availability, details }: Reading,
+  season: number
+): Screen => {
+  if (details?.seasons?.some((item) => item.season === season)) {
+    return ending(
+      '✅ C’è già!',
+      [`La stagione ${season} di `, bold(known.title), ` è già su Plex. ${text.enjoy}`],
+      { imdb: known.ref.imdb, closing: text.watchIt('series') }
+    );
+  }
+  const state = seasonState(availability, season);
+  const reach = state.kind === 'present' ? ` fino all’episodio ${state.latest}` : '';
+  return {
+    ...titleQuestion(
+      known,
+      `La stagione ${season} è già su Plex${reach}. Non so se ne sono usciti altri.`,
+      'Li chiedo a Matteo?',
+      [
+        [askButton('Sì, chiedi i nuovi episodi', 'fresh', known.ref, season)],
+        [askButton('No, mi basta così', 'enough', known.ref)],
+      ]
+    ),
+    yesNo: true,
+  };
+};
+
+export const askSeason = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  season: number
+): Promise<void> => {
+  const reading = await readSeries(deps, asker, known);
+  const { availability, details, open } = reading;
+  const need = seasonNeed(availability, season, details?.seasons);
+  if (need.kind === 'present') {
+    await say(deps, asker, seasonThere(known, reading, season));
+    return;
+  }
+  if (!open.some((row) => row.season === season)) {
+    await requestSeason(deps, asker, known, { season, episodes: need.episodes, availability });
+  }
+  const what =
+    need.kind === 'missing'
+      ? `${text.episodes(need.episodes)} della stagione ${season}`
+      : `la stagione ${season}`;
+  await say(deps, asker, requested(known, what));
+};
+
+/** Chi chiede sa che è uscito altro e il bot no: gli episodi restano da precisare per Matteo. */
+export const askNewEpisodes = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  season: number
+): Promise<void> => {
+  const { availability, open } = await readSeries(deps, asker, known);
+  if (!open.some((row) => row.season === season)) {
+    await requestSeason(deps, asker, known, { season, episodes: [], availability });
+  }
+  await say(deps, asker, requested(known, `i nuovi episodi della stagione ${season}`));
+};
+
+/** Le due cose più probabili; l'elenco delle stagioni compare solo se ce ne sono altre. */
+export const showMore = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle
+): Promise<void> => {
+  const { plan, asked } = await readSeries(deps, asker, known);
+  const { ref } = known;
+  const latest = plan.present.at(-1) ?? 0;
+  const { gap } = plan;
+  const guesses = [
+    ...(gap && !asked(gap.season)
+      ? [
+          askButton(
+            text.capital(`${text.episodes(gap.episodes)}, stagione ${gap.season}`),
+            'season',
+            ref,
+            gap.season
+          ),
+        ]
+      : []),
+    ...plan.absent
+      .filter((season) => !asked(season))
+      .map((season) => askButton(`La stagione ${season}`, 'season', ref, season)),
+    ...(asked(latest + 1)
+      ? []
+      : [askButton(`La stagione ${latest + 1}`, 'season', ref, latest + 1)]),
+    ...(!latest || gap?.season === latest || asked(latest)
+      ? []
+      : [askButton(`Episodi della stagione ${latest}`, 'fresh', ref, latest)]),
+  ];
+  const best = guesses.slice(0, MAX_GUESSES).map((button) => [button]);
+  await say(
+    deps,
+    asker,
+    titleQuestion(known, '', 'Che cosa manca?', [
+      ...best,
+      ...(guesses.length === MAX_GUESSES ? [] : [[askButton('Un’altra stagione', 'grid', ref)]]),
+    ])
+  );
+};
+
+/** Le stagioni uscite o, se il catalogo non le conosce, quelle di Plex più qualcuna. */
+const gridSeasons = (availability: AvailabilityResult, released?: ReleasedSeason[]): number[] => {
+  const present = plexSeasons(availability);
+  const known = [...new Set([...present, ...(released ?? []).map((item) => item.season)])];
+  const length = released?.length ? 0 : Math.max(UNKNOWN_GRID, (present.at(-1) ?? 0) + 1);
+  return [...new Set([...known, ...Array.from({ length }, (_, index) => index + 1)])]
+    .toSorted((a, b) => a - b)
+    .slice(-MAX_GRID);
+};
+
+export const showSeasons = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  from?: number
+): Promise<void> => {
+  const { availability, details } = await readSeries(deps, asker, known);
+  const seasons = from
+    ? Array.from({ length: UNKNOWN_GRID }, (_, index) => from + index)
+    : gridSeasons(availability, details?.seasons);
+  const after = seasons.at(-1)! + 1;
+  const buttons = seasons.map((season) =>
+    askButton(`Stagione ${season}`, 'season', known.ref, season)
+  );
+  const rows = Array.from({ length: Math.ceil(buttons.length / 2) }, (_, index) =>
+    buttons.slice(index * 2, index * 2 + 2)
+  );
+  const screen = titleQuestion(known, '', 'Quale stagione ti serve?', [
+    ...rows,
+    ...(details?.seasons?.length || after > LAST_SEASON
+      ? []
+      : [[askButton('Altre stagioni', 'grid', known.ref, after)]]),
+    homeRow(),
+  ]);
+  await (from ? change : say)(deps, asker, screen);
+};

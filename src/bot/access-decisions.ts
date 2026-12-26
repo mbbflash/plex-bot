@@ -8,11 +8,15 @@ import {
 import { accessCardKeyboard, accessCardText } from './access-view';
 import { logCallbackFailure } from './callback-feedback';
 import { startMenuOptions } from './start-menu';
-import { mainKeyboard } from './ask/help';
+import { say } from './ask/screen';
+import { homeScreen } from './ask/screens';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
 
-export type AccessDependencies = Pick<HandlerDependencies, 'api' | 'logChannel' | 'simpleFlow'> & {
+export type AccessDependencies = Pick<
+  HandlerDependencies,
+  'api' | 'logChannel' | 'simpleFlow' | 'openCards'
+> & {
   access: UserAccessStore;
 };
 export type AccessDecision = Exclude<AccessStatus, 'pending'>;
@@ -101,7 +105,7 @@ export const notifyAccess = async (
 ): Promise<boolean> => {
   try {
     if (status === 'approved' && deps.simpleFlow) {
-      await deps.api.sendMessage(Number(id), template.accessApprovedSimple, mainKeyboard);
+      await say(deps, { chat: Number(id) }, homeScreen(template.accessApprovedSimple));
     } else if (status === 'approved') {
       await deps.api.sendMessage(Number(id), template.accessApproved, startMenuOptions());
     } else {

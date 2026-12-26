@@ -72,8 +72,9 @@ it('explains the limit in the chat instead of failing', async () => {
   await chat.seed('requests', ...many(MAX_OPEN_REQUESTS));
   chat.world.matches = [film()];
   await chat.film('dune');
-  await chat.tap('Chiedi questo film');
+  await chat.tap('Sì, è questo');
   expect(chat.last().text).toContain('richieste aperte');
+  expect(chat.buttons()).toEqual(['Le mie richieste', '🏠 Torna all’inizio']);
   expect(chat.requests).toHaveLength(MAX_OPEN_REQUESTS);
   expect(chat.screen.filter((item) => item.chat.id === LOG)).toHaveLength(0);
 });

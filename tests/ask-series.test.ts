@@ -1,209 +1,234 @@
-import { setContacts } from '../src/bot/contact';
 import { ADMIN, askBot, LOG } from './support/ask-bot';
 import { onPlex, series, upTo } from './support/ask-titles';
 
 jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));
 
-const bear = (plex = onPlex({ 1: upTo(8), 2: upTo(10), 3: upTo(10) })) => {
+const HOME = '🏠 Torna all’inizio';
+const YES = 'Sì, è questa';
+const three = { 1: upTo(8), 2: upTo(10), 3: upTo(10) };
+const bear = (plex = onPlex(three)) => {
   const chat = askBot();
   chat.world.matches = [series];
   chat.world.details = series;
   chat.world.plex = plex;
   return chat;
 };
-
-it('recommends the season that is out and missing', async () => {
-  const chat = bear();
+const confirmed = async (chat: ReturnType<typeof bear>) => {
   await chat.series('the bear');
+  await chat.tap(YES);
+  return chat;
+};
+
+it('asks only about the season that is out and missing', async () => {
+  const chat = await confirmed(bear());
   expect(chat.last().text).toBe(
-    'The Bear\nSerie TV del 2022\n\n📺 Su Plex ci sono le stagioni 1, 2 e 3.\nLa stagione 4 è uscita e manca.'
+    'The Bear\nSerie TV del 2022\n\nSu Plex ci sono le stagioni 1, 2 e 3. Manca la 4.\n\nLa chiedo a Matteo?'
   );
-  expect(chat.buttons()).toEqual([
-    'Chiedi la stagione 4',
-    'Mi serve altro',
-    'ℹ️ Scheda su IMDb',
-    'Non è questa',
-    '🏠 Ricomincia',
-  ]);
-  await chat.tap('Chiedi la stagione 4');
-  expect(chat.last().text).toContain('Fatto, ho chiesto la stagione 4 a Matteo.');
+  expect(chat.buttons()).toEqual(['Sì, chiedi la stagione 4', 'No, mi basta così']);
+  await chat.tap('Sì, chiedi la stagione 4');
+  expect(chat.last().text).toBe(
+    '✅ Fatto!\n\nHo chiesto la stagione 4 di The Bear a Matteo. Quando arriva su Plex ti scrivo io.\n\nHai finito, non devi fare altro.'
+  );
+  expect(chat.buttons()).toEqual([HOME]);
   expect(chat.requests).toEqual([
     expect.objectContaining({ season: '4', title: 'The Bear', content_type: 'series' }),
   ]);
   expect(chat.last(LOG).text).toContain('E01–E10');
 
-  await chat.series('the bear');
-  expect(chat.last().text).toContain('Hai già chiesto la stagione 4.');
-  expect(chat.buttons()).toEqual([
-    'Annulla la richiesta',
-    'Mi serve altro',
-    'ℹ️ Scheda su IMDb',
-    'Non è questa',
-    '🏠 Ricomincia',
-  ]);
-  await chat.tap('Annulla la richiesta');
-  expect(chat.requests[0].status).toBe('annullata');
+  await confirmed(chat);
+  expect(chat.last().text).toContain(
+    '⏳ È in arrivo\n\nAvevi già chiesto la stagione 4 di The Bear a Matteo.'
+  );
+});
+
+it('ends when what is on Plex is enough', async () => {
+  const chat = await confirmed(bear());
+  await chat.tap('No, mi basta così');
+  expect(chat.last().text).toBe(
+    '✅ Va bene!\n\nThe Bear ti aspetta su Plex. Buona visione! 🍿\n\nHai finito. Apri Plex e la trovi lì.'
+  );
+  expect(chat.requests).toHaveLength(0);
+});
+
+it('asks for all the missing seasons with one row and one message', async () => {
+  const chat = await confirmed(bear(onPlex({ 1: upTo(8) })));
+  expect(chat.last().text).toContain('Su Plex c’è la stagione 1. Mancano le stagioni 2, 3 e 4.');
+  await chat.tap('Sì, chiedile');
+  expect(chat.last().text).toContain(
+    'Ho chiesto le stagioni 2, 3 e 4 di The Bear a Matteo. Quando arrivano su Plex ti scrivo io.'
+  );
+  expect(chat.requests).toHaveLength(1);
+  expect(chat.last(LOG).text).toContain('Stagioni 2, 3 e 4');
+  await chat.redeliver();
+  expect(chat.requests).toHaveLength(1);
+  await confirmed(chat);
+  expect(chat.last().text).toContain('Avevi già chiesto le stagioni 2, 3 e 4 di The Bear');
+  await chat.write('/richieste');
+  expect(chat.last().text).toContain('• The Bear, stagioni 2, 3 e 4');
+  await chat.tap('AGGIUNTO', ADMIN, LOG);
+  expect(chat.last().text).toBe(
+    '✅ Sono arrivate!\n\nLe stagioni 2, 3 e 4 di The Bear sono su Plex. Buona visione! 🍿'
+  );
 });
 
 it('asks for the missing episodes only', async () => {
-  const chat = bear(onPlex({ 1: upTo(8), 2: upTo(8), 3: upTo(10), 4: upTo(10) }));
-  await chat.series('the bear');
-  expect(chat.last().text).toContain('Nella stagione 2 mancano gli episodi 9 e 10.');
-  await chat.tap('Chiedi gli episodi che mancano');
-  expect(chat.last().text).toContain('gli episodi 9 e 10 della stagione 2');
+  const chat = await confirmed(bear(onPlex({ 1: upTo(8), 2: upTo(8), 3: upTo(10), 4: upTo(10) })));
+  expect(chat.last().text).toContain(
+    'Nella stagione 2 mancano gli episodi 9 e 10.\n\nLi chiedo a Matteo?'
+  );
+  await chat.tap('Sì, chiedili');
+  expect(chat.last().text).toContain('gli episodi 9 e 10 della stagione 2 di The Bear');
   expect(String(chat.requests[0].episode_goals)).toContain('"episodes":[9,10]');
 });
 
 it('asks for a whole absent series with one row and one admin message', async () => {
-  const chat = bear();
-  chat.world.plex = { status: 'absent' };
-  await chat.series('the bear');
-  expect(chat.last().text).toContain('Non c’è ancora su Plex. Sono uscite 4 stagioni.');
-  await chat.tap('Chiedi tutta la serie');
+  const chat = await confirmed(bear({ status: 'absent' }));
+  expect(chat.last().text).toContain('Ho chiesto The Bear a Matteo, tutta la serie.');
   expect(chat.requests).toHaveLength(1);
   expect(chat.last(LOG).text).toContain('Serie intera, stagioni uscite finora 4');
   await chat.tap('AGGIUNTO', ADMIN, LOG);
-  expect(chat.last().text).toBe('The Bear\nÈ su Plex. Buona visione! 🍿');
+  expect(chat.last().text).toBe('✅ È arrivato!\n\nThe Bear è su Plex. Buona visione! 🍿');
 });
 
-it('offers a season picker and explains a season that is already there', async () => {
-  const chat = bear();
-  await chat.series('the bear');
-  await chat.tap('Mi serve altro');
-  await chat.tap('Un’altra stagione');
-  await chat.tap('Stagione 2');
-  expect(chat.last().text).toContain('La stagione 2 è già su Plex.');
-  expect(chat.requests).toHaveLength(0);
-});
+const complete = { ...three, 4: upTo(10) };
 
-it('follows a complete series and shows it in the list with a way out', async () => {
-  const chat = bear(onPlex({ 1: upTo(8), 2: upTo(10), 3: upTo(10), 4: upTo(10) }));
-  await chat.series('the bear');
-  expect(chat.last().text).toContain('Su Plex c’è tutto quello che è uscito finora.');
-  await chat.tap('Avvisami dei nuovi episodi');
+it('offers to follow a complete series only while it goes on', async () => {
+  const chat = await confirmed(bear(onPlex(complete)));
+  expect(chat.last().text).toContain(
+    '✅ C’è già!\n\nThe Bear è su Plex con tutto quello che è uscito finora.'
+  );
+  expect(chat.buttons()).toEqual([HOME]);
+
+  chat.world.details = { ...series, ongoing: true };
+  await confirmed(chat);
+  await chat.tap('🔔 Avvisami dei nuovi episodi');
+  expect(chat.last().text).toContain('Quando su Plex arrivano nuovi episodi di The Bear');
   expect(chat.follows).toHaveLength(2);
+  await confirmed(chat);
+  expect(chat.last().text).toContain('Ti scrivo io quando arrivano nuovi episodi.');
+  expect(chat.buttons()).toEqual([HOME]);
+
   chat.world.plex = onPlex({ 4: upTo(10), 5: [1] });
   await chat.bot.recoverLogs();
   expect(chat.last().text).toBe(
-    'The Bear\nSu Plex è arrivato l’episodio 1 della stagione 5. Buona visione! 🍿'
+    '🔔 Nuovo episodio\n\nSu Plex è arrivato l’episodio 1 della stagione 5 di The Bear. Buona visione! 🍿'
   );
-  await chat.write('Le mie richieste');
+  await chat.write('/richieste');
   expect(chat.last().text).toBe('Ti avviso dei nuovi episodi\n• The Bear');
-  await chat.tap('Stop avvisi per The Bear');
+  await chat.tap('Non avvisarmi più');
+  await chat.tap('The Bear');
+  expect(chat.last().text).toContain('Non ti avviso più dei nuovi episodi di The Bear.');
+  await chat.write('/richieste');
   expect(chat.last().text).toContain('Non hai ancora chiesto niente');
 });
 
-it('asks for the next season or new episodes when the catalogue does not know them', async () => {
-  const chat = bear();
+it('says since when the last episode is there', async () => {
+  const plex = onPlex(complete);
+  if (plex.status === 'present' && plex.entries[0].details.kind === 'series') {
+    const addedAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    plex.entries[0].details.latestEpisode = { season: 4, episode: 10, addedAt };
+  }
+  const chat = await confirmed(bear(plex));
+  expect(chat.last().text).toContain('L’ultimo episodio c’è da ieri.');
+});
+
+const silent = (plex = onPlex(three)) => {
+  const chat = bear(plex);
   chat.world.details = undefined;
-  await chat.series('the bear');
-  expect(chat.last().text).toContain('Non so se è uscito altro.');
-  expect(chat.buttons()).toEqual([
-    'Nuovi episodi della stagione 3',
-    'Chiedi la stagione 4',
-    'Mi serve altro',
-    'ℹ️ Scheda su IMDb',
-    'Non è questa',
-    '🏠 Ricomincia',
-  ]);
-  await chat.tap('Nuovi episodi della stagione 3');
-  expect(chat.last().text).toContain('ho chiesto i nuovi episodi della stagione 3');
+  return confirmed(chat);
+};
+
+it('lets the person say what is missing when the catalogue does not know', async () => {
+  const chat = await silent();
+  expect(chat.last().text).toContain('Non so se è uscito altro.\n\nTi basta così?');
+  expect(chat.buttons()).toEqual(['Sì, mi basta', 'No, manca qualcosa']);
+  await chat.tap('No, manca qualcosa');
+  expect(chat.last().text).toBe('The Bear\nSerie TV del 2022\n\nChe cosa manca?');
+  expect(chat.buttons().slice(0, 2)).toEqual(['La stagione 4', 'Episodi della stagione 3']);
+  await chat.tap('Episodi della stagione 3');
+  expect(chat.last().text).toContain('i nuovi episodi della stagione 3 di The Bear');
   expect(String(chat.requests[0].episode_goals)).toContain('"generic":true');
   expect(chat.last(LOG).text).toContain('E01–E10');
-  await chat.series('the bear');
-  expect(chat.buttons()).not.toContain('Nuovi episodi della stagione 3');
-  await chat.tap('Chiedi la stagione 4');
+
+  await confirmed(chat);
+  expect(chat.last().text).toContain('Hai già chiesto la stagione 3.');
+  await chat.tap('No, manca qualcosa');
+  expect(chat.buttons()).not.toContain('Episodi della stagione 3');
+  await chat.tap('La stagione 4');
   expect(chat.requests).toHaveLength(2);
 });
 
-it('points out gaps on Plex without a catalogue', async () => {
-  const chat = bear(onPlex({ 1: upTo(8), 3: [1, 3] }));
-  chat.world.details = undefined;
-  await chat.series('the bear');
-  expect(chat.last().text).toContain(
-    'La stagione 2 manca.\nNella stagione 3 manca l’episodio 2.\nNon so se è uscito altro.'
-  );
-  expect(chat.buttons().slice(0, 3)).toEqual([
-    'Chiedi gli episodi che mancano',
-    'Chiedi la stagione 4',
-    'Chiedi la stagione 2',
+it('puts the gaps on Plex first among the guesses', async () => {
+  const chat = await silent(onPlex({ 1: upTo(8), 3: [1, 3] }));
+  await chat.tap('No, manca qualcosa');
+  expect(chat.buttons()).toEqual([
+    'L’episodio 2, stagione 3',
+    'La stagione 2',
+    'Un’altra stagione',
   ]);
 });
 
 it('reaches any season and does not close the door on a season already there', async () => {
-  const chat = bear();
-  chat.world.details = undefined;
-  await chat.series('the bear');
-  await chat.tap('Mi serve altro');
+  const chat = await silent(onPlex({ 1: upTo(8), 3: [1, 3] }));
+  await chat.tap('No, manca qualcosa');
   await chat.tap('Un’altra stagione');
-  await chat.tap('Stagione 2');
-  expect(chat.last().text).toContain('è già su Plex fino all’episodio 10. Se ne sono usciti altri');
-  await chat.tap('Chiedi i nuovi episodi');
-  expect(chat.requests[0]).toMatchObject({ season: '2' });
+  await chat.tap('Stagione 1');
+  expect(chat.last().text).toContain('La stagione 1 è già su Plex fino all’episodio 8.');
+  await chat.tap('Sì, chiedi i nuovi episodi');
+  expect(chat.requests[0]).toMatchObject({ season: '1' });
 
-  chat.world.plex = { status: 'absent' };
-  await chat.series('the bear');
-  await chat.tap('Solo una stagione');
+  await confirmed(chat);
+  await chat.tap('No, manca qualcosa');
+  await chat.tap('Un’altra stagione');
   await chat.tap('Altre stagioni');
   expect(chat.buttons().slice(0, 8)).toEqual(upTo(8).map((n) => `Stagione ${n + 8}`));
   await chat.tap('Stagione 12');
   expect(chat.requests[1]).toMatchObject({ season: '12' });
 });
 
-it('lists requests by plain state and cancels from the detail', async () => {
-  const chat = bear();
-  await chat.series('the bear');
-  await chat.tap('Chiedi la stagione 4');
-  await chat.write('Le mie richieste');
-  expect(chat.last().text).toBe('In arrivo\n• The Bear, stagione 4');
+it('cancels one season from the list', async () => {
+  const chat = await confirmed(bear());
+  await chat.tap('Sì, chiedi la stagione 4');
+  await chat.write('/richieste');
+  expect(chat.last().text).toContain('In arrivo\n• The Bear, stagione 4');
+  await chat.tap('Annulla una richiesta');
   await chat.tap('The Bear, stagione 4');
-  await chat.tap('Annulla la richiesta');
-  expect(chat.last().text).toContain('Richiesta annullata');
-  await chat.write('Le mie richieste');
-  expect(chat.last().text).toContain('Non hai ancora chiesto niente');
+  await chat.tap('Sì, annulla');
+  expect(chat.last().text).toContain('Ho annullato la richiesta di The Bear, stagione 4.');
+  expect(chat.requests[0].status).toBe('annullata');
 });
 
-it('names the season when Matteo adds it', async () => {
-  const chat = bear();
-  await chat.series('the bear');
-  await chat.tap('Chiedi la stagione 4');
+it('names the season when it cannot be found yet', async () => {
+  const chat = await confirmed(bear());
+  await chat.tap('Sì, chiedi la stagione 4');
   await chat.tap('IN ATTESA', ADMIN, LOG);
   await chat.bot.recoverLogs();
-  expect(chat.last().text).toContain('The Bear\nStagione 4. Per ora non si trova');
-});
-
-it('welcomes with fixed buttons and answers help', async () => {
-  const chat = bear();
-  await chat.write('/start');
-  expect(chat.last().text).toContain('Scegli qui sotto Film oppure Serie TV / Anime');
-  await chat.write('Aiuto');
-  await chat.tap('Plex non si apre');
-  expect(chat.last().text).toContain('non riesco a controllare Plex');
-  await chat.tap('⬅️ Indietro');
-  expect(chat.buttons()).not.toContain('Scrivi a Matteo');
-  setContacts({ owner: 'https://example.test/uno' });
-  await chat.write('Aiuto');
-  setContacts();
-  expect(chat.buttons()).toContain('Scrivi a Matteo');
-});
-
-it('gives the date of the last episode only when nothing is missing', async () => {
-  const chat = bear();
-  const addedAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const plexWith = (seasons: Record<number, number[]>, season: number, episode: number) => {
-    const plex = onPlex(seasons);
-    if (plex.status === 'present' && plex.entries[0].details.kind === 'series') {
-      plex.entries[0].details.latestEpisode = { season, episode, addedAt };
-    }
-    return plex;
-  };
-  const three = { 1: upTo(8), 2: upTo(10), 3: upTo(10) };
-  chat.world.plex = plexWith({ ...three, 4: upTo(10) }, 4, 10);
-  await chat.series('the bear');
-  expect(chat.last().text).toBe(
-    'The Bear\nSerie TV del 2022\n\n✅ Su Plex c’è tutto quello che è uscito finora. L’ultimo episodio c’è da ieri.'
+  expect(chat.last().text).toContain(
+    '⏸️ Per ora non si trova\n\nLa stagione 4 di The Bear non si trova ancora'
   );
-  chat.world.plex = plexWith(three, 3, 10);
-  await chat.series('the bear');
-  expect(chat.last().text).not.toContain('da ieri');
+});
+
+it('asks which episode has a problem and offers what is missing', async () => {
+  const chat = bear();
+  await chat.write('/aiuto');
+  await chat.tap('Qualcosa non funziona');
+  await chat.tap('Un titolo ha un problema');
+  await chat.answer('the bear');
+  await chat.tap(YES);
+  expect(chat.buttons()).toEqual([
+    'Non è in italiano',
+    'Mancano i sottotitoli',
+    'Non parte o si blocca',
+    'Si vede male',
+    'Altro',
+    'Manca una stagione o un episodio',
+    HOME,
+  ]);
+  await chat.tap('Non è in italiano');
+  expect(chat.last().text).toBe(
+    'The Bear\nScrivimi quale puntata, per esempio stagione 2 episodio 3.'
+  );
+  await chat.write('stagione 1 episodio 4');
+  expect(chat.last().text).toContain('Ho detto a Matteo che The Bear non è in italiano.');
+  expect(chat.last(LOG).text).toContain('stagione 1 episodio 4');
 });

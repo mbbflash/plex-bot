@@ -23,13 +23,13 @@ export const createTitleCatalog = (
   const reserve = async (): Promise<TitleCatalog | undefined> =>
     (await active.enabled()) ? tmdb : undefined;
   return {
-    search: async (text, type) => {
-      const found = await imdb.search(text, type);
+    search: async (text) => {
+      const found = await imdb.search(text);
       // Con un anno in coda chi cerca riprova da sé senza l'anno: prima si finisce con IMDb.
       if (found?.length || (found && splitYear(text))) {
         return found;
       }
-      return (await (await reserve())?.search(text, type)) ?? found;
+      return (await (await reserve())?.search(text)) ?? found;
     },
     details: async (ref) => {
       const film = ref.type === 'movie' && ref.imdb ? await imdb.details(ref) : undefined;

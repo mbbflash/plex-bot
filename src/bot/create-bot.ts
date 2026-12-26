@@ -154,12 +154,8 @@ export const createPlexBot = ({
     excluded: async (user) =>
       ['denied', 'revoked'].includes((await access.get(user))?.status ?? ''),
   };
-  const accessDependencies = {
-    api: bot.api,
-    logChannel: options.logChannel,
-    simpleFlow: options.simpleFlow,
-    access,
-  };
+  const { logChannel, simpleFlow, openCards } = options;
+  const accessDependencies = { api: bot.api, logChannel, simpleFlow, openCards, access };
   const recover = () => recoverRequestLogs(dependencies);
   if (recoveryAdapters) {
     if (recoveryAdapters.panelStore) {

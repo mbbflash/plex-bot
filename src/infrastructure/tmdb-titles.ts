@@ -15,6 +15,7 @@ const TIMEOUT_MS = 5_000;
 const CACHE_MS = 15 * 60_000;
 const MAX_MATCHES = 10;
 const MAX_BYTES = 4 * 1024 * 1024;
+const ONGOING = new Set(['Returning Series', 'In Production']);
 
 const get: typeof fetch = (...request) => fetch(...request);
 const record = (value: unknown): Json =>
@@ -102,10 +103,10 @@ export class TmdbTitles implements TitleCatalog {
       .map((match) => ({ ...match, ref: { ...match.ref, imdb } }));
   }
 
-  async search(text: string, type?: ContentType): Promise<TitleMatch[] | undefined> {
+  async search(text: string): Promise<TitleMatch[] | undefined> {
     try {
       if (/^tt\d+$/.test(text)) {
-        return (await this.byImdb(text)).filter((match) => !type || match.ref.type === type);
+        return await this.byImdb(text);
       }
       const query = encodeURIComponent(text);
       const data = await this.read(
@@ -116,7 +117,6 @@ export class TmdbTitles implements TitleCatalog {
         .filter(isDescribed)
         .map((item) => toMatch(item, item.media_type === 'movie' ? 'movie' : 'series'))
         .filter((match) => match !== undefined)
-        .filter((match) => !type || match.ref.type === type)
         .slice(0, MAX_MATCHES);
     } catch {
       return undefined;
@@ -140,7 +140,12 @@ export class TmdbTitles implements TitleCatalog {
         return undefined;
       }
       const seasons = ref.type === 'series' ? releasedSeasons(data) : undefined;
-      return { ...match, ref: { type: ref.type, imdb, tmdb }, ...(seasons ? { seasons } : {}) };
+      return {
+        ...match,
+        ref: { type: ref.type, imdb, tmdb },
+        ...(seasons ? { seasons } : {}),
+        ...(ref.type === 'series' ? { ongoing: ONGOING.has(String(data.status)) } : {}),
+      };
     } catch {
       return undefined;
     }

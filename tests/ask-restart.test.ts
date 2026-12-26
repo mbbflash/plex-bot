@@ -1,134 +1,154 @@
-import { ANNA, askBot } from './support/ask-bot';
-import { film, filmOnPlex, onPlex, series } from './support/ask-titles';
+import { setContacts } from '../src/bot/contact';
+import { ANNA, askBot, LOG } from './support/ask-bot';
+import { film, onPlex, series } from './support/ask-titles';
 
 jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));
 
-const RESTART = '🏠 Ricomincia';
-const BACK = '⬅️ Indietro';
+const HOME = '🏠 Torna all’inizio';
 const world = () => {
   const chat = askBot();
   chat.world.matches = [film(), series];
   chat.world.details = series;
-  chat.world.plex = onPlex({ 1: [1] });
+  chat.world.plex = { status: 'absent' };
   return chat;
 };
 type Chat = ReturnType<typeof world>;
-const lastRow = (chat: Chat, message = chat.last()) =>
-  (message.reply_markup?.inline_keyboard?.at(-1) ?? []).map((button) => button.text);
-/** L'ultimo messaggio con dei pulsanti: sotto può esserci una domanda, che non può averne. */
-const screenWithButtons = (chat: Chat) =>
-  chat.screen.findLast((item) => item.chat.id === ANNA && item.reply_markup?.inline_keyboard)!;
-
-it('ends every screen of a series with the same way out', async () => {
-  const chat = world();
-  await chat.series('the bear');
-  expect(lastRow(chat)).toEqual(['Non è questa', RESTART]);
-  await chat.tap('Mi serve altro');
-  expect(lastRow(chat)).toEqual([BACK, RESTART]);
-  for (const button of ['Un’altra stagione', 'Avvisami dei nuovi episodi', 'C’è un problema']) {
-    await chat.tap(button);
-    expect(lastRow(chat)).toEqual([BACK, RESTART]);
-    await chat.tap(BACK);
-    expect(lastRow(chat)).toEqual(['Non è questa', RESTART]);
-    await chat.tap('Mi serve altro');
-  }
-  await chat.tap('Avvisami dei nuovi episodi');
-  await chat.tap('Non avvisarmi più');
-  expect(lastRow(chat)).toEqual([BACK, RESTART]);
-  await chat.tap(BACK);
-  await chat.tap('Chiedi la stagione 2');
-  expect(lastRow(chat)).toEqual([RESTART]);
-  await chat.tap('Annulla la richiesta');
-  expect(lastRow(chat)).toEqual([RESTART]);
-});
-
-it('goes back from further seasons to the first ones', async () => {
-  const chat = world();
-  chat.world.details = undefined;
-  await chat.series('the bear');
-  await chat.tap('Mi serve altro');
-  await chat.tap('Un’altra stagione');
-  await chat.tap('Altre stagioni');
-  expect(chat.buttons()).not.toContain('Stagione 1');
-  await chat.tap(BACK);
-  expect(chat.buttons()).toContain('Stagione 1');
-});
-
-it('gives a way out from help, requests, a problem and a search that is down', async () => {
-  const chat = world();
-  await chat.write('Aiuto');
-  expect(lastRow(chat)).toEqual([RESTART]);
-  await chat.tap('Un film o una serie ha un problema');
-  expect(chat.buttons()).toEqual(['Film', 'Serie TV / Anime', BACK, RESTART]);
-  await chat.write('Le mie richieste');
-  expect(lastRow(chat)).toEqual([RESTART]);
-  chat.world.plex = filmOnPlex;
-  await chat.film('dune');
-  await chat.tap('Ha un problema');
-  await chat.tap('Altro');
-  expect(lastRow(chat, screenWithButtons(chat))).toEqual([BACK, RESTART]);
-  expect(chat.last().text).toContain('Altrimenti è tutto a posto così.');
-  chat.world.matches = undefined;
-  await chat.film('dune');
-  expect(chat.buttons()).toEqual(['Riprova', RESTART]);
-  chat.world.matches = [film()];
-  await chat.tap('Riprova');
-  expect(chat.last().text).toContain('Dune\nFilm del 2021');
-});
+const withButtons = (chat: Chat) =>
+  chat.screen.filter(
+    (item) => item.chat.id === ANNA && item.reply_markup?.inline_keyboard?.flat().length
+  );
 
 it('starts again without touching what was asked', async () => {
   const chat = world();
-  chat.world.plex = { status: 'absent' };
   await chat.film('dune');
-  await chat.tap('Chiedi questo film');
+  await chat.tap('Sì, è questo');
   const before = JSON.stringify(chat.requests);
-  const card = chat.last();
-  const { text } = card;
-  await chat.tap(RESTART);
+  const done = chat.last();
+  const { text } = done;
+  await chat.tap(HOME);
   expect(JSON.stringify(chat.requests)).toBe(before);
-  expect(card.text).toBe(text);
-  // Il primo messaggio riporta i bottoni fissi, il secondo ha la scelta anche per chi non li vede.
-  expect(chat.screen.at(-2)).toMatchObject({
-    text: 'Ricominciamo. Le richieste che hai già fatto restano valide.',
-    reply_markup: { is_persistent: true },
-  });
-  expect(chat.buttons()).toEqual(['Film', 'Serie TV / Anime']);
+  expect(done.text).toBe(text);
+  expect(chat.last().text).toBe('Che cosa cerchi?');
   await chat.tap('Serie TV / Anime');
-  expect(chat.last().text).toContain('qual è il titolo della serie');
+  expect(chat.last().text).toContain('il titolo della serie');
 });
 
-it.each(['indietro', 'Ricomincia', RESTART, 'Menù', 'torna indietro'])(
+it.each(['indietro', 'Ricomincia', HOME, 'Menù', 'torna all’inizio'])(
   'starts again when someone writes %s',
   async (typed) => {
     const chat = world();
-    await chat.write('Film');
+    await chat.write('/start');
+    await chat.tap('Film');
     await chat.answer(typed);
     expect(chat.last().text).toBe('Che cosa cerchi?');
     expect(chat.search).not.toHaveBeenCalled();
   }
 );
 
-it('changes the kind with one tap before the title is written', async () => {
+it('leaves buttons only on the last screen', async () => {
   const chat = world();
-  await chat.write('Film');
-  expect(screenWithButtons(chat).text).toBe('🎬 Stai cercando un film.');
-  await chat.tap('Cerco una serie TV o un anime');
-  expect(chat.last().text).toContain('qual è il titolo della serie');
-  await chat.answer('the bear');
-  expect(chat.last().text).toContain('The Bear\nSerie TV del 2022');
+  chat.world.plex = onPlex({ 1: [1] });
+  await chat.write('/start');
+  await chat.write('/start');
+  expect(withButtons(chat)).toHaveLength(1);
+  await chat.write('the bear');
+  await chat.tap('Sì, è questa');
+  expect(withButtons(chat)).toEqual([chat.last()]);
+  await chat.write('dune');
+  expect(withButtons(chat)).toEqual([chat.last()]);
+  await chat.write('/aiuto');
+  await chat.tap('Le mie richieste');
+  expect(withButtons(chat)).toEqual([chat.last()]);
 });
 
-it('looks for the same title in the other kind without writing it again', async () => {
+it('understands a yes and a no written by hand', async () => {
   const chat = world();
-  chat.world.matches = [series];
-  await chat.film('the bear');
-  expect(screenWithButtons(chat).text).toBe('Non trovo nessun film con questo titolo.');
-  await chat.tap('Cerco una serie TV o un anime');
-  expect(chat.last().text).toContain('The Bear\nSerie TV del 2022');
-  expect(chat.screen.at(-2)).toMatchObject({ reply_markup: { is_persistent: true } });
-  await chat.tap('Non è questa');
-  expect(screenWithButtons(chat).text).toBe('Non ho altre serie da proporti.');
-  chat.world.matches = [film('The Bear', 'tt1', 2010)];
-  await chat.tap('Cerco un film');
-  expect(chat.last().text).toContain('The Bear\nFilm del 2010');
+  await chat.write('dune');
+  await chat.write('No');
+  expect(chat.last().text).toContain('The Bear\nSerie TV');
+  await chat.write('sì');
+  expect(chat.last().text).toContain('✅ Fatto!');
+  expect(chat.requests).toHaveLength(1);
+  await chat.redeliver();
+  expect(chat.last().text).toContain('Tutto a posto.');
+  expect(chat.requests).toHaveLength(1);
+  expect(chat.search).toHaveBeenCalledTimes(2);
+});
+
+it('answers politely when there is nothing to confirm', async () => {
+  const chat = world();
+  await chat.write('dune');
+  await chat.tap('Sì, è questo');
+  for (const typed of ['Grazie!', 'ok', 'ok grazie mille', 'sì', '👍']) {
+    await chat.write(typed);
+    expect(chat.last().text).toContain('Tutto a posto.');
+    expect(chat.buttons()).toEqual([HOME]);
+  }
+  expect(chat.search).toHaveBeenCalledTimes(1);
+  await chat.write('Ciao!');
+  expect(chat.last().text).toContain('Ciao! Ti aiuto');
+  // Dopo la domanda del titolo, invece, la stessa parola può essere un titolo.
+  await chat.film('Ciao');
+  expect(chat.search).toHaveBeenLastCalledWith('Ciao');
+});
+
+it('reminds of the question instead of closing it on a thank you', async () => {
+  const chat = world();
+  await chat.write('dune');
+  await chat.write('grazie');
+  expect(chat.last().text).toContain('Manca solo la tua risposta.');
+  await chat.write('ok');
+  expect(chat.requests).toHaveLength(1);
+});
+
+it('forgets an old question when someone writes without answering it', async () => {
+  const chat = world();
+  await chat.write('/aiuto');
+  await chat.tap('Qualcosa non funziona');
+  await chat.tap('Un titolo ha un problema');
+  const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 60 * 60_000);
+  await chat.write('dune');
+  now.mockRestore();
+  expect(chat.last().text).toContain('lo chiedo io a Matteo');
+});
+
+it('answers a photo or a voice message instead of staying silent', async () => {
+  const chat = world();
+  await chat.write('', ANNA, { voice: { file_id: 'x' } });
+  expect(chat.last().text).toContain('leggo solo il testo');
+  expect(chat.buttons()).toEqual([HOME]);
+});
+
+it('keeps requests, problems and Plex together under one button', async () => {
+  const chat = world();
+  setContacts({ owner: 'https://example.test/uno' });
+  await chat.write('/start');
+  await chat.tap('Richieste e aiuto');
+  expect(chat.buttons()).toEqual(['Le mie richieste', 'Qualcosa non funziona', HOME]);
+  await chat.tap('Qualcosa non funziona');
+  expect(chat.buttons()).toEqual(['Plex non si apre', 'Un titolo ha un problema', HOME]);
+  await chat.tap('Plex non si apre');
+  setContacts();
+  expect(chat.last().text).toContain('non riesco a controllare Plex');
+  expect(chat.buttons()).toEqual(['Scrivi a Matteo', HOME]);
+});
+
+it('sends to Matteo after two titles that cannot be found', async () => {
+  const chat = world();
+  setContacts({ owner: 'https://example.test/uno' });
+  chat.world.matches = [];
+  await chat.film('zzz');
+  await chat.answer('zzzz');
+  setContacts();
+  expect(chat.buttons()).toEqual(['Scrivi a Matteo', HOME]);
+});
+
+it('never touches the card of an administrator, even from a modified client', async () => {
+  const chat = world();
+  await chat.film('dune');
+  await chat.tap('Sì, è questo');
+  const before = JSON.stringify(chat.last(LOG));
+  await chat.press({ message: chat.last(LOG), data: 'a:o:-:-' });
+  await chat.press({ message: chat.last(LOG), data: 'a:y:m:tt1160419' });
+  expect(JSON.stringify(chat.last(LOG))).toBe(before);
 });

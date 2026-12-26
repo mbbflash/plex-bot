@@ -1,221 +1,116 @@
 import type { CallbackQuery, Message } from 'grammy/types';
-import type { ContentType } from '../../domain/content-type';
-import { extractImdbId } from '../../domain/imdb-identity';
-import {
-  sameTitle,
-  searchTitles,
-  type TitleMatch,
-  type TitleRef,
-} from '../../domain/title-catalog';
 import { startSelection } from '../start-menu';
 import type { ResolvedDependencies } from '../types';
+import { UserLimitError } from '../../domain/user-limits';
 import {
   askButton,
-  cardTitle,
   knownTitle,
   parseAskAction,
-  searchedText,
-  showCard,
-  titleCard,
   type AskAction,
   type AskDependencies,
   type Asker,
   type KnownTitle,
 } from './card';
-import { askFilm, showFilm } from './film';
-import { followSeries, stopFollowing, unfollowSeries } from './follow';
-import { mainKeyboard, sendWelcome, showHelp } from './help';
-import { showMyRequest, showMyRequests } from './my-requests';
+import { confirmFilm } from './film';
+import { followSeries, unfollowSeries } from './follow';
+import { showHelp } from './help';
+import { confirmCancel, showCancellable, showMyRequests, undoRequest } from './my-requests';
 import { addProblemNote, reportProblem, showProblems } from './problems';
-import { ask, askKind, asReply, showHome } from './questions';
-import { cancelRequest } from './requests';
-import {
-  askNewEpisodes,
-  askSeason,
-  askWholeSeries,
-  showMore,
-  showSeasons,
-  showSeries,
-} from './series';
+import { change, claim, homeRow, say } from './screen';
+import { askTitle, proposal, showHome } from './screens';
+import { searchKind, searchMessage, showNext } from './search';
+import { askNewEpisodes, askSeason, showMore, showSeasons } from './seasons';
+import { askMissing, askWholeSeries, confirmSeries, enough } from './series';
 import * as text from './texts';
-
-const MAX_TITLE = 100;
 
 const enabled = (deps: ResolvedDependencies): deps is AskDependencies =>
   !!deps.simpleFlow && !!deps.titles;
 
-const showTitle = (deps: AskDependencies, asker: Asker, known: KnownTitle): Promise<void> =>
-  known.ref.type === 'movie' ? showFilm(deps, asker, known) : showSeries(deps, asker, known);
-
-const showMatch = async (deps: AskDependencies, asker: Asker, match: TitleMatch): Promise<void> => {
-  const { imdb } = match.ref;
-  const known = imdb
-    ? { ref: { ...match.ref, imdb }, title: match.title, year: match.year }
-    : await deps.titles.details(match.ref);
-  if (known) {
-    await showTitle(deps, asker, known);
-  } else {
-    await showCard(deps, asker, {
-      title: match.title,
-      body: text.incomplete,
-      back: askButton('Non è questo', 'other', match.ref),
-    });
-  }
-};
-
-/** Lo stesso testo deve dare gli stessi risultati anche quando si preme "Non è questo". */
-const searchQuery = (typed: string): string =>
-  extractImdbId(typed) ?? typed.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
-
-const showDown = (deps: AskDependencies, asker: Asker, type: ContentType): Promise<void> =>
-  showCard(deps, asker, {
-    body: text.searchDown,
-    keyboard: [[askButton('Riprova', 'kind', undefined, type)]],
-  });
-
-/** Propone un solo titolo, il più probabile. */
-const propose = async (
-  deps: AskDependencies,
-  asker: Asker,
-  matches: TitleMatch[] | undefined,
-  type: ContentType
-): Promise<void> => {
-  if (matches?.length) {
-    await showMatch(deps, asker, matches[0]);
-  } else if (matches) {
-    await ask(deps, asker, 'notFound', type);
-  } else {
-    await showDown(deps, asker, type);
-  }
-};
-
-const search = async (deps: AskDependencies, asker: Asker, message: Message): Promise<void> => {
-  const query = searchQuery(message.text!);
-  const prompt = message.reply_to_message;
-  const type = prompt?.from?.is_bot ? text.askedKind(prompt.text) : undefined;
-  if (type) {
-    const [matches] = await Promise.all([
-      // Con un link di IMDb vale il titolo indicato, anche se il tipo scelto è un altro.
-      searchTitles(deps.titles, query, extractImdbId(query) ? undefined : type),
-      deps.api.sendMessage(asker.chat, text.searching, mainKeyboard),
-    ]);
-    await propose(deps, asker, matches, type);
-    return;
-  }
-  const [linked] = extractImdbId(query) ? ((await deps.titles.search(query)) ?? []) : [];
-  await (linked ? showMatch(deps, asker, linked) : askKind(deps, asker));
-};
-
-/** Cerca il titolo già scritto, se c'è. Sotto una domanda ancora aperta serve una scheda nuova. */
-const searchKind = async (deps: AskDependencies, asker: Asker, arg = ''): Promise<void> => {
-  const [kind, fresh] = arg.split(':');
-  const type = kind === 'series' ? 'series' : 'movie';
-  const typed = searchedText(asker.query);
-  if (!typed) {
-    await ask(deps, asker, 'title', type);
-    return;
-  }
-  if (fresh) {
-    await deps.api.sendMessage(asker.chat, text.searching, mainKeyboard);
-  }
-  await propose(
-    deps,
-    fresh ? asReply(asker) : asker,
-    await searchTitles(deps.titles, searchQuery(typed), type),
-    type
-  );
-};
-
-/**
- * Le due fonti usano ID diversi: se TMDB è cambiato nel frattempo, vale il titolo mostrato. Prima però
- * conta l'ID, perché due omonimi dello stesso anno si ripresenterebbero senza fine.
- */
-const position = (
-  matches: TitleMatch[],
-  ref: TitleRef,
-  shown: ReturnType<typeof cardTitle>
-): number => {
-  const same = matches.findIndex((match) => sameTitle(match.ref, ref));
-  return same >= 0
-    ? same
-    : matches.findIndex(({ title, year }) => title === shown?.title && year === shown.year);
-};
-
-/** "Non è questo" passa al titolo successivo della stessa ricerca, senza far riscrivere nulla. */
-const showNext = async (deps: AskDependencies, asker: Asker, ref: TitleRef): Promise<void> => {
-  const typed = searchedText(asker.query);
-  const matches = typed ? await searchTitles(deps.titles, searchQuery(typed), ref.type) : [];
-  const next = matches?.[position(matches, ref, cardTitle(asker.query)) + 1];
-  if (next) {
-    await showMatch(deps, asker, next);
-  } else if (matches) {
-    // L'ultima scheda resta com'è: chi ha premuto per sbaglio può ancora chiederla.
-    await ask(deps, asker, 'noMore', ref.type);
-  } else {
-    await showDown(deps, asker, ref.type);
-  }
-};
-
-const undo = async (
-  deps: AskDependencies,
-  asker: Asker,
-  known: KnownTitle,
-  season?: number
-): Promise<void> => {
-  const { imdb } = known.ref;
-  const cancelled = await cancelRequest(deps, asker.user.id, { imdb, season });
-  const again =
-    season === undefined
-      ? askButton('Ho cambiato idea', 'ask', known.ref)
-      : askButton('Ho cambiato idea', 'season', known.ref, season);
-  await showCard(
-    deps,
-    asker,
-    titleCard(
-      known,
-      cancelled ? text.cancelled : text.alreadyClosed,
-      cancelled ? [[again]] : undefined
-    )
-  );
-};
+const numberOf = (arg?: string): number | undefined =>
+  arg !== undefined && /^\d{1,4}$/.test(arg) ? Number(arg) : undefined;
 
 const onTitle = async (
   deps: AskDependencies,
   asker: Asker,
   known: KnownTitle,
-  action: AskAction
+  { verb, arg }: AskAction
 ): Promise<void> => {
-  const { verb, arg } = action;
-  // Sotto un avviso il problema apre un messaggio nuovo, così l'avviso resta leggibile.
-  const fromNotice = verb === 'problem' && arg?.match(/^n(\d{0,4})$/);
-  if (fromNotice) {
-    const season = Number(fromNotice[1]) || undefined;
-    await showProblems(deps, { ...asker, query: undefined }, known, season);
-    return;
-  }
-  const number = arg !== undefined && /^\d{1,4}$/.test(arg) ? Number(arg) : undefined;
-  if (verb === 'view') {
-    await showTitle(deps, asker, known);
+  const film = known.ref.type === 'movie';
+  const number = numberOf(arg);
+  if (verb === 'yes' || (verb === 'ask' && film)) {
+    await (film ? confirmFilm : confirmSeries)(deps, asker, known);
   } else if (verb === 'ask') {
-    await (known.ref.type === 'movie' ? askFilm : askWholeSeries)(deps, asker, known);
+    await askWholeSeries(deps, asker, known);
+  } else if (verb === 'view') {
+    await change(deps, asker, proposal(known, known.ref.type));
+  } else if (verb === 'enough') {
+    await enough(deps, asker, known);
+  } else if (verb === 'missing') {
+    await askMissing(deps, asker, known);
   } else if (verb === 'season' && number) {
     await askSeason(deps, asker, known, number);
   } else if (verb === 'fresh' && number) {
     await askNewEpisodes(deps, asker, known, number);
-  } else if (verb === 'undo') {
-    await undo(deps, asker, known, number);
   } else if (verb === 'more') {
     await showMore(deps, asker, known);
   } else if (verb === 'grid') {
     await showSeasons(deps, asker, known, number);
   } else if (verb === 'follow') {
     await followSeries(deps, asker, known);
-  } else if (verb === 'unfollow') {
-    await unfollowSeries(deps, asker, known);
   } else if (verb === 'problem') {
-    await showProblems(deps, asker, known, number);
+    // La "n" è degli avvisi già mandati, che indicavano così la stagione arrivata.
+    await showProblems(deps, asker, known, numberOf(arg?.replace(/^n/, '')) || undefined);
   } else if (verb === 'report') {
     await reportProblem(deps, asker, known, arg ?? 'other');
+  }
+};
+
+/** Ciò che non ha bisogno di sapere il titolo, o lo legge dalle richieste salvate. */
+const onScreen = async (
+  deps: AskDependencies,
+  asker: Asker,
+  { verb, ref, arg }: AskAction
+): Promise<boolean> => {
+  if (verb === 'kind') {
+    await searchKind(deps, asker, arg);
+  } else if (verb === 'home') {
+    await showHome(deps, asker);
+  } else if (verb === 'help') {
+    await showHelp(deps, asker, arg);
+  } else if (verb === 'requests') {
+    await showMyRequests(deps, asker);
+  } else if (verb === 'cancel') {
+    await showCancellable(deps, asker, arg);
+  } else if (verb === 'other') {
+    await (ref ? showNext(deps, asker, ref, arg) : askTitle(deps, asker, 'any'));
+  } else if (ref?.imdb && verb === 'detail') {
+    await confirmCancel(deps, asker, ref, numberOf(arg));
+  } else if (ref?.imdb && verb === 'undo') {
+    await undoRequest(deps, asker, ref.imdb, numberOf(arg));
+  } else if (ref?.imdb && verb === 'unfollow') {
+    await unfollowSeries(deps, asker, ref.imdb);
+  } else {
+    return false;
+  }
+  return true;
+};
+
+/** Anche chi ha già chiesto troppo deve trovare un'uscita sotto la spiegazione. */
+const withinLimits = async (
+  deps: AskDependencies,
+  asker: Asker,
+  run: () => Promise<void>
+): Promise<void> => {
+  try {
+    await run();
+  } catch (error) {
+    if (!(error instanceof UserLimitError)) {
+      throw error;
+    }
+    await say(deps, asker, {
+      pieces: [error.message],
+      keyboard: [[askButton(text.MY_REQUESTS, 'requests')], homeRow()],
+    });
   }
 };
 
@@ -228,42 +123,23 @@ export const handleAskCallback = async (
     return false;
   }
   const asker: Asker = { user: query.from, chat: query.message.chat.id, query };
-  if (query.data === 'start:new') {
-    await showHome(deps, asker);
-    return true;
-  }
   const selected = startSelection(query.data);
-  if (selected) {
-    await ask(deps, asker, 'title', selected);
-    return true;
-  }
   const action = parseAskAction(query.data);
-  if (!action) {
+  if (query.data !== 'start:new' && !selected && !action) {
     return false;
   }
-  const { verb, ref, arg } = action;
-  if (verb === 'kind') {
-    await searchKind(deps, asker, arg);
-  } else if (verb === 'home') {
+  if (!(await claim(deps, asker))) {
+    return true;
+  }
+  if (selected) {
+    await askTitle(deps, asker, selected);
+  } else if (!action) {
     await showHome(deps, asker);
-  } else if (verb === 'other') {
-    await (ref ? showNext(deps, asker, ref) : askKind(deps, asker));
-  } else if (verb === 'help') {
-    await showHelp(deps, asker, arg);
-  } else if (verb === 'requests') {
-    await showMyRequests(deps, asker);
-  } else if (ref?.imdb && verb === 'unfollow' && arg === 'list') {
-    await stopFollowing(deps, asker.user.id, ref.imdb);
-    await showMyRequests(deps, asker);
-  } else if (ref && verb === 'detail') {
-    await showMyRequest(deps, asker, ref, arg === undefined ? undefined : Number(arg));
-  } else if (ref) {
-    const known = await knownTitle(deps, ref, query);
-    if (known) {
-      await onTitle(deps, asker, known, action);
-    } else {
-      await showCard(deps, asker, { body: text.incomplete });
-    }
+  } else if (!(await onScreen(deps, asker, action)) && action.ref) {
+    const known = await knownTitle(deps, action.ref, query);
+    await (known
+      ? withinLimits(deps, asker, () => onTitle(deps, asker, known, action))
+      : say(deps, asker, { pieces: [text.incomplete], keyboard: [homeRow()] }));
   }
   return true;
 };
@@ -271,7 +147,11 @@ export const handleAskCallback = async (
 const command = (message: Message): string | undefined =>
   message.text?.match(/^\/(\w+)(?:@\w+)?(?:\s|$)/)?.[1].toLowerCase();
 
-/** Comandi e bottoni fissi; quelli non riconosciuti proseguono verso i comandi esistenti. */
+/** I bottoni fissi non ci sono più: chi li ha ancora li vede sparire al primo uso. */
+const dropFixedButtons = (deps: AskDependencies, chat: number) =>
+  deps.api.sendMessage(chat, 'Va bene.', { reply_markup: { remove_keyboard: true } });
+
+/** Comandi e parole che valgono come un comando; gli altri proseguono verso quelli esistenti. */
 export const handleAskCommand = async (
   message: Message,
   deps: ResolvedDependencies
@@ -280,17 +160,21 @@ export const handleAskCommand = async (
     return false;
   }
   const asker: Asker = { user: message.from, chat: message.chat.id };
+  const typed = message.text;
   const name = command(message);
-  const kind = (['movie', 'series'] as const).find((type) => message.text === text.KINDS[type]);
+  const kind = (['movie', 'series'] as const).find((type) => typed === text.KINDS[type]);
+  if (kind || typed === text.MY_REQUESTS || typed === text.HELP) {
+    await dropFixedButtons(deps, asker.chat);
+  }
   if (name === 'start') {
-    await sendWelcome(deps, message.chat.id);
-  } else if (name === 'richieste' || message.text === text.MY_REQUESTS) {
+    await showHome(deps, asker, text.hello);
+  } else if (name === 'richieste' || typed === text.MY_REQUESTS) {
     await showMyRequests(deps, asker);
   } else if (kind) {
-    await ask(deps, asker, 'title', kind);
-  } else if (text.wantsRestart(message.text)) {
+    await askTitle(deps, asker, kind);
+  } else if (text.wantsHome(typed)) {
     await showHome(deps, asker);
-  } else if (name === 'help' || name === 'aiuto' || message.text === text.HELP) {
+  } else if (name === 'help' || name === 'aiuto' || text.wantsHelp(typed)) {
     await showHelp(deps, asker);
   } else {
     return false;
@@ -298,7 +182,60 @@ export const handleAskCommand = async (
   return true;
 };
 
-/** Ogni testo libero in privato è un titolo; se manca la scelta tra film e serie, la si chiede. */
+/** Chi scrive "sì" sotto una domanda vuol dire il pulsante, non un film che si chiama così. */
+const typedAnswer = (deps: AskDependencies, message: Message): CallbackQuery | undefined => {
+  const open = deps.openCards?.get(message.chat.id);
+  const answer = message.reply_to_message ? undefined : text.typedAnswer(message.text);
+  if (!open?.question || !answer) {
+    return undefined;
+  }
+  const data = open.question[answer];
+  return {
+    // Legato al messaggio: se Telegram lo consegna di nuovo la richiesta resta una sola.
+    id: `scritto-${message.chat.id}-${message.message_id}`,
+    from: message.from!,
+    chat_instance: '',
+    data,
+    message: {
+      message_id: open.message,
+      date: message.date,
+      chat: message.chat,
+      text: open.question.text,
+      reply_markup: { inline_keyboard: [[{ text: text.HOME, callback_data: data }]] },
+      ...(open.source
+        ? { reply_to_message: { message_id: open.source.id, text: open.source.text } }
+        : {}),
+    },
+  } as CallbackQuery;
+};
+
+/** Un saluto, un "grazie" o un "sì" quando non c'è nulla da confermare: non sono titoli. */
+const answerCourtesy = async (
+  deps: AskDependencies,
+  asker: Asker,
+  message: Message
+): Promise<boolean> => {
+  const open = deps.openCards?.get(asker.chat);
+  const typed = message.text;
+  if (message.reply_to_message) {
+    return false;
+  }
+  if (text.isGreeting(typed)) {
+    await showHome(deps, asker, text.hello);
+  } else if (!text.isCourtesy(typed) && (!text.typedAnswer(typed) || open?.prompt)) {
+    return false;
+  } else if (open?.question) {
+    // Chi ringrazia davanti a "È questo?" crede di aver finito, ma la richiesta non è partita.
+    await deps.api.sendMessage(asker.chat, text.stillOpen, {
+      reply_parameters: { message_id: open.message, allow_sending_without_reply: true },
+    });
+  } else {
+    await say(deps, asker, { pieces: [text.welcome], keyboard: [homeRow()] });
+  }
+  return true;
+};
+
+/** Ogni testo libero in privato è un titolo, tranne le risposte a una domanda e i saluti. */
 export const handleAskMessage = async (
   message: Message,
   deps: ResolvedDependencies
@@ -306,15 +243,24 @@ export const handleAskMessage = async (
   if (!enabled(deps) || message.chat.type !== 'private' || !message.from) {
     return false;
   }
-  if (!message.text?.trim()) {
+  const asker: Asker = { user: message.from, chat: message.chat.id };
+  const typed = message.text?.trim();
+  if (!typed) {
     if (message.photo ?? message.voice ?? message.audio ?? message.sticker ?? message.video) {
-      await deps.api.sendMessage(message.chat.id, text.onlyText, mainKeyboard);
+      await say(deps, asker, { pieces: [text.onlyText], keyboard: [homeRow()] });
     }
     return true;
   }
-  if (!(await addProblemNote(deps, message))) {
-    const asker = { user: message.from, chat: message.chat.id, source: message.message_id };
-    await search(deps, asker, message);
+  if (await addProblemNote(deps, message)) {
+    return true;
   }
+  const answer = typedAnswer(deps, message);
+  if (answer) {
+    return handleAskCallback(answer, deps);
+  }
+  if (await answerCourtesy(deps, asker, message)) {
+    return true;
+  }
+  await searchMessage(deps, { ...asker, source: { id: message.message_id, text: typed } }, message);
   return true;
 };

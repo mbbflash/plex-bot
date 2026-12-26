@@ -1,82 +1,111 @@
 import type { ContentType } from '../../domain/content-type';
-import type { ReleasedSeason } from '../../domain/title-catalog';
 
 // Frasi brevi, senza codici e senza Markdown: chi legge spesso usa solo questa chat.
 export const MY_REQUESTS = 'Le mie richieste';
 export const HELP = 'Aiuto';
 export const KINDS: Record<ContentType, string> = { movie: 'Film', series: 'Serie TV / Anime' };
 
-export const RESTART = '🏠 Ricomincia';
+/** L'unica uscita, scritta sempre uguale: compare quando si è finito. */
+export const HOME = '🏠 Torna all’inizio';
 /** Chi non vede il pulsante può scriverlo; un titolo che si chiama solo così è raro. */
-export const wantsRestart = (typed = ''): boolean =>
-  /^(?:🏠\s*)?(?:ricomincia|(?:torna )?indietro|menu|menù)[.!]?$/iu.test(typed.trim());
-export const restarted = 'Ricominciamo. Le richieste che hai già fatto restano valide.';
-export const whatNow = 'Che cosa cerchi?';
+export const wantsHome = (typed = ''): boolean =>
+  /^(?:🏠\s*)?(?:ricomincia|(?:torna )?(?:indietro|all[’']inizio)|inizio|menu|menù)[.!]?$/iu.test(
+    typed.trim()
+  );
+export const wantsHelp = (typed = ''): boolean => /^aiuto[.!]?$/i.test(typed.trim());
+export const isGreeting = (typed = ''): boolean =>
+  /^(?:ciao|salve|buongiorno|buonasera)[\s!.]*$/i.test(typed.trim());
+/** Oltre questa lunghezza non è un "ok grazie", e le espressioni qui sotto non vanno provate. */
+const MAX_REPLY = 40;
+export const isCourtesy = (typed = ''): boolean =>
+  typed.length <= MAX_REPLY &&
+  /^(?:ok|va bene|perfetto|ottimo|👍|🙏)?[\s,!]*(?:grazie(?: mille| tante)?)?[\s!.]*$/iu.test(
+    typed.trim()
+  );
+export const stillOpen =
+  'Manca solo la tua risposta. Premi uno dei due pulsanti, oppure scrivimi sì o no.';
+export const welcome = 'Tutto a posto. Quando cerchi altro, scrivimi un titolo oppure premi qui.';
+/** "sì" e "no" scritti a mano sotto una domanda; `undefined` se è altro, per esempio un titolo. */
+export const typedAnswer = (typed = ''): 'yes' | 'no' | undefined => {
+  const match =
+    typed.length <= MAX_REPLY &&
+    /^(?:(s[iì]|ok|va bene|certo|esatto)|no)(?:[\s,]+(?:è )?(?:quest[oa]|grazie))?[\s.!]*$/i.exec(
+      typed.trim()
+    );
+  return match ? (match[1] ? 'yes' : 'no') : undefined;
+};
 
-export const welcome =
-  'Ciao! Scegli qui sotto Film oppure Serie TV / Anime, poi scrivimi il titolo. Al resto penso io.';
+export const hello = 'Ciao! Ti aiuto a trovare film e serie su Plex.';
+export const whatNow = 'Che cosa cerchi?';
 export const onlyText =
   'Per ora leggo solo il testo. Scrivimi il titolo di un film o di una serie.';
-export const which = 'È un film o una serie?';
-export const searching = 'Cerco il titolo…';
+
+/** Che cosa si sta cercando: un tipo preferito, un titolo qualsiasi o quello che ha un problema. */
+export type Wanted = ContentType | 'any' | 'problem';
+export const wantedCodes: Record<Wanted, string> = {
+  movie: 'm',
+  series: 's',
+  any: 'a',
+  problem: 'p',
+};
+export const wantedOf = (code?: string): Wanted | undefined =>
+  (Object.keys(wantedCodes) as Wanted[]).find((wanted) => wantedCodes[wanted] === code);
+export const preferredKind = (wanted: Wanted): ContentType | undefined =>
+  wanted === 'movie' || wanted === 'series' ? wanted : undefined;
 
 /**
- * Domande a cui si risponde con un titolo. Il tipo scelto si riconosce dalla domanda, quindi il bot
- * non deve ricordarlo: ogni testo deve restare diverso tra film e serie.
+ * Domande a cui si risponde con un titolo. Che cosa si cerca si riconosce dalla domanda, quindi ogni
+ * ultimo paragrafo deve restare diverso dagli altri.
  */
 export const questions = {
   title: {
-    movie: 'Ok, qual è il titolo del film?',
-    series: 'Ok, qual è il titolo della serie o dell’anime?',
+    movie: '🎬 Scrivimi qui sotto il titolo del film.',
+    series: '📺 Scrivimi qui sotto il titolo della serie o dell’anime.',
+    any: 'Scrivimi qui sotto il titolo.',
+    problem: 'Scrivimi qui sotto il titolo che ha un problema.',
   },
   notFound: {
-    movie: 'Controlla il titolo del film e mandamelo di nuovo; va bene anche in inglese.',
-    series: 'Controlla il titolo della serie e mandamelo di nuovo; va bene anche in inglese.',
+    movie: 'Controlla com’è scritto il film e mandamelo di nuovo.',
+    series: 'Controlla com’è scritta la serie e mandamela di nuovo.',
+    any: 'Controlla com’è scritto e mandamelo di nuovo.',
+    problem: 'Controlla com’è scritto il titolo che ha un problema e mandamelo di nuovo.',
   },
   noMore: {
-    movie:
-      'Scrivimi il titolo del film in modo più preciso, magari con l’anno; per esempio Dune 1984.',
-    series:
-      'Scrivimi il titolo della serie in modo più preciso, magari con l’anno; per esempio Shogun 2024.',
+    movie: 'Scrivimi il film in modo più preciso, magari con l’anno; per esempio Dune 1984.',
+    series: 'Scrivimi la serie in modo più preciso, magari con l’anno; per esempio Shogun 2024.',
+    any: 'Scrivimelo in modo più preciso, magari con l’anno; per esempio Dune 1984.',
+    problem: 'Scrivimi in modo più preciso il titolo che ha un problema, magari con l’anno.',
   },
-} satisfies Record<string, Record<ContentType, string>>;
+} satisfies Record<string, Record<Wanted, string>>;
+export type Question = keyof typeof questions;
 
-/** Detto appena sopra ogni domanda, insieme ai pulsanti per cambiare strada. */
-export const situations: Record<keyof typeof questions, Record<ContentType, string>> = {
-  title: {
-    movie: '🎬 Stai cercando un film.',
-    series: '📺 Stai cercando una serie TV o un anime.',
-  },
-  notFound: {
-    movie: 'Non trovo nessun film con questo titolo.',
-    series: 'Non trovo nessuna serie con questo titolo.',
-  },
-  noMore: { movie: 'Non ho altri film da proporti.', series: 'Non ho altre serie da proporti.' },
+/** Le domande già mandate prima di questo percorso, a cui si può ancora rispondere. */
+const older = new Map<string, Wanted>([
+  ['Ok, qual è il titolo del film?', 'movie'],
+  ['Ok, qual è il titolo della serie o dell’anime?', 'series'],
+]);
+
+/** `again` è vero quando la ricerca precedente non aveva portato a nulla. */
+export const asked = (question = ''): { wanted: Wanted; again: boolean } | undefined => {
+  const last = question.split('\n\n').at(-1)!;
+  for (const [name, texts] of Object.entries(questions)) {
+    const wanted = (Object.keys(texts) as Wanted[]).find((key) => texts[key] === last);
+    if (wanted) {
+      return { wanted, again: name !== 'title' };
+    }
+  }
+  const wanted = older.get(last);
+  return wanted && { wanted, again: false };
 };
-
-/** Per chi ha scelto il tipo sbagliato; un titolo già scritto si cerca subito nell'altro. */
-export const OTHER_KIND: Record<ContentType, string> = {
-  movie: 'Cerco una serie TV o un anime',
-  series: 'Cerco un film',
-};
-
-export const askedKind = (question?: string): ContentType | undefined =>
-  (['movie', 'series'] as const).find((type) =>
-    Object.values(questions).some((texts) => texts[type] === question)
-  );
 
 export const searchDown = 'Ora non riesco a cercare i titoli. Riprova tra qualche minuto.';
-export const incomplete =
-  'Di questo titolo non trovo i dati che mi servono. Prova a cercarlo con il titolo originale.';
+export const incomplete = 'Di questo titolo non trovo i dati che mi servono.';
 
-export const promise = 'Ti scrivo io quando arriva.';
-export const plexUnknown = '⚠️ Ora non riesco a controllare Plex; puoi chiederlo lo stesso.';
+export const FINISHED = 'Hai finito, non devi fare altro.';
+export const watchIt = (type: ContentType): string =>
+  `Hai finito. Apri Plex e l${type === 'movie' ? 'o' : 'a'} trovi lì.`;
 /** Ogni volta che un titolo si può guardare. */
 export const enjoy = 'Buona visione! 🍿';
-export const absent = '📭 Non c’è ancora su Plex.';
-export const cancelled = 'Richiesta annullata.';
-export const alreadyClosed =
-  'Questa richiesta è già stata chiusa, non c’è più niente da annullare.';
 
 /** "1, 2 e 3" */
 export const list = (items: (number | string)[]): string =>
@@ -107,12 +136,3 @@ export const episodes = (numbers: number[]): string => {
 };
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
-export const releasedLine = (released?: ReleasedSeason[]): string => {
-  if (!released?.length) {
-    return absent;
-  }
-  return released.length === 1
-    ? `${absent} È uscita una stagione.`
-    : `${absent} Sono uscite ${released.length} stagioni.`;
-};

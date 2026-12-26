@@ -5,52 +5,58 @@ import { singleLine } from '../../domain/user-text';
 import { saveTvState, tvStates } from '../tv-common';
 import { deliverTvIssue } from '../tv-issues';
 import { assertCanReport } from '../user-limits';
-import {
-  askButton,
-  backButton,
-  showCard,
-  titleCard,
-  type AskDependencies,
-  type Asker,
-  type KnownTitle,
-} from './card';
-import { mainKeyboard } from './help';
+import { askButton, type AskDependencies, type Asker, type KnownTitle } from './card';
+import { bold } from './rich';
+import { answeredQuestion, homeRow, prompt, say, type Screen } from './screen';
+import { ending, titleQuestion } from './screens';
 
-const reasons: { reason: IssueReason; label: string }[] = [
-  { reason: 'audio', label: 'Non è in italiano' },
-  { reason: 'subtitles', label: 'Mancano i sottotitoli' },
-  { reason: 'file', label: 'Non parte o si blocca' },
-  { reason: 'quality', label: 'Si vede male' },
-  { reason: 'other', label: 'Altro' },
-];
+const reasons: Record<IssueReason, { label: string; told: string }> = {
+  audio: { label: 'Non è in italiano', told: 'non è in italiano' },
+  subtitles: { label: 'Mancano i sottotitoli', told: 'non ha i sottotitoli' },
+  file: { label: 'Non parte o si blocca', told: 'non parte o si blocca' },
+  quality: { label: 'Si vede male', told: 'si vede male' },
+  other: { label: 'Altro', told: 'ha un problema' },
+};
+const isReason = (value: string): value is IssueReason => Object.hasOwn(reasons, value);
 
 /** Una persona può aggiungere più dettagli, ma non occupare lo spazio di tutti. */
 const PERSONAL_NOTE = 400;
-const thanks = '👍 Grazie, l’ho detto a Matteo.';
+/** Le domande sui dettagli, riconosciute quando arriva la risposta; "Se vuoi" era quella di prima. */
+const DETAILS = {
+  episode: 'Scrivimi quale puntata, per esempio stagione 2 episodio 3.',
+  other: 'Scrivimi che cosa non va, lo dico a Matteo.',
+};
+const isDetails = (question?: string): boolean =>
+  !!question && (question.startsWith('Se vuoi') || Object.values(DETAILS).includes(question));
+
+const reported = ({ title }: { title?: string }, reason: IssueReason, note = ''): Screen =>
+  ending('✅ Fatto!', [
+    'Ho detto a Matteo che ',
+    bold(title ?? 'questo titolo'),
+    ` ${reasons[reason].told}. ${note}Quando è sistemato ti scrivo io.`,
+  ]);
 
 export const showProblems = (
   deps: AskDependencies,
   asker: Asker,
   known: KnownTitle,
   season?: number
-): Promise<void> =>
-  showCard(
+): Promise<void> => {
+  const scope = season === undefined ? '' : `:${season}`;
+  return say(
     deps,
     asker,
-    titleCard(
-      known,
-      `${season === undefined ? '' : `Stagione ${season}. `}Che cosa non va?`,
-      reasons.map(({ reason, label }) => [
-        askButton(
-          label,
-          'report',
-          known.ref,
-          `${reason}${season === undefined ? '' : `:${season}`}`
-        ),
+    titleQuestion(known, season === undefined ? '' : `Stagione ${season}.`, 'Che cosa non va?', [
+      ...Object.entries(reasons).map(([reason, { label }]) => [
+        askButton(label, 'report', known.ref, `${reason}${scope}`),
       ]),
-      backButton('view', known.ref)
-    )
+      ...(known.ref.type === 'series'
+        ? [[askButton('Manca una stagione o un episodio', 'grid', known.ref)]]
+        : []),
+      homeRow(),
+    ])
   );
+};
 
 const isOpen = (issue: ContentIssue): boolean => ['active', 'paused'].includes(issue.status);
 
@@ -59,7 +65,7 @@ const openIssues = async (deps: AskDependencies): Promise<ContentIssue[]> =>
     (item): item is ContentIssue => item.kind === 'issue' && isOpen(item)
   );
 
-/** Registra il problema con un tocco; i dettagli sono facoltativi e arrivano dopo. */
+/** Registra subito il problema; se serve un dettaglio lo chiede dopo, così nulla va perso. */
 export const reportProblem = async (
   deps: AskDependencies,
   asker: Asker,
@@ -67,7 +73,7 @@ export const reportProblem = async (
   arg: string
 ): Promise<void> => {
   const [code, seasonText] = arg.split(':');
-  const reason = reasons.find((item) => item.reason === code)?.reason ?? 'other';
+  const reason = isReason(code) ? code : 'other';
   const user = { user: String(asker.user.id), chat: asker.chat };
   const season = Number(seasonText ?? 0);
   const open = await openIssues(deps);
@@ -99,23 +105,21 @@ export const reportProblem = async (
     issue.retryAt = 0;
     await deliverTvIssue(deps, issue);
   }
-  await showCard(deps, asker, titleCard(known, thanks, [], backButton('view', known.ref)));
-  const detail =
-    known.ref.type === 'movie'
-      ? 'Se vuoi aggiungere qualcosa, scrivimelo qui. Altrimenti è tutto a posto così.'
-      : 'Se vuoi, scrivimi qui quale puntata era. Altrimenti è tutto a posto così.';
-  await deps.api.sendMessage(asker.chat, `${known.title}\n${detail}`, {
-    reply_markup: { force_reply: true, input_field_placeholder: 'Facoltativo' },
-  });
+  if (reason !== 'other' && known.ref.type === 'movie') {
+    await say(deps, asker, reported(known, reason));
+    return;
+  }
+  const question = reason === 'other' ? DETAILS.other : DETAILS.episode;
+  await prompt(deps, asker, `${known.title}\n${question}`, 'Scrivi qui');
 };
 
-/** Risposta facoltativa alla domanda precedente; ogni altro testo resta una ricerca. */
+/** Risposta alla domanda sui dettagli; ogni altro testo resta una ricerca. */
 export const addProblemNote = async (deps: AskDependencies, message: Message): Promise<boolean> => {
-  const prompt = message.reply_to_message;
-  const [title, question] = prompt?.text?.split('\n') ?? [];
-  if (!prompt?.from?.is_bot || !question?.startsWith('Se vuoi') || !message.from || !message.text) {
+  const [title, question] = answeredQuestion(deps, message)?.split('\n') ?? [];
+  if (!isDetails(question) || !message.from || !message.text) {
     return false;
   }
+  const asker: Asker = { user: message.from, chat: message.chat.id };
   const user = String(message.from.id);
   const issue = (await openIssues(deps)).findLast(
     (item) => item.title === title && item.users.some((person) => person.user === user)
@@ -132,11 +136,7 @@ export const addProblemNote = async (deps: AskDependencies, message: Message): P
   // Il limite conta le unità di testo salvate, quindi un'emoji può valere più di uno.
   const note = singleLine(whole.slice(0, Math.max(0, room)), PERSONAL_NOTE);
   if (!note) {
-    await deps.api.sendMessage(
-      message.chat.id,
-      'Per questo problema non c’è più spazio; quello che hai già scritto è arrivato.',
-      mainKeyboard
-    );
+    await say(deps, asker, reported(issue, issue.reason));
     return true;
   }
   issue.note = [issue.note, note].filter(Boolean).join('\n');
@@ -144,12 +144,8 @@ export const addProblemNote = async (deps: AskDependencies, message: Message): P
   issue.retryAt = 0;
   await saveTvState(deps, 'content_issues', issue);
   await deliverTvIssue(deps, issue);
-  await deps.api.sendMessage(
-    message.chat.id,
-    note.length < whole.length
-      ? 'Ho aggiunto solo la prima parte, il resto era troppo lungo. Ti scrivo io quando è sistemato.'
-      : 'Aggiunto. Ti scrivo io quando è sistemato.',
-    mainKeyboard
-  );
+  const cut =
+    note.length < whole.length ? 'Ho aggiunto solo la prima parte di quello che hai scritto. ' : '';
+  await say(deps, asker, reported(issue, issue.reason, cut));
   return true;
 };

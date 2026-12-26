@@ -211,7 +211,7 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
   } else if (isCommand(text, 'credits') || isCommand(text, 'about')) {
     // `/about` è il nome di prima: funziona ancora, ma non è più nel menu.
     await sendCredits(message, dependencies);
-  } else if (isCommand(text, 'start') || isCommand(text, 'help')) {
+  } else if (['start', 'help', 'aiuto'].some((name) => isCommand(text, name))) {
     await dependencies.api.sendMessage(message.chat.id, template.start, startMenuOptions());
   } else if (isCommand(text, 'richieste')) {
     await listRequests(message, dependencies);

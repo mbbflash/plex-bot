@@ -133,7 +133,7 @@ and never selects another server on the account. A successful endpoint is
 cached in memory for five minutes; network, DNS, TLS, timeout, or
 server-side failures invalidate it and permit one bounded rediscovery.
 
-The `/matflixstatus` command performs a fresh, lightweight reachability check
+The `/matflixstatus` command, no longer in the Telegram menu, performs a fresh, lightweight reachability check
 from the bot to the configured Matflix server. It does not scan libraries and a
 successful result does not guarantee host uptime, streaming availability, or
 reachability from an individual user's network. The normal path sends only the
@@ -274,7 +274,7 @@ User counts come from distinct persisted membership. See
 
 Only people approved by a log channel administrator can use the bot. Administrators approve from the channel card and manage everyone with `/utenti`. Existing requesters are approved when their data is imported. See [the user access guide](docs/user-access.md).
 
-With `SIMPLE_FLOW_ENABLED=true` people only write a title and ask with one tap. See [the simple request flow](docs/simple-request-flow.md).
+With `SIMPLE_FLOW_ENABLED=true` people write a title and answer one question at a time. See [the simple request flow](docs/simple-request-flow.md).
 
 ### Recoverable admin logs
 

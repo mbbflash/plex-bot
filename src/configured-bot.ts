@@ -53,6 +53,7 @@ export const configuredBot = (
     simpleFlow: environment.simpleFlow,
     label: environment.label,
     titles: createTitleCatalog(token, tmdb),
+    openCards: database.openCards,
     store: new SqlRequestStore(database),
     access: new SqlUserAccessStore(database),
     ...plexServices(environment.plex, inventoryStorage),

@@ -7,7 +7,7 @@ const askedFilm = async () => {
   const chat = askBot();
   chat.world.matches = [film()];
   await chat.film('dune');
-  await chat.tap('Chiedi questo film');
+  await chat.tap('Sì, è questo');
   return chat;
 };
 
@@ -16,6 +16,7 @@ describe.each([{ restarted: false }, { restarted: true }])('redelivery %j', (opt
   it('keeps one request and one card for the same tap', async () => {
     const chat = await askedFilm();
     await chat.redeliver(options);
+    expect(chat.last().text).toContain('✅ Fatto!');
     expect(chat.requests).toHaveLength(1);
     expect(chat.requests[0].users).toBe(String(ANNA));
     expect(chat.screen.filter((item) => item.chat.id === LOG)).toHaveLength(1);
@@ -24,7 +25,7 @@ describe.each([{ restarted: false }, { restarted: true }])('redelivery %j', (opt
   it('counts a person who joins only once', async () => {
     const chat = await askedFilm();
     await chat.film('dune', BRUNO);
-    await chat.tap('Chiedi questo film', BRUNO);
+    await chat.tap('Sì, è questo', BRUNO);
     await chat.redeliver(options);
     expect(chat.requests).toHaveLength(1);
     expect(chat.requests[0].users).toBe('7&8');
@@ -43,7 +44,8 @@ describe.each([{ restarted: false }, { restarted: true }])('redelivery %j', (opt
     chat.world.details = series;
     chat.world.plex = onPlex({ 1: upTo(8), 2: upTo(10), 3: upTo(10) });
     await chat.series('the bear');
-    await chat.tap('Chiedi la stagione 4');
+    await chat.tap('Sì, è questa');
+    await chat.tap('Sì, chiedi la stagione 4');
     await chat.redeliver(options);
     expect(chat.requests).toHaveLength(1);
     await chat.closeRequests();

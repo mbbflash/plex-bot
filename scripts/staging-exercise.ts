@@ -19,7 +19,7 @@ const series = 's:tt0903747';
 export const steps = [
   { text: '/start' },
   { text: 'Inception' },
-  { card: 'Inception\nFilm del 2010.', data: `a:q:${film}` },
+  { card: 'Inception\nFilm del 2010.', data: `a:y:${film}` },
   { card: 'Inception\nFilm del 2010.', data: `a:x:${film}` },
   { text: 'Breaking Bad' },
   { card: 'Breaking Bad\nSerie TV del 2008.', data: `a:s:${series}:1` },
@@ -54,6 +54,10 @@ export const waitReport = (timings: Timing[]) => {
 };
 const coldSteps = [steps[0], steps[1], steps[2]];
 
+const cardButtons = (data: string) => ({
+  inline_keyboard: [[{ text: 'Prova', callback_data: data }]],
+});
+
 /** Un update come lo invierebbe Telegram, a nome del proprietario del canale di staging. */
 export const updateOf = (step: Step, from: User, card: Message, id: number): Update => {
   const chat = { id: from.id, type: 'private' as const, first_name: from.first_name };
@@ -72,7 +76,7 @@ export const updateOf = (step: Step, from: User, card: Message, id: number): Upd
               date,
               text: step.card,
               // Come nella scheda vera: il bot si fida del titolo solo se il pulsante è lì.
-              reply_markup: { inline_keyboard: [[{ text: 'Prova', callback_data: step.data }]] },
+              reply_markup: cardButtons(step.data),
             },
           },
         }
@@ -106,6 +110,12 @@ export const exercise = async (
   const timings: Timing[] = [];
   let failures = 0;
   const run = async (step: Step, idle = false) => {
+    if (step.data) {
+      // Il bot ignora un pulsante già usato: ogni prova lo rimette nella scheda, come se fosse nuova.
+      await bot.api.editMessageText(owner.id, card.message_id, step.card, {
+        reply_markup: cardButtons(step.data),
+      });
+    }
     const start = performance.now();
     const response = await fetch(url, {
       method: 'POST',

@@ -33,6 +33,13 @@ const metadataOf = (known: KnownTitle): AvailableLocalizedContentMetadata => ({
   acquiredAt: new Date().toISOString(),
 });
 
+/** Per chi gestisce: nessuno ha potuto controllare se il titolo c'è già. */
+export const PLEX_UNKNOWN = 'Plex non rispondeva, da controllare';
+
+/** "stagioni 4 e 5": più stagioni chieste insieme stanno in una riga sola, che le descrive così. */
+export const manySeasons = (row: RequestRecord): string | undefined =>
+  /^Stagioni [\d ,edall]+$/.exec(row.log_kind ?? '')?.[0].toLowerCase();
+
 /** Richieste ancora aperte di una persona per un titolo. */
 export const openRequests = async (
   deps: AskDependencies,
@@ -132,17 +139,20 @@ export const requestSeason = async (
   }
 };
 
-/** Toglie la persona dalla richiesta; se era l'unica, la richiesta si chiude come annullata. */
+/**
+ * Toglie la persona dalla richiesta; se era l'unica, la richiesta si chiude come annullata.
+ * `undefined` se non c'era più nulla da annullare.
+ */
 export const cancelRequest = async (
   deps: AskDependencies,
   user: number,
   target: { imdb: string; season?: number }
-): Promise<boolean> => {
+): Promise<RequestRecord | undefined> => {
   const request = (await openRequests(deps, user, target.imdb)).find((row) =>
     sameSeason(row.season, target.season)
   );
   if (!request) {
-    return false;
+    return undefined;
   }
   const users = requesterIds(request.users).filter((id) => id !== String(user));
   const update: Partial<RequestRecord> = {
@@ -165,5 +175,5 @@ export const cancelRequest = async (
   await (isClosed(changed)
     ? refreshRequestPanel(deps, changed)
     : tryDeliverRequestLog(changed, deps, { explicit: true }));
-  return true;
+  return request;
 };

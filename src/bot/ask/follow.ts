@@ -4,25 +4,25 @@ import { plexSeasons } from '../../domain/series-plan';
 import type { SeriesFollow } from '../../domain/tv-state';
 import { saveTvState, tvStates } from '../tv-common';
 import { assertCanFollow } from '../user-limits';
-import {
-  askButton,
-  backButton,
-  showCard,
-  titleCard,
-  type AskDependencies,
-  type Asker,
-  type KnownTitle,
-} from './card';
+import type { AskDependencies, Asker, KnownTitle } from './card';
+import { bold } from './rich';
+import { say } from './screen';
+import { ending } from './screens';
 
 /** Stessa chiave delle stagioni seguite dal percorso precedente, per non creare doppioni. */
 const followId = (user: number, imdb: string, season: number): string =>
   createHash('sha256').update(`${user}:${imdb}:${season}`).digest('hex').slice(0, 32);
 
-export const activeFollows = async (deps: AskDependencies, user: number): Promise<SeriesFollow[]> =>
-  (await tvStates(deps, 'series_follows')).filter(
-    (item): item is SeriesFollow =>
-      item.kind === 'follow' && item.user === String(user) && item.active
-  );
+export const activeFollows = async (
+  deps: AskDependencies,
+  user: number
+): Promise<SeriesFollow[]> =>
+  deps.store.listTvState
+    ? (await tvStates(deps, 'series_follows')).filter(
+        (item): item is SeriesFollow =>
+          item.kind === 'follow' && item.user === String(user) && item.active
+      )
+    : [];
 
 /** Segue la stagione in corso e la successiva: "nuovi episodi" per chi guarda vuol dire entrambe. */
 export const followSeries = async (
@@ -56,43 +56,33 @@ export const followSeries = async (
       events: [],
     });
   }
-  await showCard(
+  await say(
     deps,
     asker,
-    titleCard(
-      known,
-      'Va bene, ti scrivo quando su Plex arrivano nuovi episodi.',
-      [[askButton('Non avvisarmi più', 'unfollow', known.ref)]],
-      backButton('view', known.ref)
+    ending(
+      '✅ Fatto!',
+      ['Quando su Plex arrivano nuovi episodi di ', bold(known.title), ' ti scrivo io.'],
+      { imdb }
     )
   );
-};
-
-export const stopFollowing = async (
-  deps: AskDependencies,
-  user: number,
-  imdb: string
-): Promise<void> => {
-  const follows = (await activeFollows(deps, user)).filter((item) => item.imdb === imdb);
-  for (const follow of follows) {
-    await saveTvState(deps, 'series_follows', { ...follow, active: false });
-  }
 };
 
 export const unfollowSeries = async (
   deps: AskDependencies,
   asker: Asker,
-  known: KnownTitle
+  imdb: string
 ): Promise<void> => {
-  await stopFollowing(deps, asker.user.id, known.ref.imdb);
-  await showCard(
+  const follows = (await activeFollows(deps, asker.user.id)).filter((item) => item.imdb === imdb);
+  for (const follow of follows) {
+    await saveTvState(deps, 'series_follows', { ...follow, active: false });
+  }
+  await say(
     deps,
     asker,
-    titleCard(
-      known,
-      'Va bene, non ti avviso più dei nuovi episodi.',
-      [[askButton('Avvisami di nuovo', 'follow', known.ref)]],
-      backButton('view', known.ref)
-    )
+    ending('✅ Fatto!', [
+      'Non ti avviso più dei nuovi episodi di ',
+      bold(follows[0]?.title ?? 'questa serie'),
+      '.',
+    ])
   );
 };

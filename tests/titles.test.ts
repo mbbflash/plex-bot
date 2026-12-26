@@ -1,4 +1,11 @@
-import { parseTitleRef, searchTitles, splitYear } from '../src/domain/title-catalog';
+import {
+  bareTitle,
+  parseTitleRef,
+  searchTitles,
+  splitYear,
+  type TitleMatch,
+} from '../src/domain/title-catalog';
+import { asked, questions } from '../src/bot/ask/texts';
 import { seasonNeed, seriesPlan } from '../src/domain/series-plan';
 import { ImdbTitles } from '../src/infrastructure/imdb-titles';
 import { releasedSeasons, TmdbTitles } from '../src/infrastructure/tmdb-titles';
@@ -151,4 +158,57 @@ it('separates the year in linear time', () => {
   expect(splitYear(`a${spaces}b`)).toBeUndefined();
   expect(splitYear(`a${spaces}2021`)).toEqual({ name: 'a', year: 2021 });
   expect(performance.now() - startedAt).toBeLessThan(500);
+});
+
+const catalogOf = (...matches: TitleMatch[]) => ({
+  search: async () => matches,
+  details: async () => undefined,
+});
+const show = (title: string): TitleMatch => ({ ref: { type: 'series', imdb: 'tt9' }, title });
+
+describe('titles written by people', () => {
+  it.each([
+    ['vorrei vedere dune', 'dune'],
+    ['Ciao, avete il film Il padrino? grazie', 'padrino'],
+    ['la serie the bear per favore', 'the bear'],
+    ['Lost', 'Lost'],
+    ['film', 'film'],
+  ])('takes the title out of "%s"', (typed, title) => {
+    expect(bareTitle(typed)).toBe(title);
+  });
+
+  it('removes those words only when the whole text finds nothing', async () => {
+    const search = jest.fn(async (text: string) => (text === 'dune' ? [film()] : []));
+    const catalog = { search, details: async () => undefined };
+    expect(await searchTitles(catalog, 'vorrei vedere dune')).toEqual([film()]);
+    search.mockClear();
+    expect(await searchTitles(catalog, `x${' grazie'.repeat(12)}`)).toEqual([]);
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts the chosen kind first and the best of the other kind right after', async () => {
+    const [one, two] = [film('Money', 'tt1'), film('Heist', 'tt2')];
+    const heist = show('Money Heist');
+    const found = catalogOf(one, two, heist, show('Other'));
+    expect((await searchTitles(found, 'la casa di carta', 'movie'))?.slice(0, 3)).toEqual([
+      one,
+      heist,
+      two,
+    ]);
+  });
+
+  it('starts from the other kind when only that one has the exact title', async () => {
+    const lost = show('Lost');
+    const found = catalogOf(film('Lost in Translation', 'tt1'), lost);
+    expect((await searchTitles(found, 'lost', 'movie'))?.[0]).toEqual(lost);
+  });
+});
+
+it('tells every question apart, because the kind is read from its last paragraph', () => {
+  const all = Object.values(questions).flatMap((texts) => Object.entries(texts));
+  expect(new Set(all.map(([, text]) => text)).size).toBe(all.length);
+  for (const [wanted, text] of all) {
+    expect(asked(`Non trovo “x\n\ny”.\n\n${text}`)?.wanted).toBe(wanted);
+  }
+  expect(asked('constructor')).toBeUndefined();
 });

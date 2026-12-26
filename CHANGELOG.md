@@ -26,9 +26,15 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Accesso su approvazione; gli amministratori approvano o rifiutano chi scrive al bot e
   gestiscono le persone con `/utenti`. Chi aveva già fatto richieste resta abilitato
   (Claude per @mbbflash).
-- Richiesta con un solo tocco, attivabile nella configurazione; si sceglie tra film e serie, si scrive
-  il titolo e il bot ne propone uno alla volta. Si può annullare subito e non serve più uno
-  username (Claude per @mbbflash).
+- Percorso guidato, attivabile nella configurazione, con una sola domanda per schermata. Si sceglie
+  tra film e serie, si scrive il titolo e il bot ne propone uno alla volta con "È questo?"; il sì
+  basta anche per chiederlo, se su Plex non c'è. Ogni percorso finisce con un messaggio che dice
+  com'è andata e "Hai finito", e con il solo pulsante "Torna all'inizio". Non serve più uno username
+  (Claude per @mbbflash).
+- Le mie richieste, i problemi con un titolo e lo stato di Plex stanno sotto un solo pulsante,
+  "Richieste e aiuto", e nel menu di Telegram con `/aiuto` (Claude per @mbbflash).
+- Risposte a chi non usa i pulsanti; "sì" e "no" scritti a mano valgono come un tocco, "vorrei vedere
+  Dune" trova Dune e un "grazie" non diventa più una ricerca (Claude per @mbbflash).
 - Bot e database su Cloudflare Workers, con dati nell'Unione europea e comandi per copiare,
   esportare, importare e ripristinare il database (Claude per @mbbflash).
 - Avvisi nel canale degli amministratori quando qualcosa non funziona; messaggi non consegnati,
@@ -52,11 +58,14 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 ### Modificato
 
 - La scheda di un titolo mostra l'anteprima della pagina italiana di IMDb, con titolo italiano, voto e
-  genere, al posto della sola locandina; la pagina si apre dal titolo o dal pulsante "Scheda su
-  IMDb" (Claude per @mbbflash).
-- In fondo a ogni schermata c'è "Ricomincia", che riporta alla scelta tra film e serie senza toccare
-  le richieste fatte, e "Indietro" dove c'è un passo precedente. Dopo aver scelto Film o Serie TV /
-  Anime si può cambiare con un tocco, anche per un titolo non trovato (Claude per @mbbflash).
+  genere, al posto della sola locandina; la pagina si apre dal titolo o da "Leggi la trama su IMDb"
+  (Claude per @mbbflash).
+- Chi preme Film cercando una serie la trova lo stesso; la scelta decide solo che cosa proporre per
+  primo (Claude per @mbbflash).
+- Solo l'ultima schermata ha i pulsanti, quindi un doppio tocco non ripete nulla; annullare una
+  richiesta chiede conferma (Claude per @mbbflash).
+- Le stagioni che mancano di una serie si chiedono tutte insieme, con una sola richiesta (Claude per
+  @mbbflash).
 - Schede dei titoli più ordinate, con tipo e anno su una riga propria; di un film già su Plex si legge
   da quanto c'è, per esempio "da 12 giorni" o "da marzo 2024" (Claude per @mbbflash).
 - Se non si sa quali stagioni sono uscite, si possono chiedere lo stesso i nuovi episodi, la stagione
