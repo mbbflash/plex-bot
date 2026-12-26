@@ -118,6 +118,7 @@ export const deployConfig = (values: Values, target = staging) => {
     recapSince: value('RECAP_SINCE'),
     recapGreeting: value('RECAP_GREETING'),
     recapClosing: value('RECAP_CLOSING'),
+    recapAnime: value('RECAP_ANIME_LIBRARIES'),
     /** Solo per la copertina, che si disegna qui. */
     serverName: value('RECAP_SERVER_NAME'),
     serverOwner: value('RECAP_SERVER_OWNER'),
@@ -173,6 +174,7 @@ export const workerSecrets = (config: DeployConfig, me: BotFullInfo): Record<str
     RECAP_SINCE: config.recapSince,
     RECAP_GREETING: config.recapGreeting,
     RECAP_CLOSING: config.recapClosing,
+    RECAP_ANIME_LIBRARIES: config.recapAnime,
     TMDB_READ_ACCESS_TOKEN: config.tmdbToken,
     TMDB_ATTRIBUTION_LOGO_URL: config.tmdbLogo,
   };

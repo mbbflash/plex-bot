@@ -66,7 +66,8 @@ const recapOptions = (
   plex && {
     ...recap,
     ...parts,
-    library: () => readLibraryTitles(client, plex, AbortSignal.timeout(RECAP_READ_MS)),
+    library: () =>
+      readLibraryTitles(client, plex, AbortSignal.timeout(RECAP_READ_MS), recap.animeLibraries),
   };
 
 /** Il bot completo, uguale in locale e su Cloudflare: cambiano solo database e orologio. */

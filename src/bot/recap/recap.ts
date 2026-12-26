@@ -1,6 +1,12 @@
 import { GrammyError } from 'grammy';
 import type { InlineKeyboardMarkup } from 'grammy/types';
-import { findNews, knownSince, newsTotal, type LibraryTitle } from '../../domain/recap-news';
+import {
+  findNews,
+  knownSince,
+  newsTotal,
+  type LibraryReading,
+  type LibraryTitle,
+} from '../../domain/recap-news';
 import {
   fromDate,
   newsSummary,
@@ -33,7 +39,7 @@ export interface RecapOptions {
   covers: string[];
   /** Da quando contare le aggiunte la prima volta; senza, da adesso. */
   since?: number;
-  library: () => Promise<LibraryTitle[]>;
+  library: () => Promise<LibraryReading>;
   /** Chiede un'esecuzione a parte: leggere Plex non deve far aspettare chi usa il bot. */
   schedule: () => Promise<void>;
   now?: () => number;
@@ -46,6 +52,8 @@ export const draftButtons = (id: string): InlineKeyboardMarkup => ({
     [{ text: 'Non annunciare mai questi titoli', callback_data: `rc:skip:${id}` }],
   ],
 });
+
+const warned = (warnings: string[]) => warnings.map((text) => `\n\n⚠️ ${text}`).join('');
 
 export class Recap {
   readonly store: SqlRecap;
@@ -79,9 +87,9 @@ export class Recap {
     if (!this.due()) {
       return;
     }
-    let titles: LibraryTitle[];
+    let reading: LibraryReading;
     try {
-      titles = await this.options.library();
+      reading = await this.options.library();
     } catch (error) {
       logCallbackFailure('recap-library', error);
       // Il controllo del mese riprova da solo al prossimo giro; chi ha scritto /recap va avvisato.
@@ -93,10 +101,10 @@ export class Recap {
       }
       return;
     }
-    await serializeBotUpdate(() => this.prepare(titles));
+    await serializeBotUpdate(() => this.prepare(reading));
   }
 
-  private async prepare(titles: LibraryTitle[]): Promise<void> {
+  private async prepare({ titles, warnings }: LibraryReading): Promise<void> {
     const { store } = this;
     const now = this.now();
     const month = monthNumber(romeDate(now));
@@ -109,7 +117,9 @@ export class Recap {
     const waited = month - monthNumber(romeDate(since));
     const enough = total >= ENOUGH || (total > 0 && waited >= PATIENCE_MONTHS);
     if (asked && !total) {
-      await this.tell(`Su Plex non è arrivato niente di nuovo ${fromDate(since)}.`);
+      await this.tell(
+        `Su Plex non è arrivato niente di nuovo ${fromDate(since)}.${warned(warnings)}`
+      );
     } else if (asked || (monthly && enough)) {
       const words = this.options.words;
       await this.preview(
@@ -121,7 +131,8 @@ export class Recap {
           until: now,
           sent: 0,
         },
-        newsSummary(news)
+        newsSummary(news),
+        warnings
       );
     }
     // Solo adesso: se l'anteprima non è partita, il prossimo giro la rifà.
@@ -142,7 +153,7 @@ export class Recap {
     return since;
   }
 
-  private async preview(draft: RecapDraft, summary: string): Promise<void> {
+  private async preview(draft: RecapDraft, summary: string, notes: string[]): Promise<void> {
     if (!draft.messages.length) {
       this.store.draft = draft;
       await this.tell(
@@ -156,6 +167,7 @@ export class Recap {
       await this.send(this.adminChannel, message);
     }
     const warnings = [
+      ...notes,
       ...(draft.total > UNUSUAL
         ? ['Sono molte più del solito. Controlla che siano davvero nuove prima di pubblicare.']
         : []),
@@ -166,7 +178,7 @@ export class Recap {
     // La bozza vale dal momento in cui i pulsanti possono usarla.
     this.store.draft = draft;
     await this.tell(
-      `👆 Anteprima del recap; ${summary}. Nel canale non è ancora uscito questo recap.${warnings.map((text) => `\n\n⚠️ ${text}`).join('')}`,
+      `👆 Anteprima del recap; ${summary}. Nel canale non è ancora uscito questo recap.${warned(warnings)}`,
       draftButtons(draft.id)
     );
   }

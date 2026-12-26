@@ -34,7 +34,7 @@ export const setup = async (existing = 5) => {
       status: user === 1 ? 'administrator' : 'member',
     })),
   };
-  const read = jest.fn(async () => library);
+  const read = jest.fn(async () => ({ titles: library, warnings: [] as string[] }));
   const schedule = jest.fn(async () => {});
   const recap = new Recap(
     {

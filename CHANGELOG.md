@@ -59,7 +59,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   ripubblicare il bot; da spento la ricerca usa solo IMDb (Claude per @mbbflash).
 - Recap delle novità su Plex per un canale Telegram, facoltativo. Legge film, serie, stagioni nuove e
   anime dalla libreria, comprese le aggiunte fatte a mano. Il primo del mese, o con `/recap`, gli
-  amministratori ricevono l'anteprima e decidono se pubblicarla (Claude per @mbbflash).
+  amministratori ricevono l'anteprima e decidono se pubblicarla. Le librerie della sezione "Anime e
+  cartoni" si scelgono per nome, e un nome che non corrisponde viene segnalato (Claude per @mbbflash).
 - `/statistiche` nel canale degli amministratori; ore guardate, film e serie più visti, chi guarda di
   più, giorni e orari di punta, quante persone guardano insieme. Segnala anche i titoli mai visti con lo
   spazio che occupano, quelli chiesti e mai guardati e le serie lasciate a metà. I dati vengono da Plex,

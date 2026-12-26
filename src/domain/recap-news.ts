@@ -11,6 +11,12 @@ export interface LibraryTitle {
   seasons: { number: number; addedAt: number }[];
 }
 
+/** Ciò che il recap sa delle librerie, con quello che chi lo approva deve sapere. */
+export interface LibraryReading {
+  titles: LibraryTitle[];
+  warnings: string[];
+}
+
 export interface RecapItem {
   title: string;
   year?: number;
@@ -45,6 +51,8 @@ const merged = (first: LibraryTitle, second: LibraryTitle): LibraryTitle => {
   }
   return {
     ...first,
+    // Vale la scelta più precisa: un film può stare anche in una libreria di cartoni.
+    kind: second.kind === 'anime' ? 'anime' : first.kind,
     keys: [...new Set([...first.keys, ...second.keys])],
     addedAt: Math.min(first.addedAt, second.addedAt),
     seasons: [...seasons.values()],

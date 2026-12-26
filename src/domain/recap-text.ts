@@ -46,7 +46,7 @@ export const newsSummary = (news: RecapNews): string => {
   return joined([
     ...counted(film, 'film', 'film'),
     ...counted(series, 'serie TV', 'serie TV'),
-    ...counted(anime, 'anime', 'anime'),
+    ...counted(anime, 'titolo tra anime e cartoni', 'titoli tra anime e cartoni'),
     ...counted(seasons, 'nuova stagione', 'nuove stagioni'),
   ]);
 };
@@ -100,7 +100,7 @@ const sections = (news: RecapNews) =>
     { heading: '🎬 FILM', lines: news.film.map(line) },
     { heading: '📺 SERIE TV', lines: news.series.map(line) },
     { heading: '🆕 NUOVE STAGIONI', lines: news.seasons.map(line) },
-    { heading: '✨ ANIME', lines: news.anime.map(line) },
+    { heading: '✨ ANIME E CARTONI', lines: news.anime.map(line) },
   ].filter(({ lines }) => lines.length);
 
 const splitIcon = (heading: string): [string, string] => {

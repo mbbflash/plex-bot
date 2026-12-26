@@ -236,10 +236,29 @@ it('does not announce the year again after the database comes back from a backup
   const api = { sendMessage: jest.fn() } as unknown as TelegramApi;
   const options = { channel: PUBLIC, words: { greeting: '', closing: '' }, covers: [] };
   const recap = new Recap(
-    { ...options, store: restored, library: async () => library, schedule: async () => {} },
+    {
+      ...options,
+      store: restored,
+      library: async () => ({ titles: library, warnings: [] }),
+      schedule: async () => {},
+    },
     api,
     ADMIN
   );
   await recap.run();
   expect([...restored.known()!]).toEqual(['tt1', 'tt2', 'tt3']);
+});
+
+it('tells administrators about a library name that is wrong', async () => {
+  const { command, recap, add, read, sent, library } = await setup();
+  const warnings = ['Su Plex non trovo "Cartoon"'];
+  read.mockResolvedValue({ titles: library, warnings });
+  await command('/recap');
+  await recap.run();
+  expect(sent(ADMIN).at(-1)?.[1]).toMatch(/niente di nuovo.*\n\n⚠️ Su Plex non trovo "Cartoon"$/s);
+  add(1);
+  await command('/recap');
+  await recap.run();
+  expect(sent(ADMIN).at(-1)?.[1]).toContain('⚠️ Su Plex non trovo "Cartoon"');
+  expect(sent(PUBLIC)).toHaveLength(0);
 });

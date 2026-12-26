@@ -22,7 +22,10 @@ preview in the admin channel and press "Pubblica nel canale".
 - A new series appears with its title. For a known series only the new seasons appear. Single
   episodes and specials are left out.
 - Copies of the same title in two libraries count once.
-- Everything in a library with the word "Anime" in its name goes in the anime section.
+- The section "Anime e cartoni" takes the films and series of the libraries named in
+  `RECAP_ANIME_LIBRARIES`, separated by commas. Capitals, spaces and punctuation do not matter. When a
+  name matches no library, or a library the bot does not read, the preview says so. Without the value,
+  the section takes the libraries with the word "Anime" in their name.
 - Titles are those shown by Plex, so the language is the one chosen for the library. Files that Plex
   did not recognize are left out.
 - With more than 60 additions the preview asks to check them; with more than 400 it lists nothing and

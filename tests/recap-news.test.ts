@@ -40,6 +40,9 @@ describe('what is new', () => {
       title(1, { keys: ['a', 'b'] }),
     ];
     expect(newsTotal(findNews(copies, new Set()))).toBe(1);
+    const both = [title(1, { kind: 'anime' }), title(1)];
+    expect(findNews(both, new Set()).anime).toHaveLength(1);
+    expect(findNews(both.toReversed(), new Set()).anime).toHaveLength(1);
   });
 
   it('separates a new series from new seasons of a known one', () => {
@@ -81,17 +84,17 @@ describe('the message', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0].cover).toBe(12);
     expect(messages[0].text).toBe(
-      'Ciao!\nA dicembre sono arrivati 1 film, 1 serie TV, 1 anime e 2 nuove stagioni.\n\n🎬 FILM\n• Titolo 1 (2020)\n\n📺 SERIE TV\n• Titolo 2 (2020)\n\n🆕 NUOVE STAGIONI\n• Titolo 9, stagioni 2 e 3\n\n✨ ANIME\n• Titolo 3 (2020)\n\nFine.'
+      'Ciao!\nA dicembre sono arrivati 1 film, 1 serie TV, 1 titolo tra anime e cartoni e 2 nuove stagioni.\n\n🎬 FILM\n• Titolo 1 (2020)\n\n📺 SERIE TV\n• Titolo 2 (2020)\n\n🆕 NUOVE STAGIONI\n• Titolo 9, stagioni 2 e 3\n\n✨ ANIME E CARTONI\n• Titolo 3 (2020)\n\nFine.'
     );
     const bold = messages[0].entities.map(({ offset, length }) =>
       messages[0].text.slice(offset, offset + length)
     );
     expect(bold).toEqual([
-      '1 film, 1 serie TV, 1 anime e 2 nuove stagioni',
+      '1 film, 1 serie TV, 1 titolo tra anime e cartoni e 2 nuove stagioni',
       'FILM',
       'SERIE TV',
       'NUOVE STAGIONI',
-      'ANIME',
+      'ANIME E CARTONI',
     ]);
   });
 

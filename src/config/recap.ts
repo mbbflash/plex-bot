@@ -7,6 +7,8 @@ export interface RecapSettings {
   words: RecapWords;
   covers: string[];
   since?: number;
+  /** Le librerie della sezione «Anime e cartoni», come si chiamano su Plex. */
+  animeLibraries: string[];
 }
 
 const parseSince = (value: string): number | undefined => {
@@ -34,6 +36,13 @@ const parseCovers = (value: string): string[] => {
   }
 };
 
+const parseNames = (value: string): string[] =>
+  value
+    .split(',')
+    .map((name) => name.trim().slice(0, 100))
+    .filter(Boolean)
+    .slice(0, 20);
+
 /** Senza canale la funzione è spenta. */
 export const parseRecap = (values: Values): RecapSettings | undefined => {
   const value = (name: string) => values[name]?.trim() ?? '';
@@ -56,5 +65,6 @@ export const parseRecap = (values: Values): RecapSettings | undefined => {
     },
     covers: parseCovers(value('RECAP_COVERS')),
     since: parseSince(value('RECAP_SINCE')),
+    animeLibraries: parseNames(value('RECAP_ANIME_LIBRARIES')),
   };
 };

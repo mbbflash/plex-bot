@@ -51,7 +51,13 @@ it('reads titles, seasons and the anime library from Plex', async () => {
   const client = {
     verifyServer: jest.fn(async () => {}),
     validateSections: jest.fn(
-      async () => new Map([['3', { key: '3', title: 'Anime', type: 'show' }]])
+      async () =>
+        new Map(
+          ['Film', 'Serie', 'Anime', 'Cartoon + Kids', 'Altro'].map((title, index) => [
+            `${index + 1}`,
+            { key: `${index + 1}`, title, type: 'show' },
+          ])
+        )
     ),
     sectionItems: jest.fn(async (id: string) => [
       {
@@ -69,12 +75,24 @@ it('reads titles, seasons and the anime library from Plex', async () => {
       { parentRatingKey: `${id}0`, index: 2, addedAt: 9 },
     ]),
   };
-  const config = { movieLibraryIds: ['1'], showLibraryIds: ['2', '3'] };
+  const config = { movieLibraryIds: ['1', '4'], showLibraryIds: ['2', '3'] };
   const signal = new AbortController().signal;
-  const titles = await readLibraryTitles(client, config, signal);
-  expect(titles.map(({ kind }) => kind)).toEqual(['film', 'series', 'anime']);
+  const { titles, warnings } = await readLibraryTitles(client, config, signal);
+  expect(warnings).toEqual([]);
+  expect(titles.map(({ kind }) => kind)).toEqual(['film', 'film', 'series', 'anime']);
   expect(titles[0]).toMatchObject({ keys: ['tt0000001', 'abc1'], addedAt: 7000, seasons: [] });
-  expect(titles[1].seasons).toEqual([{ number: 2, addedAt: 9000 }]);
+  expect(titles[2].seasons).toEqual([{ number: 2, addedAt: 9000 }]);
+  const { animeLibraries } = parseRecap({
+    ...channels,
+    BOT_STAGE: 'production',
+    RECAP_ANIME_LIBRARIES: ' cartoon+kids, ANIME ,, altro, Sbagliata',
+  })!;
+  const named = await readLibraryTitles(client, config, signal, animeLibraries);
+  expect(named.titles.map(({ kind }) => kind)).toEqual(['film', 'anime', 'series', 'anime']);
+  expect(named.warnings).toEqual([
+    expect.stringMatching(/non trovo.*"Sbagliata"\..*"Film", "Cartoon \+ Kids", "Serie", "Anime"/),
+    expect.stringMatching(/non le legge; "altro"\./),
+  ]);
   client.sectionSeasons.mockRejectedValueOnce(new Error('offline'));
   await expect(readLibraryTitles(client, config, signal)).rejects.toThrow();
 });
