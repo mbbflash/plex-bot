@@ -19,6 +19,7 @@
     "start": "tsx watch src/local.ts",
     "debug": "tsx watch --inspect src/local.ts",
     "deploy:cloudflare": "tsx scripts/deploy-cloudflare.ts",
+    "credits:preview": "tsx scripts/preview-credits.ts",
     "database:cloudflare": "tsx scripts/database-cloudflare.ts",
     "backup:setup": "tsx scripts/backup-setup.ts",
     "backup:check": "tsx scripts/backup-check.ts",
@@ -44,7 +45,10 @@
     "grammy": "^1.48.1"
   },
   "devDependencies": {
+    "@expo-google-fonts/bebas-neue": "^0.4.1",
+    "@expo-google-fonts/roboto": "^0.4.3",
     "@fission-ai/openspec": "^2.4.2",
+    "@resvg/resvg-wasm": "^2.6.2",
     "@swc/core": "^1.16.32",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",

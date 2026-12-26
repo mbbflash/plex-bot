@@ -50,7 +50,7 @@ film cards; titles are often in English. TMDB needs `TMDB_READ_ACCESS_TOKEN` tog
 An administrator of the log channel turns TMDB off and on with the button at the end of
 `/credits`, in private. The choice is the `tmdb` row of `bot_control`, applies at once and
 survives a release; without the row TMDB is on. While off the bot behaves as if it had no key, and
-`/credits` drops the TMDB credit. A card sent before the change keeps working.
+`/credits` drops the TMDB credit and changes its image. A card sent before the change keeps working.
 
 ## Cost
 

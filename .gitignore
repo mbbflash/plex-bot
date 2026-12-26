@@ -18,6 +18,9 @@ coverage
 # Local Google service-account keys
 product-dealer-bot-*.json
 
+# Third-party logos and generated images of /credits, which contain the contacts
+/credits/
+
 # Database copies contain Telegram IDs and usernames
 *.backup.json
 *.backup.enc.json

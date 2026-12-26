@@ -60,6 +60,10 @@ export const configuredBot = (
     tvCatalog: tmdb && switchedTvCatalog(new TmdbCatalog(token), tmdb),
     tmdb,
     tvAttributionLogoUrl: token && process.env.TMDB_ATTRIBUTION_LOGO_URL,
+    creditsImages: {
+      plain: process.env.CREDITS_IMAGE_URL,
+      withTmdb: process.env.CREDITS_IMAGE_TMDB_URL,
+    },
     // Gli allarmi che fanno da orologio esistono solo su Cloudflare, mai in locale.
     onCloudflare: scheduler !== undefined,
     tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',

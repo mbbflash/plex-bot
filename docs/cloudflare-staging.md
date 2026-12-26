@@ -73,6 +73,24 @@ Remove it with `npx wrangler secret delete NAME --name plex-bot-staging`.
 When the Google and TMDB values are set, the command also creates the missing worksheets and
 checks the TMDB token and logo before publishing.
 
+### The image of `/credits`
+
+Each deployment draws the image from the configured contacts and services, in two versions, with and
+without TMDB, and publishes them as static files of the Worker, which are free. Their names come from
+their content, so they cannot be guessed; whoever has the address can open them. If something goes
+wrong, or Telegram cannot fetch the image, `/credits` is a text with the same links.
+
+Without logos the image shows the names. To add them, put SVG files in `credits/logos/`, which Git
+ignores because logos belong to their owners; check their rules first. The file name is the service
+name, in lower case and with dashes: `plex.svg`, `imdb.svg`, `telegram.svg`, `grammy.svg`,
+`cloudflare.svg`, `claude-code.svg`, `tmdb.svg`. Plex, IMDb and TMDB need a logo that contains the
+name. The image with TMDB exists only with the TMDB logo, which its terms require; without it the bot
+sends the one in `TMDB_ATTRIBUTION_LOGO_URL` after the text.
+
+`npm run credits:preview` writes the images in `credits/` without publishing; add `-- --production`
+for the production values. The services are listed in `src/domain/credits.ts`: change that list, add
+the logo and deploy again.
+
 ## Database: copy, import and restore
 
 ```powershell

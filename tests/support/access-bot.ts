@@ -26,6 +26,7 @@ interface Options {
   label?: string;
   tmdb?: TmdbSwitch;
   tvAttributionLogoUrl?: string;
+  creditsImages?: { plain?: string; withTmdb?: string };
 }
 
 /** Bot completo con Telegram simulato: ogni prova attraversa davvero tutti gli ingressi. */

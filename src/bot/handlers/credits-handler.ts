@@ -1,7 +1,7 @@
 import type { CallbackQuery } from 'grammy/types';
 import { isBotAdministrator } from '../admin-access';
 import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
-import { creditsMessage, sendTmdbNotice, type CreditsDependencies } from '../credits';
+import { editCredits, sendTmdbLogo, type CreditsDependencies } from '../credits';
 import { isMessageNotModified } from '../telegram-messages';
 
 /** Il pulsante dice lo stato voluto, non "inverti": premerlo due volte non cambia nulla. */
@@ -24,16 +24,16 @@ export const handleCreditsCallback = async (
   if (changed) {
     await deps.tmdb?.set(enable);
   }
-  const { text, ...options } = await creditsMessage(deps, true);
+  let logoShown = false;
   try {
-    await deps.api.editMessageText(chat.id, messageId, text, options);
+    ({ logoShown } = await editCredits(deps, chat.id, messageId, 'photo' in query.message));
   } catch (error) {
     if (!isMessageNotModified(error)) {
       throw error;
     }
   }
-  if (changed && enable) {
-    await sendTmdbNotice(deps, chat.id);
+  if (changed && enable && !logoShown) {
+    await sendTmdbLogo(deps, chat.id);
   }
   return true;
 };

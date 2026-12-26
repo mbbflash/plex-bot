@@ -156,6 +156,7 @@ afterEach(() => {
 it('publishes asleep while another server owns Telegram', async () => {
   world.secrets = new Map();
   await expect(run('deploy-cloudflare', '--production')).resolves.toContain('asleep');
+  expect(world.secrets.get('CREDITS_IMAGE_URL')).toMatch(`${own}/`);
   expect(world.secrets.get('BOT_STANDBY')).toBe('true');
   expect(world.webhook).toBe(old);
   expect(world.steps).toEqual([]);

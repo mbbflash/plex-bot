@@ -104,9 +104,13 @@ export const deployWorker = (
     secretsFile,
     outputFile,
     defines,
-  }: { secretsFile: string; outputFile: string; defines: string[] }
+    assets,
+  }: { secretsFile: string; outputFile: string; defines: string[]; assets?: string }
 ) => {
   const args = ['deploy', '--config', config, '--secrets-file', secretsFile, ...defines];
+  if (assets) {
+    args.push('--assets', assets);
+  }
   const { status } = spawnSync(process.execPath, wranglerCommand(args), {
     env: environment(accountId, { WRANGLER_OUTPUT_FILE_PATH: outputFile }),
     stdio: 'inherit',

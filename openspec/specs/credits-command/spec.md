@@ -2,50 +2,50 @@
 
 ## Purpose
 
-Definire il comando Telegram /credits e la sua voce di menu per mostrare versione, build e data di rilascio del bot.
+Definire il comando Telegram /credits e la sua voce di menu, con autori, servizi usati e, per gli amministratori, versione del bot e interruttore di TMDB.
 
 ## Requirements
 
 ### Requirement: Comando /credits
 
-Il bot SHALL riconoscere il comando `/credits` e rispondere con un messaggio testuale che riporta la versione, il build number e la data di rilascio del bot.
+Il bot SHALL riconoscere `/credits`, anche seguito da `@nome_bot`, e il nome precedente `/about`. SHALL rispondere con un solo messaggio: un'immagine con autori e servizi e una didascalia con i relativi link, scritta con le entità di Telegram e senza `parse_mode`. I servizi SHALL essere solo quelli che la configurazione usa davvero.
 
-Il messaggio SHALL essere inviato come testo semplice, senza `parse_mode` MarkdownV2, per evitare escaping di caratteri come `.` e `/`.
+#### Scenario: Utente invia /credits
 
-Il comando SHALL essere riconosciuto anche quando è seguito dal suffisso `@nome_bot` (coerentemente con gli altri comandi gestiti da `isCommand`).
+- **WHEN** un utente invia `/credits`, `/credits@nome_bot` o `/about`
+- **THEN** riceve l'immagine, con autori e servizi nella didascalia
 
-Il formato del messaggio SHALL essere:
+#### Scenario: Immagine non disponibile
+
+- **WHEN** l'immagine non è stata pubblicata o Telegram non riesce a prenderla
+- **THEN** il bot manda lo stesso testo come messaggio, seguito dal logo di TMDB se TMDB è in uso
+
+### Requirement: Versione per gli amministratori
+
+Solo a chi amministra il canale di log la risposta SHALL riportare in fondo versione, build e data di rilascio, nel formato:
 
 ```
 Matflix bot ver <major>.<minor>.<patch> build <buildNumber>
 rilasciato il <gg>/<mm>/<aaaa>
 ```
 
-La versione SHALL essere mostrata come `major.minor.patch`. La data SHALL essere formattata come `gg/mm/aaaa` a partire dalla data di rilascio in formato ISO, usando `date-fns`.
-
-#### Scenario: Utente invia /credits
-
-- **WHEN** un utente invia il messaggio `/credits`
-- **THEN** il bot risponde con `Matflix bot ver 3.0.0 build 47` sulla prima riga e `rilasciato il 20/07/2026` sulla seconda, come testo semplice senza `parse_mode`
-
-#### Scenario: Comando con suffisso del nome bot
-
-- **WHEN** un utente invia `/credits@nome_bot`
-- **THEN** il bot lo riconosce come comando `/credits` e risponde con lo stesso messaggio versione/build/data
-
 #### Scenario: Data formattata in stile italiano
 
-- **WHEN** la data di rilascio corrente è `2026-07-20` in formato ISO
-- **THEN** il messaggio riporta `rilasciato il 20/07/2026`
+- **WHEN** la data di rilascio corrente è `2026-07-20` e un amministratore invia `/credits`
+- **THEN** il testo riporta `rilasciato il 20/07/2026`
 
-#### Scenario: Nome precedente del comando
+### Requirement: Attribuzione di TMDB
 
-- **WHEN** un utente invia `/about`
-- **THEN** il bot risponde come a `/credits`
+Quando TMDB è in uso, la risposta SHALL contenere il suo logo, meno in evidenza del nome del bot, e l'avviso scritto nelle sue condizioni d'uso. Quando è spento SHALL mancare ogni riferimento a TMDB.
+
+#### Scenario: TMDB spento
+
+- **WHEN** TMDB è spento e un utente invia `/credits`
+- **THEN** riceve l'immagine senza TMDB e una didascalia che non lo nomina
 
 ### Requirement: Autori del bot
 
-La risposta SHALL riportare, dopo versione e data, chi ha realizzato il bot, con un link per ogni contatto presente nella configurazione. Un profilo Telegram SHALL comparire come `@nome`, ricavato dall'indirizzo. Senza contatti la riga SHALL mancare.
+La risposta SHALL riportare chi ha realizzato il bot e, quando i contatti sono due, chi lo mantiene, con un link per ogni contatto presente nella configurazione. Un profilo Telegram SHALL comparire come `@nome`, ricavato dall'indirizzo. Senza contatti la riga SHALL mancare. Contatti e loghi MUST NOT stare nel codice.
 
 #### Scenario: Contatti non configurati
 
@@ -54,17 +54,17 @@ La risposta SHALL riportare, dopo versione e data, chi ha realizzato il bot, con
 
 ### Requirement: Interruttore di TMDB per gli amministratori
 
-Quando TMDB è configurato, la risposta a `/credits` SHALL mostrare lo stato di TMDB e il pulsante per cambiarlo solo a chi amministra il canale di log. Il ruolo SHALL essere verificato di nuovo a ogni pressione.
+Quando TMDB è configurato, la risposta a `/credits` SHALL mostrare il pulsante per attivare o disattivare TMDB solo a chi amministra il canale di log. Il ruolo SHALL essere verificato di nuovo a ogni pressione.
 
 #### Scenario: Amministratore disattiva TMDB
 
 - **WHEN** un amministratore preme `Disattiva TMDB`
-- **THEN** TMDB viene spento e lo stesso messaggio si aggiorna senza la voce TMDB e con il pulsante `Attiva TMDB`
+- **THEN** TMDB viene spento e lo stesso messaggio si aggiorna con l'immagine senza TMDB e con il pulsante `Attiva TMDB`
 
 #### Scenario: Persona senza ruolo di amministratore
 
 - **WHEN** chi non amministra il canale invia `/credits`
-- **THEN** riceve versione e servizi, senza stato né pulsante di TMDB
+- **THEN** riceve autori e servizi, senza versione né pulsante di TMDB
 
 ### Requirement: Voce /credits nel menu Telegram
 

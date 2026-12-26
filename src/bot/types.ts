@@ -25,6 +25,8 @@ export interface HandlerDependencies {
   tvCatalog?: TvEpisodeCatalog;
   /** Presente solo quando TMDB è configurato: il logo è la condizione per usarlo. */
   tvAttributionLogoUrl?: string;
+  /** Le immagini di `/credits`, con e senza il logo di TMDB; senza, i crediti sono un testo. */
+  creditsImages?: { plain?: string; withTmdb?: string };
   /** Assente quando TMDB non è configurato: non c'è nulla da accendere. */
   tmdb?: TmdbSwitch;
   /** Vero quando il bot gira su Cloudflare e non sul computer di chi sviluppa. */

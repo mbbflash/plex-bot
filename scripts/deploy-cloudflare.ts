@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Bot } from 'grammy';
 import { assertRelease, currentBuild, git } from './build-metadata';
-import { assert } from './checks';
+import { assert, CheckFailure } from './checks';
+import { writeCreditsAssets } from './credits-images';
 import { deployedUrl, deployWorker, signedInAccount, workerUrl } from './cloudflare-cli';
 import {
   isOwnWorker,
@@ -24,14 +25,34 @@ import {
 import { exercise } from './staging-exercise';
 import { chosenTarget, type Target } from './target';
 
-const deploy = (accountId: string, target: Target, secrets: Record<string, string>): string => {
+/** Un'immagine mancante non ferma il rilascio: `/credits` resta un testo. */
+const prepareCredits = async (config: DeployConfig, target: Target, assets: string) => {
+  try {
+    const url = await workerUrl(config.accountId, target.worker);
+    return { assets, secrets: await writeCreditsAssets(config, url, assets) };
+  } catch (error) {
+    // Al primo rilascio in un account l'indirizzo del Worker non esiste ancora.
+    const reason = error instanceof CheckFailure ? error.message : 'unexpected error';
+    console.log(`/credits will have no image: ${reason}. Deploy again to add it`);
+    return { secrets: {} };
+  }
+};
+
+const deploy = async (
+  config: DeployConfig,
+  target: Target,
+  secrets: Record<string, string>
+): Promise<string> => {
   const defines = currentBuild();
   const directory = mkdtempSync(join(tmpdir(), 'plex-bot-'));
   try {
     const secretsFile = join(directory, 'secrets.json');
     const outputFile = join(directory, 'output.ndjson');
-    writeFileSync(secretsFile, JSON.stringify(secrets), { mode: 0o600 });
-    deployWorker(accountId, target.config, { secretsFile, outputFile, defines });
+    const credits = await prepareCredits(config, target, join(directory, 'assets'));
+    const values = JSON.stringify({ ...secrets, ...credits.secrets });
+    writeFileSync(secretsFile, values, { mode: 0o600 });
+    const { assets } = credits;
+    deployWorker(config.accountId, target.config, { secretsFile, outputFile, defines, assets });
     return deployedUrl(readFileSync(outputFile, 'utf8'));
   } finally {
     rmSync(directory, { recursive: true });
@@ -78,7 +99,7 @@ const main = async () => {
   await checkTmdb(config);
   await checkWatchdog(config);
   const secrets = { ...workerSecrets(config, me), ...(!awake && { [standbySecret]: 'true' }) };
-  const url = deploy(config.accountId, target, secrets);
+  const url = await deploy(config, target, secrets);
   console.log('Waiting for the bot to answer, up to a few minutes on the first deployment');
   await waitForWorker(url, config.webhookSecret, awake ? 'awake' : 'asleep');
   if (awake) {

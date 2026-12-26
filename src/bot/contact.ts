@@ -39,10 +39,14 @@ const handle = (name: string, url: string): string => {
 };
 
 /** Chi ha realizzato il bot; compare solo chi ha un contatto nella configurazione. */
-export const authors = (): { name: string; url: string }[] => {
-  const { owner, second } = contacts;
+export const authors = (from = contacts): { name: string; url: string }[] => {
+  const { owner, second } = from;
   return [
     ...(second ? [{ name: handle(second.name, second.url), url: second.url }] : []),
     ...(owner ? [{ name: handle('Matteo', owner), url: owner }] : []),
   ];
 };
+
+/** Chi tiene in vita il bot; da nominare solo se a realizzarlo sono stati in due. */
+export const maintainer = (from = contacts): { name: string; url: string } | undefined =>
+  from.owner && from.second ? authors(from).at(-1) : undefined;
