@@ -3,7 +3,15 @@ import { personalRequest } from '../../domain/episode-goals';
 import { extractImdbId } from '../../domain/imdb-identity';
 import type { RequestRecord } from '../../domain/request';
 import type { TitleRef } from '../../domain/title-catalog';
-import { askButton, showCard, type AskDependencies, type Asker } from './card';
+import {
+  askButton,
+  imdbButton,
+  showCard,
+  titleCard,
+  type AskDependencies,
+  type Asker,
+  type KnownTitle,
+} from './card';
 import { activeFollows } from './follow';
 import * as text from './texts';
 
@@ -81,22 +89,27 @@ export const showMyRequest = async (
       item.season === season &&
       ['', 'attesa'].includes(item.status ?? '')
   );
-  if (!row) {
+  const { imdb } = ref;
+  if (!row || !imdb) {
     await showMyRequests(deps, asker);
     return;
   }
-  const scope = season === undefined ? '' : `Stagione ${season}. `;
-  await showCard(deps, asker, {
+  const known: KnownTitle = {
+    ref: { ...ref, imdb },
     title: rowTitle(row),
-    imdb: ref.imdb,
-    body: `${scope}${
-      row.status === 'attesa'
-        ? 'È in pausa perché per ora non si trova. Resta in lista e ti scrivo io se arriva.'
-        : `L’ho chiesto a Matteo. ${text.promise}`
-    }`,
-    keyboard: [
+    year: Number(row.year) || undefined,
+  };
+  const scope = season === undefined ? '' : `Stagione ${season}. `;
+  const line =
+    row.status === 'attesa'
+      ? `⏸️ ${scope}È in pausa perché per ora non si trova. Resta in lista e ti scrivo io se arriva.`
+      : `⏳ ${scope}L’ho chiesto a Matteo. ${text.promise}`;
+  await showCard(
+    deps,
+    asker,
+    titleCard(known, line, [
       [askButton('Annulla la richiesta', 'undo', ref, season)],
-      [askButton('Indietro', 'requests')],
-    ],
-  });
+      [imdbButton(known), askButton('Indietro', 'requests')],
+    ])
+  );
 };

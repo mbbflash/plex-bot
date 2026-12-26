@@ -24,14 +24,14 @@ it('asks for the kind, then for the title, and searches only that kind', async (
   expect(chat.last().text).toBe('Ok, qual è il titolo del film?');
   expect(chat.last().reply_markup).toMatchObject({ force_reply: true });
   await chat.answer('the bear');
-  expect(chat.last().text).toContain('The Bear\nFilm del 2010.');
+  expect(chat.last().text).toContain('The Bear\nFilm del 2010\n');
   // Il messaggio prima della scheda riporta i bottoni fissi, nascosti dalla domanda.
   expect(chat.screen.at(-2)).toMatchObject({
     text: 'Cerco il titolo…',
     reply_markup: { is_persistent: true },
   });
   await chat.series('the bear');
-  expect(chat.last().text).toContain('The Bear\nSerie TV del 2022.');
+  expect(chat.last().text).toContain('The Bear\nSerie TV del 2022\n');
 });
 
 it('asks only for the kind when the title comes first', async () => {
@@ -41,7 +41,7 @@ it('asks only for the kind when the title comes first', async () => {
   expect(chat.last().text).toBe('È un film o una serie?');
   const question = chat.last().message_id;
   await chat.tap('Film');
-  expect(chat.last().text).toContain('Film del 2010.');
+  expect(chat.last().text).toContain('Film del 2010\n');
   expect(chat.last().message_id).toBe(question);
   await chat.tap('Chiedi questo film');
   expect(chat.requests).toHaveLength(1);
@@ -51,16 +51,16 @@ it('proposes one title at a time and then asks to write it better', async () => 
   const chat = askBot();
   chat.world.matches = [film(), film('Dune', 'tt0087182', 1984)];
   await chat.film('dune');
-  expect(chat.last().text).toContain('Film del 2021.');
+  expect(chat.last().text).toContain('Film del 2021\n');
   await chat.tap('Non è questo');
-  expect(chat.last().text).toContain('Film del 1984.');
+  expect(chat.last().text).toContain('Film del 1984\n');
   const card = chat.last();
   await chat.tap('Non è questo');
   expect(chat.last().text).toContain('Non ho altri film da proporti.');
-  expect(card.text).toContain('Film del 1984.');
+  expect(card.text).toContain('Film del 1984\n');
   chat.world.matches = [film('Dune', 'tt3', 1990)];
   await chat.answer('dune 1990');
-  expect(chat.last().text).toContain('Film del 1990.');
+  expect(chat.last().text).toContain('Film del 1990\n');
 });
 
 it('goes past namesakes of the same year', async () => {
@@ -69,7 +69,7 @@ it('goes past namesakes of the same year', async () => {
   await chat.film('dune');
   await chat.tap('Non è questo');
   await chat.tap('Non è questo');
-  expect(chat.last().text).toContain('Film del 1984.');
+  expect(chat.last().text).toContain('Film del 1984\n');
 });
 
 it('keeps the kind when nothing is found and the title is written again', async () => {
@@ -79,7 +79,7 @@ it('keeps the kind when nothing is found and the title is written again', async 
   expect(chat.last().text).toContain('Non trovo nessuna serie');
   chat.world.matches = [movie, series];
   await chat.answer('the bear');
-  expect(chat.last().text).toContain('Serie TV del 2022.');
+  expect(chat.last().text).toContain('Serie TV del 2022\n');
 });
 
 it('reads an IMDb link without asking for the kind', async () => {

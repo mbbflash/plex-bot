@@ -46,8 +46,10 @@ export const incomplete =
   'Di questo titolo non trovo i dati che mi servono. Prova a cercarlo con il titolo originale.';
 
 export const promise = 'Ti scrivo io quando arriva.';
-export const plexUnknown = 'Ora non riesco a controllare Plex; puoi chiederlo lo stesso.';
-export const onPlex = 'È già su Plex. Buona visione!';
+export const plexUnknown = '⚠️ Ora non riesco a controllare Plex; puoi chiederlo lo stesso.';
+/** Ogni volta che un titolo si può guardare. */
+export const enjoy = 'Buona visione! 🍿';
+export const absent = '📭 Non c’è ancora su Plex.';
 export const cancelled = 'Richiesta annullata.';
 export const alreadyClosed =
   'Questa richiesta è già stata chiusa, non c’è più niente da annullare.';
@@ -84,9 +86,9 @@ export const capital = (text: string): string => text.charAt(0).toUpperCase() + 
 
 export const releasedLine = (released?: ReleasedSeason[]): string => {
   if (!released?.length) {
-    return 'Non c’è ancora su Plex.';
+    return absent;
   }
   return released.length === 1
-    ? 'Non c’è ancora su Plex. È uscita una stagione.'
-    : `Non c’è ancora su Plex. Sono uscite ${released.length} stagioni.`;
+    ? `${absent} È uscita una stagione.`
+    : `${absent} Sono uscite ${released.length} stagioni.`;
 };

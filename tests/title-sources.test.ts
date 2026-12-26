@@ -95,11 +95,11 @@ it('goes on from a TMDB card after TMDB is turned off', async () => {
   imdb.search.mockResolvedValueOnce([]);
   const chat = askBot(catalog);
   await chat.film('dune');
-  expect(chat.last(ANNA).text).toContain('Dune\nFilm del 2021.');
+  expect(chat.last(ANNA).text).toContain('Dune\nFilm del 2021\n');
   state.enabled = false;
   imdb.search.mockResolvedValue([film(), film('Dune', 'tt0087182', 1984)]);
   await chat.tap('Non è questo');
-  expect(chat.last(ANNA).text).toContain('Dune\nFilm del 1984.');
+  expect(chat.last(ANNA).text).toContain('Dune\nFilm del 1984\n');
   await chat.tap('Chiedi questo film');
   expect(chat.requests[0]).toMatchObject({ id: 'imdb.com/title/tt0087182' });
 });

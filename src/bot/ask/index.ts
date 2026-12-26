@@ -16,6 +16,7 @@ import {
   parseAskAction,
   searchedText,
   showCard,
+  titleCard,
   type AskAction,
   type AskDependencies,
   type Asker,
@@ -175,20 +176,19 @@ const undo = async (
 ): Promise<void> => {
   const { imdb } = known.ref;
   const cancelled = await cancelRequest(deps, asker.user.id, { imdb, season });
-  await showCard(deps, asker, {
-    title: known.title,
-    imdb,
-    body: `${known.year ? `${known.ref.type === 'movie' ? 'Film' : 'Serie TV'} del ${known.year}. ` : ''}${cancelled ? text.cancelled : text.alreadyClosed}`,
-    keyboard: cancelled
-      ? [
-          [
-            season === undefined
-              ? askButton('Ho cambiato idea', 'ask', known.ref)
-              : askButton('Ho cambiato idea', 'season', known.ref, season),
-          ],
-        ]
-      : [],
-  });
+  const again =
+    season === undefined
+      ? askButton('Ho cambiato idea', 'ask', known.ref)
+      : askButton('Ho cambiato idea', 'season', known.ref, season);
+  await showCard(
+    deps,
+    asker,
+    titleCard(
+      known,
+      cancelled ? text.cancelled : text.alreadyClosed,
+      cancelled ? [[again]] : undefined
+    )
+  );
 };
 
 const onTitle = async (

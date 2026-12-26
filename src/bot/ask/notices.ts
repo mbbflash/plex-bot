@@ -37,7 +37,7 @@ const outcome = (
 ): { body: string; buttons: Buttons } => {
   if (action === 'success') {
     return {
-      body: `${subject} su Plex. Buona visione!${donation(donations)}`,
+      body: `${subject} su Plex. ${text.enjoy}${donation(donations)}`,
       buttons: problem(contentType(request), request.id, request.season),
     };
   }
@@ -95,12 +95,12 @@ export const followNotice = (follow: SeriesFollow, fresh: number[]): TvNotificat
   notice(
     follow.chat,
     follow.title ?? 'Una serie che segui',
-    `Su Plex ${fresh.length === 1 ? 'è arrivato' : 'sono arrivati'} ${text.episodes(fresh)} della stagione ${follow.season}. Buona visione!`,
+    `Su Plex ${fresh.length === 1 ? 'è arrivato' : 'sono arrivati'} ${text.episodes(fresh)} della stagione ${follow.season}. ${text.enjoy}`,
     problem('series', follow.imdb, follow.season)
   );
 
 const issueOutcomes: Partial<Record<ContentIssue['status'], string>> = {
-  resolved: 'Il problema che avevi segnalato è sistemato. Buona visione!',
+  resolved: `Il problema che avevi segnalato è sistemato. ${text.enjoy}`,
   paused: 'Matteo sa del problema che avevi segnalato, ma per ora non si riesce a sistemare.',
   denied: 'Il problema che avevi segnalato purtroppo non si può sistemare.',
 };

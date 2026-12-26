@@ -5,6 +5,7 @@ import {
   formatSeasonCoverage,
   formatUploadDate,
   latestRegularSeason,
+  plexSince,
 } from '../src/domain/plex-format';
 import { formatEpisodeCode } from '../src/domain/episode-code';
 
@@ -199,4 +200,28 @@ it('finds the latest regular season across libraries, ignoring specials', () => 
   ).toBeUndefined();
   expect(latestRegularSeason({ status: 'absent' })).toBeUndefined();
   expect(latestRegularSeason({ status: 'unknown', reason: 'timeout' })).toBeUndefined();
+});
+
+describe('plexSince', () => {
+  // A Roma è già il 27 dicembre.
+  const now = new Date('2026-12-26T23:30:00Z');
+  it.each([
+    ['2026-12-26T23:05:00Z', 'da oggi'],
+    ['2026-12-26T22:55:00Z', 'da ieri'],
+    ['2026-12-15T12:00:00Z', 'da 12 giorni'],
+    ['2026-11-27T12:00:00Z', 'da 30 giorni'],
+    ['2026-11-26T12:00:00Z', 'da novembre 2026'],
+    ['2024-02-29T23:30:00Z', 'da marzo 2024'],
+    ['2026-12-28T12:00:00Z', undefined],
+    ['1970-01-01T00:00:00Z', undefined],
+    ['non valida', undefined],
+  ])('%s: %s', (date, expected) => {
+    expect(plexSince([new Date(date)], now)).toBe(expected);
+  });
+
+  it('counts whole days across the change of the clocks and uses the oldest valid date', () => {
+    const dates = [new Date('2026-10-26T08:00:00Z'), undefined, new Date('2026-10-24T20:00:00Z')];
+    expect(plexSince(dates, new Date('2026-10-26T09:00:00Z'))).toBe('da 2 giorni');
+    expect(plexSince([])).toBeUndefined();
+  });
 });

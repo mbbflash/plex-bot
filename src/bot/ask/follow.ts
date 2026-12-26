@@ -6,8 +6,8 @@ import { saveTvState, tvStates } from '../tv-common';
 import { assertCanFollow } from '../user-limits';
 import {
   askButton,
-  kindLine,
   showCard,
+  titleCard,
   type AskDependencies,
   type Asker,
   type KnownTitle,
@@ -55,15 +55,14 @@ export const followSeries = async (
       events: [],
     });
   }
-  await showCard(deps, asker, {
-    title: known.title,
-    imdb: known.ref.imdb,
-    body: `${kindLine('series', known.year)} Va bene, ti scrivo quando su Plex arrivano nuovi episodi.`,
-    keyboard: [
+  await showCard(
+    deps,
+    asker,
+    titleCard(known, 'Va bene, ti scrivo quando su Plex arrivano nuovi episodi.', [
       [askButton('Non avvisarmi più', 'unfollow', known.ref)],
       [askButton('Indietro', 'view', known.ref)],
-    ],
-  });
+    ])
+  );
 };
 
 export const stopFollowing = async (
@@ -83,10 +82,11 @@ export const unfollowSeries = async (
   known: KnownTitle
 ): Promise<void> => {
   await stopFollowing(deps, asker.user.id, known.ref.imdb);
-  await showCard(deps, asker, {
-    title: known.title,
-    imdb: known.ref.imdb,
-    body: `${kindLine('series', known.year)} Va bene, non ti avviso più dei nuovi episodi.`,
-    keyboard: [[askButton('Avvisami di nuovo', 'follow', known.ref)]],
-  });
+  await showCard(
+    deps,
+    asker,
+    titleCard(known, 'Va bene, non ti avviso più dei nuovi episodi.', [
+      [askButton('Avvisami di nuovo', 'follow', known.ref)],
+    ])
+  );
 };

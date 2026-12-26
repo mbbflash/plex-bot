@@ -72,7 +72,7 @@ export const persistGoalProgress = async (
     events.push({
       ...notification(
         goal.chat,
-        `${formatSeason(request.season ?? 0)} · ${goal.generic ? 'stagione richiesta' : episodeList(goal.episodes)}: ${state}.\n${formatItalianImdbUrl(request.id)}${goal.status === 'satisfied' ? '\nBuona visione! Puoi sostenere il servizio con /dona.' : ''}`
+        `${formatSeason(request.season ?? 0)} · ${goal.generic ? 'stagione richiesta' : episodeList(goal.episodes)}: ${state}.\n${formatItalianImdbUrl(request.id)}${goal.status === 'satisfied' ? '\nBuona visione! 🍿 Puoi sostenere il servizio con /dona.' : ''}`
       ),
       completion: goal.status === 'satisfied',
     });

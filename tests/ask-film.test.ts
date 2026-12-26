@@ -7,8 +7,8 @@ it('asks for a film with one tap and undoes it from the same message', async () 
   const chat = askBot();
   chat.world.matches = [film()];
   await chat.film('dune');
-  expect(chat.last().text).toBe('Dune\nFilm del 2021. Non c’è ancora su Plex.');
-  expect(chat.buttons()).toEqual(['Chiedi questo film', 'Non è questo']);
+  expect(chat.last().text).toBe('Dune\nFilm del 2021\n\n📭 Non c’è ancora su Plex.');
+  expect(chat.buttons()).toEqual(['Chiedi questo film', 'ℹ️ Scheda su IMDb', 'Non è questo']);
   const card = chat.last().message_id;
 
   await chat.tap('Chiedi questo film');
@@ -20,7 +20,7 @@ it('asks for a film with one tap and undoes it from the same message', async () 
   expect(chat.last(LOG).text).toContain('Creatore: @anna');
 
   await chat.tap('Annulla la richiesta');
-  expect(chat.last().text).toBe('Dune\nFilm del 2021. Richiesta annullata.');
+  expect(chat.last().text).toBe('Dune\nFilm del 2021\n\nRichiesta annullata.');
   expect(chat.requests[0].status).toBe('annullata');
   expect(chat.last(LOG).text).toContain('Annullata');
   expect(chat.buttons(LOG)).toEqual([]);
@@ -61,7 +61,7 @@ it('says when the film is already there, when Plex cannot be read and when searc
   chat.world.matches = [film()];
   chat.world.plex = filmOnPlex;
   await chat.film('dune');
-  expect(chat.last().text).toContain('È già su Plex. Buona visione!');
+  expect(chat.last().text).toContain('È già su Plex. Buona visione! 🍿');
   chat.world.plex = { status: 'unknown', reason: 'timeout' };
   await chat.film('dune');
   expect(chat.last().text).toContain('puoi chiederlo lo stesso');
@@ -72,6 +72,45 @@ it('says when the film is already there, when Plex cannot be read and when searc
   chat.world.matches = undefined;
   await chat.film('zzz');
   expect(chat.last().text).toContain('Ora non riesco a cercare');
+});
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+const copy = (addedAt?: Date) => ({
+  libraryId: '1',
+  libraryTitle: 'Film',
+  details: { kind: 'movie' as const, addedAt },
+});
+
+it('says since when the film can be watched, also from an old card', async () => {
+  const chat = askBot();
+  chat.world.matches = [film()];
+  await chat.film('dune');
+  const card = chat.last();
+  card.date -= 2 * 60 * 60;
+  chat.world.plex = { status: 'present', entries: [copy(daysAgo(3)), copy(), copy(daysAgo(12))] };
+  const present = 'Dune\nFilm del 2021\n\n✅ È già su Plex da 12 giorni. Buona visione! 🍿';
+  await chat.tap('Chiedi questo film');
+  expect(card.text).toBe(present);
+  await chat.film('dune');
+  expect(chat.last().text).toBe(present);
+  expect(chat.last().reply_markup?.inline_keyboard).toEqual([
+    [{ text: 'ℹ️ Scheda su IMDb', url: 'https://www.imdb.com/it/title/tt1160419/' }],
+    [
+      expect.objectContaining({ text: 'Ha un problema' }),
+      expect.objectContaining({ text: 'Non è questo' }),
+    ],
+  ]);
+});
+
+it('reads title and year from the cards sent before the new layout', async () => {
+  const chat = askBot();
+  chat.world.matches = [film()];
+  await chat.film('dune');
+  const card = chat.last();
+  card.text = 'Dune\nFilm del 2021. Non c’è ancora su Plex.';
+  await chat.tap('Chiedi questo film');
+  expect(card.text).toContain('Dune\nFilm del 2021\n\n👍 Fatto');
+  expect(chat.requests[0]).toMatchObject({ title: 'Dune', year: '2021' });
 });
 
 it('checks Plex again before asking from an old card', async () => {
@@ -92,10 +131,10 @@ it('tells the title when the film arrives and takes a problem from the notice', 
   await chat.tap('Chiedi questo film');
   await chat.tap('AGGIUNTO', ADMIN, LOG);
   const notice = chat.last();
-  expect(notice.text).toBe('Dune\nÈ su Plex. Buona visione!');
+  expect(notice.text).toBe('Dune\nÈ su Plex. Buona visione! 🍿');
 
   await chat.tap('Ha un problema');
-  expect(notice.text).toBe('Dune\nÈ su Plex. Buona visione!');
+  expect(notice.text).toBe('Dune\nÈ su Plex. Buona visione! 🍿');
   await chat.tap('Mancano i sottotitoli');
   expect(chat.last(LOG).text).toContain('Dune');
   expect(chat.last(LOG).text).not.toContain('S00');
@@ -106,7 +145,7 @@ it('tells the title when the film arrives and takes a problem from the notice', 
   expect(chat.last(LOG).text).toContain('dal secondo tempo');
   await chat.tap('RISOLTO', ADMIN, LOG);
   expect(chat.last().text).toBe(
-    'Dune\nIl problema che avevi segnalato è sistemato. Buona visione!'
+    'Dune\nIl problema che avevi segnalato è sistemato. Buona visione! 🍿'
   );
 });
 

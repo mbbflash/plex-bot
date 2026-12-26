@@ -31,8 +31,17 @@ unchanged. Buttons of older messages keep working in both modes.
 The first line of every message about a title is the title itself. Buttons read it from
 there, so a tap needs no extra catalogue call. Keep this rule when adding messages.
 
+On a card the second line holds only kind and year, for example "Film del 2021", then an empty line
+and the rest. The year is read from there too. Older cards have a full stop after the year and go on
+in the same line; they must keep working.
+
+A film on Plex shows since when, from the date Plex gives to its oldest copy: "da 12 giorni" up to 30
+days, then "da marzo 2024", counted on Italian days. A missing, future or impossible date is left
+out. A series only tells the date of its last episode, and only when nothing is missing.
+
 That line links to the Italian IMDb page and Telegram shows its preview above the text, with the
-Italian title, rating and genre. Telegram builds the preview, so it costs no outgoing call; the
+Italian title, rating and genre. The main cards also have a "Scheda su IMDb" button that opens the
+same page. Telegram builds the preview, so it costs no outgoing call; the
 bot cannot read it, and buttons and `/richieste` keep the title of the catalogue. If Telegram has no
 preview the card still arrives and the title still opens the page. A result without an IMDb ID
 cannot be requested and has neither link nor preview.

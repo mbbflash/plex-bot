@@ -123,7 +123,8 @@ export const cardTitle = (query?: CallbackQuery): { title: string; year?: number
     return undefined;
   }
   const [title, line] = message?.text?.split('\n') ?? [];
-  const year = line?.match(/ del (\d{4})\./)?.[1];
+  // Nei messaggi già mandati dopo l'anno c'è un punto e il testo continua sulla stessa riga.
+  const year = line?.match(/^(?:Film|Serie TV) del (\d{4})(?:\.|$)/)?.[1];
   return title && line ? { title, ...(year ? { year: Number(year) } : {}) } : undefined;
 };
 
@@ -193,5 +194,19 @@ export const showCard = async (
   });
 };
 
-export const kindLine = (type: ContentType, year?: number): string =>
-  `${type === 'movie' ? 'Film' : 'Serie TV'}${year ? ` del ${year}` : ''}.`;
+const kindLine = (type: ContentType, year?: number): string =>
+  `${type === 'movie' ? 'Film' : 'Serie TV'}${year ? ` del ${year}` : ''}`;
+
+/** Ogni scheda di un titolo: titolo, tipo e anno, poi una riga vuota e ciò che c'è da sapere. */
+export const titleCard = (known: KnownTitle, line: string, keyboard?: Card['keyboard']): Card => ({
+  title: known.title,
+  imdb: known.ref.imdb,
+  body: `${kindLine(known.ref.type, known.year)}\n\n${line}`,
+  keyboard,
+});
+
+/** Dalla sola locandina non si capisce che la pagina si può aprire. */
+export const imdbButton = ({ ref }: KnownTitle): InlineKeyboardButton.UrlButton => ({
+  text: 'ℹ️ Scheda su IMDb',
+  url: formatItalianImdbUrl(ref.imdb),
+});

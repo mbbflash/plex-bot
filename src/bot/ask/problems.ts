@@ -5,7 +5,14 @@ import { singleLine } from '../../domain/user-text';
 import { saveTvState, tvStates } from '../tv-common';
 import { deliverTvIssue } from '../tv-issues';
 import { assertCanReport } from '../user-limits';
-import { askButton, showCard, type AskDependencies, type Asker, type KnownTitle } from './card';
+import {
+  askButton,
+  showCard,
+  titleCard,
+  type AskDependencies,
+  type Asker,
+  type KnownTitle,
+} from './card';
 
 const reasons: { reason: IssueReason; label: string }[] = [
   { reason: 'audio', label: 'Non è in italiano' },
@@ -25,11 +32,10 @@ export const showProblems = (
   known: KnownTitle,
   season?: number
 ): Promise<void> =>
-  showCard(deps, asker, {
-    title: known.title,
-    imdb: known.ref.imdb,
-    body: `${season === undefined ? '' : `Stagione ${season}. `}Che cosa non va?`,
-    keyboard: [
+  showCard(
+    deps,
+    asker,
+    titleCard(known, `${season === undefined ? '' : `Stagione ${season}. `}Che cosa non va?`, [
       ...reasons.map(({ reason, label }) => [
         askButton(
           label,
@@ -39,8 +45,8 @@ export const showProblems = (
         ),
       ]),
       [askButton('Indietro', 'view', known.ref)],
-    ],
-  });
+    ])
+  );
 
 const isOpen = (issue: ContentIssue): boolean => ['active', 'paused'].includes(issue.status);
 
@@ -89,7 +95,7 @@ export const reportProblem = async (
     issue.retryAt = 0;
     await deliverTvIssue(deps, issue);
   }
-  await showCard(deps, asker, { title: known.title, imdb: known.ref.imdb, body: thanks });
+  await showCard(deps, asker, titleCard(known, thanks));
   const detail =
     known.ref.type === 'movie'
       ? 'Se vuoi aggiungere qualcosa, scrivimelo qui.'

@@ -1,7 +1,10 @@
+import type { AvailabilityResult } from '../../domain/plex-availability';
+import { plexSince } from '../../domain/plex-format';
 import {
   askButton,
-  kindLine,
+  imdbButton,
   showCard,
+  titleCard,
   type AskDependencies,
   type Asker,
   type Card,
@@ -13,24 +16,32 @@ import * as text from './texts';
 /** Oltre quest'età la scheda può essere superata e Plex va ricontrollato prima di chiedere. */
 const FRESH_SECONDS = 60 * 60;
 
-const filmCard = (known: KnownTitle, line: string, keyboard: Card['keyboard']): Card => ({
-  title: known.title,
-  imdb: known.ref.imdb,
-  body: `${kindLine('movie', known.year)} ${line}`,
-  keyboard,
-});
-
 const checkFilm = (deps: AskDependencies, known: KnownTitle) =>
   deps.plex.find(known.ref.imdb, 'movie', { title: known.title });
 
-const presentCard = (known: KnownTitle): Card =>
-  filmCard(known, text.onPlex, [
-    [askButton('Ha un problema', 'problem', known.ref)],
-    [askButton('Non è questo', 'other', known.ref)],
+/** Da quando si può vedere: conta la copia più vecchia, se il film sta in più librerie. */
+const presentCard = (known: KnownTitle, availability: AvailabilityResult): Card => {
+  const since = plexSince(
+    availability.status === 'present'
+      ? availability.entries.map(({ details }) =>
+          details.kind === 'movie' ? details.addedAt : undefined
+        )
+      : []
+  );
+  return titleCard(known, `✅ È già su Plex${since ? ` ${since}` : ''}. ${text.enjoy}`, [
+    [imdbButton(known)],
+    [
+      askButton('Ha un problema', 'problem', known.ref),
+      askButton('Non è questo', 'other', known.ref),
+    ],
   ]);
+};
 
 const requestedCard = (known: KnownTitle, line: string): Card =>
-  filmCard(known, line, [[askButton('Annulla la richiesta', 'undo', known.ref)]]);
+  titleCard(known, line, [
+    [askButton('Annulla la richiesta', 'undo', known.ref)],
+    [imdbButton(known)],
+  ]);
 
 export const showFilm = async (
   deps: AskDependencies,
@@ -43,17 +54,13 @@ export const showFilm = async (
   ]);
   const card =
     availability.status === 'present'
-      ? presentCard(known)
+      ? presentCard(known, availability)
       : open.length
-        ? requestedCard(known, `Lo hai già chiesto. ${text.promise}`)
-        : filmCard(
-            known,
-            availability.status === 'unknown' ? text.plexUnknown : 'Non c’è ancora su Plex.',
-            [
-              [askButton('Chiedi questo film', 'ask', known.ref)],
-              [askButton('Non è questo', 'other', known.ref)],
-            ]
-          );
+        ? requestedCard(known, `⏳ Lo hai già chiesto. ${text.promise}`)
+        : titleCard(known, availability.status === 'unknown' ? text.plexUnknown : text.absent, [
+            [askButton('Chiedi questo film', 'ask', known.ref)],
+            [imdbButton(known), askButton('Non è questo', 'other', known.ref)],
+          ]);
   await showCard(deps, asker, card);
 };
 
@@ -64,17 +71,17 @@ export const askFilm = async (
   known: KnownTitle
 ): Promise<void> => {
   const shownAt = asker.query?.message?.date ?? 0;
-  if (
-    Date.now() / 1000 - shownAt > FRESH_SECONDS &&
-    (await checkFilm(deps, known)).status === 'present'
-  ) {
-    await showCard(deps, asker, presentCard(known));
-    return;
+  if (Date.now() / 1000 - shownAt > FRESH_SECONDS) {
+    const availability = await checkFilm(deps, known);
+    if (availability.status === 'present') {
+      await showCard(deps, asker, presentCard(known, availability));
+      return;
+    }
   }
   await requestWhole(deps, asker, known);
   await showCard(
     deps,
     asker,
-    requestedCard(known, `Fatto, l’ho chiesto a Matteo. ${text.promise}`)
+    requestedCard(known, `👍 Fatto, l’ho chiesto a Matteo. ${text.promise}`)
   );
 };
