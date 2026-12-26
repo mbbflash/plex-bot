@@ -78,6 +78,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - La scheda di un titolo mostra l'anteprima della pagina italiana di IMDb, con titolo italiano, voto e
   genere, al posto della sola locandina; la pagina si apre dal titolo o da "Leggi la trama su IMDb"
   (Claude per @mbbflash).
+- La stessa anteprima, piccola, accompagna gli avvisi di film, stagioni ed episodi arrivati su Plex
+  (Claude per @mbbflash).
 - Chi preme Film cercando una serie la trova lo stesso; la scelta decide solo che cosa proporre per
   primo (Claude per @mbbflash).
 - Solo l'ultima schermata ha i pulsanti, quindi un doppio tocco non ripete nulla; annullare una

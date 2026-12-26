@@ -88,6 +88,10 @@ it('asks for a whole absent series with one row and one admin message', async ()
   expect(chat.last(LOG).text).toContain('Serie intera, stagioni uscite finora 4');
   await chat.tap('AGGIUNTO', ADMIN, LOG);
   expect(chat.last().text).toBe('✅ È arrivato!\n\nThe Bear è su Plex. Buona visione! 🍿');
+  expect(chat.last().link_preview_options).toEqual({
+    url: expect.stringMatching(/^https:\/\/www\.imdb\.com\/it\/title\/tt\d+\//),
+    prefer_small_media: true,
+  });
 });
 
 const complete = { ...three, 4: upTo(10) };
@@ -206,6 +210,7 @@ it('names the season when it cannot be found yet', async () => {
   expect(chat.last().text).toContain(
     '⏸️ Per ora non si trova\n\nLa stagione 4 di The Bear non si trova ancora'
   );
+  expect(chat.last().link_preview_options).toEqual({ is_disabled: true });
 });
 
 it('asks which episode has a problem and offers what is missing', async () => {

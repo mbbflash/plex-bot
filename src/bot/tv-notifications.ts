@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { TvNotification } from '../domain/tv-state';
 import { requestNotificationEvents } from '../domain/request-notifications';
+import { smallPreview } from './telegram-messages';
 import type { HandlerDependencies } from './types';
 /** In un gruppo la chat non dice per chi è l'avviso: lo dice `user`. */
 export const notification = (chat: number, text: string, user?: string): TvNotification => ({
@@ -52,7 +53,7 @@ export const deliverNotificationEvents = async (
         ...(event.parseMode
           ? { parse_mode: event.parseMode }
           : {
-              link_preview_options: { is_disabled: true },
+              link_preview_options: smallPreview(event.imdb),
             }),
         ...(event.buttons
           ? {

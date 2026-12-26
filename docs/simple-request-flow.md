@@ -74,7 +74,8 @@ days, then "da marzo 2024", counted on Italian days. A missing, future or imposs
 out. A series only tells the date of its last episode, and only when nothing is missing.
 
 A proposal links to the Italian IMDb page and Telegram shows its preview above the text, with the
-Italian title, rating and genre. Endings show it small, below. Telegram builds the preview, so it costs
+Italian title, rating and genre. Endings show it small, below, and so do the notices of
+something that arrived; the preview is always the IMDb page, never the donation link. Telegram builds the preview, so it costs
 no outgoing call; the bot cannot read it, and texts and `/richieste` keep the title of the
 catalogue. If Telegram has no preview the message still arrives. A result without an IMDb ID cannot be
 requested and has neither link nor preview.

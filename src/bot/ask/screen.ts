@@ -1,7 +1,7 @@
 import type { InlineKeyboardButton, Message } from 'grammy/types';
 import { formatItalianImdbUrl } from '../../domain/imdb-identity';
 import type { OpenCard } from '../../domain/open-card';
-import { clearInlineKeyboard, isMessageNotModified } from '../telegram-messages';
+import { clearInlineKeyboard, isMessageNotModified, smallPreview } from '../telegram-messages';
 import type { HandlerDependencies } from '../types';
 import { askButton, messageOf, type Asker } from './card';
 import { rich, type Piece } from './rich';
@@ -32,14 +32,10 @@ export const homeRow = (): InlineKeyboardButton[] => [askButton(HOME, 'home')];
  * il messaggio parte lo stesso.
  */
 const preview = ({ imdb, small }: Screen) => ({
-  link_preview_options: imdb
-    ? {
-        url: formatItalianImdbUrl(imdb),
-        ...(small
-          ? { prefer_small_media: true }
-          : { prefer_large_media: true, show_above_text: true }),
-      }
-    : { is_disabled: true },
+  link_preview_options:
+    imdb && !small
+      ? { url: formatItalianImdbUrl(imdb), prefer_large_media: true, show_above_text: true }
+      : smallPreview(imdb),
 });
 
 const callbacksOf = (keyboard: InlineKeyboardButton[][] = []): string[] =>

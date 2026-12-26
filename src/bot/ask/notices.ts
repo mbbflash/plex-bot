@@ -1,5 +1,6 @@
 import { episodeList, remainingEpisodes, type EpisodeGoal } from '../../domain/episode-goals';
 import { requesterIds, type RequestRecord } from '../../domain/request';
+import { extractImdbId } from '../../domain/imdb-identity';
 import type { ContentIssue, SeriesFollow, TvNotification } from '../../domain/tv-state';
 import type { AdminAction } from '../admin-actions';
 import { notification } from '../tv-notifications';
@@ -23,8 +24,15 @@ const notice = (
   buttons,
 });
 
+/** Un titolo che arriva si riconosce dall'anteprima; senza ID IMDb resta il solo testo. */
+const arrived = (event: TvNotification, title: string): TvNotification => {
+  const imdb = extractImdbId(title);
+  return imdb ? { ...event, imdb } : event;
+};
+
+/** Il comando sta su una riga sua: a fine riga Telegram lo spezzerebbe dopo la barra. */
 const donation = (donations: boolean): string =>
-  donations ? '\n\nSe vuoi dare una mano con le spese, scrivi /dona.' : '';
+  donations ? '\n\nSe vuoi dare una mano con le spese, scrivi\n/dona.' : '';
 
 interface Subject {
   /** Per esempio "La stagione 4 di The Bear". */
@@ -76,9 +84,10 @@ export const requestNotices = (
   action: AdminAction,
   donations: boolean
 ): TvNotification[] =>
-  requesterIds(request.users).map((user) =>
-    outcome(Number(user), subjectOf(request), action, donations)
-  );
+  requesterIds(request.users).map((user) => {
+    const event = outcome(Number(user), subjectOf(request), action, donations);
+    return action === 'success' ? arrived(event, request.id) : event;
+  });
 
 /** Esito della stagione o degli episodi chiesti da una sola persona. */
 export const goalNotice = (
@@ -88,21 +97,26 @@ export const goalNotice = (
 ): TvNotification => {
   if (goal.status === 'active') {
     const left = remainingEpisodes(goal);
-    return notice(
+    const event = notice(
       goal.chat,
       '📺 Sono arrivati altri episodi',
       `${subjectOf(request).name} non è ancora completa. ${left.length === 1 ? 'Manca' : 'Mancano'} ${text.episodes(left)}, ti scrivo io quando ${left.length === 1 ? 'arriva' : 'arrivano'}.`
     );
+    return arrived(event, request.id);
   }
   const action = ({ satisfied: 'success', paused: 'stall', denied: 'deny' } as const)[goal.status];
-  return outcome(goal.chat, subjectOf(request), action, donations);
+  const event = outcome(goal.chat, subjectOf(request), action, donations);
+  return action === 'success' ? arrived(event, request.id) : event;
 };
 
 export const followNotice = (follow: SeriesFollow, fresh: number[]): TvNotification =>
-  notice(
-    follow.chat,
-    fresh.length === 1 ? '🔔 Nuovo episodio' : '🔔 Nuovi episodi',
-    `Su Plex ${fresh.length === 1 ? 'è arrivato' : 'sono arrivati'} ${text.episodes(fresh)} della stagione ${follow.season}${follow.title ? ` di ${follow.title}` : ''}. ${text.enjoy}`
+  arrived(
+    notice(
+      follow.chat,
+      fresh.length === 1 ? '🔔 Nuovo episodio' : '🔔 Nuovi episodi',
+      `Su Plex ${fresh.length === 1 ? 'è arrivato' : 'sono arrivati'} ${text.episodes(fresh)} della stagione ${follow.season}${follow.title ? ` di ${follow.title}` : ''}. ${text.enjoy}`
+    ),
+    follow.imdb
   );
 
 export const issueNotice = (issue: ContentIssue, chat: number): TvNotification => {

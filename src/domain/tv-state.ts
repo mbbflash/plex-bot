@@ -50,6 +50,8 @@ export interface TvNotification {
   failed?: boolean;
   completion?: boolean;
   parseMode?: 'MarkdownV2';
+  /** ID IMDb di cui mostrare l'anteprima; un avviso senza non ne mostra. */
+  imdb?: string;
   /** Pulsanti del percorso semplificato, al posto dell'invito a una nuova richiesta. */
   buttons?: { text: string; callback_data?: string; url?: string }[];
 }
@@ -111,6 +113,7 @@ export const validNotifications = (events: unknown): events is TvNotification[] 
       Number.isFinite(event.retryAt) &&
       typeof event.delivered === 'boolean' &&
       (event.failed === undefined || typeof event.failed === 'boolean') &&
+      (event.imdb === undefined || /^tt\d{1,10}$/.test(event.imdb)) &&
       (event.parseMode === undefined || event.parseMode === 'MarkdownV2')
   ) &&
   new Set(events.map((event) => event.id)).size === events.length;

@@ -175,6 +175,10 @@ it('tells the title when the film arrives and takes a problem from help', async 
   await chat.tap('Sì, è questo');
   await chat.tap('AGGIUNTO', ADMIN, LOG);
   expect(chat.last().text).toBe('✅ È arrivato!\n\nDune è su Plex. Buona visione! 🍿');
+  expect(chat.last().link_preview_options).toEqual({
+    url: expect.stringMatching(/^https:\/\/www\.imdb\.com\/it\/title\/tt\d+\//),
+    prefer_small_media: true,
+  });
   expect(chat.buttons()).toEqual([HOME]);
 
   await chat.write('Aiuto');
