@@ -1,55 +1,26 @@
-import { formatSeason } from '../domain/episode-code';
-import {
-  extractImdbId,
-  formatItalianImdbUrl,
-  formatLegacyRequestId,
-} from '../domain/imdb-identity';
-import { RequestRecord, statusLabel } from '../domain/request';
-import { singleLine } from '../domain/user-text';
-
-// Formati dei messaggi nel canale di log: il pannello admin rilegge ID e stagione da questo testo.
-
-type LoggedRequest = Pick<RequestRecord, 'id' | 'season' | 'madeby' | 'status' | 'request_id'>;
-
-export interface LogMessageDetails {
-  users: number;
-  /** Esigenze accettate; distinte dalla copertura Plex osservata. */
-  kind?: string;
-  /** Copertura Plex della stagione al momento della richiesta. */
-  coverage?: string;
-  goals?: string;
-}
-
-/** Solo uno username è un riferimento Telegram: un nome con la @ indicherebbe un estraneo. */
-const creator = (madeby: string): string =>
-  /^\w+$/.test(madeby) ? `@${madeby}` : singleLine(madeby, 160);
-
-/** Messaggio di una richiesta aperta, usato da creazione, join e `/resend`. */
-export const formatLogMessage = (
-  request: LoggedRequest,
-  { users, kind, coverage, goals }: LogMessageDetails
-): string =>
-  [
-    `Creatore: ${creator(request.madeby)}`,
-    `Richiede: ${formatItalianImdbUrl(request.id)}`,
-    ...(request.season === undefined ? [] : [`Stagione: ${formatSeason(request.season)}`]),
-    ...(kind ? [`Tipo: ${kind}`] : []),
-    ...(goals ? [`Richieste:\n${goals}`] : []),
-    ...(coverage ? [`Copertura Plex:\n${coverage}`] : []),
-    `Utenti in attesa: ${users}`,
-    `Stato: ${statusLabel(request.status)}`,
-    ...(request.request_id ? [`Riferimento: ${request.request_id}`] : []),
-  ].join('\n');
+import { extractImdbId, formatLegacyRequestId, requireImdbId } from '../domain/imdb-identity';
+import type { RequestRecord } from '../domain/request';
+import { creator, linkedTitle, type AdminCard } from './request-log-view';
+import { rich } from './ask/rich';
+import { smallPreview } from './telegram-messages';
 
 /** Messaggio senza pulsanti per un film già presente su Plex. */
-export const formatSatisfiedLogMessage = (
-  request: LoggedRequest,
-  status: string,
+export const satisfiedCard = (
+  request: Pick<RequestRecord, 'id' | 'madeby'>,
   availability: string
-): string =>
-  `Creatore: ${creator(request.madeby)}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${status}\n\n${availability}`;
+): AdminCard => ({
+  ...rich([
+    '✅ ',
+    linkedTitle(request.id),
+    `\nC’era già su Plex · chiesto da ${creator(request.madeby)}\n\n${availability}`,
+  ]),
+  link_preview_options: smallPreview(requireImdbId(request.id)),
+});
 
-/** Ricava la chiave della richiesta dal testo di un messaggio del canale di log. */
+/**
+ * Ricava la chiave della richiesta dal testo di una scheda del vecchio formato, l'unica con pulsanti
+ * che non portano il riferimento alla richiesta.
+ */
 export const requestKeyFromLog = (
   text: string
 ): Pick<RequestRecord, 'id' | 'season'> | undefined => {

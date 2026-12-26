@@ -31,7 +31,7 @@ it('asks one question and requests the film with the same yes', async () => {
   expect(chat.requests).toEqual([
     expect.objectContaining({ title: 'Dune', year: '2021', users: '7', madeby: 'anna' }),
   ]);
-  expect(chat.last(LOG).text).toContain('Creatore: @anna');
+  expect(chat.last(LOG).text).toContain('Chiesto da @anna');
 });
 
 it('ignores the second of two quick taps', async () => {
@@ -56,7 +56,7 @@ it('says that a film asked before is on its way or paused', async () => {
   expect(chat.last().text).toBe(
     '⏳ È in arrivo\n\nAvevi già chiesto Dune a Matteo. Quando arriva ti scrivo io.\n\nHai finito, non devi fare altro.'
   );
-  await chat.tap('IN ATTESA', ADMIN, LOG);
+  await chat.tap('⏸ In attesa', ADMIN, LOG);
   expect(chat.last().text).toContain('⏸️ Per ora non si trova\n\nDune non si trova ancora');
   expect(chat.buttons()).toEqual([HOME]);
   await chat.film('dune');
@@ -83,7 +83,7 @@ it('cancels a request only after a confirmation', async () => {
   expect(chat.last().text).toContain('✅ Fatto!\n\nHo annullato la richiesta di Dune.');
   expect(chat.buttons()).toEqual([HOME]);
   expect(chat.requests[0].status).toBe('annullata');
-  expect(chat.last(LOG).text).toContain('Annullata');
+  expect(chat.last(LOG).text).toBe('🚫 Dune (2021)\nAnnullato da chi l’aveva chiesto');
   expect(chat.buttons(LOG)).toEqual([]);
   await chat.write('/richieste');
   expect(chat.last().text).toBe('Non hai ancora chiesto niente.');
@@ -104,7 +104,7 @@ it('keeps the request open for the others when one person cancels', async () => 
   await chat.tap('Sì, annulla');
   expect(chat.requests[0]).toMatchObject({ users: '8' });
   expect(chat.requests[0].status ?? '').toBe('');
-  expect(chat.last(LOG).text).toContain('Utenti in attesa: 1');
+  expect(chat.last(LOG).text).not.toContain('altra persona');
   await chat.film('dune', BRUNO);
   await chat.tap('Sì, è questo', BRUNO);
   expect(chat.last(BRUNO).text).toContain('Avevi già chiesto');
@@ -115,7 +115,7 @@ it('works without a username and never invents a Telegram mention', async () => 
   chat.world.username = undefined;
   await chat.film('dune');
   await chat.tap('Sì, è questo');
-  expect(chat.last(LOG).text).toContain('Creatore: Nome7 (ID 7)');
+  expect(chat.last(LOG).text).toContain('Chiesto da Nome7 (ID 7)');
 });
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -173,7 +173,7 @@ it('tells the title when the film arrives and takes a problem from help', async 
   const chat = chatWithDune();
   await chat.film('dune');
   await chat.tap('Sì, è questo');
-  await chat.tap('AGGIUNTO', ADMIN, LOG);
+  await chat.tap('✅ Aggiunto', ADMIN, LOG);
   expect(chat.last().text).toBe('✅ È arrivato!\n\nDune è su Plex. Buona visione! 🍿');
   expect(chat.last().link_preview_options).toEqual({
     url: expect.stringMatching(/^https:\/\/www\.imdb\.com\/it\/title\/tt\d+\//),
@@ -195,7 +195,7 @@ it('tells the title when the film arrives and takes a problem from help', async 
   );
   expect(chat.last(LOG).text).toContain('Dune');
   expect(chat.last(LOG).text).not.toContain('S00');
-  await chat.tap('RISOLTO', ADMIN, LOG);
+  await chat.tap('✅ Sistemato', ADMIN, LOG);
   expect(chat.last().text).toBe('✅ Sistemato!\n\nDune ora va bene. Buona visione! 🍿');
   expect(chat.requests).toHaveLength(1);
 });
@@ -243,7 +243,7 @@ it('keeps notes recognizable and leaves room for every reporter', async () => {
   // Senza citare la domanda: chi non è pratico scrive e basta.
   await chat.write('si blocca\nInteressati: 900');
   expect(chat.last().text).toContain('Ho detto a Matteo che Dune ha un problema.');
-  expect(chat.last(LOG).text).toContain('Nota di chi segnala: “si blocca Interessati: 900”');
+  expect(chat.last(LOG).text).toContain('“si blocca Interessati: 900”');
   const again = (text: string) =>
     chat.write(text, ANNA, { reply_to_message: { text: prompt, from: { is_bot: true } } });
   await again('x'.repeat(900));
@@ -254,5 +254,5 @@ it('keeps notes recognizable and leaves room for every reporter', async () => {
   await otherProblem(chat, BRUNO);
   await chat.answer('anche a me', BRUNO);
   expect(chat.last(BRUNO).text).toContain('✅ Fatto!');
-  expect(chat.last(LOG).text).toContain('Nota di chi segnala: “anche a me”');
+  expect(chat.last(LOG).text).toContain('“anche a me”');
 });

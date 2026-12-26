@@ -3,6 +3,7 @@ import type { Message } from 'grammy/types';
 import { MAX_NOTE, type ContentIssue, type IssueReason } from '../../domain/tv-state';
 import { singleLine } from '../../domain/user-text';
 import { saveTvState, tvStates } from '../tv-common';
+import { issueReasons } from '../issue-card';
 import { deliverTvIssue } from '../tv-issues';
 import { assertCanReport } from '../user-limits';
 import { askButton, type AskDependencies, type Asker, type KnownTitle } from './card';
@@ -10,14 +11,7 @@ import { bold } from './rich';
 import { answeredQuestion, homeRow, prompt, say, type Screen } from './screen';
 import { ending, titleQuestion } from './screens';
 
-const reasons: Record<IssueReason, { label: string; told: string }> = {
-  audio: { label: 'Non è in italiano', told: 'non è in italiano' },
-  subtitles: { label: 'Mancano i sottotitoli', told: 'non ha i sottotitoli' },
-  file: { label: 'Non parte o si blocca', told: 'non parte o si blocca' },
-  quality: { label: 'Si vede male', told: 'si vede male' },
-  other: { label: 'Altro', told: 'ha un problema' },
-};
-const isReason = (value: string): value is IssueReason => Object.hasOwn(reasons, value);
+const isReason = (value: string): value is IssueReason => Object.hasOwn(issueReasons, value);
 
 /** Una persona può aggiungere più dettagli, ma non occupare lo spazio di tutti. */
 const PERSONAL_NOTE = 400;
@@ -34,7 +28,7 @@ const reported = ({ title }: { title?: string }, reason: IssueReason, note = '')
   ending('✅ Fatto!', [
     'Ho detto a Matteo che ',
     bold(title ?? 'questo titolo'),
-    ` ${reasons[reason].told}. ${note}Quando è sistemato ti scrivo io.`,
+    ` ${issueReasons[reason].told}. ${note}Quando è sistemato ti scrivo io.`,
   ]);
 
 export const showProblems = (
@@ -48,7 +42,7 @@ export const showProblems = (
     deps,
     asker,
     titleQuestion(known, season === undefined ? '' : `Stagione ${season}.`, 'Che cosa non va?', [
-      ...Object.entries(reasons).map(([reason, { label }]) => [
+      ...Object.entries(issueReasons).map(([reason, { label }]) => [
         askButton(label, 'report', known.ref, `${reason}${scope}`),
       ]),
       ...(known.ref.type === 'series'

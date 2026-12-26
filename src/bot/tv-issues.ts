@@ -1,49 +1,69 @@
-import { randomUUID } from 'node:crypto';
-import type { CallbackQuery } from 'grammy/types';
-import { MAX_NOTE, type ContentIssue, type TvContext } from '../domain/tv-state';
-import { singleLine } from '../domain/user-text';
+import { createHash, randomUUID } from 'node:crypto';
+import type { CallbackQuery, InlineKeyboardButton } from 'grammy/types';
+import type { ContentIssue, TvContext } from '../domain/tv-state';
 import { episodeList } from '../domain/episode-goals';
 import { formatSeason } from '../domain/episode-code';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import { notification, deliverTvEvents } from './tv-notifications';
 import { tvStates, saveTvState, tvButton, tvPresent } from './tv-common';
-import { issueNotice, issueScope } from './ask/notices';
+import { issueNotice } from './ask/notices';
+import { bold } from './ask/rich';
+import { ALREADY_CLOSED, CHANGED, declineKeyboard } from './decline';
+import { isIssueClosed, issueCard } from './issue-card';
+import type { AdminCard } from './request-log-view';
 import type { ResolvedDependencies } from './types';
 import { assertCanReport } from './user-limits';
 import { isCallbackAdministrator } from './admin-access';
-import { rejectNonAdministrator } from './callback-feedback';
+import { acknowledgeCallback, rejectNonAdministrator } from './callback-feedback';
 import { isMessageNotModified } from './telegram-messages';
-const issueKeyboard = (issue: ContentIssue) => ({
-  link_preview_options: { is_disabled: true },
-  reply_markup: {
-    inline_keyboard: [
-      [
-        tvButton('RISOLTO', `ti:${issue.id}:resolved`),
-        tvButton('IN ATTESA', `ti:${issue.id}:paused`),
-        tvButton('RIFIUTA', `ti:${issue.id}:denied`),
-      ],
-    ],
-  },
-});
-const MAX_NOTE_LINES = 3_000;
 
-/**
- * Le parole di chi segnala restano riconoscibili e non possono sembrare campi della scheda. Se
- * sono troppe per un messaggio di Telegram restano le più recenti.
- */
-const noteLines = ({ note }: ContentIssue): string => {
-  const lines = note
-    .split('\n')
-    .map((line) => singleLine(line, MAX_NOTE))
-    .filter(Boolean)
-    .map((line) => `Nota di chi segnala: “${line}”\n`);
-  while (lines.join('').length > MAX_NOTE_LINES) {
-    lines.shift();
+const issueKeyboard = (issue: ContentIssue) => [
+  [
+    tvButton('✅ Sistemato', `ti:${issue.id}:resolved`),
+    tvButton('⏸ Ci vuole tempo', `ti:${issue.id}:paused`),
+  ],
+  [tvButton('❌ Non si può sistemare', `ti:${issue.id}:denied`)],
+];
+
+/** Cambia quando cambia ciò che si legge nella scheda; vedi `isSameRequest`. */
+const issueScope = ({ id, status, note, users }: ContentIssue): string =>
+  createHash('sha256')
+    .update(JSON.stringify([id, status, note, users.map(({ user }) => user)]))
+    .digest('hex')
+    .slice(0, 12);
+
+const editIssue = async (
+  deps: ResolvedDependencies,
+  issue: ContentIssue,
+  { text, ...options }: AdminCard = issueCard(issue),
+  keyboard: InlineKeyboardButton[][] = isIssueClosed(issue) ? [] : issueKeyboard(issue)
+): Promise<void> => {
+  try {
+    await deps.api.editMessageText(issue.log!.chat, issue.log!.message, text, {
+      ...options,
+      reply_markup: { inline_keyboard: keyboard },
+    });
+  } catch (error) {
+    if (!isMessageNotModified(error)) {
+      throw error;
+    }
   }
-  return lines.join('');
 };
-const issueText = (issue: ContentIssue) =>
-  `Segnalazione: ${issue.reason}\n${issue.title ? `${issue.title}\n` : ''}${formatItalianImdbUrl(issue.imdb)}\n${issue.title ? issueScope(issue) : `${formatSeason(issue.season)} · ${episodeList(issue.episodes)}`}\n${noteLines(issue)}Interessati: ${issue.users.length}\nStato: ${issue.status}\nRiferimento: ${issue.id}`;
+
+const askIssueDecline = (deps: ResolvedDependencies, issue: ContentIssue): Promise<void> =>
+  editIssue(
+    deps,
+    issue,
+    issueCard(issue, [
+      bold('Vuoi chiuderla così?'),
+      '\nScrivo subito a chi l’ha segnalata che non si può sistemare, e non si può annullare.',
+    ]),
+    declineKeyboard(
+      tvButton('❌ Sì, chiudi', `ti:${issue.id}:denied:${issueScope(issue)}`),
+      `ti:${issue.id}:back`
+    )
+  );
+
 export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentIssue) => {
   if (issue.deliveryFailed || (issue.retryAt ?? 0) > Date.now()) {
     return;
@@ -58,30 +78,19 @@ export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentI
   await saveTvState(deps, 'content_issues', issue);
   try {
     if (!issue.log) {
-      const message = await deps.api.sendMessage(deps.logChannel, issueText(issue), {
-        link_preview_options: {
-          is_disabled: true,
-        },
-      });
+      const { text, ...options } = issueCard(issue);
+      const message = await deps.api.sendMessage(deps.logChannel, text, options);
       issue.log = {
         chat: message.chat.id,
         message: message.message_id,
       };
       await saveTvState(deps, 'content_issues', issue);
     }
-    await deps.api.editMessageText(
-      issue.log.chat,
-      issue.log.message,
-      issueText(issue),
-      issueKeyboard(issue)
-    );
+    await editIssue(deps, issue);
     issue.deliveryAttempts = 0;
     issue.retryAt = Number.MAX_SAFE_INTEGER;
   } catch (error) {
-    if (isMessageNotModified(error)) {
-      issue.deliveryAttempts = 0;
-      issue.retryAt = Number.MAX_SAFE_INTEGER;
-    } else if ((error as { error_code?: number }).error_code === 429) {
+    if ((error as { error_code?: number }).error_code === 429) {
       // Troppi messaggi insieme: passa da solo e non è un tentativo fallito.
       issue.deliveryAttempts -= 1;
     } else if ((issue.deliveryAttempts ?? 0) >= 5) {
@@ -170,7 +179,9 @@ export const handleTvIssueAdmin = async (
   query: CallbackQuery,
   deps: ResolvedDependencies
 ): Promise<boolean> => {
-  const match = query.data?.match(/^ti:([\da-f-]{36}):(resolved|paused|denied)$/);
+  const match = query.data?.match(
+    /^ti:([\da-f-]{36}):(?:(resolved|paused|back)|(denied)(?::([\da-f]{12}))?)$/
+  );
   if (!match || !query.message || query.message.chat.id !== Number(deps.logChannel)) {
     return false;
   }
@@ -178,20 +189,41 @@ export const handleTvIssueAdmin = async (
     await rejectNonAdministrator(deps.api, query.id);
     return true;
   }
-  await deps.api.answerCallbackQuery(query.id);
+  const answer = (text?: string) => acknowledgeCallback(deps.api, query.id, text);
   const issue = (await tvStates(deps, 'content_issues')).find((item) => item.id === match[1]);
   if (
     issue?.kind !== 'issue' ||
     !issue.log ||
     issue.log.chat !== query.message.chat.id ||
     issue.log.message !== query.message.message_id ||
-    ['resolved', 'denied'].includes(issue.status) ||
-    issue.status === match[2] ||
     issue.actions.includes(query.id)
   ) {
+    await answer();
     return true;
   }
-  issue.status = match[2] as ContentIssue['status'];
+  const [action, scope] = [match[2] ?? match[3], match[4]];
+  if (isIssueClosed(issue)) {
+    await answer(ALREADY_CLOSED);
+    // Se la chiusura non era arrivata alla scheda, i pulsanti sono ancora lì.
+    await editIssue(deps, issue);
+    return true;
+  }
+  if (action === issue.status) {
+    await answer('Era già così.');
+    await editIssue(deps, issue);
+    return true;
+  }
+  if (action === 'denied' && !scope) {
+    await answer();
+    await askIssueDecline(deps, issue);
+    return true;
+  }
+  if (action === 'back' || (scope && scope !== issueScope(issue))) {
+    await answer(scope ? CHANGED : undefined);
+    await editIssue(deps, issue);
+    return true;
+  }
+  issue.status = action as ContentIssue['status'];
   issue.actions.push(query.id);
   for (const user of issue.users) {
     issue.events.push({
@@ -205,18 +237,8 @@ export const handleTvIssueAdmin = async (
     });
   }
   await saveTvState(deps, 'content_issues', issue);
-  await deps.api.editMessageText(
-    issue.log.chat,
-    issue.log.message,
-    issueText(issue),
-    issue.status === 'paused'
-      ? issueKeyboard(issue)
-      : {
-          reply_markup: {
-            inline_keyboard: [],
-          },
-        }
-  );
+  await answer('Fatto, lo dico a chi l’ha segnalato.');
+  await editIssue(deps, issue);
   await deliverTvEvents(deps, {
     events: issue.events,
     save: () => saveTvState(deps, 'content_issues', issue),

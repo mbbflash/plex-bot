@@ -5,7 +5,7 @@ import {
   seasonAction,
   seasonIntent,
 } from '../src/domain/season-intent';
-import { storedLogText } from '../src/bot/request-log-delivery';
+import { requestCard } from '../src/bot/request-log-view';
 import {
   buildApi,
   buildStore,
@@ -37,7 +37,7 @@ it('persists the context before publishing and recovers it in another handler', 
   const saved = f.store.saveRequest.mock.calls[0][0];
   expect(acceptedSeasonIntents(saved.season_intents)[0].intent.missing).toEqual([4]);
   expect(saved.action_ids).toContain(seasonAction(selection.data!.slice(3)));
-  expect(storedLogText(saved)).toContain('episodi mancanti: E04');
+  expect(requestCard(saved).text).toContain('episodi mancanti: E04');
 });
 
 it('does not publish an actionable card when persistence fails', async () => {
@@ -78,7 +78,7 @@ it('forwards the original exact need with a warning when Plex becomes unknown', 
   f.plex.find.mockResolvedValue({ status: 'unknown', reason: 'timeout' });
   await f.handler(selection);
   const saved = f.store.saveRequest.mock.calls[0][0];
-  expect(storedLogText(saved)).toContain('episodi mancanti: E04');
+  expect(requestCard(saved).text).toContain('episodi mancanti: E04');
   expect(saved.log_coverage).toContain('Non riesco a verificare');
   expect(f.methods.sendMessage.mock.calls.some((call) => call[1]?.includes('verifica'))).toBe(true);
 });
@@ -151,8 +151,8 @@ it('requires explicit widening consent, binds the instance and retains both need
     'missing-episodes',
     'new-episodes',
   ]);
-  expect(storedLogText(saved!)).toContain('episodi mancanti: E02');
-  expect(storedLogText(saved!)).toContain('nuovi episodi dopo E09');
+  expect(requestCard(saved!).text).toContain('episodi mancanti: E02');
+  expect(requestCard(saved!).text).toContain('nuovi episodi dopo E09');
   expect(f.store.saveRequest).not.toHaveBeenCalled();
   await f.store.updateRequest(saved!, { status: 'completata' });
   await f.handler({ ...selection, id: 'old-button-after-closure' });

@@ -1,6 +1,6 @@
 import { isClosed, type RequestRecord } from '../domain/request';
 import type { ResolvedDependencies } from './types';
-import { storedLogText } from './request-log-view';
+import { requestCard } from './request-log-view';
 import { isMessageNotModified } from './telegram-messages';
 import { deliveryRetryAt } from '../domain/request-delivery';
 import { adminKeyboard } from './admin-actions';
@@ -28,17 +28,11 @@ export const refreshRequestPanel = async (
   const changed = { ...request, ...attempt };
   try {
     if (request.chat_id && request.msg_id) {
-      await deps.api.editMessageText(
-        request.chat_id,
-        Number(request.msg_id),
-        storedLogText(request),
-        {
-          ...(isClosed(request)
-            ? { reply_markup: { inline_keyboard: [] } }
-            : adminKeyboard(request)),
-          link_preview_options: { is_disabled: true },
-        }
-      );
+      const { text, ...options } = requestCard(request);
+      await deps.api.editMessageText(request.chat_id, Number(request.msg_id), text, {
+        ...options,
+        ...(isClosed(request) ? { reply_markup: { inline_keyboard: [] } } : adminKeyboard(request)),
+      });
     }
   } catch (error) {
     if (!isMessageNotModified(error)) {

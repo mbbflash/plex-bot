@@ -75,6 +75,11 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 
 ### Modificato
 
+- Schede più chiare nel canale degli amministratori. Film, serie e segnalazioni aprono con il titolo, senza
+  codici, e lo mantengono quando si chiudono; chi chiede la stessa stagione sta in una riga sola e i
+  problemi sono scritti per esteso (Claude per @mbbflash).
+- Rifiutare una richiesta o una segnalazione chiede conferma, e dopo ogni pulsante un breve avviso dice
+  com'è andata. I pulsanti delle schede già pubblicate continuano a funzionare (Claude per @mbbflash).
 - La scheda di un titolo mostra l'anteprima della pagina italiana di IMDb, con titolo italiano, voto e
   genere, al posto della sola locandina; la pagina si apre dal titolo o da "Leggi la trama su IMDb"
   (Claude per @mbbflash).

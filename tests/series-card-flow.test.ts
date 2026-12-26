@@ -128,12 +128,12 @@ describe('season submissions', () => {
     expect(plex.find).toHaveBeenCalledWith(IMDB, 'series', { skipRecent: true });
     expect(store.saveRequest).toHaveBeenCalledWith(expect.objectContaining({ season: 1 }));
     expect(userMessage(methods, 'La tua richiesta per S01 è stata inoltrata')).toBeDefined();
-    expect(logMessage(methods)).toContain('Stagione: S01\nTipo: 🔄 nuovi episodi dopo E07');
+    expect(logMessage(methods)).toContain('🔄 nuovi episodi dopo E07');
   });
 
   it.each([
-    [{ 3: [1, 2, 3, 5, 6] }, 3, 'Tipo: ⚠️ episodi mancanti: E04'],
-    [{ 1: range(1, 7) }, 2, 'Tipo: 🆕 stagione non presente'],
+    [{ 3: [1, 2, 3, 5, 6] }, 3, '⚠️ episodi mancanti: E04'],
+    [{ 1: range(1, 7) }, 2, '🆕 stagione non presente'],
   ])('describes the request kind for the admin', async (seasons, season, kind) => {
     const { handler, methods } = handlerWith(plexWith(library('1', seasons)));
 
@@ -143,14 +143,9 @@ describe('season submissions', () => {
   });
 
   it.each([
-    ['📥 Richiedi la S02', { 1: range(1, 5), 3: range(1, 4) }, 2, 'Tipo: 🆕 stagione non presente'],
-    ['🆕 Richiedi la S04', { 3: range(1, 4) }, 4, 'Tipo: 🆕 stagione non presente'],
-    [
-      '⚠️ Mancano episodi di S01',
-      { 1: [1, 3], 2: range(1, 4) },
-      1,
-      'Tipo: ⚠️ episodi mancanti: E02',
-    ],
+    ['📥 Richiedi la S02', { 1: range(1, 5), 3: range(1, 4) }, 2, '🆕 stagione non presente'],
+    ['🆕 Richiedi la S04', { 3: range(1, 4) }, 4, '🆕 stagione non presente'],
+    ['⚠️ Mancano episodi di S01', { 1: [1, 3], 2: range(1, 4) }, 1, '⚠️ episodi mancanti: E02'],
   ])('forwards "%s" with a single tap', async (label, seasons, season, kind) => {
     const plex = plexWith(library('1', seasons));
     const { handler, methods, store } = handlerWith(plex);
@@ -208,7 +203,7 @@ describe('whole-title submissions and joins', () => {
 
     await handler(query('movie:tt7654321'));
 
-    expect(logMessage(methods)).toContain('Già soddisfatta');
+    expect(logMessage(methods)).toContain('C’era già su Plex');
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'completata' })
     );

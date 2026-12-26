@@ -543,7 +543,8 @@ describe('message handler season selection and administration', () => {
     );
     expect(sendMessage).toHaveBeenCalledWith(
       '-100',
-      expect.stringContaining('Richiede: https://www.imdb.com/it/title/tt7654321/\nStagione: S03')
+      expect.stringContaining('tt7654321 · stagione 3'),
+      expect.anything()
     );
   });
 });

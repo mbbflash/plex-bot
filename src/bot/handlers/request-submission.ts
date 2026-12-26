@@ -14,7 +14,6 @@ import { availableMetadata, metadataToRequestUpdate } from '../../domain/request
 import { mergeSeasonIntent, seasonAction, SeasonContext } from '../../domain/season-intent';
 import { requestSeasonConsent } from '../season-intent-consent';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
-import type { LogMessageDetails } from '../log-message';
 import { tryDeliverRequestLog } from '../request-log-delivery';
 import { completeMissingMetadata, findMetadata } from '../metadata-lookup';
 import { logSatisfiedRequest } from '../satisfied-log';
@@ -32,7 +31,11 @@ export interface RequestData {
   availability?: AvailabilityResult;
 }
 
-interface SubmissionContext extends Pick<LogMessageDetails, 'coverage' | 'kind'> {
+interface SubmissionContext {
+  /** Copertura Plex della stagione al momento della richiesta. */
+  coverage?: string;
+  /** Che cosa manca, distinto da ciò che si vede su Plex. */
+  kind?: string;
   chatId: number;
   type: ContentType;
   unverified: boolean;

@@ -30,7 +30,7 @@ it('replaces the reference before invalidating the previous keyboard', async () 
   expect(store.updateRequest.mock.invocationCallOrder[0]).toBeLessThan(
     methods.editMessageReplyMarkup.mock.invocationCallOrder[0]
   );
-  expect(methods.sendMessage.mock.calls[0]).toHaveLength(2);
+  expect(methods.sendMessage.mock.calls[0][2]).not.toHaveProperty('reply_markup');
   expect(JSON.stringify(methods.editMessageText.mock.calls)).toContain(
     `rq:${request.request_id}:s`
   );

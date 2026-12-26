@@ -1,4 +1,4 @@
-import { episodeList, remainingEpisodes, type EpisodeGoal } from '../../domain/episode-goals';
+import { remainingEpisodes, type EpisodeGoal } from '../../domain/episode-goals';
 import { requesterIds, type RequestRecord } from '../../domain/request';
 import { extractImdbId } from '../../domain/imdb-identity';
 import type { ContentIssue, SeriesFollow, TvNotification } from '../../domain/tv-state';
@@ -135,9 +135,3 @@ export const issueNotice = (issue: ContentIssue, chat: number): TvNotification =
         ...home(),
       ]);
 };
-
-/** Riga con stagione ed episodi per il canale admin; un film non ne ha. */
-export const issueScope = (issue: ContentIssue): string =>
-  issue.movie
-    ? 'Film'
-    : `${issue.season ? `Stagione ${issue.season}` : 'Stagione non indicata'}${issue.episodes.length ? ` · ${episodeList(issue.episodes)}` : ''}`;

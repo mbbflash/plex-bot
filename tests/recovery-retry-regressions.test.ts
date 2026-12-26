@@ -74,7 +74,7 @@ it('skips terminal issues without work and still delivers their pending notifica
   await recoverOneIssue(h.deps, Date.now() + 10_000);
   expect(h.methods.sendMessage).toHaveBeenCalledWith(
     '-100',
-    expect.stringContaining(active.id),
+    expect.stringContaining('📨 Da sistemare'),
     expect.anything()
   );
   terminal.events.push(notification(10, 'Problema risolto'));

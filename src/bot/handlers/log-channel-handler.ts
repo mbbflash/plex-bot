@@ -7,7 +7,9 @@ import { extractImdbId } from '../../domain/imdb-identity';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
 import { parseAdminAction, type AdminAction } from '../admin-actions';
 import { isCallbackAdministrator } from '../admin-access';
-import { rejectNonAdministrator } from '../callback-feedback';
+import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
+import { ALREADY_CLOSED, CHANGED, declineQuestion, isSameRequest, TOLD } from '../decline';
+import { editAdminPanel, showAdminCard } from '../tv-admin-view';
 import { requestKeyFromLog } from '../log-message';
 import { requestNotices } from '../ask/notices';
 import type { HandlerDependencies } from '../types';
@@ -26,6 +28,7 @@ const applyStatusChange = async (
 ): Promise<void> => {
   const status: RequestStatus = statusTransitions[dependencies.action];
   if (request.status === status) {
+    await acknowledgeCallback(dependencies.api, query.id, 'Era già in attesa.');
     return;
   }
   const statusEvents = dependencies.simpleFlow ? requestNotices : legacyStatusEvents;
@@ -42,7 +45,23 @@ const applyStatusChange = async (
     delivery_next_retry_at: '',
   };
   await dependencies.store.updateRequest(request, update);
+  await acknowledgeCallback(dependencies.api, query.id, TOLD);
   await deliverLegacyRequestEffects(dependencies, { ...request, ...update });
+};
+
+/** Una scheda vecchia può non avere il riferimento, e senza la conferma non saprebbe di chi è. */
+const askDecline = async (
+  dependencies: LogChannelDependencies,
+  request: RequestRecord
+): Promise<void> => {
+  let known = request;
+  if (!known.request_id) {
+    const update = { request_id: randomUUID() };
+    await dependencies.store.updateRequest(request, update);
+    known = { ...request, ...update };
+  }
+  const { card, keyboard } = declineQuestion(known);
+  await editAdminPanel(dependencies, known, card, keyboard);
 };
 
 /** Pulsanti del pannello admin: aggiorna stato e messaggio di log, poi avvisa i richiedenti. */
@@ -76,7 +95,6 @@ export const handleLogChannelCallback = async (
   const replay = request && requestActions(request.action_ids).includes(query.id);
   if (
     !request ||
-    (isClosed(request) && !replay) ||
     request.chat_id !== String(message.chat.id) ||
     request.msg_id !== String(message.message_id) ||
     (!parsed.requestId &&
@@ -89,17 +107,32 @@ export const handleLogChannelCallback = async (
     });
     return;
   }
-  await dependencies.api.answerCallbackQuery(query.id);
+  const answer = (text?: string) => acknowledgeCallback(dependencies.api, query.id, text);
+  if (isClosed(request) && !replay) {
+    await answer(ALREADY_CLOSED);
+    return;
+  }
   if (request.episode_goals) {
-    await dependencies.api.sendMessage(
-      message.chat.id,
-      'Questa richiesta contiene episodi o requisiti da confermare. Usa AGGIUNTO nel pannello aggiornato.'
-    );
+    await answer(CHANGED);
+    await showAdminCard(dependencies, request);
     return;
   }
   if (replay) {
+    await answer();
     await deliverLegacyRequestEffects(dependencies, request);
     return;
   }
-  await applyStatusChange(query, request, { ...dependencies, action: parsed.action });
+  const { action, scope } = parsed;
+  if (action === 'back') {
+    await answer();
+    await showAdminCard(dependencies, request);
+  } else if (action === 'deny' && !scope) {
+    await answer();
+    await askDecline(dependencies, request);
+  } else if (action === 'deny' && !isSameRequest(request, scope)) {
+    await answer(CHANGED);
+    await showAdminCard(dependencies, request);
+  } else {
+    await applyStatusChange(query, request, { ...dependencies, action });
+  }
 };

@@ -3,8 +3,7 @@ import type { AvailabilityResult } from '../domain/plex-availability';
 import { formatAvailability } from '../domain/plex-format';
 import { buildRequestRecord, RequestRecord } from '../domain/request';
 import { withRequestAction } from '../domain/request-actions';
-import { formatSatisfiedLogMessage } from './log-message';
-import * as template from './templates';
+import { satisfiedCard } from './log-message';
 import type { HandlerDependencies } from './types';
 import { extractImdbId } from '../domain/imdb-identity';
 import { assertCanRequest } from './user-limits';
@@ -63,14 +62,8 @@ export const logSatisfiedRequest = async (
   };
   let logMessage: { chat: { id: number }; message_id: number } | undefined;
   try {
-    logMessage = await api.sendMessage(
-      logChannel,
-      formatSatisfiedLogMessage(
-        record,
-        template.satisfiedLogStatus,
-        formatAvailability(availability)
-      )
-    );
+    const { text, ...options } = satisfiedCard(record, formatAvailability(availability));
+    logMessage = await api.sendMessage(logChannel, text, options);
   } catch {
     // Senza messaggio di log la riga viene comunque salvata, priva di riferimento.
   }

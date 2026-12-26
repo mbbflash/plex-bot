@@ -225,7 +225,7 @@ describe('latest upload dates', () => {
     await handler(await selectSeason(handler, methods, 1));
 
     expect(logMessage(methods)).toContain(
-      'Tipo: 🔄 nuovi episodi dopo E07 (caricato 1 giorno e 6 ore fa)'
+      '🔄 nuovi episodi dopo E07 (caricato 1 giorno e 6 ore fa)'
     );
   });
 });

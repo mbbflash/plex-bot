@@ -3,7 +3,7 @@ import { createTvContext } from '../src/bot/tv-common';
 import { confirmTvRequest } from '../src/bot/tv-request';
 import { reconcileTvRequest } from '../src/bot/tv-progress';
 import { handleTvAdminCallback } from '../src/bot/handlers/tv-admin-handler';
-import { library, IMDB, query } from './support/present-series';
+import { callbackData, library, IMDB, query } from './support/present-series';
 import { tvHarness } from './support/tv-flow';
 const goal = (user = '7', episodes = [7, 8], language: 'it' | 'any' = 'any') =>
   newGoal({
@@ -98,21 +98,26 @@ it('allows the new admin decline action to close inherited legacy scope with a n
   let row = (await h.store.getRow({
     request_id: legacy.request_id,
   }))!;
-  await handleTvAdminCallback(
-    {
-      ...query(`tg:${row.request_id}:deny`),
-      message: {
-        message_id: Number(row.msg_id),
-        date: 1,
-        chat: {
-          id: -100,
-          type: 'supergroup',
-          title: 'Admin',
+  const press = (data: string) =>
+    handleTvAdminCallback(
+      {
+        ...query(data),
+        message: {
+          message_id: Number(row.msg_id),
+          date: 1,
+          chat: {
+            id: -100,
+            type: 'supergroup',
+            title: 'Admin',
+          },
         },
       },
-    },
-    h.deps
-  );
+      h.deps
+    );
+  await press(`tg:${row.request_id}:deny`);
+  const [yes] = callbackData(h.methods.editMessageText.mock.calls.at(-1)![3]);
+  expect((await h.store.getRow({ request_id: legacy.request_id }))!.status).not.toBe('declinata');
+  await press(yes);
   row = (await h.store.getRow({
     request_id: legacy.request_id,
   }))!;

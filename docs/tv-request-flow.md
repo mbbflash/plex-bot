@@ -16,12 +16,15 @@ Una conferma autorizza la creazione o l’unione nella stessa pratica stagionale
 
 Il pannello funziona tramite pulsanti sia nei canali sia nei gruppi. Le azioni a pulsanti sono riservate agli amministratori della chat; la conferma appartiene alla persona che l’ha aperta.
 
-- **Aggiunto**: mostra un riepilogo di tutte le richieste ancora aperte della stagione. «Conferma aggiunta» dichiara che il contenuto e l’audio richiesto sono disponibili. Include esplicitamente l’eventuale richiesta precedente ancora da verificare; le parti già rifiutate restano rifiutate.
-- **Aggiunti alcuni episodi**: disponibile quando esistono richieste con episodi precisi. Scegli una richiesta, seleziona gli episodi aggiunti e conferma. L’avanzamento riguarda soltanto la richiesta selezionata; le altre restano invariate. La selezione è paginata e si conserva cambiando pagina.
-- **Controlla Plex**: aggiorna copertura e data del controllo. Gli episodi precisi in qualsiasi lingua possono avanzare automaticamente. L’audio italiano richiede sempre conferma manuale; una richiesta generica senza episodi specificati resta da verificare anche quando la stagione è presente. Se Plex non risponde, il pannello lo indica e permette la conferma manuale.
-- **In attesa** e **Declina**: mettono in pausa o rifiutano le esigenze ancora aperte.
+- **Aggiunta tutta**: mostra un riepilogo di tutte le richieste ancora aperte della stagione. «Conferma aggiunta» dichiara che il contenuto e l’audio richiesto sono disponibili. Include esplicitamente l’eventuale richiesta precedente ancora da verificare; le parti già rifiutate restano rifiutate.
+- **Solo alcuni episodi**: disponibile quando esistono richieste con episodi precisi. Scegli una richiesta, seleziona gli episodi aggiunti e conferma. L’avanzamento riguarda soltanto la richiesta selezionata; le altre restano invariate. La selezione è paginata e si conserva cambiando pagina.
+- **Controlla Plex**: aggiorna ciò che risulta su Plex. Gli episodi precisi in qualsiasi lingua possono avanzare automaticamente. L’audio italiano richiede sempre conferma manuale; una richiesta generica senza episodi specificati resta da verificare anche quando la stagione è presente. Se Plex non risponde, il pannello lo indica e permette la conferma manuale.
+- **In attesa**: mette in pausa le esigenze ancora aperte.
+- **Rifiuta**: chiede conferma e poi rifiuta le esigenze ancora aperte. Vale anche per i film e per le segnalazioni. La conferma porta l’impronta della richiesta mostrata; se intanto qualcuno si è aggiunto o un altro amministratore l’ha gestita, non vale più e la scheda si aggiorna. Anche i pulsanti delle schede già pubblicate passano dalla conferma.
 
-Una richiesta generica viene indicata come «stagione richiesta, episodi non specificati». I vecchi pulsanti di attestazione aprono le nuove conferme a pulsanti: non occorre rispondere nel canale con `VERIFICATA`. Le risposte a prompt testuali già emessi restano supportate nei gruppi.
+La scheda apre con il titolo, che porta alla pagina IMDb. Chi chiede la stessa cosa sta in una riga sola; quando la richiesta si chiude restano titolo ed esito.
+
+Una richiesta generica viene indicata come «episodi non precisati». I vecchi pulsanti di attestazione aprono le nuove conferme a pulsanti: non occorre rispondere nel canale con `VERIFICATA`. Le risposte a prompt testuali già emessi restano supportate nei gruppi.
 
 Se la richiesta cambia durante una selezione o un riepilogo, la conferma viene invalidata e il pannello invita a rileggere la richiesta. «Annulla» ripristina il pannello senza aggiornare il progresso. Clic ripetuti sulla stessa conferma non generano altri eventi logici. Gli errori callback usano un avviso Telegram senza pubblicare nuovi messaggi di errore nella chat.
 

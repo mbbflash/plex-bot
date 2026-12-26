@@ -3,13 +3,11 @@ import { isClosed, type RequestRecord } from '../domain/request';
 import type { TvContext } from '../domain/tv-state';
 import type { ResolvedDependencies } from './types';
 import { ownedTvContext, saveTvState } from './tv-common';
-import { adminScope, editAdminPanel, openGoal } from './tv-admin-view';
+import { adminScope, openGoal, showAdminCard } from './tv-admin-view';
 import { showAdminConfirmation } from './tv-admin-panels';
 import { goalsFromCell, remainingEpisodes } from '../domain/episode-goals';
 import { verifiedLegacyRequest } from './tv-legacy-verification';
 import { persistGoalProgress, deliverGoalEvents } from './tv-progress';
-import { adminKeyboard } from './admin-actions';
-import { storedLogText } from './request-log-delivery';
 import { isCallbackAdministrator } from './admin-access';
 import { acknowledgeCallback } from './callback-feedback';
 import { requestActions, withRequestAction } from '../domain/request-actions';
@@ -42,20 +40,15 @@ export const handleAdminConfirmation = async (query: CallbackQuery, deps: Resolv
   ) {
     return true;
   }
-  const restore = (notice = '') =>
-    editAdminPanel(
-      deps,
-      request,
-      `${storedLogText(request)}${notice}`,
-      adminKeyboard(request).reply_markup.inline_keyboard
-    );
   if (match[2] === 'back' || context.adminScope !== adminScope(request)) {
     context.consumed = true;
     await saveTvState(deps, 'series_request_batches', context);
-    await restore(
+    await showAdminCard(
+      deps,
+      request,
       match[2] === 'back'
-        ? ''
-        : '\n\nLa richiesta è cambiata. Rileggi i dettagli e premi nuovamente Aggiunto.'
+        ? undefined
+        : 'La richiesta è cambiata. Rileggi i dettagli e premi di nuovo “Aggiunta tutta”.'
     );
     return true;
   }
@@ -138,11 +131,10 @@ const confirmAdminProgress = async (
   await saveTvState(deps, 'series_request_batches', context);
   await deliverGoalEvents(deps, changed);
   if (!isClosed(changed)) {
-    await editAdminPanel(
+    await showAdminCard(
       deps,
       changed,
-      `${storedLogText(changed)}\n\nAggiunta registrata. Le parti ancora richieste restano aperte.`,
-      adminKeyboard(changed).reply_markup.inline_keyboard
+      'Aggiunta registrata. Le parti ancora richieste restano aperte.'
     );
   }
 };

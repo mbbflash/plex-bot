@@ -1,10 +1,7 @@
+import { requestCard } from '../src/bot/request-log-view';
 jest.mock('../src/bot/delivery-metrics', () => ({ deliveryMetric: jest.fn() }));
 
-import {
-  deliverRequestLog,
-  recoverRequestLogs,
-  storedLogText,
-} from '../src/bot/request-log-delivery';
+import { deliverRequestLog, recoverRequestLogs } from '../src/bot/request-log-delivery';
 import { deliveryMetric } from '../src/bot/delivery-metrics';
 import { deliveryDue } from '../src/domain/request-delivery';
 import type { RequestRecord } from '../src/domain/request';
@@ -40,7 +37,7 @@ const fixture = (extra: Partial<RequestRecord> = {}) => {
 it('persists an attempt, sends without buttons, associates, activates, then marks delivered', async () => {
   const { row, store, methods, dependencies } = fixture();
   await expect(deliverRequestLog(row, dependencies, { now: NOW })).resolves.toBe(true);
-  expect(methods.sendMessage.mock.calls[0]).toHaveLength(2);
+  expect(methods.sendMessage.mock.calls[0][2]).not.toHaveProperty('reply_markup');
   expect(store.updateRequest.mock.calls.map((call) => call[1])).toEqual([
     {
       delivery_status: 'sending',
@@ -92,7 +89,7 @@ it('keeps the old canonical reference when replacement association fails', async
     await deliverRequestLog(row, dependencies, { replace: true, explicit: true, now: NOW })
   ).toBe(false);
   expect(row.msg_id).toBe('100');
-  expect(methods.sendMessage.mock.calls[0]).toHaveLength(2);
+  expect(methods.sendMessage.mock.calls[0][2]).not.toHaveProperty('reply_markup');
   expect(methods.editMessageReplyMarkup).not.toHaveBeenCalled();
 });
 
@@ -148,9 +145,9 @@ it('retains semantic snapshot and displays incomplete forwarding in history', ()
     log_coverage: 'E01, E02, E04',
     log_observed_at: '2026-10-01T12:00:00Z',
   });
-  expect(storedLogText(row)).toContain('Tipo: Richiesta stagionale generica legacy');
-  expect(storedLogText(row)).toContain('Osservata il 2026-10-01T12:00:00Z');
-  expect(storedLogText(row)).toContain('Utenti in attesa: 2');
+  expect(requestCard(row).text).toContain('Da aggiungere, tutta la stagione');
+  expect(requestCard(row).text).toContain('Su Plex ci sono gli episodi 1, 2, 4');
+  expect(requestCard(row).text).toContain('e un’altra persona');
   expect(formatRequestHistoryPage(buildRequestHistoryPage([row], 'active', 0))).toContain(
     'Inoltro in attesa'
   );

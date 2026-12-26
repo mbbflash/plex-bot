@@ -102,7 +102,13 @@ describe('callback query handler', () => {
     );
     expect(methods.sendMessage).toHaveBeenCalledWith(
       '-100',
-      expect.stringContaining('https://www.imdb.com/it/title/tt1234567/')
+      expect.any(String),
+      expect.objectContaining({
+        link_preview_options: {
+          url: 'https://www.imdb.com/it/title/tt1234567/',
+          prefer_small_media: true,
+        },
+      })
     );
   });
 });
@@ -239,7 +245,7 @@ describe('callback query status updates', () => {
 
     await handler(
       query({
-        data: 'deny',
+        data: 'stall',
         message: {
           message_id: 10,
           date: 1_700_000_000,
@@ -249,7 +255,7 @@ describe('callback query status updates', () => {
       } as Partial<CallbackQuery>)
     );
 
-    expect(methods.sendMessage).toHaveBeenCalledWith(7, expect.stringContaining('rifiutata'), {
+    expect(methods.sendMessage).toHaveBeenCalledWith(7, expect.stringContaining('in pausa'), {
       parse_mode: 'MarkdownV2',
     });
   });
@@ -285,10 +291,11 @@ describe('callback query handler Plex availability', () => {
     // Il canale di log riceve un messaggio "già soddisfatta" senza tastiera inline.
     expect(methods.sendMessage).toHaveBeenCalledWith(
       '-100',
-      expect.stringContaining('Già soddisfatta')
+      expect.stringContaining('C’era già su Plex'),
+      expect.anything()
     );
     const channelCall = methods.sendMessage.mock.calls.find((call) => call[0] === '-100');
-    expect(channelCall?.[2]).toBeUndefined();
+    expect(channelCall?.[2]).not.toHaveProperty('reply_markup');
   });
 
   it('passes the cached IMDb title to the movie confirmation check', async () => {
@@ -461,7 +468,11 @@ describe('callback query handler season requests', () => {
     expect(store.saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'imdb.com/title/tt7654321', season: 3 })
     );
-    expect(methods.sendMessage).toHaveBeenCalledWith('-100', expect.stringContaining('S03E09'));
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      '-100',
+      expect.stringContaining('S03E09'),
+      expect.anything()
+    );
   });
 });
 

@@ -1,6 +1,6 @@
 import { goalsCell, goalsFromCell } from '../src/domain/episode-goals';
 import { parseTvState } from '../src/domain/tv-state';
-import { storedLogText } from '../src/bot/request-log-delivery';
+import { requestCard } from '../src/bot/request-log-view';
 import { adminKeyboard } from '../src/bot/admin-actions';
 import { saveTvState } from '../src/bot/tv-common';
 import { handleTvAdminCallback } from '../src/bot/handlers/tv-admin-handler';
@@ -10,14 +10,14 @@ import { callbackData, labels, query, range } from './support/present-series';
 it('completes a generic Italian season from channel buttons, with explicit consent and no text replies', async () => {
   const observedAt = '2026-10-08T20:44:42.830Z';
   const h = await setup([makeGoal()], { log_observed_at: observedAt });
-  const log = storedLogText(await h.row());
-  expect(log).toContain('episodi non specificati');
+  const log = requestCard(await h.row()).text;
+  expect(log).toContain('episodi non precisati');
   expect(log).not.toMatch(/Episodi selezionati|stagione non verificata|active|audio it ·/);
   expect(labels(adminKeyboard(await h.row()))).toEqual([
-    '✅ AGGIUNTO',
-    '🔄 CONTROLLA PLEX',
-    'IN ATTESA',
-    'DECLINA',
+    '✅ Aggiunta tutta',
+    '🔄 Controlla Plex',
+    '⏸ In attesa',
+    '❌ Rifiuta',
   ]);
   await h.click('all');
   expect(h.panel()[1]).toBe(4321);
@@ -204,7 +204,7 @@ it('cancels without changing requests and rejects malformed persisted selections
   expect(() => parseTvState(JSON.stringify({ ...ctx, adminScope: 'invalid' }))).toThrow();
   await h.click(`ta:${ctx.id}:back`);
   expect(h.context().consumed).toBe(true);
-  expect(labels(h.panel()[3])).toContain('✅ AGGIUNTO');
+  expect(labels(h.panel()[3])).toContain('✅ Aggiunta tutta');
   expect(goalsFromCell((await h.row()).episode_goals)[0].satisfied).toEqual([]);
 });
 

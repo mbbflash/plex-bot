@@ -78,9 +78,6 @@ export const submitProgress =
 // Preambolo mostrato all'utente quando la richiesta non viene inoltrata perché già presente.
 export const requestNotForwarded = 'La tua richiesta non è stata inoltrata.\nIl contenuto';
 
-// Stato usato nel canale di log per una richiesta di contenuto già presente su Plex.
-export const satisfiedLogStatus = '✅ Già soddisfatta (era già su Plex)';
-
 export const matflixStatus = {
   up: '🟢 Matflix è online e raggiungibile.',
   unreachable: '🔴 Matflix non è raggiungibile in questo momento.',
