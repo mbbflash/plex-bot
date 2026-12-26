@@ -1,6 +1,7 @@
 import type { BotFullInfo } from 'grammy/types';
 import { parseContacts, type Contacts } from '../domain/contact-url';
 import { parseDonationUrl } from '../domain/donation-url';
+import { parseRecap, type RecapSettings } from './recap';
 import { validWebhookSecret } from '../domain/webhook-secret';
 
 /** Configurazione già validata consumata dal resto dell'applicazione. */
@@ -17,6 +18,8 @@ export interface Environment {
   contacts?: Contacts;
   /** Attiva il percorso di richiesta semplificato. */
   simpleFlow: boolean;
+  /** Recap delle novità; assente finché non è indicato il suo canale. */
+  recap?: RecapSettings;
   /** Nome mostrato nel canale quando due bot di staging lo condividono. */
   label?: string;
 }
@@ -175,6 +178,16 @@ const webhookSecret = (): string => {
   return value;
 };
 
+/** Il rilascio ha già controllato questi valori; se cambiano a mano, si spegne solo il recap. */
+const recapSettings = (): RecapSettings | undefined => {
+  try {
+    return parseRecap(process.env);
+  } catch (error) {
+    console.error(`Recap off: ${(error as Error).message}`);
+    return undefined;
+  }
+};
+
 const environmentConfig = {
   production: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_BOT_TOKEN'),
@@ -187,6 +200,7 @@ const environmentConfig = {
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
     contacts: parseContacts(process.env),
     simpleFlow: optionalBoolean('SIMPLE_FLOW_ENABLED', process.env.SIMPLE_FLOW_ENABLED),
+    recap: recapSettings(),
   }),
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),

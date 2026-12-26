@@ -40,14 +40,19 @@ export const assertFreeBot = async (api: Api, isOwn: (url: string) => boolean) =
 };
 
 /** Meglio scoprirlo prima di pubblicare: senza canale il bot non può consegnare le richieste. */
-export const assertLogChannel = async (api: Api, channel: string, botId: number) => {
+export const assertLogChannel = async (
+  api: Api,
+  channel: string,
+  botId: number,
+  name = 'TELEGRAM_LOG_CHANNEL_ID'
+) => {
   try {
     const { status } = await api.getChatMember(channel, botId);
-    assert(status === 'administrator', 'The bot is not an administrator of its channel');
+    assert(status === 'administrator', `The bot is not an administrator of ${name}`);
   } catch (error) {
     if (error instanceof GrammyError) {
       throw new CheckFailure(
-        `Telegram cannot open TELEGRAM_LOG_CHANNEL_ID (${error.description}); add the bot to the channel as an administrator and check that the ID starts with -100`
+        `Telegram cannot open ${name} (${error.description}); add the bot to the channel as an administrator and check that the ID starts with -100`
       );
     }
     throw error;

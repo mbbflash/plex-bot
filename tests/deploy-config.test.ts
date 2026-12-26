@@ -8,6 +8,13 @@ const required = {
   TELEGRAM_BOT_TOKEN: '1:token',
   TELEGRAM_LOG_CHANNEL_ID: '-100',
 };
+const live = {
+  ...required,
+  PLEX_TOKEN: 'token',
+  PLEX_SERVER_MACHINE_ID: 'machine',
+  PLEX_MOVIE_LIBRARY_IDS: '1',
+  PLEX_SHOW_LIBRARY_IDS: '2',
+};
 const me = { id: 1, is_bot: true, first_name: 'Prova', username: 'prova_bot' } as BotFullInfo;
 
 it('needs only the account, the bot and the channel', () => {
@@ -51,6 +58,16 @@ it('uploads only the values that are set', () => {
   });
 });
 
+it('accepts a recap only with Plex, and in staging only in the admin channel', () => {
+  const channel = '-1001234567890';
+  const recap = { ...live, TELEGRAM_LOG_CHANNEL_ID: channel, RECAP_CHANNEL_ID: channel };
+  expect(workerSecrets(deployConfig(recap), me)).toMatchObject({ RECAP_CHANNEL_ID: channel });
+  expect(() => deployConfig({ ...recap, PLEX_TOKEN: '' })).toThrow('Plex');
+  const other = { ...recap, RECAP_CHANNEL_ID: '-1009876543210' };
+  expect(() => deployConfig(other)).toThrow('Outside production');
+  expect(deployConfig(other, production).recapChannel).toBe('-1009876543210');
+});
+
 const own = (url: string) => isOwnWorker(url, staging);
 
 it('recognizes only its own workers.dev address', () => {
@@ -58,14 +75,6 @@ it('recognizes only its own workers.dev address', () => {
   expect(own('https://other.prova.workers.dev')).toBe(false);
   expect(own('https://plex-bot-staging.prova.workers.dev.other.test')).toBe(false);
 });
-
-const live = {
-  ...required,
-  PLEX_TOKEN: 'token',
-  PLEX_SERVER_MACHINE_ID: 'machine',
-  PLEX_MOVIE_LIBRARY_IDS: '1',
-  PLEX_SHOW_LIBRARY_IDS: '2',
-};
 
 it('asks production for what staging can do without', () => {
   expect(() => deployConfig(required, production)).toThrow('Production needs the Plex values');

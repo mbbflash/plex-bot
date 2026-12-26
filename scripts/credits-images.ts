@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import { authors, maintainer } from '../src/bot/contact';
 import type { Contacts } from '../src/domain/contact-url';
 import { creditedServices, tmdbCredit, type CreditedService } from '../src/domain/credits';
 import type { DeployConfig } from './deploy-config';
+import { escaped, png } from './svg-image';
 
 /**
  * Cartella sul PC, ignorata da Git: i loghi sono marchi di altri e le immagini finite contengono
@@ -15,7 +15,6 @@ export const creditsFolder = 'credits';
 
 // Il disegno è in unità da 337 di larghezza, quanto una foto in una chat sul telefono.
 const WIDTH = 337;
-const PIXELS = 1348;
 const ROW = 27;
 const LEFT = 154;
 const RIGHT = 166;
@@ -28,9 +27,6 @@ const wordmarks: Record<string, { width: number; height: number }> = {
   TMDB: { width: 66, height: 9 },
 };
 const icon = { width: 24, height: 22 };
-
-const escaped = (text: string) =>
-  text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 /** `Claude Code` → `claude-code.svg`. */
 export const logoFile = (name: string, folder = creditsFolder) =>
@@ -91,25 +87,6 @@ export const creditsSvg = (
     'text-anchor="middle" fill="#a79f90"'
   );
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${y + 5}" font-family="Roboto"><rect width="100%" height="100%" fill="#0b0a0f"/>${title}${subtitle}${rows.join('')}</svg>`;
-};
-
-const fontFiles = [
-  '@expo-google-fonts/roboto/400Regular/Roboto_400Regular.ttf',
-  '@expo-google-fonts/roboto/500Medium/Roboto_500Medium.ttf',
-  '@expo-google-fonts/bebas-neue/400Regular/BebasNeue_400Regular.ttf',
-];
-
-let ready: Promise<void> | undefined;
-const png = async (svg: string): Promise<Buffer> => {
-  ready ??= initWasm(readFileSync(require.resolve('@resvg/resvg-wasm/index_bg.wasm')));
-  await ready;
-  // I font del progetto e non quelli del PC: l'immagine esce uguale ovunque.
-  const fontBuffers = fontFiles.map((file) => readFileSync(require.resolve(file)));
-  const image = new Resvg(svg, {
-    fitTo: { mode: 'width', value: PIXELS },
-    font: { fontBuffers, defaultFontFamily: 'Roboto' },
-  });
-  return Buffer.from(image.render().asPng());
 };
 
 type ImageConfig = Pick<

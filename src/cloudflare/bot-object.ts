@@ -9,6 +9,7 @@ import { resetSerialQueues } from '../domain/serial-queue';
 import { SheetMirror } from '../infrastructure/sheet-mirror';
 import { BotDatabase } from '../infrastructure/bot-database';
 import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
+import { SqlRecap } from '../infrastructure/sql-recap';
 import { savedInventory } from './saved-inventory';
 import { newSeriesRound } from '../bot/tv-recovery';
 import { AlarmJobs, FAST_RECOVERY_MS, PLEX_CHECK_MS, type JobName } from './alarm-jobs';
@@ -37,7 +38,13 @@ export class PlexBotObject extends DurableObject {
     this.database = database;
     this.jobs = new AlarmJobs(ctx.storage);
     const environment = environmentConfig.production();
-    this.bot = configuredBot(environment, database, this.jobs, savedInventory(ctx.storage.sql));
+    this.bot = configuredBot(environment, database, this.jobs, {
+      inventory: savedInventory(ctx.storage.sql),
+      recap: {
+        store: new SqlRecap(ctx.storage.sql, database),
+        schedule: () => this.jobs.schedule('recap', Date.now()),
+      },
+    });
     if (process.env.GOOGLE_SPREADSHEET_ID?.trim()) {
       // Le librerie Google sono metà del codice: si caricano solo quando serve la copia.
       this.mirror = new SheetMirror(database, async () => {
@@ -159,6 +166,13 @@ export class PlexBotObject extends DurableObject {
         await this.continueCopy();
       }
     },
+    recap: async () => {
+      try {
+        await this.bot.recap?.run();
+      } finally {
+        await this.scheduleCopy();
+      }
+    },
     guard: async () => {
       await this.guard.check();
       if (this.guard.backupDue()) {
@@ -178,6 +192,9 @@ export class PlexBotObject extends DurableObject {
     await this.jobs.schedule('series', now + 1);
     await this.jobs.schedule('sheets-check', now + 2);
     await this.jobs.schedule('guard', now + 3);
+    if (this.bot.recap?.due()) {
+      await this.jobs.schedule('recap', now + 5);
+    }
     if (this.bot.plexReachable || this.usage) {
       // Da qui si ripete da solo; il giro lo rimette in moto se si fosse interrotto.
       await this.jobs.schedule('plex-check', now + 4);

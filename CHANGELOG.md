@@ -57,6 +57,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   configurazione. `/about` continua a funzionare (Claude per @mbbflash).
 - In fondo a `/credits` gli amministratori trovano il pulsante che attiva o disattiva TMDB senza
   ripubblicare il bot; da spento la ricerca usa solo IMDb (Claude per @mbbflash).
+- Recap delle novità su Plex per un canale Telegram, facoltativo. Legge film, serie, stagioni nuove e
+  anime dalla libreria, comprese le aggiunte fatte a mano. Il primo del mese, o con `/recap`, gli
+  amministratori ricevono l'anteprima e decidono se pubblicarla (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 
 ### Modificato

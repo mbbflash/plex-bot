@@ -13,7 +13,9 @@ export interface PlexGuid {
 export interface PlexMetadata {
   ratingKey?: string;
   title?: string;
+  year?: number;
   addedAt?: number;
+  parentRatingKey?: string;
   parentIndex?: number;
   index?: number;
   guid?: string;
@@ -113,6 +115,15 @@ export class PlexClient {
     return this.paginate(
       `/library/sections/${encodeURIComponent(sectionId)}/all`,
       { includeGuids: '1', ...lightItems },
+      signal
+    );
+  }
+
+  /** Tutte le stagioni di una libreria di serie; per Plex il tipo 3 è la stagione. */
+  async sectionSeasons(sectionId: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
+    return this.paginate(
+      `/library/sections/${encodeURIComponent(sectionId)}/all`,
+      { type: '3', ...lightItems },
       signal
     );
   }

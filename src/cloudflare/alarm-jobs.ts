@@ -9,6 +9,7 @@ export type JobName =
   | 'plex-check'
   | 'series'
   | 'guard'
+  | 'recap'
   | 'backup';
 export interface AlarmStorage {
   sql: SqlDatabase;

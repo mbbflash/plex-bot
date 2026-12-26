@@ -5,6 +5,7 @@ import { Bot } from 'grammy';
 import { assertRelease, currentBuild, git } from './build-metadata';
 import { assert, CheckFailure } from './checks';
 import { writeCreditsAssets } from './credits-images';
+import { writeRecapCovers } from './recap-covers';
 import { deployedUrl, deployWorker, signedInAccount, workerUrl } from './cloudflare-cli';
 import {
   isOwnWorker,
@@ -25,15 +26,16 @@ import {
 import { exercise } from './staging-exercise';
 import { chosenTarget, type Target } from './target';
 
-/** Un'immagine mancante non ferma il rilascio: `/credits` resta un testo. */
-const prepareCredits = async (config: DeployConfig, target: Target, assets: string) => {
+/** Un'immagine mancante non ferma il rilascio: `/credits` e il recap restano un testo. */
+const prepareImages = async (config: DeployConfig, target: Target, assets: string) => {
   try {
     const url = await workerUrl(config.accountId, target.worker);
-    return { assets, secrets: await writeCreditsAssets(config, url, assets) };
+    const credits = await writeCreditsAssets(config, url, assets);
+    return { assets, secrets: { ...credits, ...(await writeRecapCovers(config, url, assets)) } };
   } catch (error) {
     // Al primo rilascio in un account l'indirizzo del Worker non esiste ancora.
     const reason = error instanceof CheckFailure ? error.message : 'unexpected error';
-    console.log(`/credits will have no image: ${reason}. Deploy again to add it`);
+    console.log(`/credits and the recap will have no image: ${reason}. Deploy again to add it`);
     return { secrets: {} };
   }
 };
@@ -48,10 +50,10 @@ const deploy = async (
   try {
     const secretsFile = join(directory, 'secrets.json');
     const outputFile = join(directory, 'output.ndjson');
-    const credits = await prepareCredits(config, target, join(directory, 'assets'));
-    const values = JSON.stringify({ ...secrets, ...credits.secrets });
+    const images = await prepareImages(config, target, join(directory, 'assets'));
+    const values = JSON.stringify({ ...secrets, ...images.secrets });
     writeFileSync(secretsFile, values, { mode: 0o600 });
-    const { assets } = credits;
+    const { assets } = images;
     deployWorker(config.accountId, target.config, { secretsFile, outputFile, defines, assets });
     return deployedUrl(readFileSync(outputFile, 'utf8'));
   } finally {
@@ -95,6 +97,9 @@ const main = async () => {
   const me = await bot.api.getMe();
   const awake = await startsAwake(bot, target, config);
   await assertLogChannel(bot.api, config.logChannel, me.id);
+  if (config.recapChannel) {
+    await assertLogChannel(bot.api, config.recapChannel, me.id, 'RECAP_CHANNEL_ID');
+  }
   await checkGoogle(config);
   await checkTmdb(config);
   await checkWatchdog(config);
@@ -118,6 +123,7 @@ const main = async () => {
       tmdbTitles: Boolean(config.tmdbToken),
       driveBackup: Boolean(config.watchdog),
       freeLimits: Boolean(config.usage),
+      recap: Boolean(config.recapChannel),
     })
   );
   if (withExercise) {

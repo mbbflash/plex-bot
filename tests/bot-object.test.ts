@@ -18,6 +18,7 @@ const bot = {
   recoverSeries: jest.fn(async (_round: SeriesRound) => false),
   fastRecovery: jest.fn(async () => {}),
   handleUpdate: jest.fn(async (_update: object) => {}),
+  recap: undefined as { due: () => boolean; run: () => Promise<void> } | undefined,
   api: { getWebhookInfo: jest.fn(async () => ({ url: 'x' })), sendMessage: jest.fn() },
 };
 jest.mock('../src/configured-bot', () => ({
@@ -82,6 +83,24 @@ it('goes on with the other jobs when one fails', async () => {
   await expect(alarms(instance, 2)).rejects.toThrow();
   await alarms(instance, 2);
   expect(operations().slice(1)).toEqual(['plex', 'series', 'sheets-check', 'guard']);
+});
+
+it('gives the recap its own execution, only when it is due', async () => {
+  const instance = object();
+  const recap = { due: jest.fn(() => false), run: jest.fn(async () => {}) };
+  bot.recap = recap;
+  try {
+    await instance.recover();
+    await alarms(instance, 5);
+    expect(recap.run).not.toHaveBeenCalled();
+    recap.due.mockReturnValue(true);
+    await instance.recover();
+    await alarms(instance, 5);
+    expect(recap.run).toHaveBeenCalledTimes(1);
+    expect(operations()).toContain('recap');
+  } finally {
+    bot.recap = undefined;
+  }
 });
 
 it('says that backups are not configured', async () => {

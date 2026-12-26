@@ -1,5 +1,6 @@
 import { setContacts } from './bot/contact';
 import { createPlexBot, type PlexBot } from './bot/create-bot';
+import type { RecapOptions } from './bot/recap/recap';
 import type { Environment, PlexEnvironment } from './config/environment';
 import type { RecoveryScheduler } from './domain/recovery-control';
 import type { BotDatabase } from './infrastructure/bot-database';
@@ -8,6 +9,7 @@ import { imdbMetadataProvider } from './infrastructure/imdb';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
 import type { InventoryStorage } from './infrastructure/plex-inventory';
+import { readLibraryTitles } from './infrastructure/plex-titles';
 import { LivePlexServerStatus } from './infrastructure/plex-server-status';
 import {
   prepareRecoveryControl,
@@ -27,6 +29,7 @@ const plexServices = (config?: PlexEnvironment, storage?: InventoryStorage) => {
   }
   const client = new PlexClient(config);
   return {
+    client,
     plex: new CachedPlexAvailability(config, client, { storage }),
     plexStatus: new LivePlexServerStatus(client),
   };
@@ -36,14 +39,36 @@ const plexServices = (config?: PlexEnvironment, storage?: InventoryStorage) => {
 const tmdbToken = () =>
   process.env.TMDB_ATTRIBUTION_LOGO_URL ? process.env.TMDB_READ_ACCESS_TOKEN : undefined;
 
+interface CloudflareParts {
+  inventory?: InventoryStorage;
+  /** Il recap ha bisogno di un orologio, quindi esiste solo su Cloudflare. */
+  recap?: Pick<RecapOptions, 'store' | 'schedule'>;
+}
+
+/** Una lettura lenta non fa aspettare nessuno, ma deve finire. */
+const RECAP_READ_MS = 120_000;
+
+const recapOptions = (
+  { recap, plex }: Environment,
+  client: PlexClient,
+  parts: Pick<RecapOptions, 'store' | 'schedule'>
+): RecapOptions | undefined =>
+  recap &&
+  plex && {
+    ...recap,
+    ...parts,
+    library: () => readLibraryTitles(client, plex, AbortSignal.timeout(RECAP_READ_MS)),
+  };
+
 /** Il bot completo, uguale in locale e su Cloudflare: cambiano solo database e orologio. */
 export const configuredBot = (
   environment: Environment,
   database: BotDatabase,
   scheduler?: RecoveryScheduler,
-  inventoryStorage?: InventoryStorage
+  { inventory, recap }: CloudflareParts = {}
 ): PlexBot => {
   const token = tmdbToken();
+  const { client, ...plex } = plexServices(environment.plex, inventory);
   const tmdb = token ? new SqlTmdbSwitch(database) : undefined;
   const usage = usageConfig(process.env);
   setContacts(environment.contacts);
@@ -58,7 +83,8 @@ export const configuredBot = (
     openCards: database.openCards,
     store: new SqlRequestStore(database),
     access: new SqlUserAccessStore(database),
-    ...plexServices(environment.plex, inventoryStorage),
+    ...plex,
+    recap: client && recap && recapOptions(environment, client, recap),
     metadata: imdbMetadataProvider,
     tvCatalog: tmdb && switchedTvCatalog(new TmdbCatalog(token), tmdb),
     tmdb,

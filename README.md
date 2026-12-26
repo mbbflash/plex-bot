@@ -276,6 +276,8 @@ Only people approved by a log channel administrator can use the bot. Administrat
 
 With `SIMPLE_FLOW_ENABLED=true` people write a title and answer one question at a time. See [the simple request flow](docs/simple-request-flow.md).
 
+With `RECAP_CHANNEL_ID` administrators can publish in a channel what is new on Plex, once a month or with `/recap`, always after a preview. See [the recap guide](docs/recap.md).
+
 ### Recoverable admin logs
 
 Registered requests retain admin delivery state on their own row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery wakes the same writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for legacy repair and monitoring.

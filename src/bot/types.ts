@@ -10,6 +10,7 @@ import type { TitleCatalog } from '../domain/title-catalog';
 import type { OpenCards } from '../domain/open-card';
 import type { Usage } from '../domain/free-limits';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
+import type { Recap } from './recap/recap';
 
 /** Porzione delle API grammY consumata dagli handler. */
 export type TelegramApi = Bot['api'];
@@ -38,6 +39,8 @@ export interface HandlerDependencies {
   tvFlowEnabled?: boolean;
   /** Se manca, `/dona` non esiste e le notifiche non la citano. */
   donationUrl?: string;
+  /** Recap delle novità; assente finché non è configurato il suo canale. */
+  recap?: Recap;
   /** Percorso semplificato: si scrive il titolo e si chiede con un tocco. */
   simpleFlow?: boolean;
   titles?: TitleCatalog;

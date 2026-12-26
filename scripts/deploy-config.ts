@@ -2,11 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 import type { BotFullInfo } from 'grammy/types';
+import { parseRecap } from '../src/config/recap';
 import { parseContacts } from '../src/domain/contact-url';
 import { usageConfig } from '../src/infrastructure/cloudflare-usage';
 import { watchdogConfig } from '../src/cloudflare/watchdog';
 import { parseDonationUrl } from '../src/domain/donation-url';
-import { assert } from './checks';
+import { assert, CheckFailure } from './checks';
 import { staging, type Target } from './target';
 
 type Values = Record<string, string | undefined>;
@@ -33,6 +34,14 @@ const watchdog = (values: Values) => {
     return watchdogConfig(values);
   } catch (error) {
     return assert(false, `${(error as Error).message}; see "Alerts and backups" in the guide`);
+  }
+};
+
+const recapChannel = (values: Values, target: Target): string => {
+  try {
+    return parseRecap({ ...values, BOT_STAGE: target.name })?.channel ?? '';
+  } catch (error) {
+    throw new CheckFailure((error as Error).message);
   }
 };
 
@@ -74,6 +83,10 @@ export const deployConfig = (values: Values, target = staging) => {
       value('IMPORT_SPREADSHEET_ID') !== value('GOOGLE_SPREADSHEET_ID'),
     'GOOGLE_SPREADSHEET_ID must be a new spreadsheet, not the one in IMPORT_SPREADSHEET_ID'
   );
+  assert(
+    !value('RECAP_CHANNEL_ID') || plex.length,
+    'The recap needs the Plex values; empty RECAP_CHANNEL_ID to turn it off'
+  );
   const google = value('GOOGLE_SERVICE_ACCOUNT_JSON');
   const contacts = parseContacts(values);
   return {
@@ -101,6 +114,13 @@ export const deployConfig = (values: Values, target = staging) => {
     secondContactName: contacts.second?.name ?? '',
     secondContactUrl: contacts.second?.url ?? '',
     simpleFlow: value('SIMPLE_FLOW_ENABLED'),
+    recapChannel: recapChannel(values, target),
+    recapSince: value('RECAP_SINCE'),
+    recapGreeting: value('RECAP_GREETING'),
+    recapClosing: value('RECAP_CLOSING'),
+    /** Solo per la copertina, che si disegna qui. */
+    serverName: value('RECAP_SERVER_NAME'),
+    serverOwner: value('RECAP_SERVER_OWNER'),
     /** Segnale e backup verso lo script Google. */
     watchdog: watchdog(values),
     /** Legge i consumi del piano gratuito, per avvisare quando un limite si avvicina. */
@@ -149,6 +169,10 @@ export const workerSecrets = (config: DeployConfig, me: BotFullInfo): Record<str
     CLOUDFLARE_ACCOUNT_ID: config.usage?.account ?? '',
     BOT_LABEL: config.label,
     SIMPLE_FLOW_ENABLED: config.simpleFlow,
+    RECAP_CHANNEL_ID: config.recapChannel,
+    RECAP_SINCE: config.recapSince,
+    RECAP_GREETING: config.recapGreeting,
+    RECAP_CLOSING: config.recapClosing,
     TMDB_READ_ACCESS_TOKEN: config.tmdbToken,
     TMDB_ATTRIBUTION_LOGO_URL: config.tmdbLogo,
   };
