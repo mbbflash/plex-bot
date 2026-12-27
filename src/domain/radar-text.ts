@@ -1,5 +1,6 @@
 import type { MessageEntity } from 'grammy/types';
 import { formatItalianImdbUrl } from './imdb-identity';
+import { MessageText } from './message-text';
 import type { MonthNews, RadarFilm, RadarSeries, SeriesNews, WeekNews } from './radar';
 import { monthNames } from './rome-date';
 
@@ -10,27 +11,6 @@ const weekDays = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 export interface RadarMessage {
   text: string;
   entities: MessageEntity[];
-}
-
-/** Titoli scritti da altri: diventano testo e link con le entità, mai formattazione. */
-class LinkedText {
-  text = '';
-  readonly entities: MessageEntity[] = [];
-
-  add(text: string): this {
-    this.text += text;
-    return this;
-  }
-
-  bold(text: string): this {
-    this.entities.push({ type: 'bold', offset: this.text.length, length: text.length });
-    return this.add(text);
-  }
-
-  link(text: string, url: string): this {
-    this.entities.push({ type: 'text_link', offset: this.text.length, length: text.length, url });
-    return this.add(text);
-  }
 }
 
 const short = (text: string, limit: number): string => {
@@ -75,7 +55,7 @@ export const weekMessage = (news: WeekNews): RadarMessage => {
   const { from, to } = news;
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
   const period = `${sameMonth ? Number(from.slice(8)) : dayMonth(from)} - ${dayMonth(to)}`;
-  const message = new LinkedText().add('📅 ').bold(`Serie in uscita, ${period}`);
+  const message = new MessageText().add('📅 ').bold(`Serie in uscita, ${period}`);
   const section = (icon: string, heading: string, items: SeriesNews[], far = false) => {
     if (!items.length) {
       return;
@@ -125,7 +105,7 @@ export const weekMessage = (news: WeekNews): RadarMessage => {
 
 /** L'ordine dei numeri è lo stesso dei pulsanti "Non mi interessa". */
 export const monthMessage = ({ series, films, cinema }: MonthNews): RadarMessage => {
-  const message = new LinkedText().add('🔥 ').bold('I più seguiti che non hai su Plex');
+  const message = new MessageText().add('🔥 ').bold('I più seguiti che non hai su Plex');
   let number = 0;
   const section = (heading: [string, string], lines: [RadarSeries | RadarFilm, string[]][]) => {
     if (!lines.length) {

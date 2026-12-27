@@ -1,4 +1,5 @@
 import type { MessageEntity } from 'grammy/types';
+import { MessageText } from './message-text';
 import { newsCounts, newsTotal, type RecapItem, type RecapNews } from './recap-news';
 import { monthNames, monthNumber, romeDate } from './rome-date';
 
@@ -19,20 +20,6 @@ export interface RecapMessage {
 export interface RecapWords {
   greeting: string;
   closing: string;
-}
-
-/** Le entità evitano che un titolo venga letto come formattazione. */
-class StyledText {
-  text = '';
-  readonly entities: MessageEntity[] = [];
-
-  add(text: string, type?: 'bold' | 'expandable_blockquote'): this {
-    if (type) {
-      this.entities.push({ type, offset: this.text.length, length: text.length });
-    }
-    this.text += text;
-    return this;
-  }
 }
 
 const joined = (items: string[]): string =>
@@ -129,27 +116,27 @@ const blocks = (news: RecapNews) =>
   });
 
 const addBlock = (
-  body: StyledText,
+  body: MessageText,
   { heading, content, folded }: ReturnType<typeof blocks>[number]
 ) => {
   const [icon, name] = splitIcon(heading);
   return body
     .add(`${body.text ? '\n\n' : ''}${icon}`)
-    .add(name, 'bold')
+    .add(name, { type: 'bold' })
     .add('\n')
-    .add(content, folded ? 'expandable_blockquote' : undefined);
+    .add(content, ...(folded ? [{ type: 'expandable_blockquote' as const }] : []));
 };
 
 const listMessages = (news: RecapNews, closing: string): RecapMessage[] => {
-  const messages = [new StyledText()];
+  const messages = [new MessageText()];
   const all = blocks(news);
-  messages[0].add('Elenco completo', 'bold');
+  messages[0].add('Elenco completo', { type: 'bold' });
   if (all.some(({ folded }) => folded)) {
     messages[0].add('\nToccate un riquadro per aprirlo.');
   }
   for (const block of all) {
     if (messages.at(-1)!.text.length + block.content.length + 60 > TEXT_LIMIT) {
-      messages.push(new StyledText());
+      messages.push(new MessageText());
     }
     addBlock(messages.at(-1)!, block);
   }
@@ -165,9 +152,9 @@ export const recapMessages = (
 ): RecapMessage[] => {
   const cover = wholeMonth(from, now) ?? 0;
   const opening = () =>
-    new StyledText()
+    new MessageText()
       .add(`${words.greeting}\n${period(from, now)} ${arrived(news)} `)
-      .add(newsSummary(news), 'bold')
+      .add(newsSummary(news), { type: 'bold' })
       .add('.');
   const all = blocks(news);
   if (!all.some(({ folded }) => folded)) {

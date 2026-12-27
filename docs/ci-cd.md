@@ -12,8 +12,8 @@ through a pull request. `main` can contain a version not released yet; staging f
 while production is published only with the maintainer's explicit go-ahead, from a `main` commit
 already tried on staging.
 
-Create a ruleset for `main` that requires a pull request and `Quality checks`. Until GitHub
-enforces it, follow the same process manually and never push directly to `main`.
+A ruleset requires a pull request and `Quality checks` to change `main`. In a copy of this repository
+create the same ruleset; without it, follow the same process manually.
 
 Merging publishes staging once [publishing from GitHub](github-publishing.md) is set up; it never
 publishes production. From a computer staging is published with `npm run deploy:cloudflare`, see

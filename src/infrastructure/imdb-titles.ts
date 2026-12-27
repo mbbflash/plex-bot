@@ -1,5 +1,6 @@
 import type { ContentType } from '../domain/content-type';
 import { boundedText } from './bounded-body';
+import { globalFetch } from './global-fetch';
 import type { TitleCatalog, TitleDetails, TitleMatch, TitleRef } from '../domain/title-catalog';
 
 const MAX_SUGGESTIONS_BYTES = 1024 * 1024;
@@ -17,8 +18,6 @@ const types: Record<string, ContentType> = {
   'TV series': 'series',
   'TV mini-series': 'series',
 };
-
-const get: typeof fetch = (...request) => fetch(...request);
 
 const toMatch = (value: unknown): TitleMatch | undefined => {
   const item = (value ?? {}) as Record<string, unknown>;
@@ -38,7 +37,7 @@ const toMatch = (value: unknown): TitleMatch | undefined => {
  * i titoli sono spesso in inglese e non dicono quali stagioni sono uscite.
  */
 export class ImdbTitles implements TitleCatalog {
-  constructor(private readonly fetcher: typeof fetch = get) {}
+  constructor(private readonly fetcher: typeof fetch = globalFetch) {}
 
   async search(text: string): Promise<TitleMatch[] | undefined> {
     const term = text
@@ -54,7 +53,7 @@ export class ImdbTitles implements TitleCatalog {
     try {
       const response = await fetcher(
         `https://sg.media-imdb.com/suggests/${encodeURIComponent([...term][0])}/${encodeURIComponent(term)}.json`,
-        { signal: AbortSignal.timeout(TIMEOUT_MS) }
+        { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' }
       );
       if (!response.ok) {
         return undefined;

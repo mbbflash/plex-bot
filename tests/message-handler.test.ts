@@ -1,5 +1,6 @@
 /* eslint-disable max-lines, max-lines-per-function -- This suite exercises the complete message routing table. */
 import type { Message } from 'grammy/types';
+import { setServerName } from '../src/bot/server-name';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import type { TelegramApi } from '../src/bot/types';
 import type { RequestStore } from '../src/infrastructure/request-store';
@@ -34,11 +35,29 @@ const buildPlexStatus = (result: PlexServerStatusResult): jest.Mocked<PlexServer
 const message = (text: string, extra: Partial<Message> = {}): Message =>
   ({ chat: { id: 10 }, from: { id: 7 }, text, ...extra }) as Message;
 
-describe('message handler Matflix status', () => {
+describe('message handler server status', () => {
+  it('names the configured server', async () => {
+    setServerName(' Cinema ');
+    try {
+      const { api, sendMessage } = buildApi();
+      const plexStatus = buildPlexStatus('up');
+      const handler = createMessageHandler({
+        api,
+        store: buildStore(),
+        logChannel: '-100',
+        plexStatus,
+      });
+      await handler(message('/matflixstatus'));
+      expect(sendMessage).toHaveBeenCalledWith(10, '🟢 Cinema è online e raggiungibile.');
+    } finally {
+      setServerName();
+    }
+  });
+
   it.each([
-    ['up', '🟢 Matflix è online e raggiungibile.'],
-    ['unreachable', '🔴 Matflix non è raggiungibile in questo momento.'],
-    ['unknown', '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'],
+    ['up', '🟢 Plex è online e raggiungibile.'],
+    ['unreachable', '🔴 Plex non è raggiungibile in questo momento.'],
+    ['unknown', '🟠 Non riesco a verificare lo stato di Plex in questo momento.'],
   ] as const)('sends one safe message for %s', async (result, expected) => {
     const { api, sendMessage, editMessageText } = buildApi();
     const plexStatus = buildPlexStatus(result);
@@ -58,9 +77,9 @@ describe('message handler Matflix status', () => {
   });
 
   it.each([
-    ['up', '🟢 Matflix è online e raggiungibile.'],
-    ['unreachable', '🔴 Matflix non è raggiungibile in questo momento.'],
-    ['unknown', '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'],
+    ['up', '🟢 Plex è online e raggiungibile.'],
+    ['unreachable', '🔴 Plex non è raggiungibile in questo momento.'],
+    ['unknown', '🟠 Non riesco a verificare lo stato di Plex in questo momento.'],
   ] as const)('updates one progress message when %s is slow', async (result, expected) => {
     jest.useFakeTimers();
     try {
@@ -85,7 +104,7 @@ describe('message handler Matflix status', () => {
       await jest.advanceTimersByTimeAsync(1_499);
       expect(sendMessage).not.toHaveBeenCalled();
       await jest.advanceTimersByTimeAsync(1);
-      expect(sendMessage).toHaveBeenCalledWith(10, '⏳ Sto verificando la connessione a Matflix…');
+      expect(sendMessage).toHaveBeenCalledWith(10, '⏳ Sto verificando la connessione a Plex…');
       finish?.(result);
       await pending;
 
@@ -125,8 +144,8 @@ describe('message handler Matflix status', () => {
       await Promise.all([first, second]);
 
       expect(sendMessage).toHaveBeenCalledTimes(2);
-      expect(editMessageText).toHaveBeenCalledWith(10, 101, '🟢 Matflix è online e raggiungibile.');
-      expect(editMessageText).toHaveBeenCalledWith(11, 202, '🟢 Matflix è online e raggiungibile.');
+      expect(editMessageText).toHaveBeenCalledWith(10, 101, '🟢 Plex è online e raggiungibile.');
+      expect(editMessageText).toHaveBeenCalledWith(11, 202, '🟢 Plex è online e raggiungibile.');
     } finally {
       jest.useRealTimers();
     }
@@ -159,7 +178,7 @@ describe('message handler Matflix status', () => {
 
     expect(sendMessage).toHaveBeenCalledWith(
       10,
-      '🟠 Non riesco a verificare lo stato di Matflix in questo momento.'
+      '🟠 Non riesco a verificare lo stato di Plex in questo momento.'
     );
   });
 });

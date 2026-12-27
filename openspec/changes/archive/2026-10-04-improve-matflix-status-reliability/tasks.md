@@ -13,7 +13,7 @@
 
 ## 3. Feedback Telegram adattivo
 
-- [x] 3.1 Aggiungere il template sicuro `⏳ Sto verificando la connessione a Matflix…` senza dettagli tecnici.
+- [x] 3.1 Aggiungere il template sicuro `⏳ Sto verificando la connessione a Plex…` senza dettagli tecnici.
 - [x] 3.2 Introdurre nel message handler la gara deterministica fra completamento del controllo e soglia di 1,5 secondi, annullando il timer quando il percorso rapido termina per primo.
 - [x] 3.3 Sul percorso lento conservare il `message_id` restituito da `sendMessage` e sostituire il messaggio temporaneo con il risultato tramite `editMessageText`.
 - [x] 3.4 Aggiungere test con timer finti per tutti e tre gli esiti sul percorso rapido e lento, inclusi il confine della soglia, una sola risposta persistente e richieste concorrenti.

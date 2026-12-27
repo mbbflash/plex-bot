@@ -6,16 +6,16 @@ Definire il controllo sicuro e autorevole della disponibilità di film e serie n
 
 ## Requirements
 
-### Requirement: Vincolo al server Matflix autorizzato
+### Requirement: Vincolo al server Plex autorizzato
 
-Il sistema SHALL risolvere le connessioni Plex esclusivamente dal dispositivo Resources il cui `clientIdentifier` coincide con quello configurato per `Matflix Plex Server`, oppure dall'URL statico esplicitamente configurato come fallback. Prima di leggere sezioni o contenuti, il sistema SHALL verificare che il `machineIdentifier` restituito dall'endpoint selezionato coincida con quello configurato. Il sistema SHALL NOT scoprire, selezionare o interrogare automaticamente altri server associati all'account Plex.
+Il sistema SHALL risolvere le connessioni Plex esclusivamente dal dispositivo Resources il cui `clientIdentifier` coincide con quello configurato per `Plex Media Server`, oppure dall'URL statico esplicitamente configurato come fallback. Prima di leggere sezioni o contenuti, il sistema SHALL verificare che il `machineIdentifier` restituito dall'endpoint selezionato coincida con quello configurato. Il sistema SHALL NOT scoprire, selezionare o interrogare automaticamente altri server associati all'account Plex.
 
-#### Scenario: Identità Matflix valida tramite endpoint dinamico
+#### Scenario: Identità Plex valida tramite endpoint dinamico
 
 - **WHEN** Plex Resources pubblica una connessione autorizzata per il machine identifier configurato e il server raggiunto restituisce il medesimo `machineIdentifier`
 - **THEN** il sistema può interrogare esclusivamente le librerie autorizzate di quel server
 
-#### Scenario: Identità Matflix valida tramite fallback statico
+#### Scenario: Identità Plex valida tramite fallback statico
 
 - **WHEN** la discovery non produce una connessione utilizzabile, un fallback statico è configurato e il server raggiunto restituisce il `machineIdentifier` atteso
 - **THEN** il sistema può interrogare esclusivamente le librerie autorizzate di quel server
@@ -32,7 +32,7 @@ Il sistema SHALL risolvere le connessioni Plex esclusivamente dal dispositivo Re
 
 ### Requirement: Whitelist delle librerie
 
-Il sistema SHALL cercare film e serie soltanto nelle section ID configurate rispettivamente nella whitelist film e nella whitelist serie. Ogni section ID SHALL essere validata rispetto alle sezioni esposte da Matflix e al tipo atteso (`movie` o `show`). Playlist, librerie non configurate e nuove librerie aggiunte in futuro SHALL essere escluse finché non vengono autorizzate esplicitamente.
+Il sistema SHALL cercare film e serie soltanto nelle section ID configurate rispettivamente nella whitelist film e nella whitelist serie. Ogni section ID SHALL essere validata rispetto alle sezioni esposte da Plex e al tipo atteso (`movie` o `show`). Playlist, librerie non configurate e nuove librerie aggiunte in futuro SHALL essere escluse finché non vengono autorizzate esplicitamente.
 
 #### Scenario: Film presente in una libreria autorizzata
 
@@ -41,7 +41,7 @@ Il sistema SHALL cercare film e serie soltanto nelle section ID configurate risp
 
 #### Scenario: Contenuto presente solo fuori whitelist
 
-- **WHEN** l'ID IMDb compare esclusivamente in una libreria di Matflix non configurata per quel tipo
+- **WHEN** l'ID IMDb compare esclusivamente in una libreria di Plex non configurata per quel tipo
 - **THEN** il sistema non considera il contenuto presente ai fini del bot
 
 ### Requirement: Corrispondenza esatta tramite ID IMDb

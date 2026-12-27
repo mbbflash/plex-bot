@@ -8,7 +8,7 @@ const config: PlexEnvironment = {
   token: 'top-secret-token',
   discoveryToken: 'discovery-secret',
   allowRelay: false,
-  machineId: 'matflix-machine',
+  machineId: 'plex-machine',
   movieLibraryIds: ['1'],
   showLibraryIds: ['2'],
 };
@@ -42,7 +42,7 @@ const pendingUntilAborted = (
 
 describe('PlexClient', () => {
   it('uses only the configured server, secret header, JSON accept and no redirects', async () => {
-    const fetcher = jest.fn().mockResolvedValue(json({ machineIdentifier: 'matflix-machine' }));
+    const fetcher = jest.fn().mockResolvedValue(json({ machineIdentifier: 'plex-machine' }));
     const client = buildClient(fetcher);
 
     await client.verifyServer();
@@ -70,7 +70,7 @@ describe('PlexClient', () => {
   it('validates configured section IDs and types', async () => {
     const fetcher = jest
       .fn()
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }))
       .mockResolvedValueOnce(
         json({
           Directory: [
@@ -86,7 +86,7 @@ describe('PlexClient', () => {
   it('rejects a missing or incorrectly typed authorized section', async () => {
     const fetcher = jest
       .fn()
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }))
       .mockResolvedValueOnce(json({ Directory: [{ key: '1', type: 'show' }] }));
 
     await expect(buildClient(fetcher).validateSections()).rejects.toMatchObject({
@@ -97,7 +97,7 @@ describe('PlexClient', () => {
   it('paginates from offset, size and totalSize', async () => {
     const fetcher = jest
       .fn()
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }))
       .mockResolvedValueOnce(
         json({ offset: 0, size: 1, totalSize: 2, Metadata: [{ ratingKey: 'a' }] })
       )
@@ -113,7 +113,7 @@ describe('PlexClient', () => {
   it('searches a single authorized section by title with GUIDs and pagination', async () => {
     const fetcher = jest
       .fn()
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }))
       .mockResolvedValueOnce(
         json({ offset: 0, size: 1, totalSize: 2, Metadata: [{ ratingKey: 'avatar-1' }] })
       )
@@ -135,7 +135,7 @@ describe('PlexClient', () => {
 it('performs a fresh root probe after a cached verification', async () => {
   const fetcher = jest
     .fn()
-    .mockImplementation(async () => json({ machineIdentifier: 'matflix-machine' }));
+    .mockImplementation(async () => json({ machineIdentifier: 'plex-machine' }));
   const client = buildClient(fetcher);
 
   await client.verifyServer();
@@ -195,7 +195,7 @@ describe('PlexClient dynamic endpoints and episode pagination', () => {
     const fetcher = jest
       .fn()
       .mockRejectedValueOnce(new TypeError('stale address'))
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }))
       .mockResolvedValueOnce(
         json({
           Directory: [
@@ -235,7 +235,7 @@ describe('PlexClient dynamic endpoints and episode pagination', () => {
     const first = Array.from({ length: 20 }, (_, index) => ({ parentIndex: 1, index: index + 1 }));
     const fetcher = jest
       .fn()
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }))
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }))
       .mockResolvedValueOnce(json({ offset: 0, size: 20, totalSize: 21, Metadata: first }))
       .mockResolvedValueOnce(
         json({ offset: 20, size: 1, totalSize: 21, Metadata: [{ parentIndex: 1, index: 21 }] })
@@ -257,7 +257,7 @@ describe('PlexClient endpoint HTTP recovery', () => {
     const fetcher = jest
       .fn()
       .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }));
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }));
 
     await expect(
       new PlexClient(config, fetcher, { timeoutMs: 5_000, resolver }).verifyServer()
@@ -282,7 +282,7 @@ describe('PlexClient endpoint HTTP recovery', () => {
     const fetcher = jest
       .fn()
       .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
-      .mockResolvedValueOnce(json({ machineIdentifier: 'matflix-machine' }));
+      .mockResolvedValueOnce(json({ machineIdentifier: 'plex-machine' }));
 
     await expect(
       new PlexClient(config, fetcher, { timeoutMs: 5_000, resolver }).probeServer()

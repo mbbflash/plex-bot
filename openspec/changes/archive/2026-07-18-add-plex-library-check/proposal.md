@@ -1,10 +1,10 @@
 ## Why
 
-Il bot oggi deduplica soltanto le richieste già aperte sul Google Sheet. Non consulta il catalogo reale di Plex, quindi un utente può richiedere un film o una serie già disponibili su Matflix e generare lavoro amministrativo inutile. Inoltre, quando una serie è già presente, l'utente non riceve informazioni sulle stagioni e sugli episodi effettivamente caricati.
+Il bot oggi deduplica soltanto le richieste già aperte sul Google Sheet. Non consulta il catalogo reale di Plex, quindi un utente può richiedere un film o una serie già disponibili su Plex e generare lavoro amministrativo inutile. Inoltre, quando una serie è già presente, l'utente non riceve informazioni sulle stagioni e sugli episodi effettivamente caricati.
 
 ## What Changes
 
-- Integrare il bot con l'API HTTP del solo server `Matflix Plex Server`, raggiunto tramite accesso remoto diretto e verificato con il suo `machineIdentifier` prima di interrogare qualsiasi libreria.
+- Integrare il bot con l'API HTTP del solo server `Plex Media Server`, raggiunto tramite accesso remoto diretto e verificato con il suo `machineIdentifier` prima di interrogare qualsiasi libreria.
 - Limitare la ricerca a whitelist esplicite di librerie Plex per film e serie, identificate tramite section ID stabile; non cercare server o librerie diversi da quelli configurati.
 - Dopo la risoluzione IMDb e prima di proporre la conferma, controllare l'ID IMDb nelle librerie Plex autorizzate. Ripetere il controllo quando l'utente preme “Richiedi” per coprire contenuti aggiunti nel frattempo.
 - Se un film è già presente, non creare la richiesta e mostrare libreria, data assoluta di aggiunta a Plex ed età relativa.
@@ -16,7 +16,7 @@ Il bot oggi deduplica soltanto le richieste già aperte sul Google Sheet. Non co
 
 ### New Capabilities
 
-- `plex-availability`: verifica read-only del catalogo autorizzato di Matflix tramite ID IMDb e presentazione dei dettagli di disponibilità per film e serie.
+- `plex-availability`: verifica read-only del catalogo autorizzato di Plex tramite ID IMDb e presentazione dei dettagli di disponibilità per film e serie.
 
 ### Modified Capabilities
 

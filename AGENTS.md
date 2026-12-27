@@ -24,10 +24,12 @@ These instructions apply to every automated agent working in this repository.
 - Never force-push or rewrite `main` history.
 - `main` is the only permanent branch. Create a dedicated branch for every change and merge it
   into `main` through a pull request.
-- Treat these rules as mandatory because GitHub may not enforce them.
+- A GitHub ruleset enforces these rules; follow them also where it does not reach.
 - This repository is public. Never put credentials, personal data, real Telegram,
   Cloudflare or spreadsheet IDs, staging names or local paths in code, documents, commits
   or pull requests. Commit with a GitHub noreply address.
+- Never describe a security problem that is still open in issues, pull requests, commits or branch names;
+  `SECURITY.md` says where to report it. Do not add links to private tools or conversations to pull requests.
 
 ## Tools, always at their latest version
 
@@ -43,7 +45,7 @@ Take them from the official source every time; keep no copy and pin no version i
 ## Feature workflow
 
 1. Start from an up-to-date `main` with a clean working tree.
-2. Create a branch named `agent/<short-description>`.
+2. Create a branch with a short name that describes the change.
 3. Make only the scoped changes and preserve unrelated user work.
 4. Run `npm run check`. Ordinary development and test validation must not
    require credentials or a cloud account.

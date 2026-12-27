@@ -8,7 +8,6 @@ import { handleRadarCommand } from './radar-handler';
 import { handleRecoveryCommand } from './recovery-command-handler';
 import { handleStatisticsCommand } from './statistics-handler';
 import { handleResendCommand } from './resend-command-handler';
-import { handleTvAdminReply } from './tv-admin-handler';
 import { handleAskCommand, handleAskMessage } from '../ask';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
@@ -33,7 +32,7 @@ const progressDelay = (delayMs: number) => {
   };
 };
 
-const sendMatflixStatus = async (message: Message, dependencies: Dependencies): Promise<void> => {
+const sendServerStatus = async (message: Message, dependencies: Dependencies): Promise<void> => {
   const status = dependencies.plexStatus.check();
   const delay = progressDelay(dependencies.statusProgressDelayMs ?? STATUS_PROGRESS_DELAY_MS);
   try {
@@ -44,19 +43,19 @@ const sendMatflixStatus = async (message: Message, dependencies: Dependencies): 
     if (fastResult) {
       await dependencies.api.sendMessage(
         message.chat.id,
-        template.matflixStatus[fastResult.result]
+        template.serverStatus[fastResult.result]()
       );
       return;
     }
     const progress = await dependencies.api.sendMessage(
       message.chat.id,
-      template.matflixStatusProgress
+      template.serverStatusProgress()
     );
     const result = await status;
     await dependencies.api.editMessageText(
       message.chat.id,
       progress.message_id,
-      template.matflixStatus[result]
+      template.serverStatus[result]()
     );
   } finally {
     delay.cancel();
@@ -82,7 +81,7 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
     return false;
   }
   if (isCommand(text, 'matflixstatus')) {
-    await sendMatflixStatus(message, dependencies);
+    await sendServerStatus(message, dependencies);
   } else if (isCommand(text, 'credits') || isCommand(text, 'about')) {
     // `/about` è il nome di prima: funziona ancora, ma non è più nel menu.
     await sendCredits(message, dependencies);
@@ -110,7 +109,6 @@ export const createMessageHandler = (handlerDependencies: MessageHandlerDependen
     if (
       (await handleAskCommand(message, dependencies)) ||
       (await dispatchCommand(message, dependencies)) ||
-      (await handleTvAdminReply(message, dependencies)) ||
       (await handleAskMessage(message, dependencies))
     ) {
       return;

@@ -3,8 +3,9 @@
 ## Archivio notifiche
 
 `notification_archive` contiene `id`, `owner`, `payload`. Conserva integralmente
-testo, destinatario, tentativi ed esito di ogni evento trasferito. Non ha una
-scadenza automatica. Gli eventi consegnati e definitivamente falliti escono dalle
+testo, destinatario, tentativi ed esito di ogni evento trasferito. Dopo 90 giorni
+dall'ultimo tentativo la riga viene eliminata, poche alla volta, con
+`src/infrastructure/context-retention.ts`. Gli eventi consegnati e definitivamente falliti escono dalle
 code operative soltanto dopo essere stati salvati come terminali sulla riga
 originaria e confermati nell'archivio. Gli eventi pendenti non vengono eliminati.
 
@@ -16,13 +17,12 @@ terminale originale disponibile, così non riattiva la notifica.
 Gli aggiornamenti continuano a rispettare il limite operativo di 40.000 caratteri
 per cella dopo la compattazione. Un insieme di eventi ancora attivi oltre il
 limite viene rifiutato senza troncamento. L'archivio conserva dati personali come
-le righe originarie: mantenerne permessi e backup equivalenti. Monitorarne la
-dimensione, perché non è un archivio a capacità infinita.
+le righe originarie: mantenerne permessi e backup equivalenti.
 
 ## Pulizia dei contesti
 
 Le scelte scadute in `season_contexts` e `series_request_batches` vengono eliminate dal bot,
-con `src/infrastructure/context-retention.ts`. Contesti validi, cursore e batch parzialmente
+con lo stesso file. Contesti validi, cursore e batch parzialmente
 registrati restano protetti; un payload malformato o con identità incoerente non viene mai
 eliminato. Richieste, obiettivi e `action_ids` non vengono toccati.
 
@@ -30,6 +30,9 @@ eliminato. Richieste, obiettivi e `action_ids` non vengono toccati.
 
 Le righe del database restano in memoria finché l'istanza è attiva e ogni scrittura aggiorna
 prima il database e poi la memoria. Un errore di scrittura non lascia in memoria valori non salvati.
+
+Una riga illeggibile di `content_issues`, `series_follows` o `series_request_batches` viene saltata e
+segnalata nei log una volta per istanza, senza il contenuto; non viene eliminata.
 
 La cache dei risultati Plex ha al massimo 256 chiavi e usa il TTL della policy Plex. Le letture
 eliminano elementi scaduti e aggiornano l'ordine d'uso; gli inserimenti espellono

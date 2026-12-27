@@ -1,6 +1,7 @@
 import { GrammyError } from 'grammy';
 import type { InlineKeyboardMarkup, Message, MessageEntity } from 'grammy/types';
 import { creditedServices, tmdbCredit, tmdbNotice } from '../domain/credits';
+import { MessageText } from '../domain/message-text';
 import { disabledPlexAvailability } from '../domain/plex-availability';
 import { isAdministratorMessage } from './admin-access';
 import { authors, maintainer } from './contact';
@@ -31,35 +32,16 @@ const tmdbSwitch = (on: boolean): InlineKeyboardMarkup => ({
   ],
 });
 
-/** I link sono entità di Telegram: nessun testo va interpretato come formattazione. */
-class LinkedText {
-  text = '';
-  readonly entities: MessageEntity[] = [];
+type Credited = { name: string; url?: string };
 
-  add(text: string): this {
-    this.text += text;
-    return this;
-  }
-
-  link({ name, url }: { name: string; url?: string }): this {
-    if (url) {
-      const offset = this.text.length;
-      this.entities.push({ type: 'text_link', offset, length: name.length, url });
+/** «A, B e C». */
+const addList = (body: MessageText, items: Credited[]): void =>
+  items.forEach(({ name, url }, index) => {
+    if (index) {
+      body.add(index === items.length - 1 ? ' e ' : ', ');
     }
-    return this.add(name);
-  }
-
-  /** «A, B e C». */
-  list(items: { name: string; url?: string }[]): this {
-    items.forEach((item, index) => {
-      if (index) {
-        this.add(index === items.length - 1 ? ' e ' : ', ');
-      }
-      this.link(item);
-    });
-    return this;
-  }
-}
+    body.link(name, url);
+  });
 
 /** Uguale per tutti; chi amministra il bot trova anche la versione e l'interruttore di TMDB. */
 export const creditsMessage = async (
@@ -67,13 +49,14 @@ export const creditsMessage = async (
   administrator = false
 ): Promise<Credits> => {
   const tmdbOn = await usesTmdb(deps);
-  const body = new LinkedText();
+  const body = new MessageText();
   const people = authors();
   if (people.length) {
-    body.add('Realizzato da ').list(people);
+    body.add('Realizzato da ');
+    addList(body, people);
     const owner = maintainer();
     if (owner) {
-      body.add(', mantenuto da ').link(owner);
+      body.add(', mantenuto da ').link(owner.name, owner.url);
     }
     body.add('.\n\n');
   }
@@ -81,9 +64,13 @@ export const creditsMessage = async (
     plex: !!deps.plex && deps.plex !== disabledPlexAvailability,
     cloudflare: !!deps.onCloudflare,
   });
-  body.add('Il bot usa ').list(services.filter(({ url }) => url));
+  body.add('Il bot usa ');
+  addList(
+    body,
+    services.filter(({ url }) => url)
+  );
   if (tmdbOn) {
-    body.add(', più ').link(tmdbCredit);
+    body.add(', più ').link(tmdbCredit.name, tmdbCredit.url);
     body.add(` per le stagioni uscite di anime e serie TV.\n\n${tmdbNotice}`);
   } else {
     body.add('.');

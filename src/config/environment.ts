@@ -16,6 +16,8 @@ export interface Environment {
   donationUrl?: string;
   /** Persone a cui l'utente può scrivere; senza, i testi non danno link. */
   contacts?: Contacts;
+  /** Il nome del server mostrato nei messaggi e nelle immagini. */
+  serverName?: string;
   /** Recap delle novità; assente finché non è indicato il suo canale. */
   recap?: RecapSettings;
   /** Nome mostrato nel canale quando due bot di staging lo condividono. */
@@ -197,6 +199,7 @@ const environmentConfig = {
     plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
     contacts: parseContacts(process.env),
+    serverName: process.env.RECAP_SERVER_NAME,
     recap: recapSettings(),
   }),
   development: (): Environment => ({
@@ -205,6 +208,7 @@ const environmentConfig = {
     plex: plexEnvironment('PLEX_DEV', false),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
     contacts: parseContacts(process.env),
+    serverName: process.env.RECAP_SERVER_NAME,
   }),
   googleServiceAccount,
 };
