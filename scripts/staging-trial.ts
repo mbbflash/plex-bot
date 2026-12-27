@@ -5,7 +5,7 @@ import { assert } from './checks';
 import type { DeployConfig } from './deploy-config';
 import { summarize } from './job-summary';
 import { logLine, watchLogs, type LogCount } from './log-watch';
-import { exercise, plan, waitReport, type Timing } from './staging-exercise';
+import { exercise, expectedRequests, plan, waitReport, type Timing } from './staging-exercise';
 import { staging } from './target';
 
 /** Chiesto da qui e non dal bot: dice se Plex era spento durante la prova. */
@@ -31,7 +31,8 @@ export const plexAnswers = async (config: DeployConfig): Promise<boolean | undef
  */
 export const verdict = (timings: Timing[], logs: LogCount, plex: boolean | undefined) => {
   const done = timings.filter(({ ok }) => ok).length;
-  const passed = done === plan.length && logs.complete && !logs.errors;
+  const real = logs.delivered >= expectedRequests;
+  const passed = done === plan.length && real && logs.complete && !logs.errors;
   const off = {
     title: passed ? ', con Plex spento' : '',
     line: passed
@@ -44,6 +45,7 @@ export const verdict = (timings: Timing[], logs: LogCount, plex: boolean | undef
       `## ${passed ? '✅ Prova superata' : '❌ Prova non superata'}${plex === false ? off.title : ''}`,
       '',
       `- ${done === plan.length ? '✅' : '❌'} Operazioni riuscite; ${done} su ${plan.length}`,
+      `- ${real ? '✅' : '❌'} Richieste create e arrivate nel canale; ${logs.delivered} su ${expectedRequests}`,
       `- ${logLine(logs)}`,
       ...(plex === undefined ? [] : [`- ${plex ? '✅ Plex rispondeva' : off.line}`]),
       '',

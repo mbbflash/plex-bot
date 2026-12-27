@@ -13,24 +13,27 @@ const PAUSE_MS = 3_000;
 /** Dopo un paio di minuti senza richieste Cloudflare toglie il bot dalla memoria. */
 const IDLE_MS = 180_000;
 
-const film = 'm:tt1375666';
-const series = 's:tt0903747';
+// ID di nessun titolo vero: su Plex non possono esserci, quindi la richiesta nasce sempre.
+const film = 'm:tt9999999901';
+const series = 's:tt9999999902';
+const filmCard = 'Film di prova\nFilm del 2010.';
+const seriesCard = 'Serie di prova\nSerie TV del 2008.';
 
 /** Le stesse operazioni di una persona: ogni richiesta viene annullata subito dopo. */
 export const steps = [
   { name: 'apertura', text: '/start' },
   { name: 'ricerca di un film', text: 'Inception' },
-  { name: 'richiesta di un film', card: 'Inception\nFilm del 2010.', data: `a:y:${film}` },
-  { name: 'annullo del film', card: 'Inception\nFilm del 2010.', data: `a:x:${film}` },
+  { name: 'richiesta di un film', card: filmCard, data: `a:y:${film}` },
+  { name: 'annullo del film', card: filmCard, data: `a:x:${film}` },
   { name: 'ricerca di una serie', text: 'Breaking Bad' },
   {
     name: 'richiesta di una stagione',
-    card: 'Breaking Bad\nSerie TV del 2008.',
+    card: seriesCard,
     data: `a:s:${series}:1`,
   },
   {
     name: 'annullo della stagione',
-    card: 'Breaking Bad\nSerie TV del 2008.',
+    card: seriesCard,
     data: `a:x:${series}:1`,
   },
   { name: 'elenco delle richieste', text: '/richieste' },
@@ -63,11 +66,24 @@ export const waitReport = (timings: Timing[]) => {
   });
 };
 
-/** Alla fine una ricerca a bot scaricato, l'operazione che rilegge più dati salvati. */
+const isUndo = ({ data }: Step) => Boolean(data?.startsWith('a:x:'));
+
+/**
+ * Prima si toglie ciò che una prova interrotta può aver lasciato aperto. Alla fine una ricerca a bot
+ * scaricato, l'operazione che rilegge più dati salvati.
+ */
 export const plan = [
+  ...steps.filter(isUndo).map((step) => ({ step, idle: false })),
   ...Array.from({ length: WARM_ROUNDS }, () => steps.map((step) => ({ step, idle: false }))).flat(),
   { step: steps[1], idle: true },
 ];
+
+/**
+ * Le richieste che devono arrivare nel canale: il bot risponde bene anche quando non ne crea. Quelle del
+ * secondo giro nascono solo se le prime sono state annullate davvero.
+ * shortcut: quattro al giorno per prova contro il limite di 40 a persona, un solo giro oltre dieci prove.
+ */
+export const expectedRequests = plan.filter(({ step }) => step.data && !isUndo(step)).length;
 
 const cardButtons = (data: string) => ({
   inline_keyboard: [[{ text: 'Prova', callback_data: data }]],

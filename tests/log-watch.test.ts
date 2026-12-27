@@ -27,8 +27,14 @@ const count = async (source: string) => {
 
 it('counts the executions with an error', async () => {
   const error = { outcome: 'ok', logs: [{ level: 'error', message: ['Error: TypeError'] }] };
-  const source = print({ outcome: 'ok' }, error, { outcome: 'exception' }) + open;
-  await expect(count(source)).resolves.toEqual({ executions: 3, errors: 2, complete: true });
+  const sent = { outcome: 'ok', logs: [{ message: ['{"delivery":"Delivered"}'] }] };
+  const source = print(sent, error, { outcome: 'exception' }) + open;
+  await expect(count(source)).resolves.toEqual({
+    executions: 3,
+    errors: 2,
+    delivered: 1,
+    complete: true,
+  });
 });
 
 it.each([

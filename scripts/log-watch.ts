@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { setTimeout as wait } from 'node:timers/promises';
 import { tailWorker } from './cloudflare-cli';
-import { createEventReader, isFailure } from './cpu-report';
+import { createEventReader, deliveries, isFailure } from './cpu-report';
 
 /** Quanto impiega Cloudflare ad aprire i log e a consegnare gli ultimi. */
 const SETTLE_MS = 15_000;
@@ -9,18 +9,21 @@ const SETTLE_MS = 15_000;
 export interface LogCount {
   executions: number;
   errors: number;
+  /** Richieste consegnate nel canale. */
+  delivered: number;
   /** Falso se i log si sono interrotti o sono vuoti: zero errori non vorrebbe dire nulla. */
   complete: boolean;
 }
 
 /** Conta gli errori nei log di Cloudflare mentre il bot lavora. Non ne conserva il testo. */
 export const watchLogs = async (accountId: string, worker: string, settleMs = SETTLE_MS) => {
-  let [executions, errors, readable] = [0, 0, true];
+  let [executions, errors, delivered, readable] = [0, 0, 0, true];
   const tail = tailWorker(accountId, worker);
   const closed = once(tail, 'exit');
   const read = createEventReader((event) => {
     executions += 1;
     errors += isFailure(event) ? 1 : 0;
+    delivered += deliveries(event);
   });
   tail.stdout.setEncoding('utf8').on('data', (chunk: string) => {
     try {
@@ -35,10 +38,10 @@ export const watchLogs = async (accountId: string, worker: string, settleMs = SE
     await wait(settleMs);
     const running = tail.exitCode === null && tail.signalCode === null;
     tail.kill('SIGINT');
-    await Promise.race([closed, wait(settleMs)]);
+    await Promise.race([closed, wait(settleMs, undefined, { ref: false })]);
     tail.kill('SIGKILL');
     tail.stdout.destroy();
-    return { executions, errors, complete: running && readable && executions > 0 };
+    return { executions, errors, delivered, complete: running && readable && executions > 0 };
   };
 };
 

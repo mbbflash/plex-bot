@@ -2,7 +2,7 @@
 
 ### Requirement: Prova automatica del bot di prova
 
-Dopo ogni pubblicazione riuscita sul bot di prova GitHub SHALL usarlo come una persona, senza pubblicarlo di nuovo, e SHALL annullare le richieste create. L'esecuzione SHALL riuscire solo se tutte le operazioni riescono e se i log di Cloudflare, letti per intero, non contengono errori. Un'altra pubblicazione sul bot di prova SHALL NOT iniziare durante la prova.
+Dopo ogni pubblicazione riuscita sul bot di prova GitHub SHALL usarlo come una persona, senza pubblicarlo di nuovo, e SHALL annullare le richieste create. Le richieste SHALL nascere davvero, qualunque titolo ci sia su Plex. L'esecuzione SHALL riuscire solo se tutte le operazioni riescono e se i log di Cloudflare, letti per intero, non contengono errori. Un'altra pubblicazione sul bot di prova SHALL NOT iniziare durante la prova.
 
 #### Scenario: Prova riuscita
 
@@ -13,6 +13,11 @@ Dopo ogni pubblicazione riuscita sul bot di prova GitHub SHALL usarlo come una p
 
 - **WHEN** un'operazione fallisce o il bot scrive un errore nei log
 - **THEN** l'esecuzione è rossa e quel commit non può andare in produzione
+
+#### Scenario: Richiesta non creata
+
+- **WHEN** il bot risponde ma una richiesta non arriva nel canale
+- **THEN** la prova non è riuscita
 
 #### Scenario: Log non leggibili
 

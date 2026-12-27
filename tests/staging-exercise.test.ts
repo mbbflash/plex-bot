@@ -1,7 +1,16 @@
 import type { Bot } from 'grammy';
 import type { Message, User } from 'grammy/types';
 import { parseAskAction } from '../src/bot/ask/card';
-import { exercise, plan, steps, updateOf, waitReport } from '../scripts/staging-exercise';
+import { deliveries } from '../scripts/cpu-report';
+import {
+  exercise,
+  expectedRequests,
+  plan,
+  steps,
+  updateOf,
+  waitReport,
+} from '../scripts/staging-exercise';
+import { askBot } from './support/ask-bot';
 import { verdict } from '../scripts/staging-trial';
 
 it('simulates only operations the bot understands and cancels every request', () => {
@@ -17,6 +26,26 @@ it('simulates only operations the bot understands and cancels every request', ()
     return [parseAskAction(query?.data)];
   });
   expect(actions.map((action) => action?.verb)).toEqual(['yes', 'undo', 'season', 'undo']);
+});
+
+it('creates and cancels real requests whatever is on Plex', async () => {
+  const chat = askBot();
+  // Tutti i titoli veri risultano già su Plex.
+  chat.find.mockImplementation((async (id: string) =>
+    id.startsWith('tt99999999')
+      ? { status: 'absent' }
+      : { status: 'present', entries: [] }) as unknown as typeof chat.find);
+  const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+  const owner: User = { id: 7, is_bot: false, first_name: 'Prova' };
+  const card = { message_id: 5, chat: { id: 7, type: 'private' } } as Message;
+  for (const [index, { step }] of plan.entries()) {
+    // oxlint-disable-next-line no-await-in-loop -- in sequenza, come dal vero
+    await chat.bot.handleUpdate(updateOf(step, owner, card, index + 1));
+  }
+  const events = [{ logs: log.mock.calls.map((message) => ({ message })) }];
+  expect(deliveries(events[0])).toBe(expectedRequests);
+  expect(chat.requests).toHaveLength(expectedRequests);
+  expect(chat.requests.every(({ status }) => status === 'annullata')).toBe(true);
 });
 
 const timing = (ms: number, idle = false, ok = true) => ({ name: 'apertura', idle, ms, ok });
@@ -56,14 +85,14 @@ it('stops early when the bot keeps failing or does not answer', async () => {
 
 const good = plan.map(({ idle }) => timing(100, idle));
 const failed = [...good.slice(1), timing(1, false, false)];
-const clean = { executions: 40, errors: 0, complete: true };
+const clean = { executions: 40, errors: 0, delivered: 4, complete: true };
 const base = { timings: good, logs: clean, plex: true as boolean | undefined, passed: true };
 it.each([
   ['everything works', { ...base, text: 'Plex rispondeva' }],
   ['Plex is off', { ...base, plex: false, text: 'con Plex spento' }],
   ['Plex is not configured', { ...base, plex: undefined, text: 'Prova superata' }],
-  ['an operation fails', { ...base, timings: failed, passed: false, text: '18 su 19' }],
-  ['it stops early', { ...base, timings: good.slice(0, 3), passed: false, text: '3 su 19' }],
+  ['an operation fails', { ...base, timings: failed, passed: false, text: '20 su 21' }],
+  ['it stops early', { ...base, timings: good.slice(0, 3), passed: false, text: '3 su 21' }],
   [
     'it fails, Plex off',
     { ...base, timings: failed, plex: false, passed: false, text: 'Anche Plex' },
@@ -78,5 +107,5 @@ it.each([
   expect(result.passed).toBe(passed);
   expect(result.lines.join('\n')).toContain(text);
   // Il riepilogo è pubblico: niente titoli né codici.
-  expect(result.lines.join('\n')).not.toMatch(/Inception|Breaking|tt\d/);
+  expect(result.lines.join('\n')).not.toMatch(/Inception|Breaking|di prova|tt\d/);
 });

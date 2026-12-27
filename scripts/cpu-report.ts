@@ -22,6 +22,10 @@ export const isFailure = ({ outcome, logs = [] }: TailEvent): boolean =>
   !['ok', 'canceled'].includes(outcome ?? '') ||
   logs.some(({ level, message }) => level === 'error' && !String(message?.[0]).includes(harmless));
 
+/** Le richieste che il bot dice di aver consegnato nel canale. */
+export const deliveries = ({ logs = [] }: TailEvent): number =>
+  logs.filter(({ message }) => String(message?.[0]) === '{"delivery":"Delivered"}').length;
+
 /** Wrangler stampa ogni evento su più righe: un oggetto finisce con una graffa a inizio riga. */
 export const createEventReader = (onEvent: (event: TailEvent) => void) => {
   let pending = '';
