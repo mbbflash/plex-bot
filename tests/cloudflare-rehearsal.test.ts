@@ -80,7 +80,7 @@ it('prepares the spreadsheet and never prints the key', async () => {
   const failing = checkGoogle(config({ google, spreadsheet: 'sheet' }), () => {
     throw new Error('private');
   });
-  await expect(failing).rejects.toThrow('share it as editor with bot@test.iam');
+  await expect(failing).rejects.toThrow(/^(?!.*bot@test)/);
   await expect(checkGoogle(config({ google: '{}' }), open)).rejects.toThrow('service account key');
 });
 

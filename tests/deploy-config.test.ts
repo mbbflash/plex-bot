@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { BotFullInfo } from 'grammy/types';
-import { isOwnWorker, deployConfig, workerSecrets } from '../scripts/deploy-config';
+import { isOwnWorker, deployConfig, readConfig, workerSecrets } from '../scripts/deploy-config';
 import { chosenTarget, production, staging } from '../scripts/target';
 
 const required = {
@@ -35,6 +35,12 @@ it.each([
   [{ CONTACT_URL: 'http://example.test' }, 'CONTACT_URL'],
 ])('refuses an incomplete configuration %j', (values, message) => {
   expect(() => deployConfig({ ...required, ...values })).toThrow(message);
+});
+
+it('reads the values of the environment on GitHub', () => {
+  jest.replaceProperty(process, 'env', { ...live, GITHUB_ACTIONS: 'true' });
+  expect(readConfig(production)).toMatchObject({ token: '1:token', plexMovies: '1' });
+  jest.restoreAllMocks();
 });
 
 it('compacts the Google key and never prints an invalid one', () => {
