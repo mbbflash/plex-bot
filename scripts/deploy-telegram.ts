@@ -7,27 +7,40 @@ import type { DeployConfig } from './deploy-config';
 
 const ATTEMPTS = 60;
 const RETRY_MS = 5_000;
+/** Trenta secondi di risposte giuste di fila. */
+const STEADY = 7;
 
-/** Un sottodominio nuovo e i segreti appena caricati impiegano qualche minuto. */
+/**
+ * Un sottodominio nuovo e i segreti appena caricati impiegano qualche minuto. Una risposta giusta
+ * non basta: per qualche secondo Cloudflare può alternare la versione nuova e quella di prima.
+ */
 export const waitForWorker = async (
   url: string,
   secret: string,
-  expected: Answer = 'awake',
-  attempt = 1
+  expected: Answer = 'awake'
 ): Promise<void> => {
-  try {
-    await verifyUrl(url, secret, expected);
-  } catch (error) {
-    if (attempt === ATTEMPTS) {
-      throw error instanceof CheckFailure
-        ? error
-        : new CheckFailure(
-            'The bot is published but its address does not respond yet; repeat the command in a few minutes'
-          );
+  let steady = 0;
+  /* oxlint-disable no-await-in-loop -- ogni tentativo aspetta quello prima */
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await verifyUrl(url, secret, expected);
+      steady += 1;
+    } catch (error) {
+      steady = 0;
+      if (attempt >= ATTEMPTS) {
+        throw error instanceof CheckFailure
+          ? error
+          : new CheckFailure(
+              'The bot is published but its address does not respond yet; repeat the command in a few minutes'
+            );
+      }
+    }
+    if (steady === STEADY) {
+      return;
     }
     await wait(RETRY_MS);
-    await waitForWorker(url, secret, expected, attempt + 1);
   }
+  /* oxlint-enable no-await-in-loop */
 };
 
 /** Un bot già collegato altrove potrebbe essere quello live: spostarlo lo spegnerebbe. */

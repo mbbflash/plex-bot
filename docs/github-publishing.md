@@ -47,14 +47,15 @@ see [the production guide](cloudflare-production.md).
 
 ## The trial of staging
 
-In the same run, right after publishing, GitHub uses the staging bot like a person would; it searches,
-asks for a film and a season, cancels both and opens the lists, 21 operations in all, the last one after
-three minutes of silence so that Cloudflare unloads the bot. The film and the series do not exist, so
-they are never on Plex and the requests are always created; the trial checks that all four reach the admin
-channel. Meanwhile it counts the errors in the logs of Cloudflare. More than ten trials in 24 hours exceed
-the 40 daily requests of a person and fail. The summary at the bottom of the run shows the result. Any failed operation, any
-error in the logs and logs that could not be read turn the run red, and production stays closed.
-"Re-run failed jobs" publishes the same commit again and repeats the trial. A newer merge waits for its end.
+In the same run, once the published bot has answered well for thirty seconds in a row, GitHub uses the
+staging bot like a person would; it searches, asks for a film and a season, cancels both and opens the
+lists, 21 operations in all, the last one after three minutes of silence so that Cloudflare unloads the
+bot. The film and the series do not exist, so they are never on Plex and the requests are always
+created; the trial checks that all four reach the admin channel. Meanwhile it counts the errors in the
+logs of Cloudflare. More than ten trials in 24 hours exceed the 40 daily requests of a person and fail.
+The summary at the bottom of the run shows the result. Any failed operation, any error in the logs and
+logs that could not be read turn the run red, and production stays closed. "Re-run failed jobs"
+publishes the same commit again and repeats the trial. A newer merge waits for its end.
 
 The bot must work also when the computer with Plex is off. In that case the summary says so and a green
 trial is still valid, but the answers of Plex were not tried; if the change is about Plex, turn the
