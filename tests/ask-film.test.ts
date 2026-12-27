@@ -66,6 +66,15 @@ it('says that a film asked before is on its way or paused', async () => {
   expect(chat.requests).toHaveLength(1);
 });
 
+it('lists a completed request as already on Plex', async () => {
+  const chat = chatWithDune();
+  await chat.film('dune');
+  await chat.tap('Sì, è questo');
+  await chat.tap('✅ Aggiunto', ADMIN, LOG);
+  await chat.write('/richieste');
+  expect(chat.last().text).toBe('Già su Plex\n• Dune');
+});
+
 it('cancels a request only after a confirmation', async () => {
   const chat = chatWithDune();
   await chat.film('dune');

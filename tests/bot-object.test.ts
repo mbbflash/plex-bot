@@ -1,5 +1,6 @@
 import type { DurableObjectState } from 'cloudflare:workers';
 import type { SeriesRound } from '../src/bot/tv-recovery';
+import { BotDatabase } from '../src/infrastructure/bot-database';
 import { localDatabase } from '../src/infrastructure/local-database';
 
 jest.mock(
@@ -81,6 +82,26 @@ it('gives every job of the round its own execution', async () => {
   await instance.recover();
   await alarms(instance, 2);
   expect(bot.recoverSeries.mock.calls[2][0]).not.toBe(first);
+});
+
+it('looks for the missing titles once, in their own execution and without writing to anyone', async () => {
+  const instance = object();
+  const database = new BotDatabase(instance['ctx'].storage.sql);
+  await database.table('requests').addRow({ request_id: 'a', id: 'imdb.com/title/tt1' });
+  const fetcher = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response('imdb$tt1({"d":[{"id":"tt1","l":"Dune","q":"feature"}]})'));
+  bot.api.sendMessage.mockClear();
+  await instance.recover();
+  await alarms(instance, 7);
+  await instance.recover();
+  await alarms(instance, 7);
+  expect(operations().filter((name) => name === 'titles')).toHaveLength(1);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(await new BotDatabase(instance['ctx'].storage.sql).read('requests')).toEqual([
+    expect.objectContaining({ data: { request_id: 'a', id: 'imdb.com/title/tt1', title: 'Dune' } }),
+  ]);
+  expect(bot.api.sendMessage).not.toHaveBeenCalled();
 });
 
 it('gives the notices left their own execution, and stops when nobody is waiting', async () => {
@@ -165,7 +186,7 @@ it('checks Plex every five minutes and reads the library when it is back', async
     await instance.recover();
     now += 10;
     await alarms(instance, 6);
-    expect(operations().slice(-2)).toEqual(['plex-check', 'arrivals']);
+    expect(operations().slice(-2)).toEqual(['guard', 'arrivals']);
     bot.refreshPlex.mockClear();
     for (let check = 0; check < 2; check += 1) {
       now += 299_000;
@@ -179,6 +200,50 @@ it('checks Plex every five minutes and reads the library when it is back', async
     await instance.alarm();
     expect(bot.refreshPlex).toHaveBeenCalledTimes(1);
   } finally {
+    bot.plexReachable = undefined;
+    clock.mockRestore();
+  }
+});
+
+it.each([
+  ['at the next check', false],
+  ['in the round of the 30 minutes', true],
+])('checks Plex again %s before saying that it is offline', async (_when, round) => {
+  let now = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+  process.env.CLOUDFLARE_ANALYTICS_TOKEN = 'token';
+  let up = false;
+  bot.plexReachable = async () => up;
+  bot.api.sendMessage.mockClear();
+  const next = async (instance: PlexBotObject) => {
+    // Il giro arriva poco prima del controllo successivo, con quello precedente già vecchio.
+    now += round ? 290_000 : 300_000;
+    if (round) {
+      await instance.recover();
+      now += 10;
+    }
+    await alarms(instance, 7);
+  };
+  try {
+    const instance = object();
+    await instance.recover();
+    now += 10;
+    await alarms(instance, 7);
+    up = true;
+    await next(instance);
+    expect(bot.api.sendMessage).not.toHaveBeenCalled();
+    up = false;
+    await next(instance);
+    await next(instance);
+    up = true;
+    await next(instance);
+    expect(bot.api.sendMessage.mock.calls.map(([, text]) => text)).toEqual([
+      expect.stringContaining('Plex è offline'),
+      expect.stringContaining('Plex è tornato online'),
+    ]);
+  } finally {
+    delete process.env.CLOUDFLARE_ANALYTICS_TOKEN;
     bot.plexReachable = undefined;
     clock.mockRestore();
   }
