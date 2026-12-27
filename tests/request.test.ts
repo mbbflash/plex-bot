@@ -84,7 +84,7 @@ it('fails when required Telegram callback data is absent', () => {
 it('maps each status to its label', () => {
   expect(statusLabel('')).toBe('📨 Nuova');
   expect(statusLabel(undefined)).toBe('📨 Nuova');
-  expect(statusLabel('attesa')).toBe('⏸ In attesa');
+  expect(statusLabel('attesa')).toBe('⏸️ In attesa');
   expect(statusLabel('completata')).toBe('✅ Completata');
   expect(statusLabel('declinata')).toBe('❌ Declinata');
 });

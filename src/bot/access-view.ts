@@ -112,9 +112,7 @@ export const accessUserView = (user: AccessUser, position: AccessPage, adminId: 
   };
   return {
     text: `👤 ${user.name ?? 'Nome non ancora noto'}\nUsername: ${username(user)}\nID: ${user.id}\nStato: ${statusLabels[user.status]}${decisionDate(user)}`,
-    keyboard: [actions[user.status], [action('◀ Torna alla lista', 'list')]].filter(
-      (row) => row.length
-    ),
+    keyboard: [actions[user.status], [action('⬅️ Indietro', 'list')]].filter((row) => row.length),
   };
 };
 

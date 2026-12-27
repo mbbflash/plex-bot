@@ -16,7 +16,7 @@ import { isMessageNotModified } from './telegram-messages';
 const issueKeyboard = (issue: ContentIssue) => [
   [
     tvButton('✅ Sistemato', `ti:${issue.id}:resolved`),
-    tvButton('⏸ Ci vuole tempo', `ti:${issue.id}:paused`),
+    tvButton('⏸️ Ci vuole tempo', `ti:${issue.id}:paused`),
   ],
   [tvButton('❌ Non si può sistemare', `ti:${issue.id}:denied`)],
 ];

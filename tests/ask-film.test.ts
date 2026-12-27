@@ -57,7 +57,7 @@ it('says that a film asked before is on its way or paused', async () => {
   expect(chat.last().text).toBe(
     '⏳ È in arrivo\n\nAvevi già chiesto Dune a Matteo. Quando arriva ti scrivo io.\n\nHai finito, non devi fare altro.'
   );
-  await chat.tap('⏸ In attesa', ADMIN, LOG);
+  await chat.tap('⏸️ In attesa', ADMIN, LOG);
   expect(chat.last().text).toContain('⏸️ Per ora non si trova\n\nDune non si trova ancora');
   expect(chat.buttons()).toEqual([HOME]);
   await chat.film('dune');

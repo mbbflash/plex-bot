@@ -9,6 +9,7 @@ import { handleRecoveryCommand } from './recovery-command-handler';
 import { handleStatisticsCommand } from './statistics-handler';
 import { handleResendCommand } from './resend-command-handler';
 import { handleAskCommand, handleAskMessage } from '../ask';
+import { homeRow, say } from '../ask/screen';
 
 interface MessageHandlerDependencies extends HandlerDependencies {
   statusProgressDelayMs?: number;
@@ -94,7 +95,11 @@ const dispatchCommand = async (message: Message, dependencies: Dependencies): Pr
       },
     });
   } else if (message.chat.type === 'private') {
-    await dependencies.api.sendMessage(message.chat.id, template.unknownCommand);
+    await say(
+      dependencies,
+      { chat: message.chat.id },
+      { pieces: [template.unknownCommand], keyboard: [homeRow()] }
+    );
   } else {
     await answerInPrivate(message, dependencies);
   }

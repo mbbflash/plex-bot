@@ -55,7 +55,7 @@ export const openList = (requests: RequestRecord[], issues: ContentIssue[], want
     ['📨 Nuove', recent.filter((item) => !paused(item)).map(requestLine)],
     ['🔧 Problemi', issues.filter(({ status }) => status === 'active').map(issueLine)],
     [
-      '⏸ In attesa',
+      '⏸️ In attesa',
       [
         ...recent.filter(paused).map(requestLine),
         ...issues.filter(({ status }) => status === 'paused').map(issueLine),

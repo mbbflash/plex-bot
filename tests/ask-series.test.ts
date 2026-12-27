@@ -171,6 +171,7 @@ it('puts the gaps on Plex first among the guesses', async () => {
     'L’episodio 2, stagione 3',
     'La stagione 2',
     'Un’altra stagione',
+    '🏠 Torna all’inizio',
   ]);
 });
 
@@ -207,7 +208,7 @@ it('cancels one season from the list', async () => {
 it('names the season when it cannot be found yet', async () => {
   const chat = await confirmed(bear());
   await chat.tap('Sì, chiedi la stagione 4');
-  await chat.tap('⏸ In attesa', ADMIN, LOG);
+  await chat.tap('⏸️ In attesa', ADMIN, LOG);
   await chat.bot.recoverLogs();
   expect(chat.last().text).toContain(
     '⏸️ Per ora non si trova\n\nLa stagione 4 di The Bear non si trova ancora'

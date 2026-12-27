@@ -3,7 +3,7 @@ import type { RecoveryState } from '../domain/recovery-control';
 import type { RecoveryPanelReference, RecoveryPanelStore } from '../domain/recovery-panel';
 import type { TelegramApi } from './types';
 import { RecoveryPanelFailure } from './recovery-panel-error';
-import { isMessageNotModified } from './telegram-messages';
+import { boldHeadline, isMessageNotModified } from './telegram-messages';
 
 export const recoveryPanelContent = (mode: RecoveryState['mode'], warning?: string) => {
   const fast = mode === 'fast';
@@ -29,7 +29,7 @@ export const recoveryPanelContent = (mode: RecoveryState['mode'], warning?: stri
       [{ text: '🔄 Aggiorna stato', callback_data: 'recovery-panel:refresh' }],
     ],
   };
-  return { text, reply_markup };
+  return { text, entities: boldHeadline(text), reply_markup };
 };
 
 const description = (error: unknown): string =>
@@ -82,9 +82,9 @@ export class RecoveryPanel {
     warning?: string
   ): Promise<void> {
     await this.checkChat(reference);
-    const { text, reply_markup } = recoveryPanelContent(mode, warning);
+    const { text, ...options } = recoveryPanelContent(mode, warning);
     try {
-      await this.api.editMessageText(reference.chatId, reference.messageId, text, { reply_markup });
+      await this.api.editMessageText(reference.chatId, reference.messageId, text, options);
     } catch (error) {
       if (!isMessageNotModified(error)) {
         throw error;
@@ -93,9 +93,9 @@ export class RecoveryPanel {
   }
 
   private async publish(mode: RecoveryState['mode'], warning?: string): Promise<void> {
-    const { text } = recoveryPanelContent(mode, warning);
+    const { text, entities } = recoveryPanelContent(mode, warning);
     const chatId = await this.resolveChatId();
-    const message = await this.run('send', () => this.api.sendMessage(chatId, text));
+    const message = await this.run('send', () => this.api.sendMessage(chatId, text, { entities }));
     const reference = { chatId: String(message.chat.id), messageId: message.message_id };
     await this.checkChat(reference);
     await this.run('reference-write', () => this.store.write(reference));

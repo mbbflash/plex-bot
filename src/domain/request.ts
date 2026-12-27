@@ -45,7 +45,7 @@ interface RequestSource {
 
 const statusLabels: Record<RequestStatus, string> = {
   '': '📨 Nuova',
-  attesa: '⏸ In attesa',
+  attesa: '⏸️ In attesa',
   completata: '✅ Completata',
   declinata: '❌ Declinata',
   annullata: '🚫 Annullata da chi l’aveva chiesta',

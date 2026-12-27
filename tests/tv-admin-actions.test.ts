@@ -15,7 +15,7 @@ it('completes a generic Italian season from channel buttons, with explicit conse
   expect(labels(adminKeyboard(await h.row()))).toEqual([
     '✅ Aggiunta tutta',
     '🔄 Controlla Plex',
-    '⏸ In attesa',
+    '⏸️ In attesa',
     '❌ Rifiuta',
   ]);
   await h.click('all');
@@ -49,7 +49,7 @@ it('completes a generic Italian season from channel buttons, with explicit conse
 it('updates only selected episodes and requester, then permits completion of the remaining requests', async () => {
   const h = await setup([makeGoal('7', [7]), makeGoal('8', [7, 8])]);
   await h.click('pick');
-  expect(labels(h.panel()[3])).toContain('Indietro');
+  expect(labels(h.panel()[3])).toContain('⬅️ Indietro');
   await h.click('1');
   const prefix = `ta:${h.context().id}:`;
   expect(callbackData(h.panel()[3])).not.toContain(`${prefix}confirm`);

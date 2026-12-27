@@ -40,7 +40,7 @@ it('tells nobody until the refusal is confirmed', async () => {
   expect(chat.buttons(LOG)).toEqual(['❌ Sì, rifiuta', '⬅️ Indietro']);
   await chat.tap('⬅️ Indietro', ADMIN, LOG);
   expect(card(chat).text).toBe(before);
-  expect(chat.buttons(LOG)).toEqual(['✅ Aggiunto', '⏸ In attesa', '❌ Rifiuta']);
+  expect(chat.buttons(LOG)).toEqual(['✅ Aggiunto', '⏸️ In attesa', '❌ Rifiuta']);
   expect(chat.screen).toHaveLength(sent);
   expect(status(chat)).toBe('');
 });
@@ -81,7 +81,7 @@ it('drops a confirmation when the request changed in the meantime', async () => 
   await chat.tap('❌ Rifiuta', ADMIN, LOG);
   const late = chat.button('❌ Sì, rifiuta', LOG);
   await chat.tap('⬅️ Indietro', ADMIN, LOG);
-  await chat.tap('⏸ In attesa', ADMIN, LOG);
+  await chat.tap('⏸️ In attesa', ADMIN, LOG);
   await chat.press(late, ADMIN);
   expect(status(chat)).toBe('attesa');
 });
@@ -138,8 +138,8 @@ it('asks before closing a problem that cannot be fixed', async () => {
   expect(card(chat).text).toContain('Segnalato da 2 persone\n📨 Da sistemare');
   await chat.tap('❌ Non si può sistemare', ADMIN, LOG);
   await chat.tap('⬅️ Indietro', ADMIN, LOG);
-  await chat.tap('⏸ Ci vuole tempo', ADMIN, LOG);
-  expect(card(chat).text).toContain('⏸ Ci vuole tempo');
+  await chat.tap('⏸️ Ci vuole tempo', ADMIN, LOG);
+  expect(card(chat).text).toContain('⏸️ Ci vuole tempo');
   await chat.tap('❌ Non si può sistemare', ADMIN, LOG);
   const yes = chat.button('❌ Sì, chiudi', LOG);
   await chat.press(yes, ADMIN);

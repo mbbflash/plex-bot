@@ -66,7 +66,7 @@ it('groups what waits for the admins and links every title to its card', () => {
       '🔧 Problemi, 1',
       'Interstellar · non è in italiano',
       '',
-      '⏸ In attesa, 3',
+      '⏸️ In attesa, 3',
       'Film 5',
       'tt3 · da 3 giorni',
       'Alien · non è in italiano',

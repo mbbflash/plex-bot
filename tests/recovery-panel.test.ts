@@ -32,14 +32,19 @@ it('publishes an inert message before persistence and updates the same card acro
   const test = setup();
   await test.panel().sync();
   expect(test.actions).toEqual(['send', 'save', 'edit']);
-  expect(test.api.sendMessage).toHaveBeenCalledWith('-100', recoveryPanelContent('normal').text);
+  expect(test.api.sendMessage).toHaveBeenCalledWith('-100', recoveryPanelContent('normal').text, {
+    entities: recoveryPanelContent('normal').entities,
+  });
   await test.panel().sync('fast');
   expect(test.api.sendMessage).toHaveBeenCalledTimes(1);
   expect(test.api.editMessageText).toHaveBeenLastCalledWith(
     '-100',
     10,
     recoveryPanelContent('fast').text,
-    { reply_markup: recoveryPanelContent('fast').reply_markup }
+    {
+      entities: [{ type: 'bold', offset: 0, length: 28 }],
+      reply_markup: recoveryPanelContent('fast').reply_markup,
+    }
   );
 });
 
@@ -50,7 +55,9 @@ it.each(['@hub_requests', ' -100\n'])(
     const panel = test.panel(chatId);
     await panel.sync();
     expect(test.reference()).toEqual({ chatId: '-100', messageId: 10 });
-    expect(test.api.sendMessage).toHaveBeenCalledWith('-100', expect.any(String));
+    expect(test.api.sendMessage).toHaveBeenCalledWith('-100', expect.any(String), {
+      entities: expect.any(Array),
+    });
     expect(await panel.isCurrent('-100', 10)).toBe(true);
     expect(await panel.isConfiguredChat('-200')).toBe(false);
     expect(test.api.getChat).toHaveBeenCalledTimes(chatId.startsWith('@') ? 1 : 0);
