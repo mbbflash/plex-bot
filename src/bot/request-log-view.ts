@@ -5,9 +5,7 @@ import {
   type EpisodeGoal,
 } from '../domain/episode-goals';
 import { formatItalianImdbUrl, requireImdbId } from '../domain/imdb-identity';
-import { pendingLegacy } from '../domain/legacy-request';
 import { isClosed, requesterIds, type RequestRecord } from '../domain/request';
-import { seasonIntentLog } from '../domain/season-intent';
 import { singleLine } from '../domain/user-text';
 import { rich, type Piece } from './ask/rich';
 import { smallPreview } from './telegram-messages';
@@ -115,15 +113,7 @@ const plexLine = ({ log_coverage: coverage }: RequestRecord): string[] => {
 
 const details = (request: RequestRecord): string[] => {
   if (request.episode_goals) {
-    return [
-      ...goalLines(goalsFromCell(request.episode_goals)),
-      ...(request.season_intents ? [seasonIntentLog(request.season_intents)] : []),
-      ...(pendingLegacy(request) ? ['C’è anche una richiesta precedente da confermare'] : []),
-      ...plexLine(request),
-    ];
-  }
-  if (request.season_intents) {
-    return [seasonIntentLog(request.season_intents), ...plexLine(request)];
+    return [...goalLines(goalsFromCell(request.episode_goals)), ...plexLine(request)];
   }
   return request.season === undefined
     ? [...(request.log_kind ? [request.log_kind] : []), ...plexLine(request)]

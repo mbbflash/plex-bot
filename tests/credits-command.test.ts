@@ -23,11 +23,11 @@ it.each(['/credits', '/CREDITS@plex_bot', '/about'])('answers %s as plain text',
 
 it('shows version, build and date only to administrators', async () => {
   const deps = { api: buildApi().api, logChannel: '-100' };
-  expect(appVersion).toEqual({ version: '3.1.1', buildNumber: 0, releaseDate: '2026-12-27' });
+  expect(appVersion).toEqual({ version: '3.1.2', buildNumber: 0, releaseDate: '2026-12-27' });
   expect((await creditsMessage(deps, true)).text).toMatch(
-    /\n\nPlex bot ver 3\.1\.1 build 0\nrilasciato il 27\/12\/2026$/
+    /\n\nPlex bot ver 3\.1\.2 build 0\nrilasciato il 27\/12\/2026$/
   );
-  expect((await creditsMessage(deps)).text).not.toContain('ver 3.1.1');
+  expect((await creditsMessage(deps)).text).not.toContain('ver 3.1.2');
 });
 
 it('injects git count and the Rome deployment day into a standalone source module', () => {
@@ -58,7 +58,7 @@ it('makes consumers use the generated production values', () => {
   }));
   const { about } =
     jest.requireActual<typeof import('../src/bot/templates')>('../src/bot/templates');
-  expect(about()).toBe('Plex bot ver 3.1.1 build 47\nrilasciato il 05/10/2026');
+  expect(about()).toBe('Plex bot ver 3.1.2 build 47\nrilasciato il 05/10/2026');
   jest.dontMock('../src/domain/app-build');
   jest.resetModules();
 });

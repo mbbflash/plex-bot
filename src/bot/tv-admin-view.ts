@@ -1,4 +1,3 @@
-export { pendingLegacy } from '../domain/legacy-request';
 import { createHash } from 'node:crypto';
 import type { InlineKeyboardButton } from 'grammy/types';
 import type { RequestRecord } from '../domain/request';
@@ -7,7 +6,6 @@ import type { ResolvedDependencies } from './types';
 import { isMessageNotModified } from './telegram-messages';
 import { adminKeyboard } from './admin-actions';
 import { requestCard, type AdminCard } from './request-log-view';
-import { seasonIntentLog } from '../domain/season-intent';
 
 export const adminScope = (request: RequestRecord): string =>
   createHash('sha256')
@@ -18,8 +16,6 @@ export const adminScope = (request: RequestRecord): string =>
         request.season,
         request.users,
         request.episode_goals,
-        request.season_intents,
-        request.legacy_verification,
         request.status,
       ])
     )
@@ -33,9 +29,6 @@ export const goalDescription = (goal: EpisodeGoal): string => {
   const scope = goal.generic ? 'stagione richiesta, episodi non specificati' : episodes;
   return `${scope.length > 400 ? `${remainingEpisodes(goal).length} episodi richiesti` : scope} · audio ${goal.language === 'it' ? 'italiano' : 'qualsiasi lingua'}`;
 };
-
-export const legacyDescription = (request: RequestRecord): string =>
-  `Richiesta precedente: ${request.season_intents ? seasonIntentLog(request.season_intents) : 'intero ambito riportato nella richiesta originale'}.`;
 
 /** Edit the canonical message only; identical panels are successful replays. */
 export const editAdminPanel = async (

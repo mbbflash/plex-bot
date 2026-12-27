@@ -91,11 +91,6 @@ Una richiesta di stagione SHALL essere identificata da `(id, season)` e SHALL co
 - **WHEN** una persona aspetta l'episodio 7 e un'altra chiede gli episodi 7 e 8
 - **THEN** resta una sola riga con due esigenze distinte
 
-#### Scenario: Riga precedente senza esigenze
-
-- **WHEN** qualcuno si aggiunge a una stagione chiesta prima che esistessero le esigenze personali
-- **THEN** quella precedente resta da verificare a parte e non viene trasformata in episodi inventati
-
 ### Requirement: Richiesta intera ampliata
 
 Se una persona si aggiunge a una richiesta di alcune stagioni e ne vuole altre, o tutta la serie, la riga SHALL descrivere l'insieme e il bot SHALL pubblicare una nuova scheda amministrativa al posto della precedente. Senza un'esigenza più ampia SHALL aggiornare quella esistente.

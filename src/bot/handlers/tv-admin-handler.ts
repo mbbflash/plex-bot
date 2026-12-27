@@ -1,4 +1,3 @@
-import { declinedLegacyRequest } from '../tv-legacy-verification';
 import { isClosed, type RequestRecord } from '../../domain/request';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import type { CallbackQuery } from 'grammy/types';
@@ -36,8 +35,7 @@ const setAside = async (
     await showAdminCard(deps, request);
     return;
   }
-  const target = action === 'deny' ? declinedLegacyRequest(request) : request;
-  const changed = await persistGoalProgress(deps, target, (goal) => {
+  const changed = await persistGoalProgress(deps, request, (goal) => {
     if (goal.status !== 'satisfied' && goal.status !== 'denied') {
       goal.status = action === 'pause' ? 'paused' : 'denied';
     }
@@ -58,7 +56,7 @@ export const handleTvAdminCallback = async (
     return true;
   }
   const match = query.data?.match(
-    /^tg:([\da-f-]{36}):(all|back|check|pick|pause|deny|legacy|\d+)(?::([\da-f]+))?$/
+    /^tg:([\da-f-]{36}):(all|back|check|pick|pause|deny|\d+)(?::([\da-f]+))?$/
   );
   if (!match || !query.message || query.message.chat.id !== Number(deps.logChannel)) {
     return false;

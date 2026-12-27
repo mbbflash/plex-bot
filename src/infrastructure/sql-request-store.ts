@@ -9,7 +9,6 @@ import {
   validateCell,
   withRequestAction,
 } from '../domain/request-actions';
-import { acceptedSeasonIntents } from '../domain/season-intent';
 import { assertSavedInstance, optionalString, toRequestRecord } from './sql-request-record';
 import { deliveryDue, deliveryPending } from '../domain/request-delivery';
 
@@ -105,10 +104,6 @@ export class SqlRequestStore implements RequestStore {
       }
       requestActions(request.action_ids);
       goalsFromCell(request.episode_goals);
-      acceptedSeasonIntents(request.season_intents);
-      if (request.season_intents) {
-        validateCell(request.season_intents);
-      }
       validateCell(request.users);
       const rows = await this.loadRows();
       const existing = findRequestRow(rows, { request_id: request.request_id });

@@ -6,7 +6,11 @@ export type AdminAction = 'stall' | 'success' | 'deny';
 const actions = { w: 'stall', s: 'success', d: 'deny', b: 'back' } as const;
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
-/** Un rifiuto senza `scope` è la domanda, con `scope` la risposta. */
+/**
+ * Un rifiuto senza `scope` è la domanda, con `scope` la risposta. `stall`, `success` e `deny` stanno
+ * sulle schede del bot precedente ancora aperte; si tolgono quando nessuna richiesta di prima del
+ * 27 dicembre 2026 è più aperta, con `requestKeyFromLog` e `tests/imported-cards.test.ts`.
+ */
 export const parseAdminAction = (
   data: string
 ): { action: AdminAction | 'back'; requestId?: string; scope?: string } | undefined => {
@@ -55,12 +59,11 @@ export const adminKeyboard = (request: Pick<RequestRecord, 'request_id' | 'episo
       },
     };
   }
-  const data = (short: string, old: AdminAction) => (id ? `rq:${id}:${short}` : old);
   return {
     reply_markup: {
       inline_keyboard: [
-        [button('✅ Aggiunto', data('s', 'success')), button('⏸️ In attesa', data('w', 'stall'))],
-        [button('❌ Rifiuta', data('d', 'deny'))],
+        [button('✅ Aggiunto', `rq:${id}:s`), button('⏸️ In attesa', `rq:${id}:w`)],
+        [button('❌ Rifiuta', `rq:${id}:d`)],
       ],
     },
   };

@@ -58,30 +58,6 @@ it('removes only expired choices, never cursors, partial batches or invalid payl
       }),
     })),
   };
-  const legacy = {
-    token: '00000000-0000-4000-8000-000000000001',
-    chatId: 10,
-    expiresAt: now - 1,
-    intent: {
-      imdbId: 'tt1234567',
-      season: 3,
-      kind: 'absent-season',
-      missing: [],
-      label: 'Stagione intera',
-      coverage: 'Non presente',
-      observedAt: new Date(now).toISOString(),
-    },
-  };
-  const season = {
-    token: legacy.token,
-    chat_id: '10',
-    expires_at: new Date(legacy.expiresAt).toISOString(),
-    payload: JSON.stringify(legacy),
-  };
-  expect(contextDisposition('season_contexts', season, now)).toBe('archive-expired');
-  expect(contextDisposition('season_contexts', { ...season, chat_id: '11' }, now)).toBe(
-    'protect-inconsistent'
-  );
   const cursor = { id: 'cursor', kind: 'cursor', after: 'tt1234567' };
   const live = { ...expired, expiresAt: now + 1 };
   const batches = [expired, live, partial, cursor].map((item) => ({
@@ -89,9 +65,7 @@ it('removes only expired choices, never cursors, partial batches or invalid payl
     payload: JSON.stringify(item),
   }));
   expect(
-    [...batches, { id: 'bad', payload: '{' }].map((row) =>
-      contextDisposition('series_request_batches', row, now)
-    )
+    [...batches, { id: 'bad', payload: '{' }].map((row) => contextDisposition(row, now))
   ).toEqual([
     'archive-expired',
     'retain-valid',

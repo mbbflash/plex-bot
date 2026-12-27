@@ -21,7 +21,7 @@ le righe originarie: mantenerne permessi e backup equivalenti.
 
 ## Pulizia dei contesti
 
-Le scelte scadute in `season_contexts` e `series_request_batches` vengono eliminate dal bot,
+Le scelte scadute in `series_request_batches` vengono eliminate dal bot,
 con lo stesso file. Contesti validi, cursore e batch parzialmente
 registrati restano protetti; un payload malformato o con identità incoerente non viene mai
 eliminato. Richieste, obiettivi e `action_ids` non vengono toccati.

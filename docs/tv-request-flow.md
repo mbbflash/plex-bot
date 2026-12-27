@@ -7,15 +7,13 @@ obiettivi per episodio, la gestione nel canale degli amministratori, le stagioni
 
 Una richiesta riguarda una stagione e conserva, per ogni persona, gli episodi voluti e l’audio.
 Italiano è il default; la presenza su Plex non prova il doppiaggio, quindi un amministratore lo deve
-confermare. Gli obiettivi in qualsiasi lingua avanzano da soli. Le richieste arrivate dal bot
-precedente mantengono il loro ambito; se qualcuno si aggiunge, prima della chiusura va confermata
-anche la richiesta precedente.
+confermare. Gli obiettivi in qualsiasi lingua avanzano da soli.
 
 ## Gestione amministrativa delle serie
 
 Il pannello funziona tramite pulsanti sia nei canali sia nei gruppi. Le azioni a pulsanti sono riservate agli amministratori della chat; la conferma appartiene alla persona che l’ha aperta.
 
-- **Aggiunta tutta**: mostra un riepilogo di tutte le richieste ancora aperte della stagione. «Conferma aggiunta» dichiara che il contenuto e l’audio richiesto sono disponibili. Include esplicitamente l’eventuale richiesta precedente ancora da verificare; le parti già rifiutate restano rifiutate.
+- **Aggiunta tutta**: mostra un riepilogo di tutte le richieste ancora aperte della stagione. «Conferma aggiunta» dichiara che il contenuto e l’audio richiesto sono disponibili. Le parti già rifiutate restano rifiutate.
 - **Solo alcuni episodi**: disponibile quando esistono richieste con episodi precisi. Scegli una richiesta, seleziona gli episodi aggiunti e conferma. L’avanzamento riguarda soltanto la richiesta selezionata; le altre restano invariate. La selezione è paginata e si conserva cambiando pagina.
 - **Controlla Plex**: aggiorna ciò che risulta su Plex. Gli episodi precisi in qualsiasi lingua possono avanzare automaticamente. L’audio italiano richiede sempre conferma manuale; una richiesta generica senza episodi specificati resta da verificare anche quando la stagione è presente. Se Plex non risponde, il pannello lo indica e permette la conferma manuale.
 - **In attesa**: mette in pausa le esigenze ancora aperte.
@@ -33,10 +31,11 @@ retroattivi. Un problema con un titolo ha una scheda propria, e la presenza su P
 
 ## Dati
 
-Le colonne `episode_goals`, `episode_events` e `legacy_verification` delle richieste e le tabelle
+Le colonne `episode_goals` ed `episode_events` delle richieste e le tabelle
 `series_request_batches`, `series_follows` e `content_issues`, con `id` e `payload`, fanno parte del
-database e non richiedono preparazione. `season_intents` conserva le esigenze delle richieste
-importate dal bot precedente; quelle nuove non la scrivono.
+database e non richiedono preparazione. Le colonne
+`season_intents` e `legacy_verification` di qualche vecchia richiesta non si leggono più; restano nei
+dati e nei backup.
 
 TMDB è facoltativo. `TMDB_READ_ACCESS_TOKEN` e `TMDB_ATTRIBUTION_LOGO_URL` si impostano insieme;
 l’indirizzo deve essere HTTPS pubblico, PNG o JPEG, e mostrare un

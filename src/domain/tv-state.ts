@@ -28,7 +28,7 @@ export interface TvContext {
   requestId?: string;
   adminMessageId?: number;
   goalIndex?: number;
-  adminAction?: 'all' | 'partial' | 'legacy';
+  adminAction?: 'all' | 'partial';
   adminScope?: string;
   selectedEpisodes?: number[];
   adminActions?: string;
@@ -152,7 +152,7 @@ const validAdminContext = (item: TvContext): boolean => {
   }
   return (
     item.mode === 'admin-attest' &&
-    ['all', 'partial', 'legacy'].includes(item.adminAction) &&
+    ['all', 'partial'].includes(item.adminAction) &&
     /^[a-f0-9]{64}$/.test(item.adminScope ?? '') &&
     typeof item.requestId === 'string' &&
     Number.isSafeInteger(item.adminMessageId) &&

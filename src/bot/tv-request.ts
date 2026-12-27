@@ -59,7 +59,6 @@ export const registerTvGoal = async (deps: ResolvedDependencies, target: Registr
     const update: Partial<RequestRecord> = {
       users: [...new Set([...requesterIds(request.users), context.user])].join('&'),
       episode_goals: mergeGoal(request.episode_goals, accepted),
-      ...(!request.episode_goals ? { legacy_verification: 'pending' as const } : {}),
       action_ids: withRequestAction(request.action_ids, action),
       log_coverage: coverage,
       log_observed_at: new Date().toISOString(),

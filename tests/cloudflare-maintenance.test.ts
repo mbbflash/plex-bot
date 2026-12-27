@@ -98,6 +98,17 @@ it('keeps the previous data when an import fails', async () => {
   expect(storage.onNextSessionRestoreBookmark).toHaveBeenCalledWith('before');
 });
 
+it('imports a backup made before 3.1.2, keeping cells the bot no longer uses', async () => {
+  const { run } = database();
+  const tables = backup();
+  tables.requests[0].season_intents = '[]';
+  const old = checkedTables({ ...tables, season_contexts: [{ token: 'a' }] } as SavedTables);
+  expect((await run({ action: 'import', tables: old })).report.ok).toBe(true);
+  const { report } = await run({ action: 'export' });
+  expect(report.tables!.requests).toEqual(tables.requests);
+  expect(report.tables).not.toHaveProperty('season_contexts');
+});
+
 it('restores a moment or a previous point', async () => {
   const { run, storage } = database();
   expect(await run({ action: 'restore', to: 5 })).toEqual({

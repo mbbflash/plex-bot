@@ -27,7 +27,7 @@ changes nothing.
 
 ## Importing data
 
-Importing data without a list of people approves every numeric Telegram ID found in requests,
+Importing data approves every numeric Telegram ID found in requests,
 followed seasons and issues; anyone else simply asks for access. People already denied or
 excluded in the database stay so.
 

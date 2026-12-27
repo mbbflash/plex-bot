@@ -1,6 +1,5 @@
 import type { DurableObjectState } from 'cloudflare:workers';
 import type { SeriesRound } from '../src/bot/tv-recovery';
-import { BotDatabase } from '../src/infrastructure/bot-database';
 import { localDatabase } from '../src/infrastructure/local-database';
 
 jest.mock(
@@ -31,9 +30,6 @@ const bot = {
 jest.mock('../src/configured-bot', () => ({
   configuredBot: () => bot,
   prepareTables: async () => {},
-  titleCatalog: () => ({
-    search: async () => [{ ref: { type: 'movie', imdb: 'tt1' }, title: 'Dune' }],
-  }),
 }));
 jest.mock('../src/config/environment', () => ({
   __esModule: true,
@@ -87,28 +83,13 @@ it('gives every job of the round its own execution', async () => {
   expect(bot.recoverSeries.mock.calls[2][0]).not.toBe(first);
 });
 
-it('looks for the missing titles once, in their own execution and without writing to anyone', async () => {
+it('ignores a job left by another version and goes on with the next', async () => {
   const instance = object();
-  const database = new BotDatabase(instance['ctx'].storage.sql);
-  await database.table('requests').addRow({ request_id: 'a', id: 'imdb.com/title/tt1' });
-  bot.api.sendMessage.mockClear();
+  instance['ctx'].storage.sql.exec("INSERT INTO bot_jobs (name, due) VALUES ('unknown', 0)");
+  bot.refreshPlex.mockClear();
   await instance.recover();
-  await alarms(instance, 7);
-  await instance.recover();
-  await alarms(instance, 7);
-  expect(operations().filter((name) => name === 'titles')).toHaveLength(1);
-  expect(await new BotDatabase(instance['ctx'].storage.sql).read('requests')).toEqual([
-    expect.objectContaining({
-      data: {
-        request_id: 'a',
-        id: 'imdb.com/title/tt1',
-        title: 'Dune',
-        content_type: 'movie',
-        metadata_updated_at: expect.any(String),
-      },
-    }),
-  ]);
-  expect(bot.api.sendMessage).not.toHaveBeenCalled();
+  await expect(alarms(instance, 2)).resolves.not.toThrow();
+  expect(bot.refreshPlex).toHaveBeenCalled();
 });
 
 it('gives the notices left their own execution, and stops when nobody is waiting', async () => {
