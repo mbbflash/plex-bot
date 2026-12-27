@@ -23,7 +23,7 @@ Il pannello funziona tramite pulsanti sia nei canali sia nei gruppi. Le azioni a
 
 La scheda apre con il titolo, che porta alla pagina IMDb. Chi chiede la stessa cosa sta in una riga sola; quando la richiesta si chiude restano titolo ed esito.
 
-Una richiesta generica viene indicata come «episodi non precisati». I vecchi pulsanti di attestazione aprono le nuove conferme a pulsanti: non occorre rispondere nel canale con `VERIFICATA`. Le risposte a prompt testuali già emessi restano supportate nei gruppi.
+Una richiesta generica viene indicata come «episodi non precisati». I vecchi pulsanti di attestazione aprono le nuove conferme a pulsanti; il bot non legge risposte scritte nel canale.
 
 Se la richiesta cambia durante una selezione o un riepilogo, la conferma viene invalidata e il pannello invita a rileggere la richiesta. «Annulla» ripristina il pannello senza aggiornare il progresso. Clic ripetuti sulla stessa conferma non generano altri eventi logici. Gli errori callback usano un avviso Telegram senza pubblicare nuovi messaggi di errore nella chat.
 

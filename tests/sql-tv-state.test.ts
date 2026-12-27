@@ -16,13 +16,29 @@ it('replays TV upserts on the same row', async () => {
   expect(await listTvState(database, TABLE)).toEqual([{ ...saved, consumed: true }]);
 });
 
-it('rejects inconsistent rows and states of another table', async () => {
+it('rejects states of another table', async () => {
+  const { database, rows } = memoryDatabase();
+  await expect(putTvState(database, 'series_follows', context())).rejects.toThrow('wrong table');
+  expect(rows('series_follows')).toHaveLength(0);
+});
+
+it('skips unreadable rows, keeps them and reports each one once without its content', async () => {
+  const log = jest.spyOn(console, 'error').mockImplementation();
   const { database, seed, rows } = memoryDatabase();
   const saved = context();
-  await expect(putTvState(database, 'series_follows', saved)).rejects.toThrow('wrong table');
-  await seed(TABLE, { id: 'different', payload: JSON.stringify(saved) });
-  await expect(listTvState(database, TABLE)).rejects.toThrow('Inconsistent');
-  expect(rows('series_follows')).toHaveLength(0);
+  await seed(
+    TABLE,
+    { id: 'different', payload: JSON.stringify(saved) },
+    { id: 'broken', payload: '{"note":"privata"' }
+  );
+  // Anche una scelta nuova della stessa persona deve passare.
+  await putTvState(database, TABLE, saved);
+  expect(await listTvState(database, TABLE)).toEqual([saved]);
+  expect(await listTvState(database, TABLE)).toEqual([saved]);
+  expect(rows(TABLE)).toHaveLength(3);
+  expect(log).toHaveBeenCalledTimes(2);
+  expect(log.mock.calls.flat().map(String).join()).not.toContain('privata');
+  log.mockRestore();
 });
 
 it('refuses oversized payloads without truncating', async () => {

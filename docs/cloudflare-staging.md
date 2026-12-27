@@ -23,8 +23,9 @@ plan allows 10 ms for each HTTP request.
   check of the TV series, the [recap](recap.md) when it is due, the nightly
   [statistics](statistics.md), the [releases and trends](releases-and-trends.md), the checks described in "Alerts and backups" and the nightly backup.
 - In the same round the bot looks for the title and the type, film or series, of the requests
-  that have none, up to 20 titles for each execution, and saves them. IMDb often refuses calls from Cloudflare with a 429; TMDB answers then,
-  when it is configured and on. When nothing is missing this job does not run.
+  that have none, up to 20 titles for each execution, and saves them. IMDb often refuses calls
+  from Cloudflare with a 429; TMDB answers then, when it is configured and on. A title that no
+  catalog knows is asked again after 30 days. When nothing is missing this job does not run.
 - Every thirty minutes the bot checks on Plex all the followed series and the open requests that
   need it, five series for each execution, one execution after the other. With many series the
   round takes longer, but none has to wait for the next one.

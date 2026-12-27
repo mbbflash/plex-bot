@@ -1,6 +1,6 @@
 ## Why
 
-Gli utenti non dispongono di un modo rapido per distinguere un server Matflix raggiungibile da un'indisponibilità temporanea prima di inoltrare una richiesta. Un comando Telegram dedicato può eseguire un controllo leggero e autorevole senza interrogare l'inventario delle librerie o mostrare dettagli infrastrutturali.
+Gli utenti non dispongono di un modo rapido per distinguere un server Plex raggiungibile da un'indisponibilità temporanea prima di inoltrare una richiesta. Un comando Telegram dedicato può eseguire un controllo leggero e autorevole senza interrogare l'inventario delle librerie o mostrare dettagli infrastrutturali.
 
 ## What Changes
 
@@ -15,7 +15,7 @@ Gli utenti non dispongono di un modo rapido per distinguere un server Matflix ra
 
 ### New Capabilities
 
-- `plex-server-status`: Comando Telegram e probe sicuro per comunicare lo stato di raggiungibilità del server Matflix configurato.
+- `plex-server-status`: Comando Telegram e probe sicuro per comunicare lo stato di raggiungibilità del server Plex configurato.
 
 ### Modified Capabilities
 

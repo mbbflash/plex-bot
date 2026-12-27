@@ -99,7 +99,13 @@ it('looks for the missing titles once, in their own execution and without writin
   expect(operations().filter((name) => name === 'titles')).toHaveLength(1);
   expect(await new BotDatabase(instance['ctx'].storage.sql).read('requests')).toEqual([
     expect.objectContaining({
-      data: { request_id: 'a', id: 'imdb.com/title/tt1', title: 'Dune', content_type: 'movie' },
+      data: {
+        request_id: 'a',
+        id: 'imdb.com/title/tt1',
+        title: 'Dune',
+        content_type: 'movie',
+        metadata_updated_at: expect.any(String),
+      },
     }),
   ]);
   expect(bot.api.sendMessage).not.toHaveBeenCalled();

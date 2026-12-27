@@ -58,7 +58,7 @@ it('shows the credits to everyone and the switch only to administrators', async 
   const chat = setup();
   await chat.write(PERSON, '/credits');
   expect(chat.last('sendMessage')?.text).toContain('più TMDB');
-  expect(chat.last('sendMessage')?.text).not.toContain('Matflix bot ver');
+  expect(chat.last('sendMessage')?.text).not.toContain('Plex bot ver');
   expect(labels(chat.last('sendMessage'))).toBeUndefined();
   await chat.press(PERSON, 'tm:off');
   expect(await chat.tmdb.enabled()).toBe(true);

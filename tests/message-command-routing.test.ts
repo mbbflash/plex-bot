@@ -66,7 +66,7 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     } else if (['/credits', '/about'].includes(command)) {
       expect(methods.sendMessage).toHaveBeenCalledWith(
         7,
-        expect.stringContaining('Matflix bot ver'),
+        expect.stringContaining('Plex bot ver'),
         expect.anything()
       );
     } else {

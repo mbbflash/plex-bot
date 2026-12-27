@@ -6,13 +6,16 @@ import { SqlRequestStore } from './sql-request-store';
 
 /** Con TMDB di riserva un titolo costa due chiamate; Cloudflare Free ne ammette 50 per esecuzione. */
 const MAX_TITLES = 20;
+/** Un ID che nessun catalogo riconosce si richiede dopo un mese, non a ogni giro. */
+const RETRY_MS = 30 * 24 * 60 * 60_000;
 
 /** Una stagione dice già che è una serie. */
 const incomplete = async (database: BotDatabase) =>
   (await database.read('requests')).flatMap(({ id, data }) => {
     const imdb = extractImdbId(data.id ?? '');
     const missing = { title: !data.title?.trim(), type: !data.content_type && !data.season };
-    return imdb && (missing.title || missing.type) ? [{ id, imdb, missing }] : [];
+    const tried = Date.now() - Date.parse(data.metadata_updated_at ?? '') < RETRY_MS;
+    return imdb && !tried && (missing.title || missing.type) ? [{ id, imdb, missing }] : [];
   });
 
 export const hasMissingTitles = async (database: BotDatabase): Promise<boolean> =>
@@ -20,8 +23,7 @@ export const hasMissingTitles = async (database: BotDatabase): Promise<boolean> 
 
 /**
  * Le richieste importate dal bot precedente possono non avere titolo o tipo: si cercano e si
- * salvano, senza toccare altro. `true` se conviene continuare subito in un'altra esecuzione.
- * shortcut: un ID che nessuno riconosce si richiede a ogni giro; se diventano 20, segnarli.
+ * salvano con la data della ricerca. `true` se conviene continuare subito in un'altra esecuzione.
  */
 export const fillMissingTitles = async (
   database: BotDatabase,
@@ -35,17 +37,18 @@ export const fillMissingTitles = async (
     .map((imdb) => async () => {
       // Non `details`: vuole il tipo, che a queste righe spesso manca.
       const matches = await catalog.search(imdb);
-      const match = matches?.find(({ ref }) => ref.imdb === imdb);
-      const title = match?.title.trim();
-      if (!title) {
+      if (!matches) {
         return;
       }
+      const match = matches.find(({ ref }) => ref.imdb === imdb);
+      const title = match?.title.trim();
       for (const { id, missing } of rows.filter((row) => row.imdb === imdb)) {
         await store.updateRequest(
           { request_id: id },
           {
-            ...(missing.title && { title }),
-            ...(missing.type && { content_type: match?.ref.type }),
+            metadata_updated_at: new Date().toISOString(),
+            ...(title && missing.title && { title }),
+            ...(title && missing.type && { content_type: match?.ref.type }),
           }
         );
       }

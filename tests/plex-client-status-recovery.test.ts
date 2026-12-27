@@ -6,7 +6,7 @@ const config: PlexEnvironment = {
   token: 'top-secret-token',
   discoveryToken: 'discovery-secret',
   allowRelay: false,
-  machineId: 'matflix-machine',
+  machineId: 'plex-machine',
   movieLibraryIds: ['1'],
   showLibraryIds: ['2'],
 };

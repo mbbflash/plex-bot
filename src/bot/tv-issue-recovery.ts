@@ -1,7 +1,7 @@
 import type { ContentIssue } from '../domain/tv-state';
 import { tvStates, saveTvState } from './tv-common';
 import { deliverTvIssue } from './tv-issues';
-import { deliverTvEvents } from './tv-notifications';
+import { deliverNotificationEvents } from './tv-notifications';
 import type { ResolvedDependencies } from './types';
 import { logCallbackFailure } from './callback-feedback';
 
@@ -47,7 +47,7 @@ const recoverIssue = async (
   if (!['resolved', 'denied'].includes(issue.status)) {
     await deliverTvIssue(deps, issue);
   }
-  await deliverTvEvents(deps, {
+  await deliverNotificationEvents(deps, {
     events: issue.events,
     save: () => saveTvState(deps, 'content_issues', issue),
     deadline,

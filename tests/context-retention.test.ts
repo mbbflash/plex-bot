@@ -45,3 +45,28 @@ it('removes expired choices a few at a time and only those', async () => {
   // Anche dopo un riavvio restano solo quelle ancora valide.
   expect((await new BotDatabase(sql).read(TABLE)).map(({ id }) => id)).toEqual([live.id]);
 });
+
+const row = (id: string, retryAt: number) => ({
+  id,
+  owner: 'one',
+  payload: JSON.stringify({ id, retryAt, delivered: true }),
+});
+
+it('forgets the notices closed more than 90 days ago and keeps the unreadable ones', async () => {
+  const database = new BotDatabase(localDatabase());
+  const store = new SqlRequestStore(database);
+  const now = Date.UTC(2026, 11, 27);
+  const day = 24 * 60 * 60_000;
+  await database
+    .table('notification_archive')
+    .addRows([
+      row('recent', now - 89 * day),
+      { id: 'broken', owner: 'one', payload: '{' },
+      ...Array.from({ length: 25 }, (_, index) => row(`old-${index}`, now - 91 * day)),
+    ]);
+  const left = async () => (await database.read('notification_archive')).map(({ id }) => id);
+  await store.removeExpiredContexts!(now);
+  expect(await left()).toHaveLength(7);
+  await store.removeExpiredContexts!(now);
+  expect(await left()).toEqual(['recent', 'broken']);
+});
