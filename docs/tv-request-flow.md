@@ -28,7 +28,7 @@ Una richiesta generica viene indicata come «episodi non precisati». I vecchi p
 Se la richiesta cambia durante una selezione o un riepilogo, la conferma viene invalidata e il pannello invita a rileggere la richiesta. «Annulla» ripristina il pannello senza aggiornare il progresso. Clic ripetuti sulla stessa conferma non generano altri eventi logici. Gli errori callback usano un avviso Telegram senza pubblicare nuovi messaggi di errore nella chat.
 
 Chi segue una serie riceve un avviso per i nuovi episodi della stagione in corso e della successiva,
-contati da quelli già presenti; la prima osservazione attendibile dopo un errore non genera avvisi
+contati da quelli già presenti. Quando arriva una stagione si aggiunge da sola quella dopo. La prima osservazione attendibile dopo un errore non genera avvisi
 retroattivi. Un problema con un titolo ha una scheda propria, e la presenza su Plex non lo risolve.
 
 ## Dati

@@ -114,3 +114,73 @@ it('survives an unreadable request', async () => {
   expect(state.nextCheck).toBeGreaterThan(now);
   expect(logging).toHaveBeenCalledTimes(1);
 });
+
+// Dalla stagione seguita in poi.
+const onPlex = (seasons: Record<number, number[]>) => ({
+  status: 'present' as const,
+  entries: [library('tv', seasons)],
+});
+/** Un giro con questa libreria; restituisce gli avvisi mandati. */
+const roundWith = async (h: Harness, seasons: Record<number, number[]>) => {
+  now += HALF_HOUR;
+  h.methods.sendMessage.mockClear();
+  h.plex.find.mockResolvedValue(onPlex(seasons));
+  await wholeRound(h);
+  return h.methods.sendMessage.mock.calls.map(([, text]) => text);
+};
+const active = (h: Harness) =>
+  ([...h.states.get('series_follows')!.values()] as SeriesFollow[])
+    .filter((item) => item.active)
+    .map(({ season }) => season);
+const following = async () => {
+  const h = tvHarness();
+  await follow(h, { title: 'Lost' });
+  await follow(h, { title: 'Lost', season: 4, seen: [] });
+  return h;
+};
+const third = [1, 2, 3, 4, 5, 6];
+
+it('keeps telling about the seasons after the one that was followed, once each', async () => {
+  const h = await following();
+  expect(await roundWith(h, { 3: third })).toEqual([]);
+  expect(active(h)).toEqual([3, 4]);
+  expect(await roundWith(h, { 3: third, 4: [1] })).toEqual([
+    expect.stringContaining('stagione 4 di Lost'),
+  ]);
+  expect(active(h)).toEqual([3, 4, 5]);
+  expect(await roundWith(h, { 3: third, 4: [1], 5: [1, 2] })).toEqual([
+    expect.stringContaining('stagione 5 di Lost'),
+  ]);
+  expect(await roundWith(h, { 3: third, 4: [1], 5: [1, 2] })).toEqual([]);
+  expect(active(h)).toEqual([3, 4, 5, 6]);
+});
+
+it('tells about two seasons that arrive together', async () => {
+  const h = await following();
+  const seasons = { 3: third, 4: [1], 5: [1] };
+  const told = [...(await roundWith(h, seasons)), ...(await roundWith(h, seasons))];
+  expect(told).toEqual([
+    expect.stringContaining('stagione 4 di Lost'),
+    expect.stringContaining('stagione 5 di Lost'),
+  ]);
+});
+
+it('starts from what is already there for who was left behind', async () => {
+  const h = tvHarness();
+  await follow(h, { title: 'Lost' });
+  const seasons = { 3: third, 4: [1], 5: [1] };
+  expect(await roundWith(h, seasons)).toEqual([]);
+  expect(await roundWith(h, seasons)).toEqual([]);
+  expect(active(h)).toEqual([3, 5, 6]);
+  expect(await roundWith(h, { ...seasons, 5: [1, 2] })).toHaveLength(1);
+});
+
+it('adds no seasons for who stopped following or lost access', async () => {
+  const h = tvHarness();
+  await follow(h, { active: false });
+  await follow(h, { user: '8', chat: 8 });
+  h.deps.excluded = async (user) => user === '8';
+  expect(await roundWith(h, { 3: third, 4: [1] })).toEqual([]);
+  expect(active(h)).toEqual([]);
+  expect(h.states.get('series_follows')!.size).toBe(2);
+});

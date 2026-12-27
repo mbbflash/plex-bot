@@ -20,6 +20,25 @@ Seguire una serie SHALL attivare gli avvisi per la stagione più recente su Plex
 - **WHEN** inizia a seguire una stagione che ha già cinque episodi
 - **THEN** quei cinque non generano avvisi
 
+### Requirement: Stagioni successive
+
+Quando su Plex c'è l'ultima stagione seguita da una persona o una più recente, il bot SHALL seguire anche quella dopo l'ultima presente, senza chiedere nulla. Le stagioni arrivate insieme a quella attesa SHALL generare avvisi; se la persona era rimasta indietro il bot SHALL ripartire dall'ultima presente senza annunciarne gli episodi. L'aggiunta SHALL NOT fermarsi al limite personale, che vale solo per le nuove serie da seguire, e SHALL NOT avvenire per chi ha tolto gli avvisi o perso l'accesso.
+
+#### Scenario: Arriva la stagione attesa
+
+- **WHEN** la persona segue le stagioni 3 e 4 e arriva il primo episodio della 4
+- **THEN** riceve l'avviso e da quel momento segue anche la 5
+
+#### Scenario: Due stagioni insieme
+
+- **WHEN** le stagioni 4 e 5 arrivano tra un controllo e l'altro
+- **THEN** la persona viene avvisata di entrambe
+
+#### Scenario: Avvisi rimasti indietro
+
+- **WHEN** una persona seguiva solo stagioni già superate da quelle su Plex
+- **THEN** il bot riparte da ciò che è presente, senza annunciarlo, e avvisa per gli episodi successivi
+
 ### Requirement: Controllo e avviso
 
 Il controllo SHALL avvenire a ogni giro di trenta minuti e SHALL raggruppare gli episodi nuovi di una stagione in un avviso per persona. Se all'inizio la copertura non era verificabile, la prima lettura riuscita SHALL diventare il punto di partenza senza avvisi. Un errore su una serie SHALL NOT fermare le altre.

@@ -2,6 +2,7 @@ import { extractImdbId } from '../domain/imdb-identity';
 import type { AvailabilityResult } from '../domain/plex-availability';
 import { isClosed, type RequestRecord } from '../domain/request';
 import type { SeriesFollow } from '../domain/tv-state';
+import { followNextSeasons } from './ask/follow';
 import { logCallbackFailure } from './callback-feedback';
 import { saveTvState, tvStates } from './tv-common';
 import { notificationEvents } from './tv-notifications';
@@ -39,6 +40,8 @@ interface DueSeries {
   imdb: string;
   requests: RequestRecord[];
   follows: SeriesFollow[];
+  /** L'ultima stagione seguita da ogni persona, anche se non è ancora da controllare. */
+  highest: Map<string, number>;
 }
 
 const isDue = (request: RequestRecord): boolean => {
@@ -68,10 +71,10 @@ const nextSeries = async (
     tvStates(deps, 'series_follows'),
     tvStates(deps, 'series_request_batches'),
   ]);
-  const follows = states.filter(
-    (item): item is SeriesFollow =>
-      item.kind === 'follow' && item.active && item.nextCheck <= Date.now()
+  const active = states.filter(
+    (item): item is SeriesFollow => item.kind === 'follow' && item.active
   );
+  const follows = active.filter((item) => item.nextCheck <= Date.now());
   const due = requests.filter(isDue);
   const ids = [
     ...new Set([
@@ -89,6 +92,12 @@ const nextSeries = async (
         imdb,
         requests: due.filter((request) => extractImdbId(request.id) === imdb),
         follows: follows.filter((follow) => follow.imdb === imdb),
+        highest: new Map(
+          active
+            .filter((follow) => follow.imdb === imdb)
+            .toSorted((a, b) => a.season - b.season)
+            .map(({ user, season }) => [user, season])
+        ),
       }
     : undefined;
 };
@@ -126,6 +135,9 @@ const checkSeries = async (
     if (await deps.excluded?.(follow.user)) {
       await saveTvState(deps, 'series_follows', { ...follow, active: false });
       continue;
+    }
+    if (follow.season === series.highest.get(follow.user)) {
+      await followNextSeasons(deps, follow, availability);
     }
     round.notices += await reconcileTvFollow(deps, follow, availability, deadline);
   }
