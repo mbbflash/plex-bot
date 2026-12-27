@@ -2,7 +2,7 @@ import type { CallbackQuery } from 'grammy/types';
 import { randomUUID } from 'node:crypto';
 import { requestNotificationEvents } from '../../domain/request-notifications';
 import { legacyStatusEvents, deliverLegacyRequestEffects } from '../request-notifications';
-import { isClosed, sameSeason, RequestRecord, RequestStatus } from '../../domain/request';
+import { isClosed, sameSeason, RequestRecord } from '../../domain/request';
 import { extractImdbId } from '../../domain/imdb-identity';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
 import { parseAdminAction, type AdminAction } from '../admin-actions';
@@ -21,32 +21,42 @@ type LogChannelDependencies = Pick<
 
 const statusTransitions = { stall: 'attesa', success: 'completata', deny: 'declinata' } as const;
 
-const applyStatusChange = async (
-  query: CallbackQuery,
+/** Salva l'esito e gli avvisi per chi ha chiesto, da mandare con `deliverLegacyRequestEffects`. */
+export const saveOutcome = async (
+  { store, simpleFlow, donationUrl }: LogChannelDependencies,
   request: RequestRecord,
-  dependencies: LogChannelDependencies & { action: AdminAction }
-): Promise<void> => {
-  const status: RequestStatus = statusTransitions[dependencies.action];
-  if (request.status === status) {
-    await acknowledgeCallback(dependencies.api, query.id, 'Era già in attesa.');
-    return;
-  }
-  const statusEvents = dependencies.simpleFlow ? requestNotices : legacyStatusEvents;
+  action: AdminAction,
+  pressed?: string
+): Promise<RequestRecord> => {
+  const statusEvents = simpleFlow ? requestNotices : legacyStatusEvents;
   const update: Partial<RequestRecord> = {
     request_id: request.request_id ?? randomUUID(),
-    status,
-    action_ids: withRequestAction(request.action_ids, query.id),
+    status: statusTransitions[action],
+    action_ids: withRequestAction(request.action_ids, pressed),
     episode_events: JSON.stringify([
       ...requestNotificationEvents(request.episode_events),
-      ...statusEvents(request, dependencies.action, Boolean(dependencies.donationUrl)),
+      ...statusEvents(request, action, Boolean(donationUrl)),
     ]),
     delivery_status: 'pending',
     delivery_attempts: 0,
     delivery_next_retry_at: '',
   };
-  await dependencies.store.updateRequest(request, update);
+  await store.updateRequest(request, update);
+  return { ...request, ...update };
+};
+
+const applyStatusChange = async (
+  query: CallbackQuery,
+  request: RequestRecord,
+  dependencies: LogChannelDependencies & { action: AdminAction }
+): Promise<void> => {
+  if (request.status === statusTransitions[dependencies.action]) {
+    await acknowledgeCallback(dependencies.api, query.id, 'Era già in attesa.');
+    return;
+  }
+  const changed = await saveOutcome(dependencies, request, dependencies.action, query.id);
   await acknowledgeCallback(dependencies.api, query.id, TOLD);
-  await deliverLegacyRequestEffects(dependencies, { ...request, ...update });
+  await deliverLegacyRequestEffects(dependencies, changed);
 };
 
 /** Una scheda vecchia può non avere il riferimento, e senza la conferma non saprebbe di chi è. */

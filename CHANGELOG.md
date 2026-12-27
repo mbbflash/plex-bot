@@ -71,6 +71,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   `/uscite` e `/tendenze`. Servono Plex e TMDB; con TMDB spento si fermano (Claude per @mbbflash).
 - `/aperte` nel canale degli amministratori; in un solo messaggio le richieste nuove, i problemi segnalati
   e ciò che è in attesa, ognuno con il collegamento alla sua scheda (Claude per @mbbflash).
+- Quando un film chiesto compare su Plex, gli amministratori ricevono un messaggio e decidono se chiudere
+  la richiesta e avvisare chi lo aspetta, tutti insieme o uno alla volta. Il bot non chiude mai una
+  richiesta da solo (Claude per @mbbflash).
 - Avviso nel canale degli amministratori quando qualcuno cerca un film, una serie completa o una
   stagione che su Plex c'è già. Arriva senza suono, al massimo una volta al mese per la stessa persona
   e lo stesso titolo (Claude per @mbbflash).

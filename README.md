@@ -278,6 +278,10 @@ With `SIMPLE_FLOW_ENABLED=true` people write a title and answer one question at 
 
 With `RECAP_CHANNEL_ID` administrators can publish in a channel what is new on Plex, once a month or with `/recap`, always after a preview. See [the recap guide](docs/recap.md).
 
+`/aperte` in the admin channel lists what waits for the admins, with a link to every card. When a requested
+film shows up in the Plex library, read every 30 minutes, the bot proposes once to close the request and
+tell who is waiting; it never closes a request by itself. "Non ancora" leaves the request open.
+
 `/statistiche` in the admin channel shows who watches Plex, how much and what. See [the statistics guide](docs/statistics.md).
 
 Every Sunday the admin channel receives the series coming out in the next seven days, and once a month the popular titles missing from Plex. See [the releases and trends guide](docs/releases-and-trends.md).

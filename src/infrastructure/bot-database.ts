@@ -7,6 +7,7 @@ import {
   type Table,
   type TableName,
 } from './stored-tables';
+import { SqlArrivals } from './sql-arrivals';
 import { SqlOpenCards } from './sql-open-cards';
 import { SqlPresentNotices } from './sql-present-notices';
 
@@ -22,6 +23,7 @@ export interface SqlDatabase {
 export class BotDatabase {
   /** Le schermate aperte nelle chat; non sono dati da copiare. */
   readonly openCards: SqlOpenCards;
+  readonly arrivals: SqlArrivals;
   readonly presentNotices: SqlPresentNotices;
   private readonly tables: Record<TableName, Table>;
   private readonly loaded = new Map<TableName, StoredRow[]>();
@@ -34,6 +36,7 @@ export class BotDatabase {
       'CREATE TABLE IF NOT EXISTS bot_rows (name TEXT, id TEXT, position INTEGER, data TEXT, PRIMARY KEY (name, id)) WITHOUT ROWID'
     );
     this.openCards = new SqlOpenCards(sql);
+    this.arrivals = new SqlArrivals(sql);
     this.presentNotices = new SqlPresentNotices(sql);
     this.tables = Object.fromEntries(tableNames.map((name) => [name, this.access(name)])) as Record<
       TableName,

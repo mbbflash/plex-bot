@@ -94,6 +94,8 @@ const startingWorld = () => ({
   matches: [] as TitleMatch[] | undefined,
   details: undefined as TitleDetails | undefined,
   username: 'anna' as string | undefined,
+  /** I film nell'ultima lettura della libreria di Plex. */
+  films: undefined as ReadonlyMap<string, unknown> | undefined,
 });
 
 /** Il bot acceso adesso. Uno riavviato conosce soltanto ciò che sta nel database. */
@@ -220,6 +222,8 @@ export const askBot = (titles?: TitleCatalog) => {
       logChannel: String(LOG),
       store: new SqlRequestStore(database),
       openCards: database.openCards,
+      arrivals: database.arrivals,
+      films: () => world.films,
       presentNotices: database.presentNotices,
       access: access.store,
       plex: { find },

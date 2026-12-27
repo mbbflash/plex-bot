@@ -161,6 +161,7 @@ export class PlexBotObject extends DurableObject {
       });
     },
     plex: () => this.bot.refreshPlex(),
+    arrivals: () => this.bot.announceArrivals(),
     // Controlla anche i consumi: una sveglia in più userebbe altra quota.
     'plex-check': async () => {
       await this.jobs.schedule('plex-check', Date.now() + PLEX_CHECK_MS);
@@ -231,6 +232,8 @@ export class PlexBotObject extends DurableObject {
     if (this.bot.radar?.due()) {
       await this.jobs.schedule('radar', now + 7);
     }
+    // Dopo la rilettura della libreria.
+    await this.jobs.schedule('arrivals', now + 8);
     if (this.bot.plexReachable || this.usage) {
       // Da qui si ripete da solo; il giro lo rimette in moto se si fosse interrotto.
       await this.jobs.schedule('plex-check', now + 4);

@@ -95,6 +95,12 @@ export const configuredBot = (
     label: environment.label,
     titles: createTitleCatalog(token, tmdb),
     openCards: database.openCards,
+    arrivals: database.arrivals,
+    films:
+      inventory && environment.plex
+        ? () =>
+            loadInventory(inventory, Date.now(), inventorySource(environment.plex!))?.value.movie
+        : undefined,
     presentNotices: database.presentNotices,
     store: new SqlRequestStore(database),
     access: new SqlUserAccessStore(database),

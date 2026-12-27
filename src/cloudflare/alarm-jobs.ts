@@ -6,6 +6,7 @@ export type JobName =
   | 'sheets-copy'
   | 'sheets-check'
   | 'plex'
+  | 'arrivals'
   | 'plex-check'
   | 'series'
   | 'guard'

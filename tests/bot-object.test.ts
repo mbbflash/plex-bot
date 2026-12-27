@@ -14,6 +14,7 @@ jest.mock(
 const bot = {
   recoverLogs: jest.fn(async (_options: object) => {}),
   refreshPlex: jest.fn(async () => {}),
+  announceArrivals: jest.fn(async () => {}),
   plexReachable: undefined as (() => Promise<boolean>) | undefined,
   recoverSeries: jest.fn(async (_round: SeriesRound) => false),
   fastRecovery: jest.fn(async () => {}),
@@ -61,9 +62,11 @@ it('gives every job of the round its own execution', async () => {
   await instance.recover();
   expect(bot.recoverLogs).toHaveBeenCalledWith({ series: false });
   expect(bot.recoverSeries).not.toHaveBeenCalled();
-  await alarms(instance, 6);
+  await alarms(instance, 7);
   expect(bot.refreshPlex).toHaveBeenCalledTimes(1);
+  expect(bot.announceArrivals).toHaveBeenCalledTimes(1);
   expect(operations().slice(1).toSorted()).toEqual([
+    'arrivals',
     'guard',
     'plex',
     'series',
@@ -151,8 +154,8 @@ it('checks Plex every five minutes and reads the library when it is back', async
     const instance = object();
     await instance.recover();
     now += 10;
-    await alarms(instance, 5);
-    expect(operations().at(-1)).toBe('plex-check');
+    await alarms(instance, 6);
+    expect(operations().slice(-2)).toEqual(['plex-check', 'arrivals']);
     bot.refreshPlex.mockClear();
     for (let check = 0; check < 2; check += 1) {
       now += 299_000;

@@ -20,6 +20,8 @@ import { handleRecoveryCommand } from './handlers/recovery-command-handler';
 import { handleLimitsCommand } from './handlers/limits-command-handler';
 import { handleResendCommand } from './handlers/resend-command-handler';
 import { handleCreditsCallback } from './handlers/credits-handler';
+import { announceArrivals } from './arrivals';
+import { handleArrivalsCallback } from './handlers/arrivals-handler';
 import { handleOpenListCallback, handleOpenListCommand } from './handlers/open-list-handler';
 import { handleRadarCallback, handleRadarCommand } from './handlers/radar-handler';
 import { handleRecapCallback, handleRecapCommand } from './handlers/recap-handler';
@@ -59,6 +61,8 @@ export type PlexBot = Bot & {
   plexReachable?: () => Promise<boolean>;
   /** Rilegge la libreria di Plex prima che qualcuno la cerchi. */
   refreshPlex(): Promise<void>;
+  /** Dice a chi gestisce il bot quali film chiesti sono arrivati su Plex. */
+  announceArrivals(): Promise<void>;
   /** Assente quando il canale del recap non è configurato. */
   recap?: Recap;
   /** Assenti quando Plex non è configurato o manca un orologio. */
@@ -108,6 +112,7 @@ const registerUpdates = (
         !(await handleStatisticsCallback(query, dependencies)) &&
         !(await handleRadarCallback(query, dependencies)) &&
         !(await handleOpenListCallback(query, dependencies)) &&
+        !(await handleArrivalsCallback(query, dependencies)) &&
         (await gate.callback(query));
     })(callbackQuery);
     if (admitted) {
@@ -261,6 +266,7 @@ export const createPlexBot = ({
     statistics: dependencies.statistics,
     radar: dependencies.radar,
     refreshPlex: async () => options.plex?.refresh?.(),
+    announceArrivals: () => serializeBotUpdate(() => announceArrivals(dependencies)),
     fastRecovery: (event: FastRecoveryTick) =>
       serializeBotUpdate(async () => {
         await dependencies.recovery?.fastTick(event);
