@@ -13,7 +13,10 @@ const row = (request_id: string, imdb: string, extra = {}) => ({
   ...extra,
 });
 const known = jest.fn(async (imdb: string) => [
-  { ref: { type: 'movie' as const, imdb }, title: `Titolo ${imdb}` },
+  {
+    ref: { type: imdb === 'tt4' ? ('series' as const) : ('movie' as const), imdb },
+    title: `Titolo ${imdb}`,
+  },
 ]);
 const setup = async (rows: object[]) => {
   const database = new BotDatabase(localDatabase());
@@ -24,12 +27,13 @@ const saved = async (database: BotDatabase) =>
   (await database.read('requests')).map(({ data }) => data);
 beforeEach(() => known.mockClear());
 
-it('fills only the title of the requests without one, asking once for each film', async () => {
+it('fills only the title and the type that are missing, asking once for each film', async () => {
   const rows = [
     row('a', 'tt1'),
     row('b', 'tt1', { status: 'declinata' }),
     row('c', 'tt2', { status: '', season: 2, title: ' ' }),
-    row('d', 'tt3', { title: 'Dune' }),
+    row('d', 'tt3', { title: 'Dune', content_type: 'movie' }),
+    row('e', 'tt4', { title: 'La serie' }),
   ];
   const database = await setup(rows);
   const before = await saved(database);
@@ -37,10 +41,16 @@ it('fills only the title of the requests without one, asking once for each film'
   expect(await saved(database)).toEqual(
     before.map((item, index) => ({
       ...item,
-      title: ['Titolo tt1', 'Titolo tt1', 'Titolo tt2', 'Dune'][index],
+      ...[
+        { title: 'Titolo tt1', content_type: 'movie' },
+        { title: 'Titolo tt1', content_type: 'movie' },
+        { title: 'Titolo tt2' },
+        {},
+        { content_type: 'series' },
+      ][index],
     }))
   );
-  expect(known).toHaveBeenCalledTimes(2);
+  expect(known).toHaveBeenCalledTimes(3);
   expect(await hasMissingTitles(database)).toBe(false);
 });
 
@@ -82,6 +92,9 @@ it.each([
   const database = await setup([row('a', 'tt1'), row('b', 'tt2')]);
   expect(await fillMissingTitles(database, catalog)).toBe(false);
   expect((await saved(database)).map(({ title }) => title)).toEqual(titles);
+  expect((await saved(database)).map(({ content_type }) => content_type)).toEqual(
+    enabled ? ['series', 'movie'] : [undefined, undefined]
+  );
   expect(fetcher).toHaveBeenCalledTimes(enabled ? 4 : 2);
   fetcher.mockRestore();
 });

@@ -23,11 +23,11 @@ it.each(['/credits', '/CREDITS@plex_bot', '/about'])('answers %s as plain text',
 
 it('shows version, build and date only to administrators', async () => {
   const deps = { api: buildApi().api, logChannel: '-100' };
-  expect(appVersion).toEqual({ version: '3.0.3', buildNumber: 0, releaseDate: '2026-12-27' });
+  expect(appVersion).toEqual({ version: '3.0.5', buildNumber: 0, releaseDate: '2026-12-27' });
   expect((await creditsMessage(deps, true)).text).toMatch(
-    /\n\nMatflix bot ver 3\.0\.3 build 0\nrilasciato il 27\/12\/2026$/
+    /\n\nMatflix bot ver 3\.0\.5 build 0\nrilasciato il 27\/12\/2026$/
   );
-  expect((await creditsMessage(deps)).text).not.toContain('ver 3.0.3');
+  expect((await creditsMessage(deps)).text).not.toContain('ver 3.0.5');
 });
 
 it('injects git count and the Rome deployment day into a standalone source module', () => {
@@ -58,7 +58,7 @@ it('makes consumers use the generated production values', () => {
   }));
   const { about } =
     jest.requireActual<typeof import('../src/bot/templates')>('../src/bot/templates');
-  expect(about()).toBe('Matflix bot ver 3.0.3 build 47\nrilasciato il 05/10/2026');
+  expect(about()).toBe('Matflix bot ver 3.0.5 build 47\nrilasciato il 05/10/2026');
   jest.dontMock('../src/domain/app-build');
   jest.resetModules();
 });
