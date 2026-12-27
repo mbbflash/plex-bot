@@ -1,9 +1,7 @@
 import type { Message } from 'grammy/types';
 import { handleOpenListCommand } from '../src/bot/handlers/open-list-handler';
-import { setup, tmdbShow } from './support/new-episodes-setup';
+import { season, setup, tmdbShow } from './support/new-episodes-setup';
 import { ADMIN } from './support/radar-setup';
-
-const episode = (parentIndex: number, index: number) => ({ parentIndex, index });
 
 beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
 afterEach(() => jest.restoreAllMocks());
@@ -16,16 +14,24 @@ it('goes from the button in /aperte to the list of what is missing', async () =>
   add(4, [0, 1], []);
   add(5, [0, 10], [{ id: 'imdb://tt5' }]);
   add(6, [0, 1]);
+  delete episodes.k6;
+  // Tutta su Plex in due stagioni, che per TMDB sono una sola.
+  add(7, [2, 6, 4]);
+  add(8, [0, 10]);
+  Object.assign(items[7], { title: 'Serie 1', year: 2023 });
+  items[0].year = 1999;
   // La stessa serie in una seconda libreria, con un episodio in più.
   items.push({ ratingKey: 'copia', title: 'Serie 2', Guid: [{ id: 'imdb://tt2' }] });
-  episodes.k2 = [episode(2, 1), episode(2, 2), episode(0, 9)];
-  episodes.copia = [episode(2, 3)];
+  episodes.k2 = [...season(1, 10), ...season(2, 2), ...season(0, 9)];
+  episodes.copia = season(2, 3);
   data.shows = [
     tmdbShow(1, [10, 8], [2, 8]),
     tmdbShow(2, [10, 8], [2, 5]),
     tmdbShow(3, [10, 8], [2, 8]),
     tmdbShow(5, [10], [1, 10]),
     tmdbShow(6, [10], [1, 10]),
+    tmdbShow(7, [10], [1, 10]),
+    tmdbShow(8, [10, 1], [2, 1]),
   ];
   await handleOpenListCommand(
     {
@@ -45,9 +51,11 @@ it('goes from the button in /aperte to the list of what is missing', async () =>
     [
       '🔎 Episodi nuovi che non hai su Plex',
       '',
-      '🆕 Stagioni nuove, 1',
-      'Serie 1',
+      '🆕 Stagioni nuove, 2',
+      'Serie 1 (1999)',
       'stagione 2, 8 episodi · uscita il 22 dicembre',
+      'Serie 1 (2023)',
+      'stagione 2, 1 episodio · uscita il 22 dicembre',
       '',
       '▶️ Episodi nuovi, 1',
       'Serie 2',

@@ -17,8 +17,8 @@ export interface SeriesProgress {
   }[];
 }
 
-/** Episodi su Plex per stagione, speciali esclusi. */
-export type PlexSeasons = Record<number, number>;
+/** I numeri degli episodi su Plex per stagione, speciali esclusi. */
+export type PlexSeasons = Record<number, number[]>;
 
 export type NewsGroup = 'seasons' | 'episodes' | 'other' | 'unknown';
 export interface SeriesFinding {
@@ -61,33 +61,27 @@ const seasonsText = (seasons: SeriesProgress['seasons'], last: string, today: st
     : `stagione ${first.season}, ${released === 1 ? 'uscito' : 'usciti'} ${count(released)} · l’ultimo ${on(last, today)}`;
 };
 
-/**
- * Che cosa è uscito dopo l'ultimo episodio su Plex. `'read'` vuol dire che il conteggio non basta:
- * serve `latest`, il numero dell'ultimo episodio nella stagione più recente su Plex.
- */
+/** Finita da più di un anno: ciò che manca non è una novità. */
+export const isOld = ({ ended, last }: SeriesProgress, today: string): boolean =>
+  ended && last < addDays(today, -RECENT_DAYS);
+
+/** Che cosa è uscito dopo l'ultimo episodio su Plex. */
 export const findNews = (
   plex: PlexSeasons,
-  { ended, last, seasons }: SeriesProgress,
-  today: string,
-  latest?: number
-): SeriesFinding | 'read' | undefined => {
-  if (ended && last < addDays(today, -RECENT_DAYS)) {
-    return undefined;
-  }
+  { last, seasons }: SeriesProgress,
+  today: string
+): SeriesFinding | undefined => {
   const top = Math.max(0, ...Object.keys(plex).map(Number));
+  const latest = Math.max(0, ...(plex[top] ?? []));
   const known = seasons.find(({ season }) => season === top);
-  if (top && (!known || Math.max(plex[top], latest ?? 0) > known.planned)) {
+  if (top && (!known || latest > known.planned)) {
     // Stagioni divise in un altro modo: solo il totale può dire che non manca niente.
-    return total(Object.values(plex)) >= total(seasons.map(({ released }) => released))
+    return Object.values(plex).flat().length >= total(seasons.map(({ released }) => released))
       ? undefined
       : { group: 'other', detail: 'su Plex gli episodi sono numerati in un altro modo', last };
   }
-  if (known && latest === undefined && plex[top] < known.released) {
-    return 'read';
-  }
   const fresh = seasons.filter(({ season, released }) => season > top && released > 0);
-  // Senza rileggere, la stagione è completa.
-  const first = (latest ?? known?.released ?? 0) + 1;
+  const first = latest + 1;
   const missing = known && first <= known.released && episodesText(top, first, known.released);
   if (fresh.length) {
     const text = seasonsText(fresh, last, today);

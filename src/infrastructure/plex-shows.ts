@@ -9,18 +9,15 @@ export interface PlexShow {
   title: string;
   imdb?: string;
   tmdb?: number;
+  year?: number;
   keys: string[];
-  seasons: PlexSeasons;
 }
 
-type Client = Pick<
-  PlexClient,
-  'verifyServer' | 'validateSections' | 'sectionItems' | 'sectionSeasons' | 'episodes'
->;
+type Client = Pick<PlexClient, 'verifyServer' | 'validateSections' | 'sectionItems' | 'episodes'>;
 
 const READ_MS = 60_000;
 
-/** Tutte le serie con il numero di episodi per stagione. Se manca una pagina fallisce tutto. */
+/** Tutte le serie, con l'anno solo dove due hanno lo stesso titolo. Se manca una pagina fallisce tutto. */
 export const readShows = async (
   client: Client,
   { showLibraryIds }: Pick<PlexEnvironment, 'showLibraryIds'>
@@ -31,44 +28,46 @@ export const readShows = async (
   const shows = new Map<string, PlexShow>();
   // Una libreria alla volta: è un lavoro in background e Plex gira su un PC di casa.
   for (const id of showLibraryIds) {
-    const byKey = new Map<string, PlexShow>();
     for (const item of await client.sectionItems(id, signal)) {
       if (item.ratingKey && item.title) {
         const imdb = imdbIdFromMetadata(item);
         const tmdb = tmdbIdFromMetadata(item);
         const name = imdb ?? (tmdb ? `tmdb${tmdb}` : `plex${item.ratingKey}`);
-        const show = shows.get(name) ?? { title: item.title, imdb, tmdb, keys: [], seasons: {} };
+        const show = shows.get(name) ?? {
+          title: item.title,
+          year: item.year,
+          imdb,
+          tmdb,
+          keys: [],
+        };
         show.tmdb ??= tmdb;
         show.keys.push(item.ratingKey);
         shows.set(name, show);
-        byKey.set(item.ratingKey, show);
-      }
-    }
-    for (const { parentRatingKey, index, leafCount } of await client.sectionSeasons(id, signal)) {
-      const show = byKey.get(parentRatingKey ?? '');
-      // La stagione 0 raccoglie gli speciali.
-      if (show && Number.isSafeInteger(index) && index! > 0) {
-        show.seasons[index!] = Math.max(show.seasons[index!] ?? 0, leafCount ?? 0);
       }
     }
   }
-  return [...shows.values()];
+  const titles = [...shows.values()].map(({ title }) => title);
+  const isShared = (title: string) => titles.indexOf(title) !== titles.lastIndexOf(title);
+  return [...shows.values()].map(({ year, ...show }) =>
+    year && isShared(show.title) ? { ...show, year } : show
+  );
 };
 
-/** L'ultimo episodio della stagione tra tutte le copie; `undefined` se la scheda non si legge. */
-export const latestEpisode = async (
+/** Gli episodi regolari di tutte le copie; `undefined` se una scheda non si legge. */
+export const readEpisodes = async (
   client: Client,
-  keys: string[],
-  season: number
-): Promise<number | undefined> => {
-  let latest = 0;
+  keys: string[]
+): Promise<PlexSeasons | undefined> => {
+  const seasons: PlexSeasons = {};
   for (const key of keys) {
     try {
       const { seasonProgress } = summarizeEpisodes(
         await client.episodes(key, AbortSignal.timeout(READ_MS))
       );
-      const found = seasonProgress.find((item) => item.season === season);
-      latest = Math.max(latest, found?.latestEpisode?.episode ?? 0);
+      for (const { season, episodes } of seasonProgress.filter((item) => item.season > 0)) {
+        const regular = episodes.filter((episode) => episode > 0);
+        seasons[season] = [...new Set([...(seasons[season] ?? []), ...regular])];
+      }
     } catch (error) {
       // Il server risponde, è questa scheda a non leggersi: magari è appena stata tolta.
       if (error instanceof PlexClientError && !error.endpointFailure) {
@@ -77,5 +76,5 @@ export const latestEpisode = async (
       throw error;
     }
   }
-  return latest;
+  return seasons;
 };
