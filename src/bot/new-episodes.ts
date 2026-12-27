@@ -2,7 +2,7 @@ import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'grammy/types';
 import { romeDay } from '../domain/calendar-day';
 import { runWithConcurrency } from '../domain/concurrency';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
-import { findNews, type NewsGroup } from '../domain/new-episodes';
+import { findNews, isOld, type NewsGroup, type PlexSeasons } from '../domain/new-episodes';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
 import { singleLine } from '../domain/user-text';
 import { PlexClientError } from '../infrastructure/plex-client-error';
@@ -48,8 +48,8 @@ export const startButton = (text: string, action: 'go' | 'new' = 'go'): InlineKe
 
 const unknown = (detail: string) => ({ group: 'unknown' as const, detail, last: '' });
 
-const nameOf = ({ title, imdb, tmdb }: PlexShow): Pick<ListedSeries, 'title' | 'url'> => ({
-  title: singleLine(title, MAX_TITLE) || 'Senza titolo',
+const nameOf = ({ title, year, imdb, tmdb }: PlexShow): Pick<ListedSeries, 'title' | 'url'> => ({
+  title: `${singleLine(title, MAX_TITLE) || 'Senza titolo'}${year ? ` (${year})` : ''}`,
   ...(imdb
     ? { url: formatItalianImdbUrl(imdb) }
     : tmdb
@@ -94,7 +94,7 @@ const progress = ({ shows, total }: Pick<NewEpisodesRun, 'shows' | 'total'>): Pi
   shows
     ? `\n\nControllate ${total - shows.length} serie su ${total}.`
     : '\n\nLeggo le serie da Plex.',
-  '\nCi vuole qualche minuto, il risultato arriva in questo messaggio.',
+  '\nDi solito ci vuole meno di un minuto; il risultato arriva in questo messaggio.',
 ];
 
 const problems = {
@@ -115,8 +115,8 @@ export interface NewEpisodesOptions {
   tmdb: Pick<TmdbSwitch, 'enabled'>;
   catalog: Pick<RadarCatalog, 'findSeries' | 'progress'>;
   shows: () => Promise<PlexShow[]>;
-  /** L'ultimo episodio di una stagione su Plex; 0 o `undefined` se non si sa. */
-  latest: (keys: string[], season: number) => Promise<number | undefined>;
+  /** Gli episodi di una serie su Plex; `undefined` se la scheda non si legge. */
+  episodes: (keys: string[]) => Promise<PlexSeasons | undefined>;
   /** Chiede un'esecuzione a parte, con le sue chiamate. */
   schedule: () => Promise<void>;
   now?: () => number;
@@ -222,23 +222,21 @@ export class NewEpisodes {
   }
 
   private async check(show: PlexShow) {
-    const { catalog, latest } = this.options;
+    const { catalog, episodes } = this.options;
     const tmdb = show.tmdb ?? (show.imdb && (await catalog.findSeries(show.imdb)));
     const known = tmdb ? await catalog.progress(tmdb) : undefined;
     if (!known) {
       return unknown('su TMDB non trovo i suoi episodi');
     }
     const today = romeDay(new Date(this.now()));
-    const news = findNews(show.seasons, known, today);
-    if (news !== 'read') {
-      return news;
+    if (isOld(known, today)) {
+      return undefined;
     }
-    const top = Math.max(...Object.keys(show.seasons).map(Number));
-    const episode = await latest(show.keys, top);
-    // Con l'ultimo episodio la risposta è sempre definitiva.
-    return !episode
-      ? unknown('Plex non mostra i suoi episodi')
-      : (findNews(show.seasons, known, today, episode) as Exclude<typeof news, 'read'>);
+    // L'elenco delle stagioni di Plex non dice quanti episodi hanno.
+    const onPlex = await episodes(show.keys);
+    return onPlex && Object.keys(onPlex).length
+      ? findNews(onPlex, known, today)
+      : unknown('Plex non mostra i suoi episodi');
   }
 
   private async showProgress(run: NewEpisodesRun): Promise<NewEpisodesRun> {

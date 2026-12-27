@@ -5,7 +5,7 @@ import type { HandlerDependencies } from '../../src/bot/types';
 import { localDatabase } from '../../src/infrastructure/local-database';
 import type { PlexClient } from '../../src/infrastructure/plex-client';
 import { PlexClientError } from '../../src/infrastructure/plex-client-error';
-import { latestEpisode, readShows } from '../../src/infrastructure/plex-shows';
+import { readEpisodes, readShows } from '../../src/infrastructure/plex-shows';
 import type { PlexMetadata } from '../../src/infrastructure/plex-types';
 import { SqlNewEpisodes } from '../../src/infrastructure/sql-new-episodes';
 import { TmdbRadar } from '../../src/infrastructure/tmdb-radar';
@@ -30,11 +30,14 @@ export const tmdbShow = (
   },
 });
 
+/** Gli episodi di una stagione, dal primo; la 0 raccoglie gli speciali. */
+export const season = (parentIndex: number, count: number): PlexMetadata[] =>
+  Array.from({ length: count }, (_, index) => ({ parentIndex, index: index + 1 }));
+
 /** Plex finto con una libreria di serie; `down` lo spegne. */
 const fakePlex = () => {
   const state = { down: false };
   const items: PlexMetadata[] = [];
-  const seasons: PlexMetadata[] = [];
   const episodes: Record<string, PlexMetadata[]> = {};
   const client = {
     verifyServer: async () => {
@@ -44,7 +47,6 @@ const fakePlex = () => {
     },
     validateSections: async () => new Map(),
     sectionItems: async () => items,
-    sectionSeasons: async () => seasons,
     episodes: async (key: string) => {
       if (!episodes[key]) {
         throw new PlexClientError('http');
@@ -58,9 +60,7 @@ const fakePlex = () => {
     Guid = [{ id: `imdb://tt${id}` }, { id: `tmdb://${id}` }]
   ) => {
     items.push({ ratingKey: `k${id}`, title: `Serie ${id}`, Guid });
-    counts.forEach((leafCount, index) =>
-      seasons.push({ parentRatingKey: `k${id}`, index, leafCount })
-    );
+    episodes[`k${id}`] = counts.flatMap((count, index) => season(index, count));
   };
   return { client, add, items, episodes, state };
 };
@@ -99,7 +99,7 @@ export const setup = () => {
       tmdb: { enabled: async () => state.enabled },
       catalog: new TmdbRadar('x', fetcher),
       shows: () => readShows(client, { showLibraryIds: ['1'] }),
-      latest: (keys, season) => latestEpisode(client, keys, season),
+      episodes: (keys) => readEpisodes(client, keys),
       now: () => state.now,
     },
     api as never,

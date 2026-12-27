@@ -1,6 +1,6 @@
 ## Context
 
-Plex elenca tutte le stagioni di una libreria, con il numero di episodi, in poche pagine. TMDB dà stato, stagioni e ultimo episodio uscito con una sola lettura per serie. Un'esecuzione su Workers Free ha 50 chiamate esterne e pochi millisecondi di calcolo.
+Plex elenca le serie in poche pagine, ma nell'elenco delle stagioni non dice quanti episodi hanno; per saperlo si leggono gli episodi di una serie. TMDB dà stato, stagioni e ultimo episodio uscito con una sola lettura per serie. Un'esecuzione su Workers Free ha 50 chiamate esterne e pochi millisecondi di calcolo.
 
 ## Goals / Non-Goals
 
@@ -11,7 +11,7 @@ Plex elenca tutte le stagioni di una libreria, con il numero di episodi, in poch
 ## Decisions
 
 - Il pulsante sta in `/aperte`, che risponde subito ed è già il punto da cui si gestisce il bot.
-- Prima si confronta il numero di episodi per stagione. Gli episodi si leggono da Plex solo per le serie in cui l'ultima stagione ne ha meno di quelli usciti; è lì che un conteggio non distingue un buco da una novità.
+- TMDB viene prima: per una serie finita da più di un anno non si chiede niente a Plex. Per le altre si leggono tutti gli episodi, che danno conteggio e ultimo numero esatti anche con più copie e senza gli speciali.
 - L'ultima stagione su Plex è il punto di riferimento. Se TMDB non la conosce o ne prevede meno episodi, la numerazione è diversa; allora contano i totali e, se su Plex ce ne sono meno, la serie va guardata a mano.
 - Dieci serie per esecuzione. Ne servono al massimo tre chiamate l'una nei casi normali, sotto il limite di 50.
 - Titolo da Plex e collegamento a IMDb, così di TMDB restano solo date e numeri. Il risultato si conserva per le pagine e si cancella dopo 150 giorni; TMDB ne permette al massimo sei mesi.

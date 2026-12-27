@@ -67,6 +67,7 @@ last one on Plex. Only administrators can start it, one check at a time; nothing
 - An episode can be out in its country and not yet in Italian; the message says so.
 
 The `new-episodes` alarm job reads the library, then ten series for each execution, with one TMDB call
-each. Plex is asked for the episodes only when the last season has fewer than were released. After three
-errors in a row the message says whether Plex or TMDB does not answer. The state is in the
+each. Then Plex is asked for the episodes of each series, because its list of seasons does not say how
+many they have; series that ended more than a year ago are left out before that. Two series with the same
+title are shown with their year. After three errors in a row the message says whether Plex or TMDB does not answer. The state is in the
 `bot_new_episodes` table, not written to Google Sheets; the last result is deleted after 150 days.

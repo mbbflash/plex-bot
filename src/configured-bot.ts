@@ -11,7 +11,7 @@ import type { BotDatabase } from './infrastructure/bot-database';
 import { readUsage, usageConfig } from './infrastructure/cloudflare-usage';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
-import { latestEpisode, readShows } from './infrastructure/plex-shows';
+import { readEpisodes, readShows } from './infrastructure/plex-shows';
 import {
   inventorySource,
   loadInventory,
@@ -138,7 +138,7 @@ export const configuredBot = (
             tmdb,
             catalog: new TmdbRadar(token),
             shows: () => readShows(client, environment.plex!),
-            latest: (keys, season) => latestEpisode(client, keys, season),
+            episodes: (keys) => readEpisodes(client, keys),
           }
         : undefined,
     tmdb,
