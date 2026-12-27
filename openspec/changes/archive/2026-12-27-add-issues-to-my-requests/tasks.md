@@ -7,5 +7,5 @@
 ## 2. Controlli
 
 - [x] 2.1 Provare stati, segnalazioni di altri, note condivise ed elenco lungo
-- [ ] 2.2 Revisione di sicurezza della modifica
+- [x] 2.2 Revisione di sicurezza della modifica
 - [x] 2.3 Versione 3.1.0 e `CHANGELOG.md`
