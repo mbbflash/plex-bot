@@ -2,94 +2,67 @@
 
 ## Purpose
 
-Permettere a ogni utente di consultare lo stato delle proprie richieste Plex tramite il comando Telegram `/richieste`.
+Mostrare a ogni persona che cosa ha chiesto e quali serie segue, e permettere di annullare una richiesta o togliere un avviso.
 
 ## Requirements
 
-### Requirement: Elenco delle proprie richieste con /richieste
+### Requirement: Elenco delle proprie richieste
 
-Il bot SHALL rispondere a `/richieste` con le richieste in cui l'ID Telegram del mittente appartiene all'insieme `users` della richiesta. Ogni elemento SHALL mostrare stato, titolo IMDb e anno quando disponibili, link IMDb italiano, l'eventuale stagione formattata come `Sxx` ed età relativa localizzata in italiano. Una cella `season` vuota SHALL mantenere il formato senza etichetta di stagione. Il messaggio SHALL disabilitare le anteprime dei link, mostrare al massimo cinque elementi per pagina e offrire filtri inline `Attive`, `Completate` e `Tutte`, paginazione, aggiornamento e creazione di una nuova richiesta. Le interazioni SHALL modificare lo stesso messaggio invece di aggiungere una nuova risposta alla chat.
+`/richieste` e "Le mie richieste" SHALL mostrare in un solo messaggio le richieste della persona divise per stato, dalla più recente, e le serie di cui riceve avvisi. Lo stato SHALL essere quello della sua esigenza e SHALL NOT riportare ciò che hanno chiesto gli altri. Le richieste in arrivo e quelle in pausa SHALL essere al massimo venti per gruppo, quelle arrivate o rifiutate cinque.
 
-#### Scenario: Utente con richieste aperte e chiuse
+#### Scenario: Richieste in stati diversi
 
-- **WHEN** un utente con una richiesta `S03` in attesa e una richiesta dell'intero contenuto completata invia `/richieste`
-- **THEN** la vista `Attive` mostra la richiesta in attesa con `S03`; passando a `Tutte`, la richiesta completata compare senza stagione dopo le richieste aperte
+- **WHEN** la persona ha una richiesta aperta, una in pausa e una completata
+- **THEN** ciascuna compare nel proprio gruppo con titolo ed eventuale stagione
 
-#### Scenario: Utente con due stagioni dello stesso titolo
+#### Scenario: Riga condivisa
 
-- **WHEN** l'utente partecipa a richieste per `S03` e `S04` dello stesso link IMDb
-- **THEN** `/richieste` mostra due elementi distinguibili con i rispettivi codici stagione
+- **WHEN** gli episodi chiesti dalla persona sono arrivati ma altri aspettano ancora i loro
+- **THEN** per lei la richiesta risulta arrivata
 
-#### Scenario: Vista attiva predefinita
+#### Scenario: Riga storica senza titolo
 
-- **WHEN** un utente con richieste nuove, in attesa e chiuse invia `/richieste`
-- **THEN** il bot mostra la prima pagina del filtro `Attive` contenente soltanto richieste nuove e in attesa ordinate dalla più recente
+- **WHEN** una richiesta storica non ha un titolo salvato
+- **THEN** l'elenco dice che il titolo non è disponibile e non lo inventa
 
-#### Scenario: Filtro completate
+#### Scenario: Nessuna richiesta
 
-- **WHEN** l'utente seleziona `Completate`
-- **THEN** lo stesso messaggio mostra soltanto richieste con stato `completata`, ordinate dalla più recente, e aggiorna indicatore di pagina e conteggi
+- **WHEN** la persona non ha richieste né serie seguite
+- **THEN** il bot dice che non ha ancora chiesto niente
 
-#### Scenario: Filtro tutte
+### Requirement: Annullamento di una richiesta
 
-- **WHEN** l'utente seleziona `Tutte`
-- **THEN** lo stesso messaggio mostra richieste aperte prima di quelle chiuse e include anche le richieste declinate
+Il bot SHALL offrire l'annullamento delle richieste aperte, mostrando le venti più recenti, e SHALL chiedere conferma. L'annullamento SHALL togliere soltanto quella persona e le sue esigenze. Se non resta nessuno la richiesta SHALL diventare `annullata` e la scheda amministrativa SHALL chiudersi.
 
-#### Scenario: Navigazione tra pagine
+#### Scenario: Unico richiedente
 
-- **WHEN** il filtro selezionato contiene più di cinque richieste e l'utente preme la freccia successiva
-- **THEN** lo stesso messaggio mostra i successivi cinque elementi e un indicatore pagina coerente
+- **WHEN** l'unica persona in attesa conferma l'annullamento
+- **THEN** la richiesta diventa `annullata` e la scheda amministrativa non ha più pulsanti
 
-#### Scenario: Aggiornamento dopo una variazione
+#### Scenario: Altri in attesa
 
-- **WHEN** l'utente preme `Aggiorna` e il numero di pagine è diminuito
-- **THEN** il bot ricarica i dati e riconduce la selezione all'ultima pagina ancora valida
+- **WHEN** annulla una di due persone
+- **THEN** la richiesta resta aperta per l'altra con le sue esigenze
 
-#### Scenario: Utente aggiunto a una richiesta altrui
+#### Scenario: Ripensamento
 
-- **WHEN** un utente che si è accodato a una richiesta creata da un altro invia `/richieste`
-- **THEN** la richiesta compare nel suo elenco perché il filtro usa l'insieme `users` e non `madeby`
+- **WHEN** la persona risponde "No, tienila"
+- **THEN** nulla cambia e torna l'elenco
 
-#### Scenario: Record arricchito da IMDb
+### Requirement: Fine degli avvisi di una serie
 
-- **WHEN** una richiesta contiene titolo IMDb e anno validi
-- **THEN** l'elemento mostra `Titolo (anno)` sopra il link IMDb italiano
+"Non avvisarmi più" SHALL mostrare le serie seguite, una riga per titolo, e SHALL togliere gli avvisi di tutte le stagioni della serie scelta.
 
-#### Scenario: Titolo IMDb non italiano
+#### Scenario: Più stagioni seguite
 
-- **WHEN** `imdbFind` restituisce un titolo inglese per una ricerca originariamente espressa in italiano
-- **THEN** `/richieste` mostra il titolo inglese senza sostituirlo con testo inventato
+- **WHEN** la persona toglie gli avvisi di una serie di cui segue due stagioni
+- **THEN** non riceve più avvisi per nessuna delle due
 
-#### Scenario: Record storico senza metadati
+### Requirement: Registrazione dei comandi
 
-- **WHEN** una richiesta storica non contiene titolo o anno e l'arricchimento IMDb non è disponibile
-- **THEN** l'elemento resta visibile con stato, link IMDb italiano, eventuale stagione ed età relativa senza placeholder ingannevoli
+Il menu Telegram degli utenti SHALL contenere `start`, `richieste`, `aiuto` e `credits`, sincronizzati con una sola chiamata. Gli altri comandi SHALL restare utilizzabili senza comparire nel menu.
 
-#### Scenario: Arricchimento progressivo dello storico
+#### Scenario: Menu degli utenti
 
-- **WHEN** la pagina contiene una richiesta senza metadati completi e `imdbFind` restituisce titolo e anno tramite l'IMDb ID
-- **THEN** il bot mostra i dati IMDb e li persiste sulla stessa riga
-
-#### Scenario: Arricchimento limitato alla pagina visibile
-
-- **WHEN** il filtro contiene più di cinque richieste prive di metadati IMDb
-- **THEN** il bot tenta l'arricchimento soltanto per gli elementi della pagina corrente
-
-#### Scenario: Filtro senza risultati
-
-- **WHEN** il filtro selezionato non contiene richieste
-- **THEN** lo stesso messaggio mostra uno stato vuoto dedicato e mantiene disponibili gli altri filtri e l'azione per creare una richiesta
-
-#### Scenario: Utente senza richieste
-
-- **WHEN** un utente il cui ID non compare in alcuna riga invia `/richieste`
-- **THEN** il bot indica che non ci sono richieste e offre l'azione per avviarne una nuova
-
-### Requirement: Registrazione del comando
-
-Il comando `/richieste` SHALL essere registrato tramite `setMyCommands` accanto a `/start`, con descrizione in italiano.
-
-#### Scenario: Lista comandi del bot
-
-- **WHEN** il bot viene avviato in modalità polling
-- **THEN** `setMyCommands` include sia `start` sia `richieste`
+- **WHEN** i comandi vengono registrati
+- **THEN** Telegram propone quei quattro comandi con una descrizione in italiano

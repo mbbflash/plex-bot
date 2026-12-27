@@ -2,43 +2,9 @@
 
 ## Purpose
 
-Definire l'instradamento dei messaggi Telegram, dando precedenza uniforme ai comandi rispetto alle risposte ai prompt e preservando i flussi di ricerca e selezione delle stagioni.
+Definire quali aggiornamenti Telegram il bot elabora e in che ordine, tenendo separati comandi, azioni amministrative e testo libero.
 
 ## Requirements
-
-### Requirement: Precedenza uniforme dei comandi
-
-Il bot SHALL riconoscere tutti i comandi supportati prima di interpretare risposte ai prompt di film, serie e stagioni o pulsanti testuali legacy. Ogni comando SHALL avere lo stesso comportamento con e senza `reply_to_message`, conservando maiuscole/minuscole, suffisso opzionale `@nome_bot` e argomenti previsti dal parser esistente.
-
-#### Scenario: Cronologia come risposta a prompt film
-
-- **WHEN** l'utente risponde al prompt film con `/richieste`
-- **THEN** il bot mostra la cronologia e non cerca il testo su IMDb
-
-#### Scenario: Donazione come risposta a prompt serie
-
-- **WHEN** l'utente risponde al prompt serie con `/dona` e `DONATION_URL` è configurata
-- **THEN** il bot mostra le informazioni per donare senza avviare una ricerca
-
-#### Scenario: Donazioni non configurate
-
-- **WHEN** l'utente invia `/dona` e `DONATION_URL` non è configurata
-- **THEN** il bot risponde come a un comando sconosciuto, senza citare le donazioni
-
-#### Scenario: Resend come risposta a prompt stagione
-
-- **WHEN** un amministratore invia `/resend tt1234567 S03` in risposta a un prompt stagionale
-- **THEN** il bot esegue il percorso resend con gli argomenti e non interpreta il comando come numero di stagione
-
-#### Scenario: Suffisso e maiuscole
-
-- **WHEN** arriva `/RICHIESTE@nome_bot` come risposta a un prompt
-- **THEN** viene riconosciuto lo stesso comando secondo la compatibilità del parser corrente
-
-#### Scenario: Comandi già prioritari
-
-- **WHEN** arriva `/start`, `/help` o `/matflixstatus` con o senza reply
-- **THEN** il comportamento del comando resta invariato
 
 ### Requirement: Autenticità degli update
 
@@ -49,35 +15,82 @@ L'endpoint HTTP SHALL elaborare un update soltanto se l'header `X-Telegram-Bot-A
 - **WHEN** arriva una richiesta HTTP senza header o con un segreto diverso
 - **THEN** l'endpoint risponde 401 e nessun handler viene eseguito
 
-### Requirement: Resend riservato agli amministratori
+### Requirement: Limiti e origine degli update
 
-`/resend` SHALL essere eseguito soltanto nel canale di log o in una chat privata da un suo amministratore. Un errore nella verifica SHALL equivalere a un accesso negato.
+Il bot SHALL ignorare i post dei canali diversi da quello amministrativo e SHALL scartare senza rispondere oltre 40 update al minuto o 2.000 al giorno dello stesso mittente, prima di toccare i dati.
 
-#### Scenario: Utente ordinario
+#### Scenario: Canale estraneo
 
-- **WHEN** un utente che non amministra il canale invia `/resend tt1234567` al bot
-- **THEN** il bot segnala che il comando è riservato e non legge né ripubblica la richiesta
+- **WHEN** qualcuno aggiunge il bot a un proprio canale e pubblica un comando
+- **THEN** il bot non risponde e non legge dati
 
-### Requirement: Fallback dei comandi separato dalle risposte
+#### Scenario: Raffica di messaggi
 
-Un token iniziale con sintassi di comando ma nome sconosciuto SHALL essere gestito dal fallback dei comandi e SHALL NOT raggiungere IMDb o il parser stagionale. Un comando riconosciuto con argomenti invalidi SHALL restare nel proprio percorso di validazione. Testi non classificati come comando SHALL mantenere i flussi di risposta esistenti.
+- **WHEN** un mittente supera il limite al minuto
+- **THEN** gli update in eccesso non producono risposte né scritture
 
-#### Scenario: Comando sconosciuto durante una selezione
+### Requirement: Update non riusciti
 
-- **WHEN** `/inesistente` viene inviato come risposta a un prompt film, serie o stagione
-- **THEN** il bot risponde con il fallback dei comandi senza ricerche o richieste
+Un update fallito SHALL poter essere riconsegnato da Telegram. SHALL essere abbandonato solo dopo almeno tre tentativi e un minuto. Un rifiuto definitivo di Telegram SHALL NOT provocare altre consegne.
 
-#### Scenario: Argomenti resend invalidi
+#### Scenario: Errore temporaneo
 
-- **WHEN** `/resend` riceve un numero di stagione non valido in una reply
-- **THEN** il bot mantiene l'esito di validazione del comando e non cerca il testo come titolo
+- **WHEN** l'elaborazione fallisce una volta
+- **THEN** la riconsegna riprende senza duplicare le azioni già salvate
 
-#### Scenario: Titolo ordinario e slash interno
+#### Scenario: Persona che ha bloccato il bot
 
-- **WHEN** l'utente risponde al prompt di ricerca con un titolo senza token di comando iniziale, anche contenente uno slash interno
-- **THEN** il bot cerca il titolo con il tipo del prompt
+- **WHEN** Telegram rifiuta definitivamente una risposta
+- **THEN** l'update non viene ripetuto
 
-#### Scenario: Stagione ordinaria
+### Requirement: Precedenza dei comandi
 
-- **WHEN** l'utente risponde al prompt stagionale con `3`, `S03`, `stagione 3` o `S00`
-- **THEN** il bot mantiene la normalizzazione e la scheda stagionale previste
+Il bot SHALL riconoscere i comandi prima delle risposte alle proprie domande e del testo libero, con lo stesso comportamento con e senza messaggio citato, senza distinguere maiuscole e minuscole. Un comando sconosciuto SHALL NOT essere cercato come titolo.
+
+#### Scenario: Comando in risposta a una domanda
+
+- **WHEN** la persona risponde con `/richieste` al messaggio che chiede il titolo
+- **THEN** il bot mostra le richieste e non cerca quel testo
+
+#### Scenario: Comando sconosciuto
+
+- **WHEN** arriva `/inesistente` in chat privata
+- **THEN** il bot dice che non riconosce il comando, senza ricerche o richieste
+
+#### Scenario: Donazioni non configurate
+
+- **WHEN** arriva `/dona` e `DONATION_URL` non è configurata
+- **THEN** il bot risponde come a un comando sconosciuto, senza citare le donazioni
+
+#### Scenario: Titolo con una barra
+
+- **WHEN** la persona scrive un titolo che contiene una barra ma non inizia con un comando
+- **THEN** il bot lo cerca come titolo
+
+### Requirement: Uso in chat privata
+
+Ricerca, richieste e aiuto SHALL funzionare soltanto in chat privata. Nei gruppi il bot SHALL ignorare i messaggi non rivolti a lui e SHALL invitare a scrivere in privato chi usa un comando del percorso o risponde a un suo messaggio.
+
+#### Scenario: Conversazione in un gruppo
+
+- **WHEN** due persone parlano in un gruppo dove c'è il bot
+- **THEN** il bot non risponde
+
+#### Scenario: Pulsante in un gruppo
+
+- **WHEN** viene premuto un pulsante del percorso fuori da una chat privata
+- **THEN** il bot avvisa di usare la chat privata e non esegue l'azione
+
+### Requirement: Comandi amministrativi
+
+I comandi di gestione SHALL essere eseguiti soltanto per chi amministra il canale di log. `/aperte`, `/limiti`, `/statistiche`, `/uscite`, `/tendenze`, `/recap` e quelli di verifica SHALL funzionare solo nella chat amministrativa. `/resend` SHALL funzionare anche in privato con un amministratore. Un errore nella verifica dei permessi SHALL equivalere a un accesso negato.
+
+#### Scenario: Resend di un utente ordinario
+
+- **WHEN** una persona che non amministra il canale invia `/resend tt1234567` al bot
+- **THEN** il bot dice che il comando è riservato e non legge né ripubblica la richiesta
+
+#### Scenario: Pulsante del canale premuto da altri
+
+- **WHEN** chi non amministra il canale preme un pulsante amministrativo
+- **THEN** nulla viene modificato

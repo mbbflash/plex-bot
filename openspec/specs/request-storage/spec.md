@@ -31,7 +31,27 @@ A row SHALL have a unique identity, and an insert SHALL fail if its identity exi
 
 ### Requirement: Report in Google Sheets
 
-After an update that changes requests, users or problems, and every thirty minutes, the bot SHALL compare the report with the database and rewrite as plain text the worksheets that differ. The report SHALL NOT contain Telegram IDs nor what each person watches. Manual edits SHALL be overwritten and worksheets with other columns SHALL NOT be changed. A failure SHALL NOT affect the reply to the user.
+The report SHALL have four worksheets, Richieste, Utenti, Problemi and Statistiche, written as plain text. It SHALL be compared with the database shortly after a change to requests, users or problems and every thirty minutes, and only the worksheets that differ SHALL be rewritten. It SHALL NOT contain Telegram IDs nor what each person watches. A failure SHALL NOT affect the reply to the user.
+
+#### Scenario: New request
+
+- **WHEN** a person asks for a title
+- **THEN** the report shows the request with the names of who asked, newest first
+
+#### Scenario: Manual edit
+
+- **WHEN** somebody edits a cell of the report
+- **THEN** a later pass restores the value of the database
+
+#### Scenario: Worksheet with other columns
+
+- **WHEN** a worksheet has the same name but different columns
+- **THEN** the bot does not clear it and reports the failure
+
+#### Scenario: Viewing totals
+
+- **WHEN** a viewing summary exists
+- **THEN** Statistiche shows totals and titles, without the people who watched them
 
 #### Scenario: Google is unavailable
 
