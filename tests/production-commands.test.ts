@@ -21,6 +21,7 @@ const api = {
   },
 };
 
+jest.mock('node:timers/promises', () => ({ setTimeout: async () => {} }));
 jest.mock('grammy', () => ({
   ...jest.requireActual('grammy'),
   Bot: jest.fn(() => ({ api })),
