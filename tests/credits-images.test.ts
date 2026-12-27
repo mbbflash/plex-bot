@@ -6,6 +6,7 @@ import { creditedServices } from '../src/domain/credits';
 
 const config = {
   serverName: 'Cinema',
+  serverOwner: 'Anna',
   contactUrl: 'https://t.me/primo_esempio',
   secondContactName: 'Anna',
   secondContactUrl: 'https://t.me/secondo_esempio',
@@ -46,9 +47,16 @@ it('puts a logo beside the name, or in its place when it contains the name', () 
 const title = (serverName?: string) =>
   creditsSvg({ serverName }, [], folder).match(/font-size="([\d.]+)"[^>]*Bebas[^>]*>([^<]*)/)!;
 it('writes the name of the server, or Plex, and shrinks a long one', () => {
-  expect(title().slice(1)).toEqual(['74', 'PLEX']);
-  expect(title('Cinema').slice(1)).toEqual(['74', 'CINEMA']);
+  expect(title('Tv').slice(1)).toEqual(['74', 'TV BOT']);
+  expect(title()[2]).toBe('PLEX BOT');
   expect(Number(title('Il cinema di casa nostra')[1])).toBeLessThan(30);
+});
+
+it('says whose server it is, when the configuration has the name', () => {
+  expect(creditsSvg({}, [], folder)).toContain('>il bot delle richieste</text>');
+  const svg = creditsSvg({ serverOwner: 'Anna<b>' }, [], folder);
+  expect(svg).toContain('>il bot per le richieste</text>');
+  expect(svg).toContain('>al server Plex di Anna&#60;b&#62;</text>');
 });
 
 it('escapes the names taken from the configuration', () => {
