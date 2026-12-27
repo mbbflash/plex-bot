@@ -96,8 +96,7 @@ const names = (file: string) =>
 it('gives the workflow every value of the examples', () => {
   const workflow = readFileSync('.github/workflows/publish.yml', 'utf8');
   const expected = [...names('.env.staging.example'), ...names('.env.production.example')];
-  // Serve solo ai comandi del database, che si lanciano dal PC.
-  for (const name of expected.filter((value) => value !== 'IMPORT_SPREADSHEET_ID')) {
+  for (const name of expected) {
     expect(workflow).toContain(`${name}: \${{ secrets.${name} }}`);
   }
 });

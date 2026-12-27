@@ -101,7 +101,7 @@ npm run database:cloudflare -- status
 npm run database:cloudflare -- copy
 npm run database:cloudflare -- backup
 npm run database:cloudflare -- export NAME.backup.json
-npm run database:cloudflare -- import [NAME.backup.json] [--replace]
+npm run database:cloudflare -- import NAME.backup.json [--replace]
 npm run database:cloudflare -- import NAME.backup.enc.json --key=NAME.backup-key.pem [--replace]
 npm run database:cloudflare -- restore 2026-12-31T18:30
 npm run database:cloudflare -- rehearse
@@ -117,9 +117,8 @@ the address of your Worker and stops if Telegram points elsewhere.
 - `backup` sends an encrypted backup to Google Drive now instead of tonight.
 - `export` saves the database on the PC. The file contains Telegram IDs and usernames; Git
   ignores the `.backup.json` extension.
-- `import` reads a file or, without one, `IMPORT_SPREADSHEET_ID`. It never changes the spreadsheet. It accepts one written by the version before 3.0.0:
-  missing worksheets stay empty, missing request IDs are calculated and existing requesters
-  are approved. It writes everything or nothing, then compares every cell. It refuses a
+- `import` reads a file written by `export` or a nightly backup. It writes everything or nothing,
+  then compares every cell. It refuses a
   database that already has requests unless `--replace` is present. People already denied or
   excluded in the database stay so, even if the imported data still approves them.
 - `restore` goes back to a moment of the last 30 days, in the time zone of the PC. Import and
@@ -135,7 +134,7 @@ Do not import the real requests into staging: its channel does not have their me
 The Google Sheets report has four worksheets; Richieste, Utenti, Problemi and Statistiche. The bot
 rewrites them and never touches the others, so the ones of an earlier version can be deleted by hand.
 It never writes in a worksheet whose columns were changed; delete that worksheet and deploy again.
-Problems imported from a file or a spreadsheet have no date, because the bot does not store one.
+Problems imported from a file have no date, because the bot does not store one.
 
 ## Alerts and backups
 

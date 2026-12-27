@@ -78,9 +78,9 @@ The report SHALL have four worksheets, Richieste, Utenti, Problemi and Statistic
 
 ### Requirement: Controlled import
 
-An import SHALL read a backup file or the spreadsheet of an earlier version without modifying it, write everything or nothing, and compare every cell afterwards. It SHALL refuse a database that already has requests unless replacement is explicit.
+An import SHALL read a backup file without modifying it, write everything or nothing, and compare every cell afterwards. It SHALL refuse a database that already has requests unless replacement is explicit.
 
 #### Scenario: Invalid source row
 
-- **WHEN** a row has no stable identity that can be calculated, or the identity is duplicated
+- **WHEN** a row has no stable identity or the identity is duplicated
 - **THEN** the import fails and the database is unchanged

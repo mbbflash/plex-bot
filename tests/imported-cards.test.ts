@@ -1,5 +1,4 @@
 import { goalsCell, goalsFromCell, newGoal } from '../src/domain/episode-goals';
-import { validatedPlan } from '../scripts/database-source';
 import { ADMIN, ANNA, BRUNO, LOG, askBot } from './support/ask-bot';
 
 /**
@@ -56,7 +55,7 @@ const intents = JSON.stringify([
 const imported = async (request: Record<string, string>) => {
   const chat = askBot();
   await chat.write('/start');
-  await chat.seed('requests', ...validatedPlan([request]));
+  await chat.seed('requests', request);
   await chat.redeliver({ restarted: true });
   chat.calls.length = 0;
   const card = {

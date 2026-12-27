@@ -25,9 +25,9 @@ implementation and copying the rows.
 Decisions are taken only from the bot. The Google Sheets report is never read back, so editing it
 changes nothing.
 
-## First import
+## Importing data
 
-Importing the data of the previous bot approves every numeric Telegram ID found in requests,
+Importing data without a list of people approves every numeric Telegram ID found in requests,
 followed seasons and issues; anyone else simply asks for access. People already denied or
 excluded in the database stay so.
 

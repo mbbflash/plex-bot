@@ -1,7 +1,6 @@
 import type { RequestRecord } from '../src/domain/request';
 import { createSerialQueue, serializeBotUpdate } from '../src/domain/serial-queue';
 import { requestActions, withRequestAction } from '../src/domain/request-actions';
-import { requestConsistencyReport } from '../src/domain/request-consistency-report';
 import { SqlRequestStore } from '../src/infrastructure/sql-request-store';
 import { handleLogChannelCallback } from '../src/bot/handlers/log-channel-handler';
 import { memoryDatabase } from './support/memory-database';
@@ -114,14 +113,7 @@ it('allows only one terminal transition and one round of notifications', async (
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);
 });
 
-it('rejects corrupt or oversized durable history and reports collisions without edits', () => {
+it('rejects corrupt or oversized durable history', () => {
   expect(() => requestActions('{}')).toThrow('Invalid');
   expect(() => withRequestAction(undefined, 'x'.repeat(40_000))).toThrow('size limit');
-  const rows = [record(), record()];
-  expect(requestConsistencyReport(rows).collisions.map((item) => item.kind)).toEqual([
-    'instance',
-    'open',
-    'action',
-  ]);
-  expect(rows).toEqual([record(), record()]);
 });

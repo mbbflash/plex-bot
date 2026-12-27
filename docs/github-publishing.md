@@ -112,7 +112,7 @@ The two Workers must already exist; the first deployment is done from a computer
    and skips the empty ones. Repeat it with `production` in place of `staging`, twice in the line.
 
    ```powershell
-   node -e "const {parse}=require('dotenv'),{spawnSync}=require('child_process');for(const [k,v] of Object.entries(parse(require('fs').readFileSync('.env.staging'))))if(v&&k!=='IMPORT_SPREADSHEET_ID')console.log(k,spawnSync('gh',['secret','set',k,'--env','staging'],{input:v}).status===0?'ok':'FAILED')"
+   node -e "const {parse}=require('dotenv'),{spawnSync}=require('child_process');for(const [k,v] of Object.entries(parse(require('fs').readFileSync('.env.staging'))))if(v)console.log(k,spawnSync('gh',['secret','set',k,'--env','staging'],{input:v}).status===0?'ok':'FAILED')"
    ```
 
    Repeat the command when a value changes, or change that secret on the site. To empty an optional one, delete the secret on GitHub and
@@ -130,5 +130,4 @@ The two Workers must already exist; the first deployment is done from a computer
    when the repository was private skips it again.
 
 Without its required values a run stops before touching the bot. The secrets are named like the values in
-`.env.production.example`, plus `CLOUDFLARE_API_TOKEN` and `CREDITS_LOGOS`; `IMPORT_SPREADSHEET_ID` is not
-used here.
+`.env.production.example`, plus `CLOUDFLARE_API_TOKEN` and `CREDITS_LOGOS`.
