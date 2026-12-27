@@ -3,6 +3,7 @@ import type { RequestRecord } from '../../domain/request';
 import type { AvailabilityResult } from '../../domain/plex-availability';
 import { plexSince } from '../../domain/plex-format';
 import type { AskDependencies, Asker, KnownTitle } from './card';
+import { tellPresent } from './present-notice';
 import { openRequests, PLEX_UNKNOWN, requestWhole } from './requests';
 import { bold } from './rich';
 import { say, type Screen } from './screen';
@@ -61,6 +62,7 @@ export const confirmFilm = async (
   ]);
   if (availability.status === 'present') {
     await say(deps, asker, present(known, availability));
+    await tellPresent(deps, asker, known);
     return;
   }
   if (open.length && !madeNow(open, asker)) {

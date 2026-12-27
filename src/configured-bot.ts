@@ -95,6 +95,7 @@ export const configuredBot = (
     label: environment.label,
     titles: createTitleCatalog(token, tmdb),
     openCards: database.openCards,
+    presentNotices: database.presentNotices,
     store: new SqlRequestStore(database),
     access: new SqlUserAccessStore(database),
     ...plex,

@@ -6,6 +6,7 @@ import { seriesPlan, type SeriesPlan } from '../../domain/series-plan';
 import { askButton, type AskDependencies, type Asker, type KnownTitle } from './card';
 import { madeNow, unverified, waiting } from './film';
 import { activeFollows } from './follow';
+import { tellPresent } from './present-notice';
 import { manySeasons, openRequests, PLEX_UNKNOWN, requestWhole } from './requests';
 import { bold } from './rich';
 import { say, type Screen } from './screen';
@@ -172,6 +173,7 @@ export const confirmSeries = async (
     await say(deps, asker, waiting(known, open, seasonsAsked(open)));
   } else {
     await say(deps, asker, await complete(deps, asker, known, reading));
+    await tellPresent(deps, asker, known);
   }
 };
 

@@ -69,6 +69,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   dopo, con prima quelle che sono già su Plex o che qualcuno ha chiesto; il 15 del mese i titoli più
   seguiti che su Plex mancano, con "Non mi interessa" per non rivederli. Si chiedono anche con
   `/uscite` e `/tendenze`. Servono Plex e TMDB; con TMDB spento si fermano (Claude per @mbbflash).
+- Avviso nel canale degli amministratori quando qualcuno cerca un film, una serie completa o una
+  stagione che su Plex c'è già. Arriva senza suono, al massimo una volta al mese per la stessa persona
+  e lo stesso titolo (Claude per @mbbflash).
 - Ambiente di prova separato, con misure automatiche dei tempi (Claude per @mbbflash).
 - Elenco dei componenti software (SBOM) in formato CycloneDX, creato con `npm run sbom` a ogni
   versione; distingue ciò che gira nel bot dagli strumenti di sviluppo (Claude per @mbbflash).

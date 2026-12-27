@@ -220,6 +220,7 @@ export const askBot = (titles?: TitleCatalog) => {
       logChannel: String(LOG),
       store: new SqlRequestStore(database),
       openCards: database.openCards,
+      presentNotices: database.presentNotices,
       access: access.store,
       plex: { find },
       metadata: { find: async () => ({ status: 'unavailable' }) },

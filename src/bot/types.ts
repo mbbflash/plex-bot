@@ -1,5 +1,6 @@
 import type { Bot } from 'grammy';
 import type { RequestStore } from '../infrastructure/request-store';
+import type { SqlPresentNotices } from '../infrastructure/sql-present-notices';
 import type { PlexAvailability } from '../domain/plex-availability';
 import type { LocalizedMetadataProvider } from '../domain/content-metadata';
 import type { PlexServerStatus } from '../domain/plex-server-status';
@@ -52,6 +53,8 @@ export interface HandlerDependencies {
   titles?: TitleCatalog;
   /** L'ultima schermata di ogni chat; senza, i pulsanti superati restano visibili. */
   openCards?: OpenCards;
+  /** Senza, chi gestisce il bot non sa chi cercava un titolo già su Plex. */
+  presentNotices?: SqlPresentNotices;
   /** Vero per chi è stato escluso o rifiutato: non deve ricevere più nessun avviso. */
   excluded?: (user: string) => Promise<boolean>;
 }

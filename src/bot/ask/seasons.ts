@@ -3,6 +3,7 @@ import { seasonState } from '../../domain/series-overview';
 import { plexSeasons, seasonNeed } from '../../domain/series-plan';
 import type { ReleasedSeason } from '../../domain/title-catalog';
 import { askButton, type AskDependencies, type Asker, type KnownTitle } from './card';
+import { tellPresent } from './present-notice';
 import { requestSeason } from './requests';
 import { bold } from './rich';
 import { change, homeRow, say, type Screen } from './screen';
@@ -15,12 +16,16 @@ const MAX_GRID = 30;
 const UNKNOWN_GRID = 8;
 const LAST_SEASON = 100;
 
+/** Il catalogo conosce la stagione, quindi si sa anche che è completa. */
+const isReleased = ({ details }: Pick<Reading, 'details'>, season: number): boolean =>
+  !!details?.seasons?.some((item) => item.season === season);
+
 const seasonThere = (
   known: KnownTitle,
   { availability, details }: Reading,
   season: number
 ): Screen => {
-  if (details?.seasons?.some((item) => item.season === season)) {
+  if (isReleased({ details }, season)) {
     return ending(
       '✅ C’è già!',
       [`La stagione ${season} di `, bold(known.title), ` è già su Plex. ${text.enjoy}`],
@@ -54,6 +59,9 @@ export const askSeason = async (
   const need = seasonNeed(availability, season, details?.seasons);
   if (need.kind === 'present') {
     await say(deps, asker, seasonThere(known, reading, season));
+    if (isReleased(reading, season)) {
+      await tellPresent(deps, asker, known, season);
+    }
     return;
   }
   if (!open.some((row) => row.season === season)) {

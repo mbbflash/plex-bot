@@ -42,6 +42,11 @@ Writing works as well as tapping: "sì" and "no" answer the open question, "indi
 "ricomincia" go back to the start, "aiuto" opens help. "Grazie" and "ok" get a short answer instead of a
 search, or a reminder when a question is still open.
 
+- When somebody confirms a film or a complete series that is on Plex, or picks a released season that is
+  there, the admin channel gets one short silent notice. The same "Sì" also serves to check, so it says
+  that the person was looking for the title, not that it was requested. It leaves after the answer to
+  the person, once every 30 days for the same person and title and at most 20 a day for each person;
+  `present_notices` remembers them for 30 days, outside Sheets and backups.
 - Usernames are optional. Without one, `madeby` holds the name and the Telegram ID.
 - Requests from here still ask for Italian audio, so the admin confirms them as before.
 - The last person who cancels closes the row as `annullata` and the admin panel loses its buttons;
