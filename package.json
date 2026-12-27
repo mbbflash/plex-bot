@@ -30,6 +30,7 @@
     "database:production": "tsx scripts/database-cloudflare.ts --production",
     "switch:production": "tsx scripts/switch-production.ts",
     "backup:setup:production": "tsx scripts/backup-setup.ts --production",
+    "check:production": "tsx scripts/check-production.ts",
     "measure:production": "tsx scripts/measure-cloudflare.ts --production",
     "openspec": "npx --yes --ignore-scripts @fission-ai/openspec@latest"
   },

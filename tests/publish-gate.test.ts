@@ -67,7 +67,7 @@ it.each([
 
 it('refuses a commit never tried on staging', async () => {
   github(sha, { staged: 0 });
-  await expect(assertPublishable(run)).rejects.toThrow('not published on staging');
+  await expect(assertPublishable(run)).rejects.toThrow('not passed its trial');
 });
 
 const staging = { ...run, GITHUB_EVENT_NAME: 'push' };
@@ -99,5 +99,18 @@ it('gives the workflow every value of the examples', () => {
   // Serve solo ai comandi del database, che si lanciano dal PC.
   for (const name of expected.filter((value) => value !== 'IMPORT_SPREADSHEET_ID')) {
     expect(workflow).toContain(`${name}: \${{ secrets.${name} }}`);
+  }
+});
+
+it('tries staging after publishing it and writes to the repository only after production', () => {
+  const workflow = readFileSync('.github/workflows/publish.yml', 'utf8');
+  expect(workflow).toContain("|| 'deploy:cloudflare -- --exercise'");
+  const [, release, check] = workflow.split(/^  (?:release|check):$/m);
+  expect(workflow.match(/: write/g)).toHaveLength(1);
+  expect(release).toContain('contents: write');
+  expect(release).not.toContain('secrets.');
+  for (const job of [release, check]) {
+    expect(job).toContain('needs: publish');
+    expect(job).toContain("if: ${{ github.event_name == 'workflow_dispatch' }}");
   }
 });

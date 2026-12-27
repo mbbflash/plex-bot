@@ -12,7 +12,7 @@ access to the repository, uses no secrets and never deploys. A separate workflow
 `main` is the only permanent branch. Create a branch from it for every change and merge it back
 through a pull request. `main` can contain a version not released yet; staging follows `main`,
 while production is published only with the maintainer's explicit go-ahead, from a `main` commit
-already tried on staging.
+that passed the automatic trial on staging.
 
 A ruleset requires a pull request and `Quality checks` to change `main`. In a copy of this repository
 create the same ruleset; without it, follow the same process manually.
