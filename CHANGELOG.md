@@ -27,6 +27,11 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
 - "Le mie richieste" separa ciò che è ancora in corso da ciò che è finito, con lo stato accanto a ogni
   titolo (Claude per @mbbflash).
 
+### Corretto
+
+- Nell'immagine di `/credits` i nomi di chi ha fatto il bot non arrivano più al bordo; se sono lunghi vanno
+  su due righe (Claude per @mbbflash).
+
 ## [3.0.5] - 2026-12-27
 
 ### Modificato
