@@ -72,7 +72,7 @@ it('lists a completed request as already on Plex', async () => {
   await chat.tap('Sì, è questo');
   await chat.tap('✅ Aggiunto', ADMIN, LOG);
   await chat.write('/richieste');
-  expect(chat.last().text).toBe('Già su Plex\n• Dune');
+  expect(chat.last().text).toBe('Finite\n✅ Dune · è su Plex');
 });
 
 it('cancels a request only after a confirmation', async () => {
@@ -80,7 +80,9 @@ it('cancels a request only after a confirmation', async () => {
   await chat.film('dune');
   await chat.tap('Sì, è questo');
   await chat.write('/richieste');
-  expect(chat.last().text).toBe('In arrivo\n• Dune\n\nQuando arriva qualcosa ti scrivo io.');
+  expect(chat.last().text).toBe(
+    'Ancora in corso\n⏳ Dune · in arrivo\n\nQuando ci sono novità ti scrivo io.'
+  );
   expect(chat.buttons()).toEqual(['Annulla una richiesta', HOME]);
   await chat.tap('Annulla una richiesta');
   await chat.tap('Dune');
@@ -96,7 +98,7 @@ it('cancels a request only after a confirmation', async () => {
   expect(chat.last(LOG).text).toBe('🚫 Dune (2021)\nAnnullato da chi l’aveva chiesto');
   expect(chat.buttons(LOG)).toEqual([]);
   await chat.write('/richieste');
-  expect(chat.last().text).toBe('Non hai ancora chiesto niente.');
+  expect(chat.last().text).toBe('Non hai ancora chiesto niente e non hai segnalato problemi.');
   expect(chat.buttons()).toEqual([HOME]);
 });
 

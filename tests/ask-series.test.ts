@@ -66,7 +66,7 @@ it('asks for all the missing seasons with one row and one message', async () => 
   await confirmed(chat);
   expect(chat.last().text).toContain('Avevi già chiesto le stagioni 2, 3 e 4 di The Bear');
   await chat.write('/richieste');
-  expect(chat.last().text).toContain('• The Bear, stagioni 2, 3 e 4');
+  expect(chat.last().text).toContain('⏳ The Bear, stagioni 2, 3 e 4 · in arrivo');
   await chat.tap('✅ Aggiunto', ADMIN, LOG);
   expect(chat.last().text).toBe(
     '✅ Sono arrivate!\n\nLe stagioni 2, 3 e 4 di The Bear sono su Plex. Buona visione! 🍿'
@@ -120,7 +120,7 @@ it('offers to follow a complete series only while it goes on', async () => {
     '🔔 Nuovo episodio\n\nSu Plex è arrivato l’episodio 1 della stagione 5 di The Bear. Buona visione! 🍿'
   );
   await chat.write('/richieste');
-  expect(chat.last().text).toBe('Ti avviso dei nuovi episodi\n• The Bear');
+  expect(chat.last().text).toBe('Ti avviso dei nuovi episodi\n🔔 The Bear');
   await chat.tap('Non avvisarmi più');
   await chat.tap('The Bear');
   expect(chat.last().text).toContain('Non ti avviso più dei nuovi episodi di The Bear.');
@@ -196,7 +196,7 @@ it('cancels one season from the list', async () => {
   const chat = await confirmed(bear());
   await chat.tap('Sì, chiedi la stagione 4');
   await chat.write('/richieste');
-  expect(chat.last().text).toContain('In arrivo\n• The Bear, stagione 4');
+  expect(chat.last().text).toContain('Ancora in corso\n⏳ The Bear, stagione 4 · in arrivo');
   await chat.tap('Annulla una richiesta');
   await chat.tap('The Bear, stagione 4');
   await chat.tap('Sì, annulla');

@@ -16,6 +16,17 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
+## [3.1.0] - non rilasciata
+
+### Aggiunto
+
+- "Le mie richieste" mostra anche i problemi segnalati e a che punto sono (Claude per @mbbflash).
+
+### Modificato
+
+- "Le mie richieste" separa ciò che è ancora in corso da ciò che è finito, con lo stato accanto a ogni
+  titolo (Claude per @mbbflash).
+
 ## [3.0.5] - 2026-12-27
 
 ### Modificato
