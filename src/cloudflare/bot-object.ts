@@ -100,6 +100,7 @@ export class PlexBotObject extends DurableObject {
         console.error('Update abandoned after repeated failures', safeError(error));
       } finally {
         await this.scheduleCopy();
+        await this.scheduleNotices();
       }
     });
   }
@@ -151,7 +152,10 @@ export class PlexBotObject extends DurableObject {
     const job = await this.jobs.takeNext();
     this.measure(job ?? 'sveglia');
     if (job) {
-      await withSafeErrors(() => this.work[job]());
+      await withSafeErrors(async () => {
+        await this.work[job]();
+        await this.scheduleNotices();
+      });
     }
   }
 
@@ -165,6 +169,7 @@ export class PlexBotObject extends DurableObject {
         tick: Math.floor(now / FAST_RECOVERY_MS),
       });
     },
+    notices: () => this.bot.deliverNotices(),
     plex: () => this.bot.refreshPlex(),
     arrivals: () => this.bot.announceArrivals(),
     // Controlla anche i consumi: una sveglia in più userebbe altra quota.
@@ -250,6 +255,19 @@ export class PlexBotObject extends DurableObject {
   private async scheduleCopy(): Promise<void> {
     if (this.report && this.database.hasChanges()) {
       await this.jobs.schedule('sheets-copy', Date.now() + 10_000);
+    }
+  }
+
+  /** Chi aspetta lo stesso titolo lo sa subito, anche se per un'esecuzione sono in troppi. */
+  private async scheduleNotices(): Promise<void> {
+    try {
+      const due = await this.bot.nextNotice();
+      if (due !== undefined) {
+        await this.jobs.schedule('notices', Math.max(due, Date.now()));
+      }
+    } catch (error) {
+      // Il messaggio è già stato gestito: farlo ripetere a Telegram non serve.
+      console.error('Notices not scheduled', safeError(error));
     }
   }
 

@@ -106,6 +106,13 @@ export class SqlRequestStore implements RequestStore {
       .slice(0, 1);
   }
 
+  async getUnsentNotices(): Promise<RequestRecord[]> {
+    // Si guarda a ogni messaggio: il testo grezzo evita di rileggere tutti gli avvisi già partiti.
+    return (await this.loadRows())
+      .filter((row) => String(row.get('episode_events') ?? '').includes('"attempts":0'))
+      .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>));
+  }
+
   async saveRequest(request: RequestRecord): Promise<void> {
     return serializeMutation(async () => {
       if (!request.request_id) {

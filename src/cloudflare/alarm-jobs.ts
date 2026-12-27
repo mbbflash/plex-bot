@@ -3,6 +3,7 @@ import type { SqlDatabase } from '../infrastructure/bot-database';
 
 export type JobName =
   | 'fast-recovery'
+  | 'notices'
   | 'sheets-copy'
   | 'sheets-check'
   | 'plex'

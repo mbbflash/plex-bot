@@ -24,6 +24,8 @@ export interface RequestStore {
   getSeasonContext?(token: string): Promise<SeasonContext | undefined>;
   getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
   getNotificationRequests?(now: number): Promise<RequestRecord[]>;
+  /** Le richieste con almeno un avviso mai tentato. */
+  getUnsentNotices?(): Promise<RequestRecord[]>;
   hasPendingRecovery?(): Promise<boolean>;
   getRow(request: RequestSelector): Promise<RequestRecord | undefined>;
   getRowsByUser(userId: number | string): Promise<RequestRecord[]>;

@@ -31,6 +31,7 @@ import { handleStatisticsCallback, handleStatisticsCommand } from './handlers/st
 import { Statistics, type StatisticsOptions } from './statistics/statistics';
 import { RecoveryPanel } from './recovery-panel';
 import { newSeriesRound, recoverSeriesPass, type SeriesRound } from './tv-recovery';
+import { deliverPendingNotices, nextNotice } from './pending-notices';
 import { recoverOneIssue } from './tv-issue-recovery';
 import { withDefaultDependencies } from './dependencies';
 
@@ -61,6 +62,10 @@ export type PlexBot = Bot & {
   plexReachable?: () => Promise<boolean>;
   /** Rilegge la libreria di Plex prima che qualcuno la cerchi. */
   refreshPlex(): Promise<void>;
+  /** Manda gli avvisi rimasti fuori dai primi cinque. */
+  deliverNotices(): Promise<void>;
+  /** Quando richiamarlo; `undefined` se tutti sono stati avvisati. */
+  nextNotice(): Promise<number | undefined>;
   /** Dice a chi gestisce il bot quali film chiesti sono arrivati su Plex. */
   announceArrivals(): Promise<void>;
   /** Assente quando il canale del recap non è configurato. */
@@ -173,6 +178,11 @@ const recoverIssues = async (
   }
 };
 
+const noticeJobs = (dependencies: HandlerDependencies) => ({
+  deliverNotices: () => serializeBotUpdate(() => deliverPendingNotices(dependencies)),
+  nextNotice: () => nextNotice(dependencies),
+});
+
 const plexCheck = ({ plexStatus }: Pick<BotOptions, 'plexStatus'>) =>
   plexStatus && (async () => (await plexStatus.check()) === 'up');
 
@@ -266,6 +276,7 @@ export const createPlexBot = ({
     statistics: dependencies.statistics,
     radar: dependencies.radar,
     refreshPlex: async () => options.plex?.refresh?.(),
+    ...noticeJobs(dependencies),
     announceArrivals: () => serializeBotUpdate(() => announceArrivals(dependencies)),
     fastRecovery: (event: FastRecoveryTick) =>
       serializeBotUpdate(async () => {

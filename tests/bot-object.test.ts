@@ -14,6 +14,8 @@ jest.mock(
 const bot = {
   recoverLogs: jest.fn(async (_options: object) => {}),
   refreshPlex: jest.fn(async () => {}),
+  deliverNotices: jest.fn(async () => {}),
+  nextNotice: jest.fn(async (): Promise<number | undefined> => undefined),
   announceArrivals: jest.fn(async () => {}),
   plexReachable: undefined as (() => Promise<boolean>) | undefined,
   recoverSeries: jest.fn(async (_round: SeriesRound) => false),
@@ -79,6 +81,14 @@ it('gives every job of the round its own execution', async () => {
   await instance.recover();
   await alarms(instance, 2);
   expect(bot.recoverSeries.mock.calls[2][0]).not.toBe(first);
+});
+
+it('gives the notices left their own execution, and stops when nobody is waiting', async () => {
+  const instance = object();
+  bot.nextNotice.mockResolvedValueOnce(1).mockResolvedValueOnce(1);
+  await instance.update('{"update_id":1}');
+  await alarms(instance, 3);
+  expect(bot.deliverNotices).toHaveBeenCalledTimes(2);
 });
 
 it('goes on with the other jobs when one fails', async () => {

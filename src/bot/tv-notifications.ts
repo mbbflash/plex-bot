@@ -13,6 +13,27 @@ export const notification = (chat: number, text: string, user?: string): TvNotif
   retryAt: 0,
   delivered: false,
 });
+/** Segna l'esito di un invio rifiutato; `true` se Telegram chiede una pausa, che vale per tutti. */
+const refused = (event: TvNotification, error: unknown, events: TvNotification[]): boolean => {
+  const { error_code: code, parameters } = error as {
+    error_code?: number;
+    parameters?: { retry_after?: number };
+  };
+  if (code === 403) {
+    event.failed = true;
+  }
+  if (code !== 429) {
+    return false;
+  }
+  // Non è un tentativo fallito.
+  event.attempts--;
+  event.retryAt = 0;
+  const resume = Date.now() + (parameters?.retry_after ?? 60) * 1000;
+  for (const item of events.filter(({ delivered, failed }) => !delivered && !failed)) {
+    item.retryAt = Math.max(item.retryAt, resume);
+  }
+  return true;
+};
 export const notificationEvents = requestNotificationEvents;
 /**
  * Persist attempt before Telegram, then outcome. An unknown send may be repeated.
@@ -25,13 +46,14 @@ export const deliverNotificationEvents = async (
     save: () => Promise<void>;
     onBlocked?: () => void;
     deadline?: number;
+    limit?: number;
   }
 ): Promise<number> => {
   let sent = 0;
-  const { events, save, onBlocked, deadline = Date.now() + 10_000 } = target;
+  const { events, save, onBlocked, deadline = Date.now() + 10_000, limit = 5 } = target;
   for (const event of events
     .filter((item) => !item.delivered && !item.failed && item.retryAt <= Date.now())
-    .slice(0, 5)) {
+    .slice(0, limit)) {
     if (Date.now() >= deadline) {
       break;
     }
@@ -76,13 +98,11 @@ export const deliverNotificationEvents = async (
       });
       event.delivered = true;
     } catch (error) {
-      const code = (
-        error as {
-          error_code?: number;
-        }
-      ).error_code;
-      if (code === 403) {
-        event.failed = true;
+      if (refused(event, error, events)) {
+        await save();
+        break;
+      }
+      if (event.failed) {
         onBlocked?.();
       } else if (event.attempts >= 5) {
         event.failed = true;
