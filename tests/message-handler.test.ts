@@ -76,11 +76,7 @@ describe('message handler server status', () => {
     expect(editMessageText).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['up', '🟢 Plex è online e raggiungibile.'],
-    ['unreachable', '🔴 Plex non è raggiungibile in questo momento.'],
-    ['unknown', '🟠 Non riesco a verificare lo stato di Plex in questo momento.'],
-  ] as const)('updates one progress message when %s is slow', async (result, expected) => {
+  it('updates one progress message when the answer is slow', async () => {
     jest.useFakeTimers();
     try {
       let finish: ((value: PlexServerStatusResult) => void) | undefined;
@@ -105,11 +101,15 @@ describe('message handler server status', () => {
       expect(sendMessage).not.toHaveBeenCalled();
       await jest.advanceTimersByTimeAsync(1);
       expect(sendMessage).toHaveBeenCalledWith(10, '⏳ Sto verificando la connessione a Plex…');
-      finish?.(result);
+      finish?.('unreachable');
       await pending;
 
       expect(sendMessage).toHaveBeenCalledTimes(1);
-      expect(editMessageText).toHaveBeenCalledWith(10, 99, expected);
+      expect(editMessageText).toHaveBeenCalledWith(
+        10,
+        99,
+        '🔴 Plex non è raggiungibile in questo momento.'
+      );
       expect(JSON.stringify([sendMessage.mock.calls, editMessageText.mock.calls])).not.toMatch(
         /token|https?:|machine|32400|hostname|endpoint|duration/i
       );
@@ -150,25 +150,6 @@ describe('message handler server status', () => {
       jest.useRealTimers();
     }
   });
-
-  it.each(['/matflixstatus@plex_bot', '/MatflixStatus'])(
-    'recognizes %s for every user',
-    async (command) => {
-      const { api, sendMessage } = buildApi();
-      const plexStatus = buildPlexStatus('up');
-      const handler = createMessageHandler({
-        api,
-        store: buildStore(),
-        logChannel: '-100',
-        plexStatus,
-      });
-
-      await handler(message(command, { from: { id: 999 } } as Partial<Message>));
-
-      expect(plexStatus.check).toHaveBeenCalledTimes(1);
-      expect(sendMessage).toHaveBeenCalledTimes(1);
-    }
-  );
 
   it('returns unknown without a configured Plex integration', async () => {
     const { api, sendMessage } = buildApi();

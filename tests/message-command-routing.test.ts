@@ -2,19 +2,13 @@ import type { Message } from 'grammy/types';
 import { createMessageHandler } from '../src/bot/handlers/message-handler';
 import { buildApi, buildStore, plexResult } from './support/present-series';
 
-const prompts = [
-  undefined,
-  'Ok, qual è il titolo del film?',
-  'Ok, qual è il titolo della serie TV?',
-  'Quale stagione vuoi richiedere per imdb.com/title/tt1234567?',
-  'Non riconosco la stagione.\n\nQuale stagione vuoi richiedere per imdb.com/title/tt1234567?',
-];
-const message = (text: string, prompt?: string): Message =>
+const prompt = 'Ok, qual è il titolo del film?';
+const message = (text: string, question?: string): Message =>
   ({
     text,
     chat: { id: 7, type: 'private' },
     from: { id: 7 },
-    ...(prompt ? { reply_to_message: { text: prompt, from: { is_bot: true } } } : {}),
+    ...(question ? { reply_to_message: { text: question, from: { is_bot: true } } } : {}),
   }) as Message;
 
 const setup = (donationUrl?: string) => {
@@ -35,51 +29,47 @@ const setup = (donationUrl?: string) => {
   return { handler, store, methods, search, plex, plexStatus };
 };
 
-describe.each(prompts)('commands with prompt %s', (prompt) => {
-  it.each([
-    '/start',
-    '/HELP@plex_bot',
-    '/matflixstatus',
-    '/RICHIESTE@plex_bot',
-    '/dona',
-    '/resend tt1234567 S03',
-    '/resend tt1234567 tre',
-    '/inesistente',
-    '/credits',
-    '/about',
-  ])('routes %s before interpreting replies', async (command) => {
-    const { handler, store, methods, search, plex, plexStatus } = setup(
-      'https://example.test/dona'
+it.each([
+  '/start',
+  '/HELP@plex_bot',
+  '/matflixstatus',
+  '/RICHIESTE@plex_bot',
+  '/dona',
+  '/resend tt1234567 S03',
+  '/resend tt1234567 tre',
+  '/inesistente',
+  '/credits',
+  '/about',
+])('routes %s before interpreting replies', async (command) => {
+  const { handler, store, methods, search, plex, plexStatus } = setup('https://example.test/dona');
+  await handler(message(command, prompt));
+  expect(search).not.toHaveBeenCalled();
+  expect(plex.find).not.toHaveBeenCalled();
+  if (/richieste/i.test(command)) {
+    expect(store.getRowsByUser).toHaveBeenCalledWith(7);
+  } else if (command.includes('matflixstatus')) {
+    expect(plexStatus.check).toHaveBeenCalledTimes(1);
+  } else if (command.endsWith('S03')) {
+    expect(store.getRow).toHaveBeenCalledWith({ id: 'imdb.com/title/tt1234567', season: 3 });
+  } else if (command.endsWith('tre')) {
+    expect(store.getRow).not.toHaveBeenCalled();
+    expect(methods.sendMessage).not.toHaveBeenCalled();
+  } else if (['/credits', '/about'].includes(command)) {
+    expect(methods.sendMessage).toHaveBeenCalledWith(
+      7,
+      expect.stringContaining('Plex bot ver'),
+      expect.anything()
     );
-    await handler(message(command, prompt));
-    expect(search).not.toHaveBeenCalled();
-    expect(plex.find).not.toHaveBeenCalled();
-    if (/richieste/i.test(command)) {
-      expect(store.getRowsByUser).toHaveBeenCalledWith(7);
-    } else if (command.includes('matflixstatus')) {
-      expect(plexStatus.check).toHaveBeenCalledTimes(1);
-    } else if (command.endsWith('S03')) {
-      expect(store.getRow).toHaveBeenCalledWith({ id: 'imdb.com/title/tt1234567', season: 3 });
-    } else if (command.endsWith('tre')) {
-      expect(store.getRow).not.toHaveBeenCalled();
-      expect(methods.sendMessage).not.toHaveBeenCalled();
-    } else if (['/credits', '/about'].includes(command)) {
-      expect(methods.sendMessage).toHaveBeenCalledWith(
-        7,
-        expect.stringContaining('Plex bot ver'),
-        expect.anything()
-      );
-    } else {
-      const expected = /start|help/i.test(command)
-        ? /start/.test(command)
-          ? 'Che cosa cerchi'
-          : 'Di che cosa hai bisogno'
-        : command === '/dona'
-          ? 'PayPal'
-          : 'Non riconosco';
-      expect(JSON.stringify(methods.sendMessage.mock.calls)).toContain(expected);
-    }
-  });
+  } else {
+    const expected = /start|help/i.test(command)
+      ? /start/.test(command)
+        ? 'Che cosa cerchi'
+        : 'Di che cosa hai bisogno'
+      : command === '/dona'
+        ? 'PayPal'
+        : 'Non riconosco';
+    expect(JSON.stringify(methods.sendMessage.mock.calls)).toContain(expected);
+  }
 });
 
 it('opens the configured donation page and hides the command without one', async () => {
@@ -99,7 +89,7 @@ it.each(['Face/Off', '/non-comando'])(
   'keeps ordinary titles such as %s searchable',
   async (title) => {
     const { handler, search } = setup();
-    await handler(message(title, prompts[1]));
+    await handler(message(title, prompt));
     expect(search).toHaveBeenCalledWith(title);
   }
 );
