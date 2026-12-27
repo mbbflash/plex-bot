@@ -79,7 +79,8 @@ are in [AGENTS.md](AGENTS.md).
 
 ## Authors and license
 
-Created by Duccio ([@duckyb](https://github.com/duckyb)) and maintained by Matteo
-([@mbbflash](https://github.com/mbbflash)). Released under the [MIT License](LICENSE).
+First released in 2020 by [@duckyb](https://github.com/duckyb) with
+[@mbbflash](https://github.com/mbbflash), and maintained by [@mbbflash](https://github.com/mbbflash)
+since 2026. Available under the [MIT License](LICENSE).
 
 This is a personal project, not affiliated with Plex, Telegram, Cloudflare, IMDb or TMDB.
