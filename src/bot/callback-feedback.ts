@@ -9,13 +9,24 @@ export const logCallbackFailure = (stage: string, error: unknown) => {
   );
 };
 
-export const acknowledgeCallback = async (api: TelegramApi, id: string) => {
+export const acknowledgeCallback = async (api: TelegramApi, id: string, text?: string) => {
   try {
-    await api.answerCallbackQuery(id);
+    await (text ? api.answerCallbackQuery(id, { text }) : api.answerCallbackQuery(id));
   } catch (error) {
-    // A delayed callback can expire while Lambda is paused. Acknowledgement is UI feedback,
+    // A delayed callback can expire while the bot is stopped. Acknowledgement is UI feedback,
     // not authorization: the action must still pass its usual ownership checks.
     logCallbackFailure('acknowledge', error);
+  }
+};
+
+export const rejectNonAdministrator = async (api: TelegramApi, id: string) => {
+  try {
+    await api.answerCallbackQuery(id, {
+      text: 'Solo gli amministratori del canale possono usare questo pulsante.',
+      show_alert: true,
+    });
+  } catch (error) {
+    logCallbackFailure('reject', error);
   }
 };
 

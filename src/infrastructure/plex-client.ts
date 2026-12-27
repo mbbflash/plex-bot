@@ -3,39 +3,11 @@ import { isTimeoutError, PlexClientError } from './plex-client-error';
 import { CachedPlexEndpointResolver } from './plex-endpoint-resolver';
 import type { PlexEndpointResolver, ResolvedPlexEndpoint } from './plex-endpoint';
 import { PlexResourceClient } from './plex-resource-client';
+import { boundedText } from './bounded-body';
+import { globalFetch } from './global-fetch';
+import type { MediaContainer, PlexMetadata, PlexResponse, PlexSection } from './plex-types';
 
-export interface PlexGuid {
-  id?: string;
-}
-
-export interface PlexMetadata {
-  ratingKey?: string;
-  title?: string;
-  addedAt?: number;
-  parentIndex?: number;
-  index?: number;
-  guid?: string;
-  Guid?: PlexGuid[];
-}
-
-interface MediaContainer<T> {
-  machineIdentifier?: string;
-  offset?: number;
-  size?: number;
-  totalSize?: number;
-  Metadata?: T[];
-  Directory?: PlexSection[];
-}
-
-interface PlexResponse<T> {
-  MediaContainer?: MediaContainer<T>;
-}
-
-export interface PlexSection {
-  key?: string;
-  title?: string;
-  type?: string;
-}
+export type { PlexMetadata, PlexSection } from './plex-types';
 
 type Fetch = typeof fetch;
 
@@ -50,6 +22,16 @@ interface PlexRequestOptions {
   timeoutMs?: number;
 }
 
+/** Pagine più grandi fanno meno richieste: Cloudflare Free ne ammette 50 per operazione. */
+const PAGE_SIZE = 300;
+const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+const MAX_ITEMS = 50_000;
+/** L'inventario usa solo ID, titolo e data: il resto costerebbe rete e tempo di lettura. */
+const lightItems = {
+  excludeFields: 'summary,tagline',
+  excludeElements: 'Media,Genre,Country,Collection,Director,Writer,Producer,Role',
+};
+
 export class PlexClient {
   private verifiedBaseUrl?: string;
   private readonly resolver: PlexEndpointResolver;
@@ -58,7 +40,7 @@ export class PlexClient {
 
   constructor(
     private readonly config: PlexEnvironment,
-    private readonly fetcher: Fetch = fetch,
+    private readonly fetcher: Fetch = globalFetch,
     options: PlexClientOptions = {}
   ) {
     this.timeoutMs = options.timeoutMs ?? 5_000;
@@ -100,8 +82,42 @@ export class PlexClient {
   async sectionItems(sectionId: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
     return this.paginate(
       `/library/sections/${encodeURIComponent(sectionId)}/all`,
-      { includeGuids: '1' },
+      { includeGuids: '1', ...lightItems },
       signal
+    );
+  }
+
+  /** Tutte le stagioni di una libreria di serie; per Plex il tipo 3 è la stagione. */
+  async sectionSeasons(sectionId: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
+    return this.paginate(
+      `/library/sections/${encodeURIComponent(sectionId)}/all`,
+      { type: '3', ...lightItems },
+      signal
+    );
+  }
+
+  /** Come `sectionItems`, ma con il peso dei file. */
+  async sectionFilms(sectionId: string, signal?: AbortSignal): Promise<PlexMetadata[]> {
+    return this.paginate(
+      `/library/sections/${encodeURIComponent(sectionId)}/all`,
+      {
+        includeGuids: '1',
+        ...lightItems,
+        excludeElements: lightItems.excludeElements.replace('Media,', ''),
+      },
+      signal
+    );
+  }
+
+  /** Una sola lettura, per ciò che non appartiene a una libreria. */
+  async read(
+    path: string,
+    query: Record<string, string>,
+    options: PlexRequestOptions
+  ): Promise<MediaContainer<PlexMetadata>> {
+    return this.withServer(
+      (endpoint) => this.request<PlexMetadata>(endpoint, path, query, options),
+      options.signal
     );
   }
 
@@ -142,7 +158,7 @@ export class PlexClient {
             {
               ...query,
               'X-Plex-Container-Start': String(offset),
-              'X-Plex-Container-Size': '100',
+              'X-Plex-Container-Size': String(PAGE_SIZE),
             },
             { signal }
           ),
@@ -150,6 +166,9 @@ export class PlexClient {
       );
       const pageItems = page.Metadata ?? [];
       items.push(...pageItems);
+      if (items.length > MAX_ITEMS) {
+        throw new PlexClientError('invalid-response');
+      }
       const size = page.size ?? pageItems.length;
       const nextOffset = (page.offset ?? offset) + size;
       const total = page.totalSize ?? items.length;
@@ -257,8 +276,11 @@ export class PlexClient {
       }
       let body: PlexResponse<T>;
       try {
-        body = (await response.json()) as PlexResponse<T>;
-      } catch {
+        body = JSON.parse(await boundedText(response, MAX_RESPONSE_BYTES)) as PlexResponse<T>;
+      } catch (error) {
+        if (isTimeoutError(error)) {
+          throw error;
+        }
         throw new PlexClientError('invalid-response');
       }
       if (!body.MediaContainer || typeof body.MediaContainer !== 'object') {

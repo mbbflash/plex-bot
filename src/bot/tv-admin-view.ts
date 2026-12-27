@@ -1,29 +1,13 @@
 export { pendingLegacy } from '../domain/legacy-request';
 import { createHash } from 'node:crypto';
-import type { InlineKeyboardButton, CallbackQuery } from 'grammy/types';
+import type { InlineKeyboardButton } from 'grammy/types';
 import type { RequestRecord } from '../domain/request';
 import { episodeList, remainingEpisodes, type EpisodeGoal } from '../domain/episode-goals';
 import type { ResolvedDependencies } from './types';
 import { isMessageNotModified } from './telegram-messages';
+import { adminKeyboard } from './admin-actions';
+import { requestCard, type AdminCard } from './request-log-view';
 import { seasonIntentLog } from '../domain/season-intent';
-
-export const tvAdminAuthorized = async (
-  deps: ResolvedDependencies,
-  query: CallbackQuery
-): Promise<boolean> => {
-  if (!query.message || query.from.is_bot) {
-    return false;
-  }
-  if (query.message.chat.type === 'private') {
-    return query.message.chat.id === query.from.id;
-  }
-  try {
-    const member = await deps.api.getChatMember(query.message.chat.id, query.from.id);
-    return member.status === 'creator' || member.status === 'administrator';
-  } catch {
-    return false;
-  }
-};
 
 export const adminScope = (request: RequestRecord): string =>
   createHash('sha256')
@@ -55,15 +39,15 @@ export const legacyDescription = (request: RequestRecord): string =>
 
 /** Edit the canonical message only; identical panels are successful replays. */
 export const editAdminPanel = async (
-  deps: ResolvedDependencies,
-  request: RequestRecord,
-  text: string,
+  deps: Pick<ResolvedDependencies, 'api'>,
+  request: Pick<RequestRecord, 'chat_id' | 'msg_id'>,
+  { text, ...options }: AdminCard,
   keyboard: InlineKeyboardButton[][]
 ) => {
   try {
     await deps.api.editMessageText(request.chat_id!, Number(request.msg_id), text, {
+      ...options,
       reply_markup: { inline_keyboard: keyboard },
-      link_preview_options: { is_disabled: true },
     });
   } catch (error) {
     if (!isMessageNotModified(error)) {
@@ -71,3 +55,16 @@ export const editAdminPanel = async (
     }
   }
 };
+
+/** La scheda con i suoi pulsanti; `notice` spiega in fondo che cosa è appena successo. */
+export const showAdminCard = (
+  deps: Pick<ResolvedDependencies, 'api'>,
+  request: RequestRecord,
+  notice?: string
+) =>
+  editAdminPanel(
+    deps,
+    request,
+    requestCard(request, notice ? [notice] : undefined),
+    adminKeyboard(request).reply_markup.inline_keyboard
+  );

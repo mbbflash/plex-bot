@@ -18,7 +18,7 @@ export const planRequestIdBackfill = (rows: Record<string, unknown>[]) => {
       collisions.push(index + 2);
     }
     ids.add(requestId);
-    if (row.status !== 'completata' && row.status !== 'declinata') {
+    if (!['completata', 'declinata', 'annullata'].includes(String(row.status ?? ''))) {
       if (!row.chat_id || !row.msg_id) {
         missingReferences.push(index + 2);
       } else {

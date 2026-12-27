@@ -94,7 +94,7 @@ it('routes admin callbacks using canonical identity when configuration uses a ch
   expect(test.dependencies.store.getRow).not.toHaveBeenCalled();
 });
 
-it('refreshes persisted mode and reconciles AWS without sending another post', async () => {
+it('refreshes persisted mode and reconciles the alarm without sending another post', async () => {
   const test = setup();
   await handleRecoveryPanelCallback(
     { ...test.query, data: 'recovery-panel:refresh' },
@@ -166,9 +166,9 @@ it.each(['authorization', 'reference'])('fails closed on %s lookup failure', asy
   expect(test.scheduler.setEnabled).not.toHaveBeenCalled();
 });
 
-it('retains persisted mode and shows a warning if AWS synchronization fails', async () => {
+it('retains persisted mode and shows a warning if alarm synchronization fails', async () => {
   const test = setup();
-  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('AWS unavailable'));
+  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('Alarm unavailable'));
   await handleRecoveryPanelCallback(test.query, test.dependencies);
   expect(test.state().mode).toBe('fast');
   expect(test.api.editMessageText).toHaveBeenLastCalledWith(

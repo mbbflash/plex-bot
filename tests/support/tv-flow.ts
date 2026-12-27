@@ -4,14 +4,7 @@ import { createCallbackQueryHandler } from '../../src/bot/handlers/callback-quer
 import { createMessageHandler } from '../../src/bot/handlers/message-handler';
 import type { TvState, TvTable, TvContext } from '../../src/domain/tv-state';
 import type { RequestRecord } from '../../src/domain/request';
-import type { EpisodeCatalog } from '../../src/domain/tv-catalog';
-import { buildApi, buildStore, library, range, IMDB, plexResult, query } from './present-series';
-export const sampleCatalog = (season = 3): EpisodeCatalog => ({
-  imdbId: IMDB,
-  season,
-  observedAt: new Date().toISOString(),
-  episodes: range(1, 8).map((episode) => ({ episode, airDate: '2026-08-01' })),
-});
+import { buildApi, buildStore, library, range, plexResult, query } from './present-series';
 export const tvHarness = () => {
   const store = buildStore();
   const states = new Map<TvTable, Map<string, TvState>>();
@@ -40,28 +33,11 @@ export const tvHarness = () => {
   );
   const { api, methods } = buildApi();
   const plex = plexResult({ status: 'present', entries: [library('tv', { 3: range(1, 6) })] });
-  const catalog = {
-    series: jest.fn(async () => ({
-      imdbId: IMDB,
-      providerId: 1,
-      title: 'Serie',
-      observedAt: new Date().toISOString(),
-      seasons: [1, 2, 3, 4, 5, 6].map((season) => ({
-        season,
-        airDate: season > 3 ? '2027-01-01' : '2026-08-01',
-      })),
-    })),
-    season: jest.fn(async (_id: string, season: number) => sampleCatalog(season)),
-    seasons: jest.fn(async (_id: string, seasons: number[]) => seasons.map(sampleCatalog)),
-  };
   const deps: ResolvedDependencies = withDefaultDependencies({
     api,
     store,
     logChannel: '-100',
     plex,
-    tvCatalog: catalog,
-    tvFlowEnabled: true,
-    metadata: { find: jest.fn(async () => ({ status: 'unavailable' as const })) },
   });
   const handler = createCallbackQueryHandler(deps);
   const messageHandler = createMessageHandler(deps);
@@ -80,7 +56,6 @@ export const tvHarness = () => {
     records,
     methods,
     plex,
-    catalog,
     deps,
     handler,
     messageHandler,

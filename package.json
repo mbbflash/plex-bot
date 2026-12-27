@@ -1,8 +1,8 @@
 {
-  "name": "serverless-bot",
-  "version": "2.0.0",
-  "description": "Make a serverless telegram bot",
-  "main": "src/index.ts",
+  "name": "plex-bot",
+  "version": "3.0.1",
+  "description": "Telegram bot to request films and series on a Plex server",
+  "main": "src/cloudflare/worker.ts",
   "scripts": {
     "check": "npm run check:size && npm run typecheck && npm run lint && npm run format:check && npm run test:coverage",
     "check:size": "node scripts/check-file-size.js --all",
@@ -15,12 +15,22 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --coverage --runInBand",
     "test:watch": "jest --watch",
-    "telegram:register-commands": "tsx scripts/register-telegram-commands.ts",
-    "build:metadata": "tsx scripts/generate-build-metadata.ts",
     "check:version": "tsx scripts/check-version-bump.ts",
-    "start": "tsx watch src/index.ts dev",
-    "debug": "tsx watch --inspect src/index.ts dev",
-    "deploy": "npx --yes serverless@4.39.0 deploy"
+    "sbom": "tsx scripts/sbom.ts",
+    "start": "tsx watch src/local.ts",
+    "debug": "tsx watch --inspect src/local.ts",
+    "deploy:cloudflare": "tsx scripts/deploy-cloudflare.ts",
+    "credits:preview": "tsx scripts/preview-credits.ts",
+    "database:cloudflare": "tsx scripts/database-cloudflare.ts",
+    "backup:setup": "tsx scripts/backup-setup.ts",
+    "backup:check": "tsx scripts/backup-check.ts",
+    "measure:cloudflare": "tsx scripts/measure-cloudflare.ts",
+    "deploy:production": "tsx scripts/deploy-cloudflare.ts --production",
+    "database:production": "tsx scripts/database-cloudflare.ts --production",
+    "switch:production": "tsx scripts/switch-production.ts",
+    "backup:setup:production": "tsx scripts/backup-setup.ts --production",
+    "measure:production": "tsx scripts/measure-cloudflare.ts --production",
+    "openspec": "npx --yes --ignore-scripts @fission-ai/openspec@latest"
   },
   "author": "duckyb",
   "license": "MIT",
@@ -28,29 +38,38 @@
     "node": ">=24"
   },
   "dependencies": {
-    "@aws-sdk/client-eventbridge": "^3.1146.0",
-    "@aws-sdk/client-lambda": "^3.1146.0",
-    "date-fns": "^4.1.0",
-    "dotenv": "^17.4.2",
-    "fast-xml-parser": "^5.10.1",
-    "google-auth-library": "^10.9.1",
+    "date-fns": "^4.4.0",
+    "dotenv": "^18.0.10",
+    "fast-xml-parser": "^5.12.2",
+    "google-auth-library": "^11.4.1",
     "google-spreadsheet": "^5.3.0",
-    "grammy": "^1.45.1",
-    "name-to-imdb": "^3.0.5"
+    "grammy": "^1.48.1"
   },
   "devDependencies": {
-    "@fission-ai/openspec": "^1.6.0",
-    "@swc/core": "^1.15.46",
+    "@expo-google-fonts/bebas-neue": "^0.4.1",
+    "@expo-google-fonts/roboto": "^0.4.3",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "@swc/core": "^1.16.32",
     "@swc/jest": "^0.2.39",
-    "@types/aws-lambda": "^8.10.162",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.1.2",
+    "@types/node": "^26.6.12",
     "husky": "^9.1.7",
-    "jest": "^30.4.2",
-    "lint-staged": "^17.2.0",
-    "oxlint": "^1.76.0",
-    "prettier": "^3.9.6",
-    "tsx": "^4.23.1",
-    "typescript": "^7.0.2"
+    "jest": "^30.5.2",
+    "lint-staged": "^17.7.1",
+    "oxlint": "^1.99.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "glob": "^15.0.12",
+    "minimatch": "^11.0.23"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "@swc/core": false,
+    "esbuild": false,
+    "workerd": false
   }
 }

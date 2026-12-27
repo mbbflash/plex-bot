@@ -1,4 +1,3 @@
-import type { LocalizedMetadataProvider } from './content-metadata';
 import type { ContentType } from './content-type';
 
 export type PlexFailureReason =
@@ -51,23 +50,10 @@ export interface PlexCheckOptions {
 
 export interface PlexAvailability {
   find(imdbId: string, type: ContentType, options?: PlexCheckOptions): Promise<AvailabilityResult>;
+  /** Rilegge la libreria in anticipo, così chi cerca non la aspetta. Non lancia mai. */
+  refresh?(): Promise<void>;
 }
 
 export const disabledPlexAvailability: PlexAvailability = {
   find: async () => ({ status: 'unknown', reason: 'disabled' }),
-};
-
-/**
- * Opzioni di un controllo interattivo: aggiunge il titolo IMDb solo se il processo lo conosce già,
- * senza mai interrogare IMDb sul percorso critico.
- */
-export const plexCheckOptions = (
-  metadata: LocalizedMetadataProvider | undefined,
-  imdbId: string,
-  type: ContentType,
-  options: PlexCheckOptions = {}
-): PlexCheckOptions | undefined => {
-  const title = metadata?.cached?.(imdbId, type)?.title;
-  const result = title ? { ...options, title } : options;
-  return Object.keys(result).length > 0 ? result : undefined;
 };

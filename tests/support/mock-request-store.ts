@@ -1,18 +1,11 @@
 import { isClosed, RequestRecord, requesterIds } from '../../src/domain/request';
 import { extractImdbId } from '../../src/domain/imdb-identity';
 import { requestActions, withRequestAction } from '../../src/domain/request-actions';
-import { seasonJoinUpdate } from '../../src/domain/season-join';
 import type { RequestStore } from '../../src/infrastructure/request-store';
-import { withSeasonContextActions, SeasonContext } from '../../src/domain/season-intent';
 
 export const mockRequestStore = (): jest.Mocked<RequestStore> => {
   const rows: RequestRecord[] = [];
-  const contexts = new Map<string, SeasonContext>();
   return {
-    saveSeasonContexts: jest.fn(async (items) => {
-      items.forEach((item) => contexts.set(item.token, structuredClone(item)));
-    }),
-    getSeasonContext: jest.fn(async (token) => contexts.get(token)),
     getRow: jest.fn(async (selector) =>
       rows.find((row) =>
         selector.action_id
@@ -38,16 +31,11 @@ export const mockRequestStore = (): jest.Mocked<RequestStore> => {
       // Existing tests seed getRow directly, so their returned fixture is their mutable row.
       Object.assign(selector, update);
     }),
-    updateMetadata: jest.fn().mockResolvedValue(undefined),
-    addUser: jest.fn(async (selector, userId, actionId, seasonJoin) => {
+    addUser: jest.fn(async (selector, userId, actionId) => {
       const row = selector as RequestRecord;
       return Object.assign(row, {
         users: [...new Set([...requesterIds(row.users), String(userId)])].join('&'),
-        action_ids: withSeasonContextActions(
-          withRequestAction(row.action_ids, actionId),
-          seasonJoin?.context
-        ),
-        ...(seasonJoin ? seasonJoinUpdate(row, seasonJoin, userId) : {}),
+        action_ids: withRequestAction(row.action_ids, actionId),
         delivery_status: 'pending',
         delivery_next_retry_at: '',
       });

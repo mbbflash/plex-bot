@@ -1,4 +1,5 @@
-const IMDB_ID_PATTERN = /\b(tt\d+)\b/i;
+/** Gli ID veri hanno al massimo otto cifre; uno più lungo non starebbe nei pulsanti. */
+const IMDB_ID_PATTERN = /\b(tt\d{1,10})\b/i;
 
 export const extractImdbId = (value: string): string | undefined =>
   value.match(IMDB_ID_PATTERN)?.[1]?.toLowerCase();

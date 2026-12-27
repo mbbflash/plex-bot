@@ -1,6 +1,9 @@
 import { validEpisodes, assertEpisodeGoals, type EpisodeGoal } from './episode-goals';
 import { validateCell, requestActions } from './request-actions';
 
+/** Spazio della nota comune: ogni persona ne usa solo una parte. */
+export const MAX_NOTE = 2_000;
+
 export type TvTable = 'series_request_batches' | 'series_follows' | 'content_issues';
 export type IssueReason = 'audio' | 'subtitles' | 'file' | 'quality' | 'other';
 export interface TvContext {
@@ -38,6 +41,8 @@ export interface TvContext {
 export interface TvNotification {
   id: string;
   chat: number;
+  /** La persona a cui è destinato, quando si sa. */
+  user?: string;
   text: string;
   attempts: number;
   retryAt: number;
@@ -45,6 +50,10 @@ export interface TvNotification {
   failed?: boolean;
   completion?: boolean;
   parseMode?: 'MarkdownV2';
+  /** ID IMDb di cui mostrare l'anteprima; un avviso senza non ne mostra. */
+  imdb?: string;
+  /** Pulsanti del percorso semplificato, al posto dell'invito a una nuova richiesta. */
+  buttons?: { text: string; callback_data?: string; url?: string }[];
 }
 export interface SeriesFollow {
   id: string;
@@ -57,6 +66,7 @@ export interface SeriesFollow {
   baselineKnown?: boolean;
   seen: number[];
   nextCheck: number;
+  title?: string;
   events: TvNotification[];
 }
 export interface ContentIssue {
@@ -67,7 +77,8 @@ export interface ContentIssue {
   episodes: number[];
   reason: IssueReason;
   note: string;
-  users: { user: string; chat: number }[];
+  /** `noted` conta i caratteri aggiunti alla nota comune da ogni persona. */
+  users: { user: string; chat: number; noted?: number }[];
   status: 'active' | 'paused' | 'resolved' | 'denied';
   log?: { chat: number; message: number };
   events: TvNotification[];
@@ -75,6 +86,9 @@ export interface ContentIssue {
   deliveryAttempts?: number;
   retryAt?: number;
   deliveryFailed?: boolean;
+  title?: string;
+  /** Un film non ha stagione né episodi: `season` vale 0 e non va mostrata. */
+  movie?: boolean;
 }
 export interface TvCursor {
   id: 'cursor';
@@ -90,6 +104,7 @@ export const validNotifications = (events: unknown): events is TvNotification[] 
       event &&
       typeof event.id === 'string' &&
       Number.isSafeInteger(event.chat) &&
+      (event.user === undefined || /^\d+$/.test(event.user)) &&
       typeof event.text === 'string' &&
       event.text.length <= 4096 &&
       Number.isSafeInteger(event.attempts) &&
@@ -98,6 +113,7 @@ export const validNotifications = (events: unknown): events is TvNotification[] 
       Number.isFinite(event.retryAt) &&
       typeof event.delivered === 'boolean' &&
       (event.failed === undefined || typeof event.failed === 'boolean') &&
+      (event.imdb === undefined || /^tt\d{1,10}$/.test(event.imdb)) &&
       (event.parseMode === undefined || event.parseMode === 'MarkdownV2')
   ) &&
   new Set(events.map((event) => event.id)).size === events.length;
@@ -158,7 +174,7 @@ export const validateTvState = (item: TvState): TvState => {
     }
     return item;
   }
-  if (!/^tt\d+$/.test(item.imdb) || !Number.isSafeInteger(item.season) || item.season < 0) {
+  if (!/^tt\d{1,10}$/.test(item.imdb) || !Number.isSafeInteger(item.season) || item.season < 0) {
     throw new Error('Invalid TV identity');
   }
   if (item.kind === 'context') {
@@ -210,7 +226,7 @@ export const validateTvState = (item: TvState): TvState => {
     !validNotifications(item.events) ||
     !['audio', 'subtitles', 'file', 'quality', 'other'].includes(item.reason) ||
     typeof item.note !== 'string' ||
-    item.note.length > 500 ||
+    item.note.length > MAX_NOTE ||
     !Array.isArray(item.actions) ||
     item.actions.some((action) => typeof action !== 'string') ||
     (item.log !== undefined &&

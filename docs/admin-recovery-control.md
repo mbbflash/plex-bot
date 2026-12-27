@@ -7,12 +7,11 @@ scheda. In modalità normale compaiono **▶️ Avvia verifica rapida** e
 I clic aggiornano lo stesso messaggio. La scheda può essere fissata in alto
 manualmente per raggiungerla quando arrivano altre richieste.
 
-Il riferimento canonico è salvato nella scheda Sheets `bot_panels`, preparata
-dalla pipeline; i pulsanti vengono attivati solo dopo il salvataggio. Ogni clic
+Il riferimento canonico è salvato nella tabella `bot_panels` del database; i pulsanti vengono attivati solo dopo il salvataggio. Ogni clic
 verifica che l'utente sia un amministratore attuale e che il messaggio sia quello
 registrato: copie, inoltri e schede vecchie non possono cambiare modalità.
 Avvio, stop e conclusione automatica aggiornano il testo e i pulsanti.
-**Aggiorna stato** legge la modalità persistente e riallinea anche la regola AWS.
+**Aggiorna stato** legge la modalità persistente e riallinea anche la sveglia di Cloudflare.
 Se la sincronizzazione fallisce, la scheda tenta di mostrare un avviso;
 la modalità già salvata non viene annullata. Un errore di Telegram può lasciare
 temporaneamente il testo non aggiornato: riprovare Aggiorna stato.
@@ -21,9 +20,6 @@ Il controllo ordinario aggiorna/ripara anche questa scheda. Se è stata cancella
 viene ricreata al giro successivo; gli errori di rete o permessi non provocano
 reinvia automatici alla cieca. Un invio dall'esito incerto può lasciare una copia
 senza pulsanti; una sola scheda registrata è abilitata al controllo.
-La pubblicazione iniziale e la verifica protetta drenano il writer Lambda per
-evitare aggiornamenti concorrenti e poi ripristinano la concorrenza a uno.
-La verifica sincronizza il messaggio registrato senza creare ulteriori post.
 
 ## Comandi alternativi
 
@@ -49,8 +45,7 @@ Le richieste con tentativi esauriti non la mantengono attiva: serve un intervent
 admin, per esempio `/resend`. Un errore di lettura non viene trattato come fine
 del recupero. Lo stop automatico aggiorna la scheda senza inviare un nuovo post;
 `/verifica_stato` mostra la modalità risultante.
-Lo stato è nella scheda `bot_control`, preparata dalla pipeline senza modificare
-le righe delle richieste. Non modificarla manualmente durante il funzionamento.
+Lo stato è nella tabella `bot_control` del database.
 
 Il recupero conserva i criteri di `request-log-recovery.md`: una richiesta dovuta
 per giro, esclusione di completate/declinate, riparazione del riferimento admin
@@ -58,25 +53,15 @@ esistente oppure ricreazione se manca, massimo cinque tentativi automatici.
 I tempi 1/2/4/8 minuti dei retry restano attese minime. La modalità rapida non
 azzera i tentativi e non riesuma richieste già chiuse.
 
-Una regola AWS normalmente disabilitata avvia un timer separato ogni minuto.
-Il timer invoca il bot subito e dopo 30 secondi. Il bot rimane l'unico writer,
-con concorrenza 1 e senza attese interne. Ogni finestra numerata di 30 secondi
-viene registrata su Sheets prima del recupero; tick duplicati, scaduti o precedenti
-all'avvio vengono ignorati. AWS può introdurre ritardi: l'intervallo è indicativo.
+In modalità rapida la sveglia del Durable Object chiama il bot ogni 30 secondi circa; in
+modalità normale questo lavoro non è in programma. Ogni finestra numerata di 30 secondi
+viene registrata nel database prima del recupero; tick duplicati, scaduti o precedenti
+all'avvio vengono ignorati. Cloudflare può introdurre ritardi: l'intervallo è indicativo.
 In modalità rapida il controllo ordinario evita un giro aggiuntivo.
 
-Lo stop viene salvato prima di disabilitare la regola: un timer già partito può
-finire, ma i suoi tick non recuperano altre richieste dopo lo stop. Una richiesta
-già elaborata prima del comando non viene annullata. Se la sincronizzazione AWS
-fallisce, il bot lo segnala: ripetere il comando; il giro ordinario riconcilia
-comunque la regola con la modalità salvata. `/verifica_stato` mostra lo stato
-persistente, non costituisce una verifica in tempo reale della regola AWS.
+Lo stop viene salvato prima di togliere la sveglia, quindi un giro già partito non recupera
+altre richieste dopo lo stop. Una richiesta già elaborata prima del comando non viene
+annullata. Se la sincronizzazione della sveglia fallisce, il bot lo segnala: ripetere il
+comando; il giro ordinario riconcilia comunque la sveglia con la modalità salvata.
 
-Il timer non riceve token Telegram, chiavi Google o credenziali Plex e non scrive
-su Sheets. In modalità normale la sua regola è disabilitata; in modalità rapida
-sono previste circa 120 opportunità di recupero all'ora e 60 esecuzioni del timer,
-oltre ai normali messaggi utente. È possibile fermare il recupero anche manualmente.
-
-Il deploy preserva la modalità salvata e risincronizza la regola dopo il provisioning.
-La verifica protetta controlla entrambe le regole, i target, la scheda di controllo,
-il menu admin dove supportato e la salute del bot, senza creare richieste di test.
+Il deploy preserva la modalità salvata.

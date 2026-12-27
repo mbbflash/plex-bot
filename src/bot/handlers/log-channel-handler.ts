@@ -1,41 +1,73 @@
 import type { CallbackQuery } from 'grammy/types';
 import { randomUUID } from 'node:crypto';
 import { requestNotificationEvents } from '../../domain/request-notifications';
-import { legacyStatusEvents, deliverLegacyRequestEffects } from '../request-notifications';
-import { isClosed, sameSeason, RequestRecord, RequestStatus } from '../../domain/request';
+import { deliverLegacyRequestEffects } from '../request-notifications';
+import { isClosed, sameSeason, RequestRecord } from '../../domain/request';
 import { extractImdbId } from '../../domain/imdb-identity';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
 import { parseAdminAction, type AdminAction } from '../admin-actions';
+import { isCallbackAdministrator } from '../admin-access';
+import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
+import { ALREADY_CLOSED, CHANGED, declineQuestion, isSameRequest, TOLD } from '../decline';
+import { editAdminPanel, showAdminCard } from '../tv-admin-view';
 import { requestKeyFromLog } from '../log-message';
+import { requestNotices } from '../ask/notices';
 import type { HandlerDependencies } from '../types';
 
-type LogChannelDependencies = Pick<HandlerDependencies, 'api' | 'store'>;
+type LogChannelDependencies = Pick<HandlerDependencies, 'api' | 'store' | 'donationUrl'>;
 
 const statusTransitions = { stall: 'attesa', success: 'completata', deny: 'declinata' } as const;
+
+/** Salva l'esito e gli avvisi per chi ha chiesto, da mandare con `deliverLegacyRequestEffects`. */
+export const saveOutcome = async (
+  { store, donationUrl }: LogChannelDependencies,
+  request: RequestRecord,
+  action: AdminAction,
+  pressed?: string
+): Promise<RequestRecord> => {
+  const update: Partial<RequestRecord> = {
+    request_id: request.request_id ?? randomUUID(),
+    status: statusTransitions[action],
+    action_ids: withRequestAction(request.action_ids, pressed),
+    episode_events: JSON.stringify([
+      ...requestNotificationEvents(request.episode_events),
+      ...requestNotices(request, action, Boolean(donationUrl)),
+    ]),
+    delivery_status: 'pending',
+    delivery_attempts: 0,
+    delivery_next_retry_at: '',
+  };
+  await store.updateRequest(request, update);
+  return { ...request, ...update };
+};
 
 const applyStatusChange = async (
   query: CallbackQuery,
   request: RequestRecord,
   dependencies: LogChannelDependencies & { action: AdminAction }
 ): Promise<void> => {
-  const status: RequestStatus = statusTransitions[dependencies.action];
-  if (request.status === status) {
+  if (request.status === statusTransitions[dependencies.action]) {
+    await acknowledgeCallback(dependencies.api, query.id, 'Era già in attesa.');
     return;
   }
-  const update: Partial<RequestRecord> = {
-    request_id: request.request_id ?? randomUUID(),
-    status,
-    action_ids: withRequestAction(request.action_ids, query.id),
-    episode_events: JSON.stringify([
-      ...requestNotificationEvents(request.episode_events),
-      ...legacyStatusEvents(request, dependencies.action),
-    ]),
-    delivery_status: 'pending',
-    delivery_attempts: 0,
-    delivery_next_retry_at: '',
-  };
-  await dependencies.store.updateRequest(request, update);
-  await deliverLegacyRequestEffects(dependencies, { ...request, ...update });
+  const changed = await saveOutcome(dependencies, request, dependencies.action, query.id);
+  await acknowledgeCallback(dependencies.api, query.id, TOLD);
+  await deliverLegacyRequestEffects(dependencies, changed);
+};
+
+/** Una scheda vecchia può non avere il riferimento, e senza la conferma non saprebbe di chi è. */
+const askDecline = async (
+  dependencies: LogChannelDependencies,
+  request: RequestRecord
+): Promise<void> => {
+  let known = request;
+  if (!known.request_id) {
+    const update = { request_id: randomUUID() };
+    await dependencies.store.updateRequest(request, update);
+    known = { ...request, ...update };
+  }
+  const { card, keyboard } = declineQuestion(known);
+  await editAdminPanel(dependencies, known, card, keyboard);
 };
 
 /** Pulsanti del pannello admin: aggiorna stato e messaggio di log, poi avvisa i richiedenti. */
@@ -47,6 +79,10 @@ export const handleLogChannelCallback = async (
   const parsed = parseAdminAction(query.data ?? '');
   if (!parsed || !message || !('text' in message) || !message.text) {
     await dependencies.api.answerCallbackQuery(query.id);
+    return;
+  }
+  if (!(await isCallbackAdministrator(dependencies.api, query))) {
+    await rejectNonAdministrator(dependencies.api, query.id);
     return;
   }
   const requestKey = requestKeyFromLog(message.text);
@@ -65,7 +101,6 @@ export const handleLogChannelCallback = async (
   const replay = request && requestActions(request.action_ids).includes(query.id);
   if (
     !request ||
-    (isClosed(request) && !replay) ||
     request.chat_id !== String(message.chat.id) ||
     request.msg_id !== String(message.message_id) ||
     (!parsed.requestId &&
@@ -78,17 +113,32 @@ export const handleLogChannelCallback = async (
     });
     return;
   }
-  await dependencies.api.answerCallbackQuery(query.id);
+  const answer = (text?: string) => acknowledgeCallback(dependencies.api, query.id, text);
+  if (isClosed(request) && !replay) {
+    await answer(ALREADY_CLOSED);
+    return;
+  }
   if (request.episode_goals) {
-    await dependencies.api.sendMessage(
-      message.chat.id,
-      'Questa richiesta contiene episodi o requisiti da confermare. Usa AGGIUNTO nel pannello aggiornato.'
-    );
+    await answer(CHANGED);
+    await showAdminCard(dependencies, request);
     return;
   }
   if (replay) {
+    await answer();
     await deliverLegacyRequestEffects(dependencies, request);
     return;
   }
-  await applyStatusChange(query, request, { ...dependencies, action: parsed.action });
+  const { action, scope } = parsed;
+  if (action === 'back') {
+    await answer();
+    await showAdminCard(dependencies, request);
+  } else if (action === 'deny' && !scope) {
+    await answer();
+    await askDecline(dependencies, request);
+  } else if (action === 'deny' && !isSameRequest(request, scope)) {
+    await answer(CHANGED);
+    await showAdminCard(dependencies, request);
+  } else {
+    await applyStatusChange(query, request, { ...dependencies, action });
+  }
 };

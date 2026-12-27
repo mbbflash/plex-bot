@@ -2,78 +2,72 @@
 
 ## Purpose
 
-Definire i link IMDb italiani e l'arricchimento opzionale dei contenuti tramite IMDb, mantenendo identità canonica e flussi richieste utilizzabili quando i metadati non sono disponibili.
+Definire come il bot trova titolo, anno, tipo e stagioni uscite, e come presenta i link IMDb italiani mantenendo un'identità canonica.
 
 ## Requirements
 
 ### Requirement: Link IMDb localizzati e identità canonica
 
-Il sistema SHALL usare l'IMDb ID `tt...` come identità canonica del contenuto e SHALL generare per la presentazione il link assoluto `https://www.imdb.com/it/title/<imdb-id>/`. Ogni messaggio inviato a un utente o al canale amministrativo che presenta il link IMDb di un titolo SHALL usare questa variante italiana, inclusi conferme, prompt, retry, cronologia, notifiche e messaggi amministrativi. La localizzazione del link SHALL NOT modificare la chiave usata per persistere o deduplicare le righe nuove o storiche. I collegamenti alla homepage generale di IMDb che non identificano un titolo SHALL NOT essere soggetti a questo requisito.
+Il sistema SHALL usare l'IMDb ID `tt...` come identità canonica e SHALL presentare ogni titolo con il link `https://www.imdb.com/it/title/<imdb-id>/`. La lingua del link SHALL NOT modificare la chiave usata per salvare o riconoscere le righe nuove e storiche.
 
-#### Scenario: Generazione del link italiano
+#### Scenario: Link di un titolo
 
-- **WHEN** il sistema deve mostrare il contenuto con IMDb ID `tt33764258`
-- **THEN** genera `https://www.imdb.com/it/title/tt33764258/`
+- **WHEN** un messaggio presenta il titolo `tt33764258`
+- **THEN** il link è `https://www.imdb.com/it/title/tt33764258/`
 
-#### Scenario: Prompt utente con link di un titolo
+#### Scenario: Riga storica
 
-- **WHEN** il bot invia un prompt che identifica il titolo IMDb `tt33764258`
-- **THEN** il messaggio contiene `https://www.imdb.com/it/title/tt33764258/` e non presenta `imdb.com/title/tt33764258` come URL legacy
+- **WHEN** una richiesta riguarda un ID già salvato come `imdb.com/title/<imdb-id>`
+- **THEN** il sistema riconosce la stessa identità e non crea un duplicato
 
-#### Scenario: Messaggio nel canale amministrativo
+### Requirement: Ordine delle fonti
 
-- **WHEN** il bot crea o rigenera il messaggio amministrativo per l'IMDb ID `tt33764258`
-- **THEN** il campo `Richiede` mostra `https://www.imdb.com/it/title/tt33764258/`
+La ricerca SHALL passare prima da IMDb. TMDB SHALL essere interrogato soltanto se IMDb non trova nulla o non risponde, e per sapere quali stagioni di una serie sono uscite e se continua. Senza token, o con TMDB spento da un amministratore, il bot SHALL usare solo IMDb.
 
-#### Scenario: Deduplicazione con una riga storica
+#### Scenario: Titolo trovato da IMDb
 
-- **WHEN** una nuova interazione usa il link italiano per un IMDb ID già salvato come `imdb.com/title/<imdb-id>`
-- **THEN** il sistema riconosce la stessa identità canonica e non crea un duplicato a causa della variante dell'URL
+- **WHEN** IMDb trova il film cercato
+- **THEN** TMDB non viene interrogato
 
-#### Scenario: Persistenza retrocompatibile
+#### Scenario: Titolo che IMDb non trova
 
-- **WHEN** una nuova richiesta viene salvata sullo Sheet
-- **THEN** la chiave `id` mantiene il formato interno previsto senza essere modificata dalla variante italiana mostrata nei messaggi
+- **WHEN** IMDb non dà risultati e TMDB è attivo
+- **THEN** la ricerca prosegue su TMDB
 
-### Requirement: Fallback non bloccante dei metadati
+#### Scenario: TMDB spento
 
-L'indisponibilità di `imdbFind`, una risposta invalida, un timeout o metadati incompleti SHALL NOT impedire ricerca, verifica Plex, creazione, accodamento o consultazione delle richieste. Il sistema SHALL ricadere sul solo link IMDb quando non dispone di un titolo utilizzabile e SHALL omettere l'anno quando non è valido.
+- **WHEN** la persona conferma una serie con TMDB spento
+- **THEN** il percorso continua senza conoscere le stagioni uscite
 
-#### Scenario: IMDb non disponibile
+### Requirement: Ricerca tollerante
 
-- **WHEN** il lookup `imdbFind` fallisce o supera il timeout
-- **THEN** il flusso richieste continua e l'interfaccia usa il link IMDb senza mostrare dettagli tecnici
+Il sistema SHALL mettere per primi i titoli identici a quello scritto, SHALL accettare un titolo in inglese per una ricerca in italiano e SHALL usare un anno scritto in fondo. Le parole di cortesia SHALL essere tolte solo se il testo intero non trova nulla.
 
-#### Scenario: Titolo assente
+#### Scenario: Frase intera
 
-- **WHEN** `imdbFind` restituisce l'IMDb ID ma non un titolo utilizzabile
-- **THEN** il sistema non inventa un titolo e mostra il link IMDb come fallback
+- **WHEN** la persona scrive "vorrei vedere Dune" e il testo intero non trova nulla
+- **THEN** il sistema cerca "Dune"
+
+#### Scenario: Numero che fa parte del titolo
+
+- **WHEN** il titolo finisce con un numero simile a un anno e la ricerca intera lo trova
+- **THEN** il numero non viene tolto
+
+### Requirement: Fonti non disponibili
+
+Il sistema SHALL distinguere una fonte che non risponde da un titolo che non esiste. Dati mancanti o non validi SHALL essere omessi e SHALL NOT impedire il controllo Plex o la richiesta. Un dettaglio con un IMDb ID diverso da quello chiesto SHALL essere scartato.
+
+#### Scenario: Nessuna fonte risponde
+
+- **WHEN** IMDb e TMDB non rispondono
+- **THEN** il bot dice che la ricerca non funziona in quel momento e non che il titolo non esiste
+
+#### Scenario: Titolo senza IMDb ID
+
+- **WHEN** un risultato non ha un IMDb ID e i dettagli non lo forniscono
+- **THEN** il bot non lo può chiedere e propone di passare a un altro titolo
 
 #### Scenario: Anno non valido
 
-- **WHEN** l'anno IMDb è assente o non contiene un anno valido
-- **THEN** il sistema omette l'anno senza rifiutare titolo, tipo o richiesta
-
-### Requirement: Metadati IMDb tramite IMDb ID
-
-Il sistema SHALL usare esclusivamente il provider `imdbFind` per risolvere un IMDb ID in metadati del contenuto e SHALL NOT interrogare TMDB o Cinemeta. SHALL normalizzare titolo, anno e tipo in un contratto indipendente dalla risposta del provider e SHALL accettare che il titolo restituito non sia in italiano.
-
-#### Scenario: Film disponibile tramite IMDb ID
-
-- **WHEN** `imdbFind` restituisce per l'IMDb ID richiesto un film con titolo e anno validi
-- **THEN** il sistema restituisce il titolo IMDb, l'anno e il tipo `movie`
-
-#### Scenario: Serie disponibile tramite IMDb ID
-
-- **WHEN** `imdbFind` restituisce per l'IMDb ID richiesto una serie con titolo e anno validi
-- **THEN** il sistema restituisce il titolo IMDb, l'anno e il tipo `series`
-
-#### Scenario: Titolo inglese per ricerca italiana
-
-- **WHEN** una ricerca espressa in italiano risolve un IMDb ID il cui risultato `imdbFind` usa un titolo inglese
-- **THEN** il sistema considera valido il titolo inglese e lo può mostrare in `/richieste`
-
-#### Scenario: Risultato di tipo incompatibile
-
-- **WHEN** `imdbFind` restituisce un risultato incompatibile con il tipo film o serie richiesto
-- **THEN** il sistema considera i metadati non disponibili e non associa dati di un altro tipo di contenuto
+- **WHEN** l'anno è assente o non valido
+- **THEN** il titolo viene mostrato senza anno

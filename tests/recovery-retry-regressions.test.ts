@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { recoverTvSeries } from '../src/bot/tv-progress';
+import { recoverTvSeries } from './support/recover-series';
 import { recoverOneIssue } from '../src/bot/tv-issue-recovery';
 import { deliverTvIssue } from '../src/bot/tv-issues';
 import { goalsCell, newGoal } from '../src/domain/episode-goals';
@@ -74,7 +74,7 @@ it('skips terminal issues without work and still delivers their pending notifica
   await recoverOneIssue(h.deps, Date.now() + 10_000);
   expect(h.methods.sendMessage).toHaveBeenCalledWith(
     '-100',
-    expect.stringContaining(active.id),
+    expect.stringContaining('📨 Da sistemare'),
     expect.anything()
   );
   terminal.events.push(notification(10, 'Problema risolto'));

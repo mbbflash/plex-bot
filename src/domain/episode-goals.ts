@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { validateCell } from './request-actions';
 import { formatEpisodeNumber } from './episode-code';
 import type { RequestRecord } from './request';
+import { UserLimitError } from './user-limits';
 
 export interface EpisodeGoal {
   id: string;
@@ -114,6 +115,39 @@ export const newGoal = (goal: Omit<EpisodeGoal, 'id' | 'satisfied' | 'status'>):
   satisfied: [],
   status: 'active',
 });
+/** La cella è condivisa da tutti i richiedenti: ognuno ne può occupare solo una piccola parte. */
+const MAX_USER_GOALS = 4;
+const MAX_USER_EPISODES = 400;
+
+const union = (left: number[], right: number[]): number[] =>
+  [...new Set([...left, ...right])].toSorted((a, b) => a - b);
+
+const addGoal = (goals: EpisodeGoal[], goal: EpisodeGoal): void => {
+  const own = goals.filter((item) => item.user === goal.user);
+  const open = own.find(
+    (item) =>
+      item.status === 'active' && !item.generic && !goal.generic && item.language === goal.language
+  );
+  if (own.length < MAX_USER_GOALS) {
+    goals.push(goal);
+  } else if (open) {
+    open.episodes = union(open.episodes, goal.episodes);
+    open.satisfied = union(open.satisfied, goal.satisfied);
+  }
+  const episodes = goals
+    .filter((item) => item.user === goal.user)
+    .reduce((sum, item) => sum + item.episodes.length, 0);
+  if (
+    (own.length >= MAX_USER_GOALS && !open) ||
+    episodes > MAX_USER_EPISODES ||
+    (open && !validEpisodes(open.episodes))
+  ) {
+    throw new UserLimitError(
+      'Hai già chiesto molti episodi di questa stagione. Aspetta che ne arrivi qualcuno.'
+    );
+  }
+};
+
 export const mergeGoal = (cell: string | undefined, goal: EpisodeGoal): string => {
   const goals = goalsFromCell(cell);
   const equal = goals.some(
@@ -121,21 +155,22 @@ export const mergeGoal = (cell: string | undefined, goal: EpisodeGoal): string =
       item.user === goal.user &&
       item.language === goal.language &&
       item.generic === goal.generic &&
-      item.status !== 'denied' &&
+      (item.status === 'active' || item.status === 'paused') &&
       JSON.stringify(item.episodes) === JSON.stringify(goal.episodes)
   );
   if (!equal) {
-    goals.push(goal);
+    addGoal(goals, goal);
   }
   return goalsCell(goals);
 };
 export const personalRequest = (request: RequestRecord, user: string): RequestRecord => {
-  if (!request.episode_goals) {
+  if (!request.episode_goals || request.status === 'annullata') {
     return request;
   }
   const goals = goalsFromCell(request.episode_goals).filter((goal) => goal.user === user);
   if (!goals.length) {
-    return request;
+    // Chi aveva chiesto l'intera stagione non deve vedere gli episodi scelti dagli altri.
+    return { ...request, episode_goals: undefined };
   }
   const completed = goals.length > 0 && goals.every((goal) => goal.status === 'satisfied');
   const denied = goals.length > 0 && goals.every((goal) => goal.status === 'denied');

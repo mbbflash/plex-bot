@@ -1,11 +1,13 @@
 import type { CallbackQuery } from 'grammy/types';
 import type { RequestRecord } from '../domain/request';
 import type { TvContext } from '../domain/tv-state';
-import { formatSeason, formatEpisodeNumber } from '../domain/episode-code';
-import { extractImdbId, formatItalianImdbUrl } from '../domain/imdb-identity';
+import { formatEpisodeNumber } from '../domain/episode-code';
+import { extractImdbId } from '../domain/imdb-identity';
 import { goalsFromCell, episodeList, remainingEpisodes } from '../domain/episode-goals';
 import { createTvContext, saveTvState, tvButton } from './tv-common';
-import { storedLogText } from './request-log-delivery';
+import { rich } from './ask/rich';
+import { requestCard, requestHeader } from './request-log-view';
+import { smallPreview } from './telegram-messages';
 import type { ResolvedDependencies } from './types';
 import {
   adminScope,
@@ -47,7 +49,7 @@ export const pickAdminGoal = async (
   await editAdminPanel(
     deps,
     request,
-    `${storedLogText(request)}\n\nScegli quale richiesta aggiornare. Le altre resteranno invariate.`,
+    requestCard(request, ['Scegli quale richiesta aggiornare. Le altre resteranno invariate.']),
     rows
   );
 };
@@ -95,7 +97,7 @@ export const showAdminConfirmation = async (
   const prefix = `ta:${context.id}:`;
   const goal = context.goals[0]?.goal;
   const partial = context.adminAction === 'partial' && !goal.generic;
-  let text = `${request.title ? `${request.title}\n` : ''}${formatItalianImdbUrl(request.id)}\n${formatSeason(request.season ?? 0)}\n\n`;
+  let text = '';
   const rows = [];
   if (partial) {
     const remaining = remainingEpisodes(goal);
@@ -155,5 +157,13 @@ export const showAdminConfirmation = async (
     rows.push([tvButton('✅ Conferma aggiunta', `${prefix}confirm`)]);
   }
   rows.push([tvButton('Annulla', `${prefix}back`)]);
-  await editAdminPanel(deps, request, text, rows);
+  await editAdminPanel(
+    deps,
+    request,
+    {
+      ...rich([...requestHeader(request), `\n\n${text}`]),
+      link_preview_options: smallPreview(request.title ? undefined : request.id),
+    },
+    rows
+  );
 };

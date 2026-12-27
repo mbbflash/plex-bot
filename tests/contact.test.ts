@@ -1,0 +1,40 @@
+import { contactButtons, setContacts } from '../src/bot/contact';
+import * as template from '../src/bot/templates';
+import { parseContacts } from '../src/domain/contact-url';
+
+const access = () => [template.accessDenied(), template.accessRevoked()];
+const second = { SECOND_CONTACT_NAME: 'Prova', SECOND_CONTACT_URL: 'example.test/due' };
+
+afterEach(() => setContacts());
+
+it('names the administrator without a link when there is no contact', () => {
+  expect(contactButtons()).toEqual([]);
+  for (const text of [...access(), template.donate()]) {
+    expect(text).toContain('Matteo');
+    expect(text).not.toMatch(/undefined|\[Matteo\]| su $/);
+  }
+});
+
+it('sends people only to whoever runs the bot', () => {
+  setContacts(parseContacts({ CONTACT_URL: 'example.test/uno', ...second }));
+  expect(contactButtons()).toEqual([{ text: 'Scrivi a Matteo', url: 'https://example.test/uno' }]);
+  expect(access().every((text) => text.endsWith(' su example.test/uno'))).toBe(true);
+  expect(template.donate()).toContain('[Matteo](https://example.test/uno)');
+});
+
+it('offers no button for the other author alone and keeps button notices short enough', () => {
+  setContacts(parseContacts(second));
+  expect(contactButtons()).toEqual([]);
+  setContacts(parseContacts({ CONTACT_URL: `https://example.test/${'a'.repeat(59)}` }));
+  expect(Math.max(...access().map((text) => text.length))).toBeLessThanOrEqual(200);
+});
+
+it.each([
+  [{ CONTACT_URL: 'http://example.test' }, 'CONTACT_URL must be a valid'],
+  [{ CONTACT_URL: `example.test/${'a'.repeat(80)}` }, 'at most 80'],
+  [{ SECOND_CONTACT_NAME: 'Prova' }, 'Set both'],
+  [{ SECOND_CONTACT_URL: 'example.test/due' }, 'Set both'],
+  [{ ...second, SECOND_CONTACT_NAME: '[a](b)' }, 'made of letters'],
+])('refuses %j', (values, message) => {
+  expect(() => parseContacts(values)).toThrow(message);
+});

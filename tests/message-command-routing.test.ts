@@ -12,26 +12,27 @@ const prompts = [
 const message = (text: string, prompt?: string): Message =>
   ({
     text,
-    chat: { id: 10 },
+    chat: { id: 7, type: 'private' },
     from: { id: 7 },
     ...(prompt ? { reply_to_message: { text: prompt, from: { is_bot: true } } } : {}),
   }) as Message;
 
-const setup = () => {
+const setup = (donationUrl?: string) => {
   const store = buildStore();
   const { api, methods } = buildApi();
-  const findContent = jest.fn().mockResolvedValue('tt1234567');
+  const search = jest.fn().mockResolvedValue([]);
   const plex = plexResult({ status: 'absent' });
   const plexStatus = { check: jest.fn().mockResolvedValue('up') };
   const handler = createMessageHandler({
     api,
     store,
     logChannel: '-100',
-    findContent,
+    titles: { search, details: jest.fn().mockResolvedValue(undefined) },
     plex,
     plexStatus,
+    donationUrl,
   });
-  return { handler, store, methods, findContent, plex, plexStatus };
+  return { handler, store, methods, search, plex, plexStatus };
 };
 
 describe.each(prompts)('commands with prompt %s', (prompt) => {
@@ -44,11 +45,14 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     '/resend tt1234567 S03',
     '/resend tt1234567 tre',
     '/inesistente',
+    '/credits',
     '/about',
   ])('routes %s before interpreting replies', async (command) => {
-    const { handler, store, methods, findContent, plex, plexStatus } = setup();
+    const { handler, store, methods, search, plex, plexStatus } = setup(
+      'https://example.test/dona'
+    );
     await handler(message(command, prompt));
-    expect(findContent).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
     expect(plex.find).not.toHaveBeenCalled();
     if (/richieste/i.test(command)) {
       expect(store.getRowsByUser).toHaveBeenCalledWith(7);
@@ -59,14 +63,17 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     } else if (command.endsWith('tre')) {
       expect(store.getRow).not.toHaveBeenCalled();
       expect(methods.sendMessage).not.toHaveBeenCalled();
-    } else if (command === '/about') {
+    } else if (['/credits', '/about'].includes(command)) {
       expect(methods.sendMessage).toHaveBeenCalledWith(
-        10,
-        expect.stringContaining('Matflix bot ver')
+        7,
+        expect.stringContaining('Matflix bot ver'),
+        expect.anything()
       );
     } else {
       const expected = /start|help/i.test(command)
-        ? 'Quale tipo'
+        ? /start/.test(command)
+          ? 'Che cosa cerchi'
+          : 'Di che cosa hai bisogno'
         : command === '/dona'
           ? 'PayPal'
           : 'Non riconosco';
@@ -75,18 +82,24 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
   });
 });
 
+it('opens the configured donation page and hides the command without one', async () => {
+  const configured = setup('https://example.test/dona');
+  await configured.handler(message('/dona'));
+  expect(JSON.stringify(configured.methods.sendMessage.mock.calls)).toContain(
+    'https://example.test/dona'
+  );
+  const missing = setup();
+  await missing.handler(message('/dona'));
+  const reply = JSON.stringify(missing.methods.sendMessage.mock.calls);
+  expect(reply).toContain('Non riconosco');
+  expect(reply).not.toContain('PayPal');
+});
+
 it.each(['Face/Off', '/non-comando'])(
   'keeps ordinary titles such as %s searchable',
   async (title) => {
-    const { handler, findContent } = setup();
+    const { handler, search } = setup();
     await handler(message(title, prompts[1]));
-    expect(findContent).toHaveBeenCalledWith(title, 'movie');
+    expect(search).toHaveBeenCalledWith(title);
   }
 );
-
-it.each(['3', 'S03', 'stagione 3', 'S00'])('keeps season input %s', async (input) => {
-  const { handler, plex, findContent } = setup();
-  await handler(message(input, prompts[3]));
-  expect(plex.find).toHaveBeenCalledWith('tt1234567', 'series', undefined);
-  expect(findContent).not.toHaveBeenCalled();
-});

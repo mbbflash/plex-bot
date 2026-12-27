@@ -1,13 +1,11 @@
 import {
   buildRequestRecord,
-  formatRequestAge,
   isClosed,
   requesterIds,
   parseSeason,
   sameSeason,
   statusLabel,
 } from '../src/domain/request';
-import { formatSeason } from '../src/domain/episode-code';
 
 /**
  * buildRequestRecord
@@ -56,9 +54,7 @@ it.each([
   expect(parseSeason(input)).toBe(expected);
 });
 
-it('formats seasons and compares persisted numeric strings with nullable cells', () => {
-  expect(formatSeason(3)).toBe('S03');
-  expect(formatSeason(123)).toBe('S123');
+it('compares persisted numeric strings with nullable cells', () => {
   expect(sameSeason('03', 3)).toBe(true);
   expect(sameSeason('', undefined)).toBe(true);
   expect(sameSeason('', 0)).toBe(false);
@@ -112,19 +108,4 @@ it('treats only completata/declinata as closed', () => {
 it('parses requester ids from the legacy ampersand-separated column', () => {
   expect(requesterIds('7&8&9')).toEqual(['7', '8', '9']);
   expect(requesterIds('')).toEqual([]);
-});
-
-describe('request date formatting', () => {
-  beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-07-18T12:00:00.000Z'));
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('formats relative ages in Italian and never exposes Invalid date', () => {
-    expect(formatRequestAge('2026-07-15T12:00:00.000Z')).toBe('3 giorni fa');
-    expect(formatRequestAge('not-an-iso-date')).toBe('data non disponibile');
-  });
 });

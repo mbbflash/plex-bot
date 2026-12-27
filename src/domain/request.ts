@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
-import { it } from 'date-fns/locale';
+import { fromUnixTime } from 'date-fns';
 import type { ContentType } from './content-type';
 import { formatLegacyRequestId } from './imdb-identity';
 
-/** Stati persistiti nel foglio Google per ogni richiesta Plex. */
-export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata';
+/** Stati salvati nel database per ogni richiesta Plex. */
+export type RequestStatus = '' | 'attesa' | 'completata' | 'declinata' | 'annullata';
 
-/** Rappresentazione indipendente da Telegram e Google Sheets di una richiesta. */
+/** Rappresentazione di una richiesta indipendente da Telegram e dal database. */
 export interface RequestRecord {
   request_id?: string;
   action_ids?: string;
@@ -49,11 +48,12 @@ const statusLabels: Record<RequestStatus, string> = {
   attesa: '⏸ In attesa',
   completata: '✅ Completata',
   declinata: '❌ Declinata',
+  annullata: '🚫 Annullata da chi l’aveva chiesta',
 };
 
-const closedStatuses: RequestStatus[] = ['completata', 'declinata'];
+const closedStatuses: RequestStatus[] = ['completata', 'declinata', 'annullata'];
 
-/** Converte una callback Telegram validata nel record salvato sul foglio. */
+/** Converte una callback Telegram validata nel record da salvare. */
 export const buildRequestRecord = (source: RequestSource, logChannel: string): RequestRecord => ({
   request_id: randomUUID(),
   id: formatLegacyRequestId(source.data),
@@ -74,7 +74,7 @@ export const parseSeason = (value: string): number | undefined => {
   return Number.isSafeInteger(season) && season >= 0 ? season : undefined;
 };
 
-/** Normalizza i valori numerici o testuali restituiti da Google Sheets. */
+/** Normalizza i valori numerici o testuali letti dal database. */
 export const normalizeSeason = (value: unknown): number | undefined => {
   if (typeof value === 'number') {
     return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
@@ -106,15 +106,3 @@ export const isClosed = (row: Pick<RequestRecord, 'status'>): boolean =>
 export const requesterIds = (users: string): string[] => [
   ...new Set(users.split('&').filter(Boolean)),
 ];
-
-const parseTimestamp = (timestamp: string): Date | undefined => {
-  const parsed = parseISO(timestamp);
-  return isValid(parsed) ? parsed : undefined;
-};
-
-export const formatRequestAge = (timestamp: string): string => {
-  const parsed = parseTimestamp(timestamp);
-  return parsed
-    ? formatDistanceToNow(parsed, { addSuffix: true, locale: it })
-    : 'data non disponibile';
-};

@@ -10,13 +10,17 @@ it('returns unknown without network calls when Plex is disabled', async () => {
   await expect(disabledPlexServerStatus.check()).resolves.toBe('unknown');
 });
 
-it('performs a fresh probe for sequential checks', async () => {
+it('repeats the last answer for a few seconds, then probes again', async () => {
   const probe = jest.fn().mockResolvedValue(undefined);
-  const status = new LivePlexServerStatus(buildClient(probe));
+  let now = 1_000;
+  const status = new LivePlexServerStatus(buildClient(probe), { now: () => now });
 
   await expect(status.check()).resolves.toBe('up');
   await expect(status.check()).resolves.toBe('up');
+  expect(probe).toHaveBeenCalledTimes(1);
 
+  now = 21_000;
+  await expect(status.check()).resolves.toBe('up');
   expect(probe).toHaveBeenCalledTimes(2);
 });
 

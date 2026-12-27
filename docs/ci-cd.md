@@ -1,127 +1,35 @@
-# CI/CD setup
+# Continuous integration and releases
 
-> AWS releases and production operations are switched off in this repository: those jobs
-> run only when the repository variable `AWS_RELEASE_ENABLED` is `true`. Production is
-> moving to Cloudflare, so leave it unset. Everything below about AWS describes the
-> previous setup.
+The workflow in `.github/workflows/ci-cd.yml` runs two checks. It has read-only access to the
+repository, uses no secrets and never deploys.
 
-The workflow in `.github/workflows/ci-cd.yml` validates pushes to `main` and
-`develop`, plus every pull request. Feature pull requests merge into `develop`
-without deploying. Production deploys from the push to `main` created when a
-pull request from `develop` is merged, then the workflow synchronizes the bot's
-Telegram command menu.
+| Check          | When                                               | What it verifies                                                                            |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Quality checks | Pushes to `main` and `develop`, every pull request | `npm run check`; on pull requests also version and changelog (`npm run check:version`)      |
+| Release policy | Pull requests to `main`                            | The source is `develop` of this repository, not another branch or the same branch of a fork |
 
-## 1. Prepare production credentials
+## Branch and release model
 
-Before the first automated deployment, collect these existing production values:
+Create feature branches from `develop` and merge them back into `develop` through pull
+requests. When `develop` is ready to release, open a pull request with `develop` as the head
+and `main` as the base.
 
-1. Telegram bot token.
-2. Telegram bot metadata returned in the `result` field of the Bot API `getMe` method.
-3. Telegram production log channel ID.
-4. Complete Google service-account JSON document.
+Create rulesets for `develop` and `main`. Require `Quality checks` for `develop`, and both
+`Release policy` and `Quality checks` for `main`. Until GitHub enforces these rules, follow the
+same process manually and never push directly to `main`.
 
-Store credentials only in the protected GitHub `production` environment. Rotate
-them if repository access or the GitHub environment is ever broader than intended.
-The bot metadata is public configuration and belongs in an environment variable.
+Merging does not publish the bot. Staging is published from a computer with
+`npm run deploy:cloudflare`, see [the Cloudflare guide](cloudflare-staging.md); production
+with `npm run deploy:production`, see [the production guide](cloudflare-production.md).
 
-## 2. Create the AWS OIDC role
+## Credentials
 
-Add `https://token.actions.githubusercontent.com` as an AWS IAM OpenID Connect
-provider with audience `sts.amazonaws.com`. Create a deployment role whose trust
-policy is restricted to this repository's `production` GitHub environment:
+Nothing has to be stored on GitHub. Deployments read an ignored `.env` file and send the values
+to Cloudflare as secrets of the Worker. The logs of a public repository are public too, and
+GitHub hides only the values of its own secrets; keep it in mind before adding a job that
+handles real data.
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Principal": {
-        "Federated": "arn:aws:iam::<AWS_ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
-      },
-      "Action": "sts:AssumeRoleWithWebIdentity",
-      "Condition": {
-        "StringEquals": {
-          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:mbbflash/plex-bot:environment:production"
-        }
-      }
-    }
-  ]
-}
-```
-
-Replace `<AWS_ACCOUNT_ID>`. Attach a permissions policy that allows the role to
-manage this service's CloudFormation stack and its Lambda, API Gateway, IAM,
-CloudWatch Logs, and Serverless deployment-bucket resources. Reuse the policy of
-an existing least-privilege Serverless deployment role if one is already
-available. Avoid long-lived AWS access keys in GitHub.
-
-## 3. Configure the GitHub environment
-
-In **Repository settings → Environments**, create an environment named exactly
-`production`. Add branch protection so only `main` can deploy, and optionally add
-required reviewers.
-
-Add this environment variable:
-
-| Variable                 | Value                                     |
-| ------------------------ | ----------------------------------------- |
-| `AWS_ROLE_ARN`           | ARN of the AWS OIDC deployment role       |
-| `TELEGRAM_BOT_INFO_JSON` | JSON object from the `getMe` result field |
-
-Add these environment secrets:
-
-| Secret                        | Value                             |
-| ----------------------------- | --------------------------------- |
-| `SERVERLESS_ACCESS_KEY`       | Serverless Framework access key   |
-| `TELEGRAM_BOT_TOKEN`          | Production bot token              |
-| `TELEGRAM_LOG_CHANNEL_ID`     | Production log channel/chat ID    |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Complete service-account JSON     |
-| `PLEX_BASE_URL`               | Direct HTTPS URL of Matflix       |
-| `PLEX_TOKEN`                  | Plex authentication token         |
-| `PLEX_SERVER_MACHINE_ID`      | Matflix machine identifier        |
-| `PLEX_MOVIE_LIBRARY_IDS`      | Comma-separated movie section IDs |
-| `PLEX_SHOW_LIBRARY_IDS`       | Comma-separated show section IDs  |
-
-Paste the complete Google JSON document as the secret value. GitHub supports
-multiline secret values; the workflow passes it directly to Serverless.
-
-## 4. Branch and release model
-
-Create feature branches from `develop` and merge them back into `develop` through
-pull requests. These merges are integration checkpoints and never deploy
-production.
-
-When `develop` is ready to release, open a pull request with `develop` as the head
-and `main` as the base. The `Release policy` check rejects pull requests to `main`
-from any other branch. Production deploys from the push to `main` created by
-merging the release pull request; pull request events and manual workflow runs do
-not deploy. This ensures the deployment ref satisfies the `production`
-environment's `main`-only branch policy.
-
-Create branch protection rulesets for `develop` and `main` when the repository
-plan supports enforcement. Require `Quality checks` for `develop`, and require
-both `Release policy` and `Quality checks` for `main`. Until GitHub enforces these
-rules, follow the same process manually and never push
-directly to `main`.
-
-## 5. Verify the first deployment
-
-Open a feature pull request to `develop` and confirm that **Quality checks**
-passes without a production deployment. Then open a release pull request from
-`develop` to `main` and confirm that **Release policy** and **Quality checks**
-pass. After merging the release pull request, approve the `production` deployment
-if reviewers are configured, then verify the **Deploy production** job and the
-Lambda/API Gateway stack in `eu-central-1`.
-
-The deployed `bot` Lambda has a twelve-second timeout. `/matflixstatus` reserves
-at most eight seconds for Plex discovery and probes, leaving the remaining margin
-for Telegram message delivery and handler completion. During release verification,
-confirm both the fast final response and the adaptive progress message shown by a
-slow check; the latter must be edited in place rather than followed by a second
-permanent result message.
-
-If deployment fails before `sls deploy`, check the OIDC role ARN and trust-policy
-subject. If Serverless starts but reports authorization errors, update only the
-deployment role's permissions needed by the failing AWS operation.
+`TELEGRAM_WEBHOOK_SECRET` authenticates every update: Telegram repeats it in the
+`X-Telegram-Bot-Api-Secret-Token` header and the Worker answers 401 without it. Each deployment
+creates a new one and registers it with Telegram. A later manual `setWebhook` call must repeat
+`secret_token`, otherwise Telegram stops sending it.

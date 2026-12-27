@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { InlineKeyboardButton, Message } from 'grammy/types';
-import { disabledTvCatalog } from '../domain/tv-catalog';
 import { validateTvState, type TvContext, type TvState, type TvTable } from '../domain/tv-state';
-import { isMessageNotModified } from './telegram-messages';
 import type { ResolvedDependencies } from './types';
-export const tvCatalog = (deps: ResolvedDependencies) => deps.tvCatalog ?? disabledTvCatalog;
 export const tvButton = (
   text: string,
   callback_data: string
@@ -67,36 +64,6 @@ export const ownedTvContext = async (
     state.expiresAt > Date.now()
     ? state
     : undefined;
-};
-export const tvPresent = async (
-  deps: ResolvedDependencies,
-  target: {
-    chat: number;
-    text: string;
-    keyboard: InlineKeyboardButton[][];
-    messageId?: number;
-  }
-) => {
-  const { chat, text, keyboard, messageId } = target;
-  const options = {
-    reply_markup: {
-      inline_keyboard: keyboard,
-    },
-    link_preview_options: {
-      is_disabled: true,
-    },
-  };
-  if (messageId !== undefined) {
-    try {
-      await deps.api.editMessageText(chat, messageId, text, options);
-      return;
-    } catch (error) {
-      if (isMessageNotModified(error)) {
-        return;
-      }
-    }
-  }
-  await deps.api.sendMessage(chat, text, options);
 };
 export const tvPrompt = async (deps: ResolvedDependencies, context: TvContext, text: string) => {
   await saveTvState(deps, 'series_request_batches', context);

@@ -92,7 +92,7 @@ it.each(['channel', 'supergroup'])(
 
 it('reports partial control failure rather than announcing activation', async () => {
   const test = setup();
-  test.recovery.start.mockRejectedValue(new Error('AWS denied'));
+  test.recovery.start.mockRejectedValue(new Error('Alarm denied'));
   await handleRecoveryCommand(test.message('/verifica_avvia'), test.dependencies);
   expect(test.api.sendMessage).toHaveBeenCalledWith(
     -100,

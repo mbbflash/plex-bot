@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define reproducible dependency maintenance and integration into develop while preserving the production release boundary and operational Google Sheets.
+Define reproducible dependency maintenance and integration into develop while preserving the production release boundary.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ Dependency maintenance SHALL keep package.json and package-lock.json coherent, S
 
 ### Requirement: Develop maintenance release boundary
 
-Dependency and workflow-action updates SHALL use a dedicated agent branch and a reviewed PR targeting develop with Quality checks passing. A develop merge SHALL NOT activate production deployment or mutate operational Sheets. Superseded dependency PRs SHALL remain open until their replacement is integrated successfully.
+Dependency and workflow-action updates SHALL use a dedicated agent branch and a reviewed PR targeting develop with Quality checks passing. A develop merge SHALL NOT activate production deployment. Superseded dependency PRs SHALL remain open until their replacement is integrated successfully.
 
 #### Scenario: Replacement maintenance PR is integrated
 
@@ -26,5 +26,5 @@ Dependency and workflow-action updates SHALL use a dedicated agent branch and a 
 
 #### Scenario: Selected action reference is updated
 
-- **WHEN** an AWS credentials action reference changes
-- **THEN** its remote tag is verified while the production job conditions, permissions and configuration remain unchanged
+- **WHEN** a workflow action reference changes
+- **THEN** its remote tag is verified and the workflow keeps read-only permissions and no secrets

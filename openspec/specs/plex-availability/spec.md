@@ -64,7 +64,7 @@ Prima di consultare o ricaricare l'inventario completo, il sistema SHALL cercare
 
 Per le serie, un match rapido SHALL essere riconciliato con l'inventario completo valido e con la lettura degli episodi di tutte le copie prima di restituire una copertura verificata. Per i film un match positivo SHALL continuare a consentire la risposta rapida.
 
-Il titolo usato per la ricerca rapida SHALL essere il titolo IMDb del contenuto già disponibile nel processo, per esempio nella cache dei metadati popolata dalla ricerca. Il sistema SHALL NOT effettuare richieste di rete per ottenere il titolo durante un controllo di disponibilità; quando il titolo non è disponibile, il sistema SHALL omettere la ricerca rapida e SHALL procedere direttamente con l'inventario.
+Il titolo usato per la ricerca rapida SHALL essere quello della scheda confermata. Il sistema SHALL NOT effettuare richieste di rete per ottenere il titolo durante un controllo di disponibilità; quando il titolo non è disponibile, il sistema SHALL omettere la ricerca rapida e SHALL procedere direttamente con l'inventario.
 
 Un errore della sola ricerca per titolo in una libreria, diverso dalla scadenza del budget, SHALL NOT far fallire il controllo: il sistema SHALL proseguire con il fallback sull'inventario entro il budget rimasto. Gli errori della verifica dell'identità del server o della validazione delle librerie SHALL continuare a produrre `unknown`.
 
@@ -83,15 +83,15 @@ Un errore della sola ricerca per titolo in una libreria, diverso dalla scadenza 
 - **WHEN** viene eseguita la ricerca rapida per un film o una serie
 - **THEN** il sistema interroga soltanto le section ID autorizzate per quel tipo e non usa una ricerca globale su librerie escluse
 
-#### Scenario: Titolo IMDb già in cache
+#### Scenario: Titolo della scheda confermata
 
-- **WHEN** l'utente preme "👍 Sì, è questa" per una serie il cui titolo IMDb è già nella cache dei metadati del processo
+- **WHEN** l'utente conferma una serie e la scheda ne riporta il titolo
 - **THEN** il controllo esegue la ricerca rapida con quel titolo prima di consultare l'inventario
 
-#### Scenario: Titolo IMDb non disponibile
+#### Scenario: Titolo non disponibile
 
-- **WHEN** un controllo interattivo avviene in un processo che non possiede il titolo IMDb del contenuto
-- **THEN** il sistema non interroga IMDb e procede con l'inventario completo
+- **WHEN** un controllo avviene senza il titolo del contenuto, come nel giro periodico
+- **THEN** il sistema non lo cerca altrove e procede con l'inventario completo
 
 #### Scenario: Errore della sola ricerca per titolo
 
@@ -119,92 +119,67 @@ L'assenza di un match nella ricerca rapida SHALL NOT essere considerata prova ch
 
 ### Requirement: Informazioni per un film presente
 
-Quando un film risulta presente, il sistema SHALL restituire per ogni copia autorizzata trovata dal percorso eseguito il nome della libreria e la data di aggiunta ricavata da `addedAt`, nel formato `Aggiunto il <data>[ alle HH:MM] (<età>)` definito da "Formato della data e dell'età di caricamento". Il percorso rapido SHALL NOT essere presentato come elenco esaustivo di tutte le copie; l'inventario fornisce le copie note entro il proprio TTL. Il sistema SHALL distinguere `addedAt` dalla data di uscita `originallyAvailableAt`.
+Quando un film risulta presente, il sistema SHALL restituire per ogni copia trovata il nome della libreria e la data di aggiunta ricavata da `addedAt`, distinta dalla data di uscita. Il percorso rapido SHALL NOT essere presentato come elenco esaustivo delle copie.
 
-#### Scenario: Film presente con data di aggiunta
+#### Scenario: Film in due librerie
 
-- **WHEN** un film richiesto è presente nella libreria `Film e Animazione` con un valore `addedAt` valido
-- **THEN** il messaggio indica che è già disponibile, mostra `Film e Animazione` e una data nel formato “Aggiunto il 21 dicembre 2024 (… fa)”
-
-#### Scenario: Film aggiunto da molti anni
-
-- **WHEN** il film è stato aggiunto il 16 gennaio 2018 e sono passati 104 mesi
-- **THEN** il messaggio mostra “Aggiunto il 16 gennaio 2018 (8 anni fa)”
-
-#### Scenario: Film aggiunto di recente
-
-- **WHEN** il film è stato aggiunto 2 ore fa
-- **THEN** la data include l'orario e l'età è `2 ore fa`
+- **WHEN** l'inventario contiene due copie del film
+- **THEN** il risultato riporta entrambe con la propria data
 
 #### Scenario: Data di aggiunta assente
 
 - **WHEN** Plex restituisce il film ma non un valore `addedAt` valido
-- **THEN** il messaggio dichiara il film presente senza inventare una data
+- **THEN** il film è presente e la data resta assente
 
 ### Requirement: Avanzamento di una serie presente
 
-Dopo aver riconciliato tutte le copie note con un inventario completo valido, il sistema SHALL leggere con paginazione completa i suoi episodi e SHALL restituire separatamente per ogni libreria:
-
-- stagioni regolari disponibili;
-- episodio regolare numericamente più avanzato, ordinato per coppia `(parentIndex, index)`, e la sua data `addedAt`;
-- eventuale numero di episodi speciali con `parentIndex = 0`;
-- per ogni stagione, l'elenco ordinato e senza duplicati degli indici degli episodi numerati.
-
-#### Scenario: Serie con più stagioni e speciali
-
-- **WHEN** una serie contiene episodi regolari fino a stagione 3 episodio 4 e due episodi nella stagione 0
-- **THEN** il messaggio mostra le stagioni `S01, S02, S03`, “Ultimo episodio caricato: S03E04”, la data di aggiunta di `S03E04` e “Speciali disponibili: 2”
+Il sistema SHALL leggere con paginazione completa gli episodi di tutte le copie note e SHALL restituire separatamente per ogni copia le stagioni regolari, l'elenco ordinato e senza duplicati degli episodi numerati, l'episodio più avanzato con la sua data `addedAt` e il numero di speciali. L'episodio più avanzato SHALL essere quello con la coppia `(parentIndex, index)` maggiore, non l'ultimo caricato.
 
 #### Scenario: Episodio precedente aggiunto più recentemente
 
 - **WHEN** `S01E02` è stato aggiunto dopo `S03E04`
-- **THEN** il sistema continua a indicare `S03E04` e la data `addedAt` di `S03E04`, perché “ultimo episodio” significa episodio numericamente più avanzato
-
-#### Scenario: Serie presente in più librerie
-
-- **WHEN** lo stesso ID IMDb compare in due librerie serie autorizzate con coperture diverse
-- **THEN** il risultato contiene due voci separate senza fondere stagioni o episodi tra le librerie
+- **THEN** l'episodio più avanzato resta `S03E04` con la propria data
 
 #### Scenario: Serie con soli speciali
 
-- **WHEN** una serie presente contiene soltanto episodi con `parentIndex = 0`
-- **THEN** il messaggio indica che sono disponibili soltanto speciali e non inventa un episodio regolare più avanzato
+- **WHEN** una serie contiene soltanto episodi con `parentIndex = 0`
+- **THEN** il risultato riporta gli speciali senza un episodio regolare più avanzato
 
 #### Scenario: Indici degli episodi di una stagione
 
 - **WHEN** la stagione 3 contiene episodi con `index` 1, 2, 3, 5 e un duplicato di 2
-- **THEN** l'avanzamento della stagione 3 riporta gli indici `[1, 2, 3, 5]`
+- **THEN** l'avanzamento della stagione riporta `[1, 2, 3, 5]`
 
-### Requirement: Paginazione e cache dell'inventario
+### Requirement: Paginazione e inventario salvato
 
-Il sistema SHALL paginare tutte le risposte Plex che possono essere parziali, inclusi inventario di sezione, candidati della ricerca rapida ed episodi. Il sistema SHALL memorizzare in cache per un intervallo definito dall'applicazione l'inventario IMDb completo e gli esiti recenti dei controlli; il dettaglio episodi SHALL essere richiesto soltanto per una serie già individuata. Le cache in memoria SHALL essere trattate come ottimizzazioni best-effort del singolo processo e la correttezza SHALL NOT dipendere dalla loro sopravvivenza tra invocazioni serverless.
+Il sistema SHALL paginare tutte le risposte Plex che possono essere parziali. L'inventario delle librerie autorizzate SHALL essere riletto ogni trenta minuti e SHALL essere salvato, così da sopravvivere a un riavvio, per al massimo 24 ore. Un inventario salvato da un altro server o con altre librerie SHALL NOT essere usato. Se ha più di 40 minuti SHALL essere usato subito e riletto in background.
 
-L'aggiornamento dell'inventario SHALL avere un budget proprio di nove secondi dal suo avvio, indipendente dal budget del controllo che lo ha avviato. La scadenza del budget di un singolo controllo SHALL NOT interrompere un aggiornamento in corso: se l'aggiornamento termina con successo mentre il processo è attivo, il sistema SHALL memorizzare l'inventario in cache. Nello stesso processo SHALL esistere al massimo un aggiornamento in corso, e i controlli successivi SHALL attenderne l'esito entro il proprio budget invece di avviarne un altro. Un aggiornamento completato o fallito senza nessun controllo in attesa SHALL NOT produrre errori non gestiti.
+L'aggiornamento SHALL avere un budget proprio di 25 secondi, indipendente dal controllo che lo avvia. SHALL esserci al massimo un aggiornamento in corso, e i controlli che ne hanno bisogno SHALL attendere lo stesso entro il proprio budget. Un aggiornamento fallito SHALL NOT sostituire l'inventario valido.
 
-#### Scenario: Serie con più di una pagina di episodi
+#### Scenario: Riavvio del processo
 
-- **WHEN** l'endpoint `grandchildren` indica che esistono più episodi di quelli contenuti nella prima pagina
-- **THEN** il sistema richiede le pagine successive prima di calcolare stagioni ed episodio più avanzato
+- **WHEN** il processo riparte e l'inventario salvato è ancora valido
+- **THEN** il controllo lo usa senza scaricare di nuovo le librerie
 
-#### Scenario: Cache inventario non scaduta
+#### Scenario: Librerie cambiate
 
-- **WHEN** la ricerca rapida non produce un match e l'inventario in memoria è ancora valido
-- **THEN** il sistema riutilizza l'inventario senza scaricare nuovamente tutte le librerie
+- **WHEN** la configurazione indica altre librerie rispetto a quelle dell'inventario salvato
+- **THEN** l'inventario viene ignorato e riletto
 
-#### Scenario: Invocazione in un nuovo container
+#### Scenario: Più di una pagina
 
-- **WHEN** una richiesta viene gestita da un processo che non possiede la cache di un processo precedente
-- **THEN** il sistema esegue normalmente il controllo con ricerca rapida e fallback senza assumere che la cache condivisa esista
+- **WHEN** Plex indica altri elementi oltre alla prima pagina
+- **THEN** il sistema legge anche le pagine successive prima di dare un esito
 
 #### Scenario: Aggiornamento più lento del controllo
 
-- **WHEN** il budget di un controllo scade mentre l'aggiornamento dell'inventario è ancora in corso e l'aggiornamento termina con successo prima del proprio budget, mentre il processo è attivo
-- **THEN** il controllo restituisce `unknown`, l'inventario aggiornato viene memorizzato in cache e un controllo successivo nello stesso processo lo riutilizza senza scaricare nuovamente le librerie
+- **WHEN** il budget del controllo scade mentre l'aggiornamento è in corso
+- **THEN** il controllo restituisce `unknown` e l'aggiornamento prosegue per i controlli successivi
 
-#### Scenario: Controlli concorrenti durante un aggiornamento
+#### Scenario: Controlli concorrenti
 
-- **WHEN** un secondo controllo che richiede l'inventario inizia mentre un aggiornamento è già in corso
-- **THEN** il secondo controllo attende lo stesso aggiornamento e non avvia nuove richieste di inventario verso Plex
+- **WHEN** un secondo controllo ha bisogno dell'inventario durante un aggiornamento
+- **THEN** attende lo stesso aggiornamento senza avviarne un altro
 
 ### Requirement: Degrado sicuro in caso di errore Plex
 
@@ -216,7 +191,9 @@ Dopo un esito `unknown`, il processo SHALL memorizzare il fallimento per un inte
 - quindici secondi per la scadenza del budget, quando nessun aggiornamento dell'inventario è in corso;
 - nessun intervallo per la scadenza del budget mentre un aggiornamento dell'inventario è ancora in corso: i controlli successivi SHALL attendere quell'aggiornamento.
 
-Un controllo riuscito successivo, o un aggiornamento dell'inventario riuscito, SHALL rimuovere lo stato di fallimento. Questa memoria SHALL essere best-effort e locale al processo serverless.
+Un titolo che non si lascia leggere mentre il server risponde SHALL produrre `unknown` soltanto per quel titolo, senza fermare gli altri controlli.
+
+Un controllo riuscito successivo, o un aggiornamento dell'inventario riuscito, SHALL rimuovere lo stato di fallimento. Questa memoria SHALL essere best-effort e locale all’istanza.
 
 Ogni controllo SHALL produrre un evento diagnostico con percorso, esito, durata, eventuale causa e l'indicazione se ha atteso un aggiornamento dell'inventario. Ogni aggiornamento dell'inventario SHALL produrre un evento diagnostico con durata ed esito. Gli eventi SHALL NOT contenere token, URL o altre credenziali.
 
@@ -225,7 +202,7 @@ Ogni controllo SHALL produrre un evento diagnostico con percorso, esito, durata,
 - **WHEN** il controllo supera il budget complessivo o termina con un errore di rete
 - **THEN** il sistema restituisce `unknown` entro otto secondi e non afferma che il contenuto sia assente
 
-#### Scenario: Primo controllo in un container freddo
+#### Scenario: Primo controllo dopo un riavvio
 
 - **WHEN** in un processo senza inventario in cache il controllo scade prima che l'aggiornamento dell'inventario sia completato
 - **THEN** il sistema restituisce `unknown`, non attiva alcun cooldown e il controllo successivo si aggancia all'aggiornamento in corso oppure usa l'inventario già memorizzato
@@ -245,59 +222,24 @@ Ogni controllo SHALL produrre un evento diagnostico con percorso, esito, durata,
 - **WHEN** Plex rifiuta l'autenticazione o l'identità o le librerie configurate non risultano valide
 - **THEN** il sistema registra soltanto diagnostica sicura, restituisce `unknown` e non espone credenziali o dettagli infrastrutturali all'utente
 
-### Requirement: Formato della data e dell'età di caricamento
+### Requirement: Da quando un titolo è su Plex
 
-Il sistema SHALL descrivere il momento in cui un contenuto è stato caricato su Plex con una data assoluta e un'età relativa, nella forma `il <data>[ alle HH:MM] (<età>)`. La data SHALL essere in italiano nel fuso `Europe/Rome` (`il 12 settembre 2026`). Se sono passati meno di 7 giorni, SHALL includere l'orario (`il 28 settembre 2026 alle 21:40`).
+Il bot SHALL dire da quanto un titolo è su Plex usando la data della copia più vecchia. Entro trenta giorni SHALL indicare i giorni, poi il mese e l'anno. Date mancanti, future o precedenti alla nascita di Plex SHALL essere omesse.
 
-L'età SHALL usare al massimo due unità, troncate per difetto e scritte per intero, al singolare quando il valore è 1:
+#### Scenario: Film recente
 
-- meno di 1 minuto, oppure una data nel futuro: `pochi istanti fa`;
-- meno di 60 minuti: `N minuti fa`;
-- meno di 24 ore: `N ore fa`;
-- meno di 7 giorni: `N giorni e M ore fa`, oppure `N giorni fa` se `M` è 0;
-- meno di 60 giorni: `N giorni fa`;
-- meno di 12 mesi, con mesi = giorni / 30,44 troncato: `N mesi fa`;
-- altrimenti: `N anni fa`, con anni = mesi / 12 troncato.
+- **WHEN** il film è stato aggiunto dodici giorni fa
+- **THEN** il messaggio dice "da 12 giorni"
 
-#### Scenario: Caricamento di pochi minuti fa
+#### Scenario: Film aggiunto da tempo
 
-- **WHEN** il contenuto è stato caricato 25 minuti e 40 secondi fa
-- **THEN** l'età è `25 minuti fa` e la data include l'orario
+- **WHEN** il film è stato aggiunto nel marzo 2024
+- **THEN** il messaggio dice "da marzo 2024"
 
-#### Scenario: Singolare
+#### Scenario: Data non credibile
 
-- **WHEN** il contenuto è stato caricato 1 ora e 10 minuti fa
-- **THEN** l'età è `1 ora fa`
-
-#### Scenario: Giorni e ore nella prima settimana
-
-- **WHEN** il contenuto è stato caricato 1 giorno, 6 ore e 30 minuti fa
-- **THEN** l'età è `1 giorno e 6 ore fa` e la data include `alle HH:MM`
-
-#### Scenario: Giorni esatti nella prima settimana
-
-- **WHEN** il contenuto è stato caricato 3 giorni e 20 minuti fa
-- **THEN** l'età è `3 giorni fa`
-
-#### Scenario: Oltre la prima settimana
-
-- **WHEN** il contenuto è stato caricato 17 giorni e 5 ore fa
-- **THEN** l'età è `17 giorni fa` e la data non include l'orario
-
-#### Scenario: Mesi
-
-- **WHEN** il contenuto è stato caricato 150 giorni fa
-- **THEN** l'età è `4 mesi fa`
-
-#### Scenario: Anni arrotondati per difetto
-
-- **WHEN** il contenuto è stato caricato 104 mesi fa
-- **THEN** l'età è `8 anni fa`
-
-#### Scenario: Data nel futuro
-
-- **WHEN** `addedAt` è di qualche secondo nel futuro rispetto all'orologio del bot
-- **THEN** l'età è `pochi istanti fa`
+- **WHEN** Plex riporta una data del 1970
+- **THEN** il messaggio dice che il film c'è già, senza una data
 
 ### Requirement: Copertura delle serie riconciliata tra librerie
 

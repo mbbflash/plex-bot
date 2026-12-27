@@ -18,7 +18,7 @@ it.each(['it', 'any'] as const)(
     expect((await h.row()).log_coverage).toBe('E01–E03');
     expect((await h.row()).log_observed_at).toBeDefined();
     expect((await h.row()).status).toBe('');
-    expect(h.panel()[2]).toContain('conferma con Aggiunto');
+    expect(h.panel()[2]).toContain('conferma con “Aggiunta tutta”');
   }
 );
 
@@ -28,13 +28,13 @@ it('automatically completes precise any-language requests and keeps Italian ones
     h.plex.find.mockResolvedValue({ status: 'present', entries: [library('tv', { 3: [7, 8] })] });
     await h.click('check');
     expect((await h.row()).status).toBe(language === 'any' ? 'completata' : '');
-    expect(h.panel()[2]).toContain(language === 'any' ? 'Completata' : 'audio italiano');
+    expect(h.panel()[2]).toContain(language === 'any' ? 'Aggiunta · chiesta da' : 'audio italiano');
   }
 });
 
 it.each([
   [{ status: 'unknown', reason: 'timeout' }, 'Controllo non disponibile'],
-  [{ status: 'absent' }, 'Stagione non presente'],
+  [{ status: 'absent' }, 'questa stagione non c’è'],
   [
     { status: 'present', entries: [library('tv', { 3: [] })] },
     'numeri degli episodi non verificabili',

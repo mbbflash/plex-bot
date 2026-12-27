@@ -1,34 +1,14 @@
-import { createHash } from 'node:crypto';
 import { parseSeasonContext } from './season-intent';
 import { parseTvState } from './tv-state';
 
-export type ContextTable = 'season_contexts' | 'series_request_batches';
-type Snapshot = Record<ContextTable, Record<string, string>[]>;
+type ContextTable = 'season_contexts' | 'series_request_batches';
 
-export const contextSnapshot = (value: unknown): Snapshot => {
-  const data = value as Partial<Snapshot> | null;
-  if (
-    !data ||
-    ['season_contexts', 'series_request_batches'].some((table) => {
-      const rows = data[table as ContextTable];
-      return (
-        !Array.isArray(rows) ||
-        rows.some(
-          (row) =>
-            !row ||
-            typeof row !== 'object' ||
-            Array.isArray(row) ||
-            Object.values(row).some((cell) => typeof cell !== 'string')
-        )
-      );
-    })
-  ) {
-    throw new Error('Expected exported context worksheets');
-  }
-  return data as Snapshot;
-};
-
-const disposition = (table: ContextTable, row: Record<string, string>, now: number): string => {
+/** Che cosa fare di una scelta salvata; quelle illeggibili o a metà non si toccano mai. */
+export const contextDisposition = (
+  table: ContextTable,
+  row: Record<string, string>,
+  now: number
+): string => {
   try {
     if (table === 'season_contexts') {
       const context = parseSeasonContext(row.payload);
@@ -65,30 +45,4 @@ const disposition = (table: ContextTable, row: Record<string, string>, now: numb
   } catch {
     return 'protect-invalid';
   }
-};
-
-/** Offline plan only. Keep the full snapshot, source digest and every archived row. */
-export const planContextMaintenance = (snapshot: Snapshot, now: number) => {
-  if (!Number.isFinite(now)) {
-    throw new Error('Invalid maintenance time');
-  }
-  const tables = (['season_contexts', 'series_request_batches'] as const).map((table) => {
-    const decisions = snapshot[table].map((row, index) => ({
-      exportIndex: index,
-      reason: disposition(table, row, now),
-      row,
-    }));
-    return {
-      table,
-      archive: decisions.filter((item) => item.reason === 'archive-expired'),
-      retain: decisions.filter((item) => item.reason !== 'archive-expired'),
-    };
-  });
-  return {
-    version: 1,
-    plannedAt: new Date(now).toISOString(),
-    sourceHash: createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
-    snapshot,
-    tables,
-  };
 };

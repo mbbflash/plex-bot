@@ -11,7 +11,11 @@ const request = {
   chat_id: '-100',
   msg_id: '100',
 };
-const message = { text: '/resend tt1234567', chat: { id: 10 } } as Message;
+const message = {
+  text: '/resend tt1234567',
+  chat: { id: 7, type: 'private' },
+  from: { id: 7 },
+} as Message;
 
 it('replaces the reference before invalidating the previous keyboard', async () => {
   const store = buildStore();
@@ -26,7 +30,7 @@ it('replaces the reference before invalidating the previous keyboard', async () 
   expect(store.updateRequest.mock.invocationCallOrder[0]).toBeLessThan(
     methods.editMessageReplyMarkup.mock.invocationCallOrder[0]
   );
-  expect(methods.sendMessage.mock.calls[0]).toHaveLength(2);
+  expect(methods.sendMessage.mock.calls[0][2]).not.toHaveProperty('reply_markup');
   expect(JSON.stringify(methods.editMessageText.mock.calls)).toContain(
     `rq:${request.request_id}:s`
   );

@@ -1,23 +1,22 @@
 import { goalsCell, goalsFromCell } from '../src/domain/episode-goals';
 import { parseTvState } from '../src/domain/tv-state';
-import { storedLogText } from '../src/bot/request-log-delivery';
+import { requestCard } from '../src/bot/request-log-view';
 import { adminKeyboard } from '../src/bot/admin-actions';
 import { saveTvState } from '../src/bot/tv-common';
-import { handleTvAdminCallback } from '../src/bot/handlers/tv-admin-handler';
 import { makeGoal, setup } from './support/tv-admin';
-import { callbackData, labels, query, range } from './support/present-series';
+import { callbackData, labels, range } from './support/present-series';
 
 it('completes a generic Italian season from channel buttons, with explicit consent and no text replies', async () => {
   const observedAt = '2026-10-08T20:44:42.830Z';
   const h = await setup([makeGoal()], { log_observed_at: observedAt });
-  const log = storedLogText(await h.row());
-  expect(log).toContain('episodi non specificati');
+  const log = requestCard(await h.row()).text;
+  expect(log).toContain('episodi non precisati');
   expect(log).not.toMatch(/Episodi selezionati|stagione non verificata|active|audio it ·/);
   expect(labels(adminKeyboard(await h.row()))).toEqual([
-    '✅ AGGIUNTO',
-    '🔄 CONTROLLA PLEX',
-    'IN ATTESA',
-    'DECLINA',
+    '✅ Aggiunta tutta',
+    '🔄 Controlla Plex',
+    '⏸ In attesa',
+    '❌ Rifiuta',
   ]);
   await h.click('all');
   expect(h.panel()[1]).toBe(4321);
@@ -36,7 +35,7 @@ it('completes a generic Italian season from channel buttons, with explicit conse
   });
   expect(h.methods.sendMessage).toHaveBeenCalledWith(
     7,
-    expect.stringContaining('disponibile'),
+    expect.stringContaining('è su Plex'),
     expect.anything()
   );
   expect(h.methods.sendMessage.mock.calls.some((call) => Number(call[0]) === -100)).toBe(false);
@@ -154,7 +153,7 @@ it('rejects a confirmation after another requester expands the request', async (
   expect(h.context().consumed).toBe(true);
 });
 
-it.each(['foreign', 'expired', 'replaced', 'nonadmin', 'disabled'])(
+it.each(['foreign', 'expired', 'replaced', 'nonadmin'])(
   'rejects a %s confirmation',
   async (reason) => {
     const h = await setup();
@@ -170,27 +169,9 @@ it.each(['foreign', 'expired', 'replaced', 'nonadmin', 'disabled'])(
     if (reason === 'nonadmin') {
       h.methods.getChatMember.mockResolvedValue({ status: 'member' });
     }
-    if (reason === 'disabled') {
-      h.deps.tvFlowEnabled = false;
-    }
-    // The router resolves its own dependency object; call the TV handler to test the runtime flag.
     const overrides =
       reason === 'foreign' ? { from: { id: 8, is_bot: false, first_name: 'Other' } } : {};
-    if (reason === 'disabled') {
-      await handleTvAdminCallback(
-        {
-          ...query(`ta:${ctx.id}:confirm`),
-          message: {
-            message_id: 4321,
-            date: 1,
-            chat: { id: -100, type: 'channel', title: 'Admin' },
-          },
-        },
-        h.deps
-      );
-    } else {
-      await h.click(`ta:${ctx.id}:confirm`, overrides);
-    }
+    await h.click(`ta:${ctx.id}:confirm`, overrides);
     expect(goalsFromCell((await h.row()).episode_goals)[0].status).toBe('active');
     expect(h.methods.sendMessage).not.toHaveBeenCalled();
   }
@@ -204,7 +185,7 @@ it('cancels without changing requests and rejects malformed persisted selections
   expect(() => parseTvState(JSON.stringify({ ...ctx, adminScope: 'invalid' }))).toThrow();
   await h.click(`ta:${ctx.id}:back`);
   expect(h.context().consumed).toBe(true);
-  expect(labels(h.panel()[3])).toContain('✅ AGGIUNTO');
+  expect(labels(h.panel()[3])).toContain('✅ Aggiunta tutta');
   expect(goalsFromCell((await h.row()).episode_goals)[0].satisfied).toEqual([]);
 });
 

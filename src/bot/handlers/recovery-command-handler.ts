@@ -1,35 +1,6 @@
 import type { Message } from 'grammy/types';
+import { isAdminChatMessage, isForAnotherBot } from '../admin-access';
 import type { HandlerDependencies } from '../types';
-
-const authorized = async (
-  message: Message,
-  dependencies: HandlerDependencies
-): Promise<boolean> => {
-  if (String(message.chat.id) !== dependencies.logChannel) {
-    return false;
-  }
-  if (
-    message.sender_chat?.id === message.chat.id &&
-    ['channel', 'supergroup'].includes(message.chat.type)
-  ) {
-    return true;
-  }
-  if (message.from?.is_bot) {
-    return false;
-  }
-  if (message.chat.type === 'private') {
-    return message.from?.id === message.chat.id;
-  }
-  if (!message.from) {
-    return false;
-  }
-  try {
-    const member = await dependencies.api.getChatMember(message.chat.id, message.from.id);
-    return member.status === 'creator' || member.status === 'administrator';
-  } catch {
-    return false;
-  }
-};
 
 /** Commands are scoped to the existing admin chat; no public mode control is exposed. */
 export const handleRecoveryCommand = async (
@@ -40,13 +11,10 @@ export const handleRecoveryCommand = async (
   if (!match) {
     return false;
   }
-  if (match[2]) {
-    const me = await dependencies.api.getMe();
-    if (me.username?.toLowerCase() !== match[2].toLowerCase()) {
-      return true;
-    }
+  if (!(await isAdminChatMessage(message, dependencies))) {
+    return true;
   }
-  if (!(await authorized(message, dependencies))) {
+  if (await isForAnotherBot(dependencies.api, match[2])) {
     return true;
   }
   const recovery = dependencies.recovery;

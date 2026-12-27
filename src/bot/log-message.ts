@@ -1,50 +1,10 @@
-import { formatSeason } from '../domain/episode-code';
-import {
-  extractImdbId,
-  formatItalianImdbUrl,
-  formatLegacyRequestId,
-} from '../domain/imdb-identity';
-import { RequestRecord, statusLabel } from '../domain/request';
+import { extractImdbId, formatLegacyRequestId } from '../domain/imdb-identity';
+import type { RequestRecord } from '../domain/request';
 
-// Formati dei messaggi nel canale di log: il pannello admin rilegge ID e stagione da questo testo.
-
-type LoggedRequest = Pick<RequestRecord, 'id' | 'season' | 'madeby' | 'status' | 'request_id'>;
-
-export interface LogMessageDetails {
-  users: number;
-  /** Esigenze accettate; distinte dalla copertura Plex osservata. */
-  kind?: string;
-  /** Copertura Plex della stagione al momento della richiesta. */
-  coverage?: string;
-  goals?: string;
-}
-
-/** Messaggio di una richiesta aperta, usato da creazione, join e `/resend`. */
-export const formatLogMessage = (
-  request: LoggedRequest,
-  { users, kind, coverage, goals }: LogMessageDetails
-): string =>
-  [
-    `Creatore: @${request.madeby}`,
-    `Richiede: ${formatItalianImdbUrl(request.id)}`,
-    ...(request.season === undefined ? [] : [`Stagione: ${formatSeason(request.season)}`]),
-    ...(kind ? [`Tipo: ${kind}`] : []),
-    ...(goals ? [`Richieste:\n${goals}`] : []),
-    ...(coverage ? [`Copertura Plex:\n${coverage}`] : []),
-    `Utenti in attesa: ${users}`,
-    `Stato: ${statusLabel(request.status)}`,
-    ...(request.request_id ? [`Riferimento: ${request.request_id}`] : []),
-  ].join('\n');
-
-/** Messaggio senza pulsanti per un film già presente su Plex. */
-export const formatSatisfiedLogMessage = (
-  request: LoggedRequest,
-  status: string,
-  availability: string
-): string =>
-  `Creatore: @${request.madeby}\nRichiede: ${formatItalianImdbUrl(request.id)}\nStato: ${status}\n\n${availability}`;
-
-/** Ricava la chiave della richiesta dal testo di un messaggio del canale di log. */
+/**
+ * Ricava la chiave della richiesta dal testo di una scheda del vecchio formato, l'unica con pulsanti
+ * che non portano il riferimento alla richiesta.
+ */
 export const requestKeyFromLog = (
   text: string
 ): Pick<RequestRecord, 'id' | 'season'> | undefined => {
