@@ -16,7 +16,6 @@ export interface Environment {
   donationUrl?: string;
   /** Persone a cui l'utente può scrivere; senza, i testi non danno link. */
   contacts?: Contacts;
-  /** Attiva il percorso di richiesta semplificato. */
   /** Recap delle novità; assente finché non è indicato il suo canale. */
   recap?: RecapSettings;
   /** Nome mostrato nel canale quando due bot di staging lo condividono. */
