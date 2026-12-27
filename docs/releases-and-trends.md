@@ -53,3 +53,20 @@ twelve attempts, or three for a command, the bot says that it gave up. When TMDB
 
 TMDB data is free for non-commercial use, with attribution to TMDB and to JustWatch for the platforms;
 both are named at the end of each message.
+
+## New episodes of the series on Plex
+
+"Cerca episodi nuovi", in `/aperte`, checks every series on Plex that is still running or that ended in
+the last twelve months. One message shows the progress, then the seasons and episodes released after the
+last one on Plex. Only administrators can start it, one check at a time; nothing runs by itself.
+
+- Specials and episodes missing before the last one on Plex are left out.
+- A series whose last season on Plex does not match the ones of TMDB is ignored when Plex has at least as
+  many episodes as were released; otherwise it is listed to be checked by hand.
+- A series without a TMDB or IMDb code on Plex, or without episode data, is listed as not checked.
+- An episode can be out in its country and not yet in Italian; the message says so.
+
+The `new-episodes` alarm job reads the library, then ten series for each execution, with one TMDB call
+each. Plex is asked for the episodes only when the last season has fewer than were released. After three
+errors in a row the message says whether Plex or TMDB does not answer. The state is in the
+`bot_new_episodes` table, not written to Google Sheets; the last result is deleted after 150 days.

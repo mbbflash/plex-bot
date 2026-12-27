@@ -1,4 +1,6 @@
 import type { ContentType } from '../domain/content-type';
+import { validAirDate } from '../domain/calendar-day';
+import type { SeriesProgress } from '../domain/new-episodes';
 import { ExpiringCache } from '../domain/expiring-cache';
 import { boundedText } from './bounded-body';
 import { globalFetch } from './global-fetch';
@@ -16,6 +18,7 @@ const TIMEOUT_MS = 5_000;
 const CACHE_MS = 15 * 60_000;
 const MAX_MATCHES = 10;
 const MAX_BYTES = 4 * 1024 * 1024;
+const ENDED = new Set(['Ended', 'Canceled']);
 const ONGOING = new Set(['Returning Series', 'In Production']);
 
 const record = (value: unknown): Json =>
@@ -65,6 +68,35 @@ export const releasedSeasons = (series: Json): ReleasedSeason[] | undefined => {
     return [{ season, episodes: season === lastSeason ? Math.min(count, lastEpisode) : count }];
   });
   return seasons.length ? seasons.toSorted((a, b) => a.season - b.season) : undefined;
+};
+
+/** `undefined` quando la scheda non dice che cosa è uscito. */
+export const seriesProgress = (series: Json): SeriesProgress | undefined => {
+  const last = record(series.last_episode_to_air).air_date;
+  const released = releasedSeasons(series);
+  if (!released || !validAirDate(last)) {
+    return undefined;
+  }
+  return {
+    ended: ENDED.has(String(series.status)),
+    last,
+    seasons: records(series.seasons)
+      .flatMap(({ season_number, episode_count, air_date }) => {
+        const season = whole(season_number);
+        const planned = whole(episode_count);
+        return season && planned && planned <= MAX_EPISODES
+          ? [
+              {
+                season,
+                planned,
+                released: released.find((item) => item.season === season)?.episodes ?? 0,
+                ...(validAirDate(air_date) ? { from: air_date } : {}),
+              },
+            ]
+          : [];
+      })
+      .toSorted((a, b) => a.season - b.season),
+  };
 };
 
 /** Titoli in italiano da The Movie Database. */

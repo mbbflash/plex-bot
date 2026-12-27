@@ -1,6 +1,7 @@
 import { setContacts } from './bot/contact';
 import { setServerName } from './bot/server-name';
 import { createPlexBot, type PlexBot } from './bot/create-bot';
+import type { NewEpisodesOptions } from './bot/new-episodes';
 import type { RadarOptions } from './bot/radar/radar';
 import type { RecapOptions } from './bot/recap/recap';
 import type { StatisticsOptions } from './bot/statistics/statistics';
@@ -10,6 +11,7 @@ import type { BotDatabase } from './infrastructure/bot-database';
 import { readUsage, usageConfig } from './infrastructure/cloudflare-usage';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
+import { latestEpisode, readShows } from './infrastructure/plex-shows';
 import {
   inventorySource,
   loadInventory,
@@ -59,6 +61,7 @@ interface CloudflareParts {
   /** Come il recap, si preparano da sole di notte. */
   statistics?: Pick<StatisticsOptions, 'store' | 'schedule'>;
   radar?: Pick<RadarOptions, 'store' | 'schedule'>;
+  newEpisodes?: Pick<NewEpisodesOptions, 'store' | 'schedule'>;
 }
 
 /** Una lettura lenta non fa aspettare nessuno, ma deve finire. */
@@ -82,7 +85,7 @@ export const configuredBot = (
   environment: Environment,
   database: BotDatabase,
   scheduler?: RecoveryScheduler,
-  { inventory, recap, statistics, radar }: CloudflareParts = {}
+  { inventory, recap, statistics, radar, newEpisodes }: CloudflareParts = {}
 ): PlexBot => {
   const token = tmdbToken();
   const { client, ...plex } = plexServices(environment.plex, inventory);
@@ -126,6 +129,16 @@ export const configuredBot = (
             library: () =>
               loadInventory(inventory, Date.now(), inventorySource(environment.plex!))?.value,
             wanted: () => wantedSeries(database),
+          }
+        : undefined,
+    newEpisodes:
+      newEpisodes && environment.plex && client && token && tmdb
+        ? {
+            ...newEpisodes,
+            tmdb,
+            catalog: new TmdbRadar(token),
+            shows: () => readShows(client, environment.plex!),
+            latest: (keys, season) => latestEpisode(client, keys, season),
           }
         : undefined,
     tmdb,

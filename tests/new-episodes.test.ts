@@ -1,0 +1,159 @@
+import type { Message } from 'grammy/types';
+import { handleOpenListCommand } from '../src/bot/handlers/open-list-handler';
+import { setup, tmdbShow } from './support/new-episodes-setup';
+import { ADMIN } from './support/radar-setup';
+
+const episode = (parentIndex: number, index: number) => ({ parentIndex, index });
+
+beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+afterEach(() => jest.restoreAllMocks());
+
+it('goes from the button in /aperte to the list of what is missing', async () => {
+  const { add, api, data, deps, episodes, items, press, shown, buttons, steps } = setup();
+  add(1, [3, 10]);
+  add(2, [0, 10, 4]);
+  add(3, [0, 12]);
+  add(4, [0, 1], []);
+  add(5, [0, 10], [{ id: 'imdb://tt5' }]);
+  add(6, [0, 1]);
+  // La stessa serie in una seconda libreria, con un episodio in più.
+  items.push({ ratingKey: 'copia', title: 'Serie 2', Guid: [{ id: 'imdb://tt2' }] });
+  episodes.k2 = [episode(2, 1), episode(2, 2), episode(0, 9)];
+  episodes.copia = [episode(2, 3)];
+  data.shows = [
+    tmdbShow(1, [10, 8], [2, 8]),
+    tmdbShow(2, [10, 8], [2, 5]),
+    tmdbShow(3, [10, 8], [2, 8]),
+    tmdbShow(5, [10], [1, 10]),
+    tmdbShow(6, [10], [1, 10]),
+  ];
+  await handleOpenListCommand(
+    {
+      text: '/aperte',
+      chat: { id: Number(ADMIN), type: 'channel' },
+      sender_chat: { id: Number(ADMIN) },
+    } as unknown as Message,
+    deps
+  );
+  expect(JSON.stringify(api.sendMessage.mock.calls[0])).toContain('"ne:new"');
+  expect(await press('new', { message: 7 })).toBeUndefined();
+  expect(await press('new', { message: 7 })).toMatch(/^Sto già controllando/);
+  expect(api.sendMessage).toHaveBeenCalledTimes(2);
+  await steps();
+  expect(api.editMessageText.mock.calls.at(-1)?.[1]).toBe(50);
+  expect(shown()).toBe(
+    [
+      '🔎 Episodi nuovi che non hai su Plex',
+      '',
+      '🆕 Stagioni nuove, 1',
+      'Serie 1',
+      'stagione 2, 8 episodi · uscita il 22 dicembre',
+      '',
+      '▶️ Episodi nuovi, 1',
+      'Serie 2',
+      'stagione 2, episodi 4-5 · l’ultimo il 22 dicembre',
+      '',
+      '❓ Da guardare a mano, 1',
+      'Serie 3',
+      'su Plex gli episodi sono numerati in un altro modo',
+      '',
+      '⚠️ Non controllate, 2',
+      'Serie 4',
+      'su TMDB non trovo i suoi episodi',
+      'Serie 6',
+      'Plex non mostra i suoi episodi',
+      '',
+      'Date del paese d’origine; in italiano possono arrivare più tardi. Dati TMDB.',
+    ].join('\n')
+  );
+  expect(buttons()).toEqual(['🔄 Ricontrolla']);
+});
+
+it('works in small steps, shows how far it is and turns the pages', async () => {
+  const { add, api, data, press, newEpisodes, shown, buttons, state, store, steps } = setup();
+  for (let id = 1; id <= 32; id += 1) {
+    add(id, [0, 10]);
+    data.shows.push(tmdbShow(id, [10, 8], [2, 8]));
+  }
+  await press('go');
+  expect(api.sendMessage).not.toHaveBeenCalled();
+  await newEpisodes.run();
+  state.now += 6_000;
+  await newEpisodes.run();
+  expect(data.paths).toHaveLength(10);
+  expect(shown()).toContain('Controllate 10 serie su 32.');
+  await steps();
+  expect(shown()).toContain('pagina 1 di 3');
+  expect(shown().length).toBeLessThan(4096);
+  expect(buttons()).toEqual(['Dopo ▶', '🔄 Ricontrolla']);
+  await press('2');
+  expect(shown()).toContain('pagina 3 di 3');
+  expect(await press('1', { message: 49 })).toMatch(/^Questo elenco è vecchio/);
+  expect(newEpisodes.due()).toBe(false);
+  state.now += 151 * 86_400_000;
+  newEpisodes.due();
+  expect(store.result).toBeUndefined();
+});
+
+it('says when nothing is missing', async () => {
+  const { add, data, press, shown, steps } = setup();
+  add(1, [0, 10]);
+  data.shows = [tmdbShow(1, [10], [1, 10])];
+  await press('go');
+  await steps();
+  expect(shown()).toMatch(/^✅ Non manca niente\n\nLe serie/);
+});
+
+it('goes on after a short error and says who does not answer after three', async () => {
+  const { add, data, press, newEpisodes, shown, buttons, plex, state, steps } = setup();
+  add(1, [0, 10]);
+  data.shows = [tmdbShow(1, [10], [1, 10])];
+  await press('go');
+  await newEpisodes.run();
+  data.down = true;
+  expect(await newEpisodes.run()).toBe(10_000);
+  data.down = false;
+  await steps();
+  expect(shown()).toMatch(/^✅/);
+  data.down = true;
+  await press('go');
+  await steps();
+  expect(shown()).toMatch(/^⚠️ TMDB non risponde/);
+  plex.down = true;
+  await press('go');
+  await steps();
+  expect(shown()).toMatch(/^⚠️ Plex non risponde/);
+  expect(buttons()).toEqual(['🔄 Riprova']);
+  state.enabled = false;
+  data.paths.length = 0;
+  await press('go');
+  await steps();
+  expect(shown()).toMatch(/^⚠️ TMDB è spento/);
+  expect(data.paths).toEqual([]);
+  expect(newEpisodes.due()).toBe(false);
+});
+
+it('starts only for the administrators, in their channel', async () => {
+  const { press, schedule, store } = setup();
+  await press('go', { user: 2 });
+  await press('go', { chat: '-1002' });
+  expect(schedule).not.toHaveBeenCalled();
+  expect(store.run).toBeUndefined();
+});
+
+it('gives up on a step that Cloudflare keeps interrupting, after trying a smaller one', async () => {
+  const { add, data, press, newEpisodes, shown, store } = setup();
+  for (let id = 1; id <= 12; id += 1) {
+    add(id, [0, 10]);
+    data.shows.push(tmdbShow(id, [10], [1, 10]));
+  }
+  await press('go');
+  await newEpisodes.run();
+  store.run = { ...store.run!, failures: 1 };
+  await newEpisodes.run();
+  expect(store.run?.shows).toHaveLength(9);
+  store.run = { ...store.run!, failures: 3 };
+  await newEpisodes.run();
+  expect(shown()).toMatch(/^⚠️ Il controllo si è interrotto/);
+  expect(store.run).toBeUndefined();
+});

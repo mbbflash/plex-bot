@@ -24,6 +24,8 @@ const bot = {
   statistics: undefined as
     { due: () => boolean; run: () => Promise<boolean>; sample: () => Promise<void> } | undefined,
   radar: undefined as { due: () => boolean; run: () => Promise<number | undefined> } | undefined,
+  newEpisodes: undefined as
+    { due: () => boolean; run: () => Promise<number | undefined> } | undefined,
   recap: undefined as { due: () => boolean; run: () => Promise<void> } | undefined,
   api: { getWebhookInfo: jest.fn(async () => ({ url: 'x' })), sendMessage: jest.fn() },
 };
@@ -255,20 +257,23 @@ it('prepares the statistics in their own executions, and samples Plex with its c
   }
 });
 
-it('goes on with the radar one execution at a time, after the wait it asks for', async () => {
+it.each([
+  ['radar', 'radar'],
+  ['newEpisodes', 'new-episodes'],
+] as const)('goes on with %s one execution at a time', async (part, job) => {
   const instance = object();
   const run = jest
     .fn(async (): Promise<number | undefined> => undefined)
     .mockResolvedValueOnce(0)
     .mockResolvedValueOnce(60_000);
-  bot.radar = { due: () => true, run };
+  bot[part] = { due: () => true, run };
   try {
     await instance.recover();
     await alarms(instance, 9);
     expect(run).toHaveBeenCalledTimes(2);
-    expect(operations().filter((name) => name === 'radar')).toHaveLength(2);
+    expect(operations().filter((name) => name === job)).toHaveLength(2);
   } finally {
-    bot.radar = undefined;
+    bot[part] = undefined;
   }
 });
 

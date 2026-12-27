@@ -20,6 +20,11 @@ export const imdbIdFromMetadata = (metadata: PlexMetadata): string | undefined =
   return undefined;
 };
 
+export const tmdbIdFromMetadata = ({ Guid }: PlexMetadata): number | undefined => {
+  const [id] = (Guid ?? []).flatMap((guid) => guid.id?.match(/^tmdb:\/\/(\d{1,10})$/)?.[1] ?? []);
+  return Number(id) || undefined;
+};
+
 /** Un numero assurdo arriva da un file con il nome sbagliato, non da un episodio vero. */
 const MAX_INDEX = 10_000;
 const validIndex = (value: unknown): value is number =>

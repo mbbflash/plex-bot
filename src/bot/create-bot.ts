@@ -23,8 +23,10 @@ import { handleCreditsCallback } from './handlers/credits-handler';
 import { announceArrivals } from './arrivals';
 import { handleArrivalsCallback } from './handlers/arrivals-handler';
 import { handleOpenListCallback, handleOpenListCommand } from './handlers/open-list-handler';
+import { handleNewEpisodesCallback } from './handlers/new-episodes-handler';
 import { handleRadarCallback, handleRadarCommand } from './handlers/radar-handler';
 import { handleRecapCallback, handleRecapCommand } from './handlers/recap-handler';
+import { NewEpisodes, type NewEpisodesOptions } from './new-episodes';
 import { Radar, type RadarOptions } from './radar/radar';
 import { Recap, type RecapOptions } from './recap/recap';
 import { handleStatisticsCallback, handleStatisticsCommand } from './handlers/statistics-handler';
@@ -35,7 +37,10 @@ import { deliverPendingNotices, nextNotice } from './pending-notices';
 import { recoverOneIssue } from './tv-issue-recovery';
 import { withDefaultDependencies } from './dependencies';
 
-interface BotOptions extends Omit<HandlerDependencies, 'api' | 'recap' | 'statistics' | 'radar'> {
+interface BotOptions extends Omit<
+  HandlerDependencies,
+  'api' | 'recap' | 'statistics' | 'radar' | 'newEpisodes'
+> {
   token: string;
   botInfo?: BotFullInfo;
   access: UserAccessStore;
@@ -43,6 +48,7 @@ interface BotOptions extends Omit<HandlerDependencies, 'api' | 'recap' | 'statis
   recap?: RecapOptions;
   statistics?: StatisticsOptions;
   radar?: RadarOptions;
+  newEpisodes?: NewEpisodesOptions;
   label?: string;
 }
 
@@ -74,6 +80,7 @@ export type PlexBot = Bot & {
   statistics?: Statistics;
   /** Assente senza TMDB o senza Plex. */
   radar?: Radar;
+  newEpisodes?: NewEpisodes;
 };
 
 /** Le azioni admin verificano da sé i permessi; tutto il resto passa dal controllo accessi. */
@@ -117,6 +124,7 @@ const registerUpdates = (
         !(await handleStatisticsCallback(query, dependencies)) &&
         !(await handleRadarCallback(query, dependencies)) &&
         !(await handleOpenListCallback(query, dependencies)) &&
+        !(await handleNewEpisodesCallback(query, dependencies)) &&
         !(await handleArrivalsCallback(query, dependencies)) &&
         (await gate.callback(query));
     })(callbackQuery);
@@ -188,13 +196,15 @@ const adminReports = (
     recap,
     statistics,
     radar,
+    newEpisodes,
     logChannel,
-  }: Pick<BotOptions, 'recap' | 'statistics' | 'radar' | 'logChannel'>,
+  }: Pick<BotOptions, 'recap' | 'statistics' | 'radar' | 'newEpisodes' | 'logChannel'>,
   api: HandlerDependencies['api']
 ) => ({
   recap: recap && new Recap(recap, api, logChannel),
   statistics: statistics && new Statistics(statistics, api, logChannel),
   radar: radar && new Radar(radar, api, logChannel),
+  newEpisodes: newEpisodes && new NewEpisodes(newEpisodes, api, logChannel),
 });
 
 export const createPlexBot = ({
@@ -272,6 +282,7 @@ export const createPlexBot = ({
     recap: dependencies.recap,
     statistics: dependencies.statistics,
     radar: dependencies.radar,
+    newEpisodes: dependencies.newEpisodes,
     refreshPlex: async () => options.plex?.refresh?.(),
     ...noticeJobs(dependencies),
     announceArrivals: () => serializeBotUpdate(() => announceArrivals(dependencies)),

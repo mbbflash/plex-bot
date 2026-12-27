@@ -1,7 +1,9 @@
+import type { SeriesProgress } from '../domain/new-episodes';
 import type { AiredEpisode, RadarFilm, RadarSeries } from '../domain/radar';
 import { validAirDate } from '../domain/calendar-day';
 import { boundedText } from './bounded-body';
 import { globalFetch } from './global-fetch';
+import { seriesProgress } from './tmdb-titles';
 
 type Json = Record<string, unknown>;
 
@@ -25,6 +27,8 @@ export interface RadarCatalog {
   /** `undefined` se la scheda non esiste più. `italian` aggiunge le piattaforme in Italia. */
   series(tmdb: number, from: string, italian: boolean): Promise<RadarSeries | undefined>;
   film(tmdb: number): Promise<RadarFilm | undefined>;
+  /** Che cosa è uscito di una serie; `undefined` se TMDB non lo sa. */
+  progress(tmdb: number): Promise<SeriesProgress | undefined>;
 }
 
 const record = (value: unknown): Json =>
@@ -165,6 +169,10 @@ export class TmdbRadar implements RadarCatalog {
   async findSeries(imdb: string): Promise<number> {
     const data = await this.read(`find/${encodeURIComponent(imdb)}?external_source=imdb_id`);
     return whole(records(data?.tv_results)[0]?.id) ?? 0;
+  }
+
+  async progress(tmdb: number): Promise<SeriesProgress | undefined> {
+    return seriesProgress((await this.read(`tv/${tmdb}`)) ?? {});
   }
 
   /** Sette pagine al massimo, dalle più popolari: catalogo italiano e produzioni delle piattaforme. */
