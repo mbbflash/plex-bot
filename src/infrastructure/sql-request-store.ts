@@ -48,6 +48,12 @@ export class SqlRequestStore implements RequestStore {
       .filter((row) => !!row.episode_goals);
   }
 
+  async getOpenRequests(): Promise<RequestRecord[]> {
+    return (await this.loadRows())
+      .filter((row) => !isClosed({ status: row.get('status') }))
+      .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>));
+  }
+
   async saveSeasonContexts(contexts: SeasonContext[]): Promise<void> {
     return serializeMutation(() => saveSeasonContexts(this.database, contexts));
   }

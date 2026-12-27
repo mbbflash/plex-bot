@@ -12,6 +12,7 @@ come riuscito senza evidenza specifica.
 - [ ] Disponibilità Plex per film e serie, paginazione, assenza e fallback `unknown`; prima scheda serie dopo un riavvio ed eventi `Plex availability` / `Plex inventory refresh`.
 - [ ] `/recap` nel canale admin di prova: anteprima con copertina, «Pubblica», «Non ora» e un secondo `/recap` senza titoli ripetuti.
 - [ ] `/statistiche` nel canale admin di prova: riepilogo, titoli, persone, «Da sistemare» e file degli elenchi, confrontando qualche visione con la cronologia di Plex.
+- [ ] `/aperte` nel canale admin di prova: i titoli aprono la scheda giusta e «Aggiorna» toglie una richiesta appena chiusa.
 - [ ] `/uscite` e `/tendenze` nel canale admin di prova: date e piattaforme confrontate con qualche pagina ufficiale, nessun titolo già su Plex tra quelli che mancano, «Non mi interessa», e il messaggio unico dopo aver spento TMDB da `/credits`.
 - [ ] Risposta `/credits` scritta da un amministratore, anche con suffisso bot, con immagine, versione, conteggio completo dei commit e data Europe/Rome leggibili: sono verificati pacchetto e menu, non la risposta in chat.
 - [ ] Conferme/join concorrenti, azioni terminali, callback storiche e riconsegne del webhook con conteggi utenti persistiti, secondo `single-writer.md`.

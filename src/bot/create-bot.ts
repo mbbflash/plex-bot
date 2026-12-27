@@ -20,6 +20,7 @@ import { handleRecoveryCommand } from './handlers/recovery-command-handler';
 import { handleLimitsCommand } from './handlers/limits-command-handler';
 import { handleResendCommand } from './handlers/resend-command-handler';
 import { handleCreditsCallback } from './handlers/credits-handler';
+import { handleOpenListCallback, handleOpenListCommand } from './handlers/open-list-handler';
 import { handleRadarCallback, handleRadarCommand } from './handlers/radar-handler';
 import { handleRecapCallback, handleRecapCommand } from './handlers/recap-handler';
 import { Radar, type RadarOptions } from './radar/radar';
@@ -90,6 +91,7 @@ const registerUpdates = (
       !(await handleRecapCommand(channelPost, dependencies)) &&
       !(await handleStatisticsCommand(channelPost, dependencies)) &&
       !(await handleRadarCommand(channelPost, dependencies)) &&
+      !(await handleOpenListCommand(channelPost, dependencies)) &&
       !(await handleRecoveryCommand(channelPost, dependencies)) &&
       !(await handleLimitsCommand(channelPost, dependencies))
     ) {
@@ -105,6 +107,7 @@ const registerUpdates = (
         !(await handleRecapCallback(query, dependencies)) &&
         !(await handleStatisticsCallback(query, dependencies)) &&
         !(await handleRadarCallback(query, dependencies)) &&
+        !(await handleOpenListCallback(query, dependencies)) &&
         (await gate.callback(query));
     })(callbackQuery);
     if (admitted) {
