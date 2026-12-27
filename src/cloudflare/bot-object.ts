@@ -3,7 +3,7 @@ import type { Update } from 'grammy/types';
 import type { PlexBot } from '../bot/create-bot';
 import { operationName } from '../bot/operation-name';
 import environmentConfig from '../config/environment';
-import { configuredBot, prepareTables } from '../configured-bot';
+import { configuredBot, prepareTables, titleCatalog } from '../configured-bot';
 import { safeError, withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
 import { fillMissingTitles, hasMissingTitles } from '../infrastructure/missing-titles';
@@ -204,7 +204,7 @@ export class PlexBotObject extends DurableObject {
       }
     },
     titles: async () => {
-      if (await fillMissingTitles(this.database)) {
+      if (await fillMissingTitles(this.database, titleCatalog(this.database))) {
         await this.jobs.schedule('titles', Date.now());
       }
       await this.scheduleCopy();

@@ -47,6 +47,10 @@ const plexServices = (config?: PlexEnvironment, storage?: InventoryStorage) => {
 const tmdbToken = () =>
   process.env.TMDB_ATTRIBUTION_LOGO_URL ? process.env.TMDB_READ_ACCESS_TOKEN : undefined;
 
+/** IMDb con TMDB di riserva, se è configurato e gli amministratori non l'hanno spento. */
+export const titleCatalog = (database: BotDatabase) =>
+  createTitleCatalog(tmdbToken(), new SqlTmdbSwitch(database));
+
 interface CloudflareParts {
   inventory?: InventoryStorage;
   /** Il recap ha bisogno di un orologio, quindi esiste solo su Cloudflare. */
@@ -90,7 +94,7 @@ export const configuredBot = (
     logChannel: environment.logChannel,
     donationUrl: environment.donationUrl,
     label: environment.label,
-    titles: createTitleCatalog(token, tmdb),
+    titles: titleCatalog(database),
     openCards: database.openCards,
     arrivals: database.arrivals,
     films:

@@ -31,6 +31,9 @@ const bot = {
 jest.mock('../src/configured-bot', () => ({
   configuredBot: () => bot,
   prepareTables: async () => {},
+  titleCatalog: () => ({
+    search: async () => [{ ref: { type: 'movie', imdb: 'tt1' }, title: 'Dune' }],
+  }),
 }));
 jest.mock('../src/config/environment', () => ({
   __esModule: true,
@@ -88,16 +91,12 @@ it('looks for the missing titles once, in their own execution and without writin
   const instance = object();
   const database = new BotDatabase(instance['ctx'].storage.sql);
   await database.table('requests').addRow({ request_id: 'a', id: 'imdb.com/title/tt1' });
-  const fetcher = jest
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(new Response('imdb$tt1({"d":[{"id":"tt1","l":"Dune","q":"feature"}]})'));
   bot.api.sendMessage.mockClear();
   await instance.recover();
   await alarms(instance, 7);
   await instance.recover();
   await alarms(instance, 7);
   expect(operations().filter((name) => name === 'titles')).toHaveLength(1);
-  expect(fetcher).toHaveBeenCalledTimes(1);
   expect(await new BotDatabase(instance['ctx'].storage.sql).read('requests')).toEqual([
     expect.objectContaining({ data: { request_id: 'a', id: 'imdb.com/title/tt1', title: 'Dune' } }),
   ]);
