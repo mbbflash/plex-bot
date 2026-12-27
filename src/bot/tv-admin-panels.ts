@@ -9,14 +9,7 @@ import { rich } from './ask/rich';
 import { requestCard, requestHeader } from './request-log-view';
 import { smallPreview } from './telegram-messages';
 import type { ResolvedDependencies } from './types';
-import {
-  adminScope,
-  editAdminPanel,
-  goalDescription,
-  legacyDescription,
-  openGoal,
-  pendingLegacy,
-} from './tv-admin-view';
+import { adminScope, editAdminPanel, goalDescription, openGoal } from './tv-admin-view';
 
 export const pickAdminGoal = async (
   deps: ResolvedDependencies,
@@ -36,9 +29,6 @@ export const pickAdminGoal = async (
         `tg:${request.request_id}:${index}`
       ),
     ]);
-  if (pendingLegacy(request)) {
-    rows.push([tvButton('Conferma richiesta precedente', `tg:${request.request_id}:legacy`)]);
-  }
   if (page > 0) {
     rows.push([tvButton('◀', `tg:${request.request_id}:pick:${page - 1}`)]);
   }
@@ -62,9 +52,7 @@ export const beginAdminConfirmation = async (
 ) => {
   const goalIndex = Number(action);
   const goal = goalsFromCell(request.episode_goals)[goalIndex];
-  if (
-    action === 'legacy' ? !pendingLegacy(request) : action !== 'all' && (!goal || !openGoal(goal))
-  ) {
+  if (action !== 'all' && (!goal || !openGoal(goal))) {
     return;
   }
   const context = createTvContext(query.from.id, {
@@ -77,8 +65,8 @@ export const beginAdminConfirmation = async (
     requestId: request.request_id,
     adminMessageId: query.message!.message_id,
     adminScope: adminScope(request),
-    adminAction: action === 'all' ? 'all' : action === 'legacy' ? 'legacy' : 'partial',
-    goalIndex: action === 'legacy' ? -1 : action === 'all' ? -2 : goalIndex,
+    adminAction: action === 'all' ? 'all' : 'partial',
+    goalIndex: action === 'all' ? -2 : goalIndex,
     selectedEpisodes: [],
   });
   if (context.adminAction === 'partial') {
@@ -137,17 +125,11 @@ export const showAdminConfirmation = async (
     if (goals.some((g) => g.generic)) {
       text += 'Include la stagione richiesta senza un elenco preciso di episodi.\n';
     }
-    if (pendingLegacy(request)) {
-      text += `${legacyDescription(request)}\n`;
-    }
     text += goals.some((g) => g.language === 'it')
       ? 'Confermi anche l’audio italiano dove richiesto.\n'
       : 'Audio: qualsiasi lingua.\n';
   } else {
-    text +=
-      context.adminAction === 'legacy'
-        ? `${legacyDescription(request)}\nConfermi l’intero contenuto e i requisiti della richiesta precedente? Le altre richieste restano invariate.\n`
-        : `Richiesta ${(context.goalIndex ?? 0) + 1}: ${goalDescription(goal)}.\nConfermi che la stagione richiesta è disponibile?\n`;
+    text += `Richiesta ${(context.goalIndex ?? 0) + 1}: ${goalDescription(goal)}.\nConfermi che la stagione richiesta è disponibile?\n`;
   }
   text +=
     partial || context.adminAction === 'partial'

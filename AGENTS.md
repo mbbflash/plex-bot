@@ -7,13 +7,13 @@ These instructions apply to every automated agent working in this repository.
 - On 25 December 2026, after measuring both platforms, the user chose Cloudflare Free for
   production: one Durable Object with its own SQLite database, limited to the EU. Do not add a
   second platform or database.
-- Google Sheets is only a report for people, written by the bot and never read back, plus the
-  source from which the data of the previous bot is imported. It is never a database nor a fallback.
+- Google Sheets is only a report for people, written by the bot and never read back. It is never a
+  database nor a fallback.
 - Hosting and database must stay on Workers Free, which refuses requests above its quotas
   and never bills. Do not add paid services without a new decision.
 - The live bot runs on Cloudflare since 27 December 2026, from version 3.0.1; there is no way
-  back to the previous bot. The import from its spreadsheet is no longer needed. Keep working the
-  buttons of its open admin cards (`tests/imported-cards.test.ts`) until a change removes them.
+  back to the previous bot. Keep working the buttons of its admin cards
+  (`tests/imported-cards.test.ts`) while requests made before that day are still open.
 - Try risky changes on staging first (`docs/cloudflare-staging.md`). Never point it at the
   production bot, spreadsheet or account.
 

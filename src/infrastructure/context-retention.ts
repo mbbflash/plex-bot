@@ -43,11 +43,9 @@ export const removeOldNotices = async (database: BotDatabase, now: number): Prom
 
 /** Una scelta scaduta non serve più a nessuno: senza questo passaggio le tabelle crescono sempre. */
 export const removeExpiredContexts = async (database: BotDatabase, now: number): Promise<void> => {
-  for (const table of ['season_contexts', 'series_request_batches'] as const) {
-    const rows = await database.table(table).getRows();
-    const expired = rows.filter(
-      (row) => contextDisposition(table, row.toObject(), now) === 'archive-expired'
-    );
-    await removeRows(expired.slice(0, MAX_EXPIRED));
-  }
+  const rows = await database.table('series_request_batches').getRows();
+  const expired = rows.filter(
+    (row) => contextDisposition(row.toObject(), now) === 'archive-expired'
+  );
+  await removeRows(expired.slice(0, MAX_EXPIRED));
 };

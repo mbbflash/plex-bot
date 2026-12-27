@@ -1,5 +1,4 @@
 import type { CallbackQuery } from 'grammy/types';
-import { randomUUID } from 'node:crypto';
 import { requestNotificationEvents } from '../../domain/request-notifications';
 import { deliverLegacyRequestEffects } from '../request-notifications';
 import { isClosed, sameSeason, RequestRecord } from '../../domain/request';
@@ -26,7 +25,6 @@ export const saveOutcome = async (
   pressed?: string
 ): Promise<RequestRecord> => {
   const update: Partial<RequestRecord> = {
-    request_id: request.request_id ?? randomUUID(),
     status: statusTransitions[action],
     action_ids: withRequestAction(request.action_ids, pressed),
     episode_events: JSON.stringify([
@@ -55,19 +53,12 @@ const applyStatusChange = async (
   await deliverLegacyRequestEffects(dependencies, changed);
 };
 
-/** Una scheda vecchia può non avere il riferimento, e senza la conferma non saprebbe di chi è. */
 const askDecline = async (
   dependencies: LogChannelDependencies,
   request: RequestRecord
 ): Promise<void> => {
-  let known = request;
-  if (!known.request_id) {
-    const update = { request_id: randomUUID() };
-    await dependencies.store.updateRequest(request, update);
-    known = { ...request, ...update };
-  }
-  const { card, keyboard } = declineQuestion(known);
-  await editAdminPanel(dependencies, known, card, keyboard);
+  const { card, keyboard } = declineQuestion(request);
+  await editAdminPanel(dependencies, request, card, keyboard);
 };
 
 /** Pulsanti del pannello admin: aggiorna stato e messaggio di log, poi avvisa i richiedenti. */

@@ -226,7 +226,7 @@ export const cancelRequest = async (
     Object.assign(update, {
       users: users.join('&'),
       ...(request.episode_goals ? { episode_goals: goals.length ? goalsCell(goals) : '' } : {}),
-      ...(goals.length ? { status: aggregateGoalStatus(request, goals) } : {}),
+      ...(goals.length ? { status: aggregateGoalStatus(goals) } : {}),
     });
   } else {
     update.status = 'annullata';

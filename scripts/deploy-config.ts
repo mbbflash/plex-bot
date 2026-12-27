@@ -76,13 +76,6 @@ export const deployConfig = (values: Values, target = staging) => {
     target.name === 'staging' || plex.length,
     'Production needs the Plex values: without them nobody would know what is already there'
   );
-  // Nel foglio di partenza ci sono i dati del bot vecchio: quello nuovo non deve scriverci.
-  assert(
-    target.name === 'staging' ||
-      !value('IMPORT_SPREADSHEET_ID') ||
-      value('IMPORT_SPREADSHEET_ID') !== value('GOOGLE_SPREADSHEET_ID'),
-    'GOOGLE_SPREADSHEET_ID must be a new spreadsheet, not the one in IMPORT_SPREADSHEET_ID'
-  );
   assert(
     !value('RECAP_CHANNEL_ID') || plex.length,
     'The recap needs the Plex values; empty RECAP_CHANNEL_ID to turn it off'
@@ -97,7 +90,6 @@ export const deployConfig = (values: Values, target = staging) => {
     webhookSecret: randomBytes(32).toString('hex'),
     google: google && compactJson('GOOGLE_SERVICE_ACCOUNT_JSON', google),
     spreadsheet: value('GOOGLE_SPREADSHEET_ID'),
-    importSpreadsheet: value('IMPORT_SPREADSHEET_ID'),
     /** Distingue due bot di staging nello stesso canale. */
     label: target.name === 'staging' ? 'Cloudflare' : '',
     plexBaseUrl: value('PLEX_BASE_URL'),

@@ -1,26 +1,8 @@
-import { parseSeasonContext } from './season-intent';
 import { parseTvState } from './tv-state';
 
-type ContextTable = 'season_contexts' | 'series_request_batches';
-
 /** Che cosa fare di una scelta salvata; quelle illeggibili o a metà non si toccano mai. */
-export const contextDisposition = (
-  table: ContextTable,
-  row: Record<string, string>,
-  now: number
-): string => {
+export const contextDisposition = (row: Record<string, string>, now: number): string => {
   try {
-    if (table === 'season_contexts') {
-      const context = parseSeasonContext(row.payload);
-      if (
-        context.token !== row.token ||
-        new Date(context.expiresAt).toISOString() !== row.expires_at ||
-        String(context.chatId) !== row.chat_id
-      ) {
-        return 'protect-inconsistent';
-      }
-      return context.expiresAt < now ? 'archive-expired' : 'retain-valid';
-    }
     const context = parseTvState(row.payload);
     if (context.id !== row.id) {
       return 'protect-inconsistent';

@@ -6,7 +6,6 @@ import { ownedTvContext, saveTvState } from './tv-common';
 import { adminScope, openGoal, showAdminCard } from './tv-admin-view';
 import { showAdminConfirmation } from './tv-admin-panels';
 import { goalsFromCell, remainingEpisodes } from '../domain/episode-goals';
-import { verifiedLegacyRequest } from './tv-legacy-verification';
 import { persistGoalProgress, deliverGoalEvents } from './tv-progress';
 import { isCallbackAdministrator } from './admin-access';
 import { acknowledgeCallback } from './callback-feedback';
@@ -100,28 +99,18 @@ const confirmAdminProgress = async (
   ) {
     return;
   }
-  const target = context.adminAction === 'partial' ? request : verifiedLegacyRequest(request);
-  const changed = await persistGoalProgress(
-    deps,
-    target,
-    (item, index) => {
-      if (
-        !openGoal(item) ||
-        context.adminAction === 'legacy' ||
-        (context.adminAction === 'partial' && index !== context.goalIndex)
-      ) {
-        return;
-      }
-      item.satisfied = [
-        ...new Set([
-          ...item.satisfied,
-          ...(context.adminAction === 'all' ? item.episodes : context.selectedEpisodes!),
-        ]),
-      ].toSorted((a, b) => a - b);
-      item.status = item.generic || context.adminAction === 'all' ? 'satisfied' : 'active';
-    },
-    { force: target !== request }
-  );
+  const changed = await persistGoalProgress(deps, request, (item, index) => {
+    if (!openGoal(item) || (context.adminAction === 'partial' && index !== context.goalIndex)) {
+      return;
+    }
+    item.satisfied = [
+      ...new Set([
+        ...item.satisfied,
+        ...(context.adminAction === 'all' ? item.episodes : context.selectedEpisodes!),
+      ]),
+    ].toSorted((a, b) => a - b);
+    item.status = item.generic || context.adminAction === 'all' ? 'satisfied' : 'active';
+  });
   context.consumed = true;
   await saveTvState(deps, 'series_request_batches', context);
   await deliverGoalEvents(deps, changed);

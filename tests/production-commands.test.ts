@@ -1,6 +1,3 @@
-import type { SavedTables } from '../src/cloudflare/maintenance';
-import { tableNames } from '../src/infrastructure/stored-tables';
-
 const own = 'https://plex-bot-production.account.workers.dev';
 const old = 'https://old.test/bot';
 
@@ -9,8 +6,7 @@ const world = {
   webhook: old,
   secrets: new Map<string, string>(),
   steps: [] as string[],
-  tables: {} as SavedTables,
-  source: {} as SavedTables,
+  jurisdiction: 'eu',
 };
 
 const api = {
@@ -34,11 +30,6 @@ jest.mock('../src/bot/commands', () => ({
   registerTelegramCommands: jest.fn(),
   registerAdminCommands: () => mockMenus(),
 }));
-jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));
-jest.mock('../scripts/database-source', () => ({
-  ...jest.requireActual('../scripts/database-source'),
-  readSpreadsheet: async () => world.source,
-}));
 jest.mock('../scripts/build-metadata', () => ({
   git: () => '',
   currentBuild: () => [],
@@ -57,8 +48,6 @@ jest.mock('../scripts/deploy-config', () => ({
     token: '7:test',
     logChannel: '-100',
     webhookSecret: 'w'.repeat(40),
-    google: '{}',
-    importSpreadsheet: 'source',
   }),
   workerSecrets: () => ({ TELEGRAM_WEBHOOK_SECRET: 'w'.repeat(40) }),
 }));
@@ -99,7 +88,7 @@ const answer = async (url: string | URL, init?: RequestInit) => {
   if (!maintenance) {
     return new Response('{}', { status: asleep ? 503 : 200 });
   }
-  return Response.json({ ok: true, jurisdiction: 'eu', asleep, rows: {}, tables: world.tables });
+  return Response.json({ ok: true, jurisdiction: world.jurisdiction, asleep, rows: {} });
 };
 
 const printed: string[] = [];
@@ -118,17 +107,10 @@ const run = async (script: 'switch-production' | 'deploy-cloudflare', ...flags: 
   return printed.join('\n');
 };
 
-const tables = (...ids: string[]) =>
-  ({
-    ...Object.fromEntries(tableNames.map((name) => [name, []])),
-    requests: ids.map((request_id) => ({ request_id })),
-  }) as unknown as SavedTables;
-
 beforeEach(() => {
   jest.spyOn(globalThis, 'fetch').mockImplementation(answer as typeof fetch);
   world.webhook = old;
-  world.tables = tables('a');
-  world.source = tables('a');
+  world.jurisdiction = 'eu';
   world.secrets = new Map([
     ['TELEGRAM_WEBHOOK_SECRET', 'first'],
     ['BOT_STANDBY', 'true'],
@@ -162,9 +144,16 @@ it('updates a production bot already in use without putting it to sleep', async 
 it('only checks without an explicit request', async () => {
   await expect(run('switch-production')).resolves.toContain('nothing was moved');
   expect(world.steps).toEqual([]);
-  world.source = tables('a', 'b');
-  await expect(run('switch-production', '--now')).resolves.toContain('import again');
+});
+
+it('moves nothing when the data is elsewhere or the bot is awake', async () => {
+  world.jurisdiction = '';
+  await expect(run('switch-production', '--now')).resolves.toContain('in the EU');
+  world.jurisdiction = 'eu';
+  world.secrets.delete('BOT_STANDBY');
+  await expect(run('switch-production', '--now')).resolves.toContain('not waiting');
   expect(world.steps).toEqual([]);
+  expect(world.webhook).toBe(old);
 });
 
 it('moves Telegram before waking the bot', async () => {
@@ -192,7 +181,6 @@ it('registers the commands when only the last step was missing', async () => {
 it('finishes a switch interrupted before waking the bot', async () => {
   await run('switch-production', '--now');
   world.secrets.set('BOT_STANDBY', 'true');
-  world.source = tables('changed');
   await expect(run('switch-production', '--now')).resolves.toMatch(/now points to this bot$/);
   expect(world.secrets.has('BOT_STANDBY')).toBe(false);
 });

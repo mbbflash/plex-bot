@@ -1,4 +1,3 @@
-import { pendingLegacy } from '../domain/legacy-request';
 import { refreshRequestPanel } from './tv-progress-log';
 import {
   goalsFromCell,
@@ -16,22 +15,11 @@ import { saveTvState } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
 import { followNotice, goalNotice } from './ask/notices';
 import type { ResolvedDependencies } from './types';
-export const aggregateGoalStatus = (
-  request: RequestRecord,
-  goals: EpisodeGoal[]
-): RequestRecord['status'] => {
-  const legacyPending = pendingLegacy(request);
-  if (
-    !legacyPending &&
-    request.legacy_verification !== 'denied' &&
-    goals.every((goal) => goal.status === 'satisfied')
-  ) {
+export const aggregateGoalStatus = (goals: EpisodeGoal[]): RequestRecord['status'] => {
+  if (goals.every((goal) => goal.status === 'satisfied')) {
     return 'completata';
   }
-  if (
-    !legacyPending &&
-    goals.every((goal) => goal.status === 'satisfied' || goal.status === 'denied')
-  ) {
+  if (goals.every((goal) => goal.status === 'satisfied' || goal.status === 'denied')) {
     return 'declinata';
   }
   return goals.some((goal) => goal.status === 'paused') ? 'attesa' : '';
@@ -39,10 +27,8 @@ export const aggregateGoalStatus = (
 export const persistGoalProgress = async (
   deps: ResolvedDependencies,
   request: RequestRecord,
-  change: (goal: EpisodeGoal, index: number) => void,
-  options: { force?: boolean } = {}
+  change: (goal: EpisodeGoal, index: number) => void
 ) => {
-  const { force = false } = options;
   const goals = goalsFromCell(request.episode_goals);
   const events = requestNotificationEvents(request.episode_events);
   const before = goals.map((goal) => JSON.stringify(goal));
@@ -58,17 +44,15 @@ export const persistGoalProgress = async (
     events.push({ ...goalNotice(request, goal, Boolean(deps.donationUrl)), user: goal.user });
   }
   if (
-    !force &&
     goals.every((goal, index) => JSON.stringify(goal) === before[index]) &&
-    aggregateGoalStatus(request, goals) === request.status
+    aggregateGoalStatus(goals) === request.status
   ) {
     return request;
   }
-  const status = aggregateGoalStatus(request, goals);
+  const status = aggregateGoalStatus(goals);
   const update: Partial<RequestRecord> = {
     episode_goals: goalsCell(goals),
     episode_events: JSON.stringify(events),
-    ...(request.legacy_verification ? { legacy_verification: request.legacy_verification } : {}),
     status,
     delivery_status: 'pending',
     ...(status === 'completata' || status === 'declinata'

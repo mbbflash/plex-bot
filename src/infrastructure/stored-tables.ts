@@ -2,13 +2,7 @@ import type { TvTable } from '../domain/tv-state';
 
 type Data = Record<string, string>;
 export type TableName =
-  | 'requests'
-  | TvTable
-  | 'season_contexts'
-  | 'notification_archive'
-  | 'bot_control'
-  | 'bot_panels'
-  | 'bot_users';
+  'requests' | TvTable | 'notification_archive' | 'bot_control' | 'bot_panels' | 'bot_users';
 
 /** Riga di una tabella: le modifiche restano in memoria finché non viene chiamato `save`. */
 export interface TableRow {
@@ -60,13 +54,10 @@ export const tableSchemas: Record<TableName, { key: string; headers: string[] }>
       'log_kind',
       'log_coverage',
       'log_observed_at',
-      'season_intents',
       'episode_goals',
       'episode_events',
-      'legacy_verification',
     ],
   },
-  season_contexts: { key: 'token', headers: ['token', 'chat_id', 'expires_at', 'payload'] },
   series_request_batches: eventTable,
   series_follows: eventTable,
   content_issues: eventTable,

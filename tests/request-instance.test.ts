@@ -1,6 +1,5 @@
 import type { CallbackQuery } from 'grammy/types';
 import { buildRequestRecord, type RequestRecord } from '../src/domain/request';
-import { planRequestIdBackfill } from '../src/domain/request-id-backfill';
 import { adminKeyboard, parseAdminAction } from '../src/bot/admin-actions';
 import { handleLogChannelCallback } from '../src/bot/handlers/log-channel-handler';
 import { buildApi, buildStore } from './support/present-series';
@@ -93,12 +92,3 @@ it.each([undefined, { ...record(3), msg_id: undefined }])(
     expect(methods.sendMessage).not.toHaveBeenCalled();
   }
 );
-
-it('plans an idempotent backfill, preserves history and reports collisions', () => {
-  const rows = [{ id: 'tt1234567', users: '7&8', timestamp: 'date', status: 'completata' }];
-  const first = planRequestIdBackfill(rows);
-  expect(first.rows[0]).toMatchObject(rows[0]);
-  expect(planRequestIdBackfill(first.rows).rows).toEqual(first.rows);
-  expect(planRequestIdBackfill(rows).rows).toEqual(first.rows);
-  expect(planRequestIdBackfill([first.rows[0], first.rows[0]]).collisions).toEqual([3]);
-});

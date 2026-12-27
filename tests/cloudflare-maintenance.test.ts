@@ -1,8 +1,7 @@
-import { differences, readSpreadsheet, restoreTarget } from '../scripts/database-source';
+import { checkedTables, differences, restoreTarget } from '../scripts/database-source';
 import { maintenance, type SavedTables } from '../src/cloudflare/maintenance';
 import { prepareTables } from '../src/configured-bot';
 import { tableNames } from '../src/infrastructure/stored-tables';
-import { copySheets } from './support/copy-sheets';
 import { localDatabase } from '../src/infrastructure/local-database';
 
 jest.mock('../src/cloudflare/bot-object', () => ({ PlexBotObject: jest.fn() }));
@@ -11,6 +10,7 @@ import worker from '../src/cloudflare/worker';
 const secret = 'm'.repeat(40);
 const point = `00000001-00000002-00000003-${'a'.repeat(32)}`;
 const request = {
+  request_id: '11111111-1111-4111-a111-111111111111',
   id: 'https://www.imdb.com/title/tt1375666',
   season: '',
   madeby: '7',
@@ -19,7 +19,8 @@ const request = {
   status: 'open',
   title: 'Inception',
 };
-const empty = () => Object.fromEntries(tableNames.map((name) => [name, []])) as never;
+const empty = () =>
+  Object.fromEntries(tableNames.map((name) => [name, []])) as unknown as SavedTables;
 
 beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => {}));
 
@@ -52,17 +53,11 @@ const database = () => {
   };
 };
 
-const oldSheet = async (): Promise<SavedTables> => {
-  const { google: source } = copySheets({ requests: [{ ...request }] });
-  // Il bot attuale non ha il foglio degli utenti: nasce con l'importazione.
-  delete (source.sheetsByTitle as Partial<Record<string, unknown>>).bot_users;
-  return readSpreadsheet(source);
-};
+const backup = () => checkedTables({ ...empty(), requests: [{ ...request }] });
 
-it('imports an older spreadsheet and approves its users', async () => {
+it('imports a backup without users and approves who made its requests', async () => {
   const { run } = database();
-  const tables = await oldSheet();
-  expect(tables.requests[0].request_id).toBeTruthy();
+  const tables = backup();
   expect(await run({ action: 'import', tables })).toEqual({
     report: { ok: true, undo: 'before' },
     restart: true,
@@ -79,7 +74,7 @@ it('imports an older spreadsheet and approves its users', async () => {
 
 it('replaces existing requests only when asked', async () => {
   const { run } = database();
-  const tables = await oldSheet();
+  const tables = backup();
   await run({ action: 'import', tables });
   expect((await run({ action: 'import', tables })).report).toMatchObject({ problem: 'not-empty' });
   expect((await run({ action: 'import', tables, replace: true })).report.ok).toBe(true);
@@ -88,7 +83,7 @@ it('replaces existing requests only when asked', async () => {
 
 it('keeps the previous data when an import fails', async () => {
   const { run, storage } = database();
-  const tables = await oldSheet();
+  const tables = backup();
   await run({ action: 'import', tables });
   const broken = { ...tables, requests: [...tables.requests, { title: 'Senza ID' }] };
   await expect(run({ action: 'import', tables: broken, replace: true })).rejects.toThrow();
@@ -101,6 +96,17 @@ it('keeps the previous data when an import fails', async () => {
   });
   expect(refused).toEqual({ report: { ok: false, problem: 'invalid-data' }, restart: true });
   expect(storage.onNextSessionRestoreBookmark).toHaveBeenCalledWith('before');
+});
+
+it('imports a backup made before 3.1.2, keeping cells the bot no longer uses', async () => {
+  const { run } = database();
+  const tables = backup();
+  tables.requests[0].season_intents = '[]';
+  const old = checkedTables({ ...tables, season_contexts: [{ token: 'a' }] } as SavedTables);
+  expect((await run({ action: 'import', tables: old })).report.ok).toBe(true);
+  const { report } = await run({ action: 'export' });
+  expect(report.tables!.requests).toEqual(tables.requests);
+  expect(report.tables).not.toHaveProperty('season_contexts');
 });
 
 it('restores a moment or a previous point', async () => {
@@ -123,11 +129,10 @@ it('accepts only a recent moment or a printed point', () => {
   }
 });
 
-it('refuses a spreadsheet without requests or with repeated keys', async () => {
-  await expect(readSpreadsheet(copySheets().google)).rejects.toThrow('no requests');
+it('refuses a backup with repeated or missing keys', () => {
   const panels = [{ key: 'recovery' }, { key: 'recovery' }];
-  const { google: source } = copySheets({ requests: [{ ...request }], bot_panels: panels });
-  await expect(readSpreadsheet(source)).rejects.toThrow('same identity');
+  expect(() => checkedTables({ ...backup(), bot_panels: panels })).toThrow('same identity');
+  expect(() => checkedTables({ ...empty(), requests: [{ title: 'x' }] })).toThrow('no identity');
 });
 
 it('opens maintenance only with its own temporary secret', async () => {

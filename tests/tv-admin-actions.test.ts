@@ -107,33 +107,14 @@ it('maps old generic goal callbacks to a button confirmation', async () => {
   expect(h.methods.sendMessage.mock.calls.some((call) => Number(call[0]) === -100)).toBe(false);
 });
 
-it('includes pending legacy scope in an all confirmation and preserves denied goals', async () => {
+it('preserves denied goals when all the others are confirmed', async () => {
   const denied = { ...makeGoal('8', [8]), status: 'denied' as const };
-  const h = await setup([makeGoal('7', [7]), denied], {
-    legacy_verification: 'pending',
-    users: '7&8&9',
-  });
+  const h = await setup([makeGoal('7', [7]), denied], { users: '7&8' });
   await h.click('all');
-  expect(h.panel()[2]).toContain('Richiesta precedente');
   await h.click(`ta:${h.context().id}:confirm`);
   const row = await h.row();
-  expect(row.legacy_verification).toBe('verified');
   expect(row.status).toBe('declinata');
   expect(goalsFromCell(row.episode_goals)[1].status).toBe('denied');
-  expect(h.methods.sendMessage).toHaveBeenCalledWith(
-    9,
-    expect.stringContaining('precedente'),
-    expect.anything()
-  );
-});
-
-it('does not override a declined legacy scope during all completion', async () => {
-  const h = await setup([makeGoal()], { legacy_verification: 'denied' });
-  await h.click('all');
-  expect(h.panel()[2]).not.toContain('Richiesta precedente');
-  await h.click(`ta:${h.context().id}:confirm`);
-  expect((await h.row()).legacy_verification).toBe('denied');
-  expect((await h.row()).status).toBe('declinata');
 });
 
 it('rejects a confirmation after another requester expands the request', async () => {

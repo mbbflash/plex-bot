@@ -1,10 +1,10 @@
 import { goalsCell, goalsFromCell, newGoal } from '../src/domain/episode-goals';
-import { validatedPlan } from '../scripts/database-source';
 import { ADMIN, ANNA, BRUNO, LOG, askBot } from './support/ask-bot';
 
 /**
  * Le schede ancora aperte nel canale quando si passa al bot nuovo: righe del foglio precedente,
- * importate, con i pulsanti che quel bot aveva pubblicato. Da togliere a passaggio concluso.
+ * importate, con i pulsanti che quel bot aveva pubblicato. Da togliere quando nessuna richiesta di
+ * prima del 27 dicembre 2026 è più aperta.
  */
 const FILM = '11111111-1111-4111-a111-111111111111';
 const SERIES = '22222222-2222-4222-a222-222222222222';
@@ -38,25 +38,10 @@ const series = (extra = {}) =>
     episode_goals: goalsCell([goal(ANNA, [7, 8]), goal(BRUNO, [8])]),
     ...extra,
   });
-const intents = JSON.stringify([
-  {
-    users: [`${ANNA}`],
-    intent: {
-      imdbId: 'tt0000001',
-      season: 3,
-      kind: 'missing-episodes',
-      missing: [2],
-      label: 'Episodi mancanti: E02',
-      coverage: 'E01, E03',
-      observedAt: '2026-12-20T10:00:00.000Z',
-    },
-  },
-]);
-
 const imported = async (request: Record<string, string>) => {
   const chat = askBot();
   await chat.write('/start');
-  await chat.seed('requests', ...validatedPlan([request]));
+  await chat.seed('requests', request);
   await chat.redeliver({ restarted: true });
   chat.calls.length = 0;
   const card = {
@@ -139,18 +124,8 @@ it('checks Plex, pauses and picks episodes of one person', async () => {
   expect(h.saved().status).toBe('declinata');
 });
 
-it.each([{ legacy_verification: 'pending' }, { season_intents: intents }])(
-  'keeps the earlier request of an imported season with %j',
-  async (extra) => {
-    const h = await imported(series(extra));
-    await h.press(`tg:${SERIES}:all`);
-    await h.press(h.button('Conferma'));
-    expect(h.saved()).toMatchObject({ status: 'completata', legacy_verification: 'verified' });
-  }
-);
-
-it('completes an imported season with the earlier buttons and intentions', async () => {
-  const h = await imported(row(SERIES, '502', { season: '3', season_intents: intents }));
+it('completes an imported season without episodes', async () => {
+  const h = await imported(row(SERIES, '502', { season: '3' }));
   await h.press(`rq:${SERIES}:s`);
   expect(h.saved().status).toBe('completata');
 });

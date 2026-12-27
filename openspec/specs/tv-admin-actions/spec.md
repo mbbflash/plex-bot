@@ -41,7 +41,7 @@ Il rifiuto di una richiesta SHALL chiedere conferma prima di avvisare qualcuno. 
 
 ### Requirement: Conferme delimitate e compatibili
 
-Ogni conferma di aggiunta SHALL valere 24 ore e SHALL verificare proprietario, chat, istanza, messaggio canonico e ambito mostrato. Replay SHALL NOT duplicare eventi. Le vecchie callback di attestazione SHALL aprire un percorso a pulsanti. Le verifiche storiche pendenti SHALL essere esplicite prima della chiusura aggregata.
+Ogni conferma di aggiunta SHALL valere 24 ore e SHALL verificare proprietario, chat, istanza, messaggio canonico e ambito mostrato. Replay SHALL NOT duplicare eventi. Le vecchie callback di attestazione SHALL aprire un percorso a pulsanti.
 
 #### Scenario: Richiesta ampliata durante la conferma
 

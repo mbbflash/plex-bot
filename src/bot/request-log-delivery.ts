@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { deliveryPending, deliveryRetryAt } from '../domain/request-delivery';
 import { isClosed, RequestRecord } from '../domain/request';
 import { adminKeyboard } from './admin-actions';
@@ -54,11 +53,6 @@ export const deliverRequestLog = async (
   );
   if (!request || isClosed(request)) {
     return false;
-  }
-  if (!request.request_id) {
-    const requestId = randomUUID();
-    await dependencies.store.updateRequest(request, { request_id: requestId });
-    request = { ...request, request_id: requestId };
   }
   if (!deliveryPending(request) && !options.replace) {
     return true;

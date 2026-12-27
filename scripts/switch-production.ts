@@ -1,8 +1,6 @@
 import { Bot } from 'grammy';
-import { createDocument } from '../src/infrastructure/google-document';
 import { assert } from './checks';
 import { deleteWorkerSecret, setWorkerSecret, signedInAccount, workerUrl } from './cloudflare-cli';
-import { readSpreadsheet } from './database-source';
 import { readConfig, standbySecret, type DeployConfig } from './deploy-config';
 import {
   assertLogChannel,
@@ -11,9 +9,9 @@ import {
   reportFailure,
   waitForWorker,
 } from './deploy-telegram';
+import type { Call } from './database-rehearsal';
 import { assertPublished, withMaintenance } from './maintenance-access';
 import { production } from './target';
-import { checkData } from './check-data';
 
 interface Context {
   bot: Bot;
@@ -33,15 +31,12 @@ const putToSleep = async ({ config, url }: Context) => {
   await waitForWorker(url, config.webhookSecret, 'asleep');
 };
 
-const sourceOf = async (config: DeployConfig) => {
-  if (process.argv.includes('--without-comparison')) {
-    return undefined;
-  }
-  assert(
-    config.google && config.importSpreadsheet,
-    'Set IMPORT_SPREADSHEET_ID to compare the data with the previous bot, or add --without-comparison'
-  );
-  return readSpreadsheet(createDocument(JSON.parse(config.google), config.importSpreadsheet));
+/** Il database deve essere nell'Unione Europea e il bot ancora fermo. */
+const readyToMove = async (call: Call) => {
+  const { jurisdiction, asleep, rows } = await call({ action: 'status' });
+  assert(jurisdiction === 'eu', 'Cloudflare does not confirm that the data is in the EU');
+  assert(asleep, 'The published bot is not waiting; publish it again before moving the webhook');
+  return { rows };
 };
 
 /**
@@ -70,9 +65,8 @@ const main = async () => {
   const connected = info.url?.replace(/\/$/, '') === url;
   const me = await bot.api.getMe();
   await assertLogChannel(bot.api, config.logChannel, me.id);
-  const source = connected ? undefined : await sourceOf(config);
   const report = await withMaintenance(config.accountId, production, url, async (call) =>
-    connected ? call({ action: 'status' }) : checkData(call, source)
+    connected ? call({ action: 'status' }) : readyToMove(call)
   );
   console.log(
     JSON.stringify({

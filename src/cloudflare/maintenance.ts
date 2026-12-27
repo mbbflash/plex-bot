@@ -78,7 +78,7 @@ export const maintenance = async (
     }
     const undo = await storage.getCurrentBookmark();
     storage.transactionSync(() => replaceTables(storage.sql, request.tables));
-    // Un foglio di una versione precedente non ha tutte le tabelle: qui nascono quelle mancanti.
+    // Un backup può avere tabelle vuote: qui nascono gli stati iniziali che mancano.
     try {
       await prepare(new BotDatabase(storage.sql));
     } catch {

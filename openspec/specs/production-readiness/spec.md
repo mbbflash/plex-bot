@@ -2,23 +2,9 @@
 
 ## Purpose
 
-Define how historical requests enter the bot database and how a deployment is checked without exposing credentials.
+Define how a deployment is checked, and Telegram moved to it, without exposing credentials.
 
 ## Requirements
-
-### Requirement: Import preserves historical requests
-
-The import SHALL validate the historical data before writing, calculate deterministic request IDs only where they are absent, preserve every existing cell and leave the source spreadsheet untouched.
-
-#### Scenario: Valid legacy spreadsheet
-
-- **WHEN** an authorized import reads the consistent spreadsheet of an earlier version
-- **THEN** missing tables stay empty, only absent IDs are assigned and existing requesters are approved
-
-#### Scenario: Conflicting history
-
-- **WHEN** collisions or malformed rows are detected
-- **THEN** the import fails without deleting or merging requests
 
 ### Requirement: Checked deployment
 
@@ -36,11 +22,11 @@ A deployment SHALL verify the bot, its admin channel and the configured external
 
 ### Requirement: Explicit production switch
 
-Moving Telegram to the production bot SHALL be a separate command that changes nothing without explicit confirmation. Until then the published bot SHALL refuse updates, send no message and run no background job. Before moving, the command SHALL verify that the data is in the European Union and equal to the source spreadsheet, unless the comparison is explicitly skipped.
+Moving Telegram to the production bot SHALL be a separate command that changes nothing without explicit confirmation. Until then the published bot SHALL refuse updates, send no message and run no background job. Before moving, the command SHALL verify that the data is in the European Union and that the published bot is asleep.
 
-#### Scenario: Data changed after the import
+#### Scenario: Data in another jurisdiction
 
-- **WHEN** the source spreadsheet differs from the database
+- **WHEN** Cloudflare does not confirm that the data is in the European Union
 - **THEN** the switch stops and the webhook stays where it is
 
 #### Scenario: Interrupted switch

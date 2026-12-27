@@ -9,7 +9,6 @@ import {
   checkedTables,
   differences,
   keepBlocks,
-  readSpreadsheet,
   restoreTarget,
 } from './database-source';
 import { readConfig, type DeployConfig } from './deploy-config';
@@ -20,27 +19,17 @@ import type { SavedTables } from '../src/cloudflare/maintenance';
 import { createDocument } from '../src/infrastructure/google-document';
 
 const target = chosenTarget();
-const usage = `Use: ${target.commands.database} -- status | rehearse | copy | backup | export NAME.backup.json | import [NAME.backup.json | NAME.backup.enc.json --key=NAME.backup-key.pem] [--replace] | restore 2026-12-31T18:30`;
+const usage = `Use: ${target.commands.database} -- status | rehearse | copy | backup | export NAME.backup.json | import NAME.backup.json [--replace] | import NAME.backup.enc.json --key=NAME.backup-key.pem [--replace] | restore 2026-12-31T18:30`;
 
-const sourceTables = async (
-  config: DeployConfig,
-  file?: string,
-  keyFile?: string
-): Promise<SavedTables> => {
-  if (file?.endsWith('.enc.json')) {
+const sourceTables = async (file?: string, keyFile?: string): Promise<SavedTables> => {
+  assert(file, usage);
+  if (file.endsWith('.enc.json')) {
     const { createdAt, tables } = await readBackup(file, keyFile);
     console.log(`Backup of ${createdAt}`);
     return tables;
   }
-  if (file) {
-    assert(existsSync(file), `Missing file ${file}`);
-    return checkedTables(JSON.parse(readFileSync(file, 'utf8')) as SavedTables);
-  }
-  assert(
-    config.google && config.importSpreadsheet,
-    `Set the Google values and IMPORT_SPREADSHEET_ID in ${target.envFile}, or name a file to import`
-  );
-  return readSpreadsheet(createDocument(JSON.parse(config.google), config.importSpreadsheet));
+  assert(existsSync(file), `Missing file ${file}`);
+  return checkedTables(JSON.parse(readFileSync(file, 'utf8')) as SavedTables);
 };
 
 /** Prepara tutto ciò che può fallire prima di aprire l'accesso al database. */
@@ -70,13 +59,8 @@ const planned = async (config: DeployConfig, args: string[]) => {
   }
   if (operation === 'import') {
     const key = args.find((arg) => arg.startsWith('--key='))?.slice('--key='.length);
-    const source = await sourceTables(config, name, key);
+    const source = await sourceTables(name, key);
     return async (call: Call) => {
-      if (target.name === 'production' && !name) {
-        // Dopo il passaggio il foglio è vecchio: importarlo cancellerebbe le richieste nuove.
-        const { asleep } = await call({ action: 'status' });
-        assert(asleep, 'The bot is already in use: import only a backup file');
-      }
       const { tables, kept } = keepBlocks(source, await exported(call));
       const report = await call({
         action: 'import',

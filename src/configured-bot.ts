@@ -49,7 +49,7 @@ const tmdbToken = () =>
   process.env.TMDB_ATTRIBUTION_LOGO_URL ? process.env.TMDB_READ_ACCESS_TOKEN : undefined;
 
 /** IMDb con TMDB di riserva, se è configurato e gli amministratori non l'hanno spento. */
-export const titleCatalog = (database: BotDatabase) =>
+const titleCatalog = (database: BotDatabase) =>
   createTitleCatalog(tmdbToken(), new SqlTmdbSwitch(database));
 
 interface CloudflareParts {
