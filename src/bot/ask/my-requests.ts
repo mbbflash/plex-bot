@@ -12,6 +12,8 @@ import { ending } from './screens';
 
 const MAX_OPEN = 20;
 const MAX_RECENT = 5;
+/** Telegram accetta 100 pulsanti e uno serve per uscire; il limite di richieste aperte è più basso. */
+const MAX_CANCELLABLE = 99;
 
 const rowTitle = (row: RequestRecord): string =>
   row.title ?? (row.season === undefined ? 'Titolo non disponibile' : 'Serie senza titolo');
@@ -96,7 +98,7 @@ export const showCancellable = async (
     pieces: [bold(open.length ? 'Quale richiesta vuoi annullare?' : 'Non hai richieste aperte.')],
     keyboard: [
       ...open
-        .slice(0, MAX_OPEN)
+        .slice(0, MAX_CANCELLABLE)
         .map((row) => [askButton(label(row), 'detail', rowRef(row), row.season)]),
       homeRow(),
     ],

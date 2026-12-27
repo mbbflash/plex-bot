@@ -22,6 +22,8 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
 
 - Chi segue una serie riceve gli avvisi anche per le stagioni che arrivano dopo; prima il bot smetteva
   dopo la seconda stagione seguita, senza dirlo (Claude per @mbbflash).
+- L'elenco per annullare una richiesta le mostra tutte; prima si fermava alle 20 più recenti (Claude per
+  @mbbflash).
 
 ## [3.0.0] - 2026-12-27
 

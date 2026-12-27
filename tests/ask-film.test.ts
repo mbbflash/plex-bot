@@ -1,4 +1,5 @@
 import { ADMIN, ANNA, askBot, BRUNO, LOG } from './support/ask-bot';
+import { MAX_OPEN_REQUESTS } from '../src/domain/user-limits';
 import { film, filmOnPlex } from './support/ask-titles';
 
 jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));
@@ -88,6 +89,27 @@ it('cancels a request only after a confirmation', async () => {
   await chat.write('/richieste');
   expect(chat.last().text).toBe('Non hai ancora chiesto niente.');
   expect(chat.buttons()).toEqual([HOME]);
+});
+
+it('reaches the oldest of all the requests that one person can have', async () => {
+  const chat = askBot();
+  for (let index = 1; index <= MAX_OPEN_REQUESTS; index += 1) {
+    await chat.seed('requests', {
+      request_id: `r-${index}`,
+      id: `tt${String(index).padStart(7, '0')}`,
+      title: `Film ${index}`,
+      users: String(ANNA),
+      madeby: 'anna',
+      timestamp: new Date(1_700_000_000_000 + index * 60_000).toISOString(),
+      status: '',
+    });
+  }
+  await chat.write('/richieste');
+  await chat.tap('Annulla una richiesta');
+  expect(chat.buttons()).toHaveLength(MAX_OPEN_REQUESTS + 1);
+  await chat.tap('Film 1');
+  await chat.tap('Sì, annulla');
+  expect(chat.requests[0].status).toBe('annullata');
 });
 
 it('keeps the request open for the others when one person cancels', async () => {

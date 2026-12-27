@@ -32,7 +32,12 @@ Mostrare a ogni persona che cosa ha chiesto e quali serie segue, e permettere di
 
 ### Requirement: Annullamento di una richiesta
 
-Il bot SHALL offrire l'annullamento delle richieste aperte, mostrando le venti più recenti, e SHALL chiedere conferma. L'annullamento SHALL togliere soltanto quella persona e le sue esigenze. Se non resta nessuno la richiesta SHALL diventare `annullata` e la scheda amministrativa SHALL chiudersi.
+Il bot SHALL offrire l'annullamento di tutte le richieste aperte ammesse dal limite personale, dalla più recente, e SHALL chiedere conferma. L'annullamento SHALL togliere soltanto quella persona e le sue esigenze. Se non resta nessuno la richiesta SHALL diventare `annullata` e la scheda amministrativa SHALL chiudersi.
+
+#### Scenario: Molte richieste aperte
+
+- **WHEN** una persona con 40 richieste aperte apre l'elenco per annullare
+- **THEN** le trova tutte, compresa la più vecchia
 
 #### Scenario: Unico richiedente
 
