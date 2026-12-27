@@ -33,7 +33,7 @@ I comandi `deploy:cloudflare` e `deploy:production` fanno già tutto il lavoro e
 ## Migration Plan
 
 1. Rendere pubblica la repository, creare la regola su `main` e i due ambienti.
-2. Inserire i segreti di `staging`, ripetere l'ultimo avvio su `main` e controllare il bot di prova.
+2. Inserire i segreti di `staging`, unire una modifica in `main` e controllare il bot di prova.
 3. Inserire i segreti di `production` e provare al primo rilascio.
 
 Per tornare indietro basta disattivare il workflow; i comandi dal computer restano validi.

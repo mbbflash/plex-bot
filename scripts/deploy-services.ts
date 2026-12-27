@@ -24,7 +24,7 @@ export const checkGoogle = async (config: DeployConfig, open?: Open): Promise<vo
   } catch {
     // L'errore originale può contenere la richiesta con le credenziali.
     throw new CheckFailure(
-      `Google does not open the spreadsheet; enable the Google Sheets API, share it as editor with ${client_email} and check GOOGLE_SPREADSHEET_ID`
+      'Google does not open the spreadsheet; enable the Google Sheets API, share it as editor with the client_email of GOOGLE_SERVICE_ACCOUNT_JSON and check GOOGLE_SPREADSHEET_ID'
     );
   }
 };
