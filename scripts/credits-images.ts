@@ -56,14 +56,22 @@ const serviceRow = (y: number, { name, role }: CreditedService, folder: string) 
 
 /** L'immagine di `/credits`: titolo, persone e un servizio per riga. */
 export const creditsSvg = (
-  { serverName, ...contacts }: Contacts & { serverName?: string },
+  {
+    serverName,
+    serverOwner,
+    ...contacts
+  }: Contacts & Partial<Pick<DeployConfig, 'serverName' | 'serverOwner'>>,
   services: CreditedService[],
   folder = creditsFolder
 ): string => {
   const people = authors(contacts).map(({ name }) => name);
   const owner = maintainer(contacts)?.name;
   const rows: string[] = [];
-  let y = 140;
+  // Su una riga sola la frase con il proprietario sarebbe troppo piccola sul telefono.
+  const subtitles = serverOwner
+    ? ['il bot per le richieste', `al server Plex di ${serverOwner}`]
+    : ['il bot delle richieste'];
+  let y = 123 + subtitles.length * 17;
   const row = (content: string) => {
     rows.push(content);
     y += ROW;
@@ -76,24 +84,38 @@ export const creditsSvg = (
     y += 14;
   }
   services.forEach((service) => row(serviceRow(y, service, folder)));
-  const name = (serverName || 'Plex').toUpperCase();
+  const name = `${serverName || 'Plex'} bot`.toUpperCase();
   const title = text(
     // Bebas Neue con la spaziatura occupa poco meno di metà dell'altezza per lettera.
     { x: WIDTH / 2 + 2, y: 80, size: Math.min(74, (WIDTH - 40) / (name.length * 0.46)) },
     name,
     'text-anchor="middle" fill="#ffd9a0" font-family="Bebas Neue" letter-spacing="4"'
   );
-  const subtitle = text(
-    { x: WIDTH / 2, y: 105, size: 13 },
-    'il bot delle richieste',
-    'text-anchor="middle" fill="#a79f90"'
-  );
+  const subtitle = subtitles
+    .map((line, index) =>
+      text(
+        {
+          x: WIDTH / 2,
+          y: 105 + index * 17,
+          size: Math.min(13, (WIDTH - 20) / (line.length * 0.53)),
+        },
+        line,
+        'text-anchor="middle" fill="#a79f90"'
+      )
+    )
+    .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${y + 5}" font-family="Roboto"><rect width="100%" height="100%" fill="#0b0a0f"/>${title}${subtitle}${rows.join('')}</svg>`;
 };
 
 type ImageConfig = Pick<
   DeployConfig,
-  'serverName' | 'contactUrl' | 'secondContactName' | 'secondContactUrl' | 'plexToken' | 'tmdbToken'
+  | 'serverName'
+  | 'serverOwner'
+  | 'contactUrl'
+  | 'secondContactName'
+  | 'secondContactUrl'
+  | 'plexToken'
+  | 'tmdbToken'
 >;
 
 /** Con TMDB acceso serve il suo logo: senza, il bot usa il testo e manda il logo a parte. */
@@ -103,6 +125,7 @@ export const creditsImages = async (
 ): Promise<{ plain: Buffer; withTmdb?: Buffer }> => {
   const names = {
     serverName: config.serverName,
+    serverOwner: config.serverOwner,
     ...(config.contactUrl && { owner: config.contactUrl }),
     ...(config.secondContactUrl && {
       second: { name: config.secondContactName, url: config.secondContactUrl },
