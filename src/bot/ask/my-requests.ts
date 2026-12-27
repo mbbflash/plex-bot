@@ -77,12 +77,26 @@ const userRows = async (deps: AskDependencies, user: number): Promise<RequestRec
     (await deps.store.getRowsByUser(user)).map((row) => personalRequest(row, String(user)))
   );
 
+/** Di un titolo chiesto più volte resta l'esito più recente; ciò che è aperto si vede sempre. */
+const latestOutcomes = (rows: RequestRecord[]): RequestRecord[] => {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    if (row.status === 'annullata') {
+      return false;
+    }
+    const key = JSON.stringify([extractImdbId(row.id) ?? row.id, row.season, manySeasons(row)]);
+    const first = !seen.has(key);
+    seen.add(key);
+    return first || !isClosed(row);
+  });
+};
+
 const followedSeries = async (deps: AskDependencies, asker: Asker): Promise<SeriesFollow[]> => [
   ...new Map((await activeFollows(deps, asker.user.id)).map((item) => [item.imdb, item])).values(),
 ];
 
 export const showMyRequests = async (deps: AskDependencies, asker: Asker): Promise<void> => {
-  const rows = await userRows(deps, asker.user.id);
+  const rows = latestOutcomes(await userRows(deps, asker.user.id));
   const withStatus = (status: RequestRecord['status']) =>
     rows.filter((row) => (row.status ?? '') === status);
   const coming = withStatus('');

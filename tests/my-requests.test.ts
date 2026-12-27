@@ -24,7 +24,7 @@ const seedIssue = (chat: Chat, index: number, changes: Partial<ContentIssue>) =>
   };
   return chat.seed('content_issues', { id: issue.id, payload: JSON.stringify(issue) });
 };
-const seedRequest = (chat: Chat, index: number, title: string, status = '') =>
+const seedRequest = (chat: Chat, index: number, title: string, changes: object = {}) =>
   chat.seed('requests', {
     request_id: `r-${index}`,
     id: `tt${String(index).padStart(7, '0')}`,
@@ -32,15 +32,16 @@ const seedRequest = (chat: Chat, index: number, title: string, status = '') =>
     users: String(ANNA),
     madeby: 'anna',
     timestamp: new Date(1_700_000_000_000 - index * 60_000).toISOString(),
-    status,
+    status: '',
+    ...changes,
   });
 
 it('lists requests and reports with their outcome, the open ones first', async () => {
   const chat = askBot();
   await seedRequest(chat, 1, 'Dune');
-  await seedRequest(chat, 2, 'Tenet', 'attesa');
-  await seedRequest(chat, 3, 'Oppenheimer', 'completata');
-  await seedRequest(chat, 4, 'Clerks', 'declinata');
+  await seedRequest(chat, 2, 'Tenet', { status: 'attesa' });
+  await seedRequest(chat, 3, 'Oppenheimer', { status: 'completata' });
+  await seedRequest(chat, 4, 'Clerks', { status: 'declinata' });
   await seedIssue(chat, 1, { title: 'Metropolis', reason: 'quality', status: 'denied' });
   await seedIssue(chat, 2, { title: 'Interstellar', reason: 'subtitles', status: 'resolved' });
   await seedIssue(chat, 3, { title: 'Memento', reason: 'quality', status: 'paused' });
@@ -65,6 +66,38 @@ it('lists requests and reports with their outcome, the open ones first', async (
     ].join('\n')
   );
   expect(entities).toHaveLength(2);
+});
+
+it('keeps only the latest outcome of a title asked again, season by season', async () => {
+  const chat = askBot();
+  const invite = { id: 'tt0000100' };
+  const bear = { id: 'imdb.com/title/tt0000200', content_type: 'series' };
+  await seedRequest(chat, 1, 'The Invite', { ...invite, status: 'completata' });
+  await seedRequest(chat, 2, 'The Invite', { ...invite, status: 'declinata' });
+  await seedRequest(chat, 3, 'The Bear', { ...bear, season: 1, status: 'declinata' });
+  await seedRequest(chat, 4, 'The Bear', { ...bear, season: 1, status: 'completata' });
+  await seedRequest(chat, 5, 'The Bear', { ...bear, season: 2, status: 'completata' });
+  await seedRequest(chat, 6, 'Dune', { id: 'tt0000300', status: 'annullata' });
+  await seedRequest(chat, 7, 'Dune', { id: 'tt0000300', status: 'completata' });
+  await seedRequest(chat, 8, 'Tenet', { id: 'tt0000400' });
+  await seedRequest(chat, 9, 'Tenet', { id: 'tt0000400', status: 'declinata' });
+  await seedIssue(chat, 1, { imdb: 'tt0000100', title: 'The Invite', status: 'resolved' });
+  await seedIssue(chat, 2, { imdb: 'tt0000100', title: 'The Invite', status: 'denied' });
+  await chat.write('/richieste');
+  expect(chat.last().text!.split('\n')).toEqual([
+    'Ancora in corso',
+    '⏳ Tenet · in arrivo',
+    '',
+    'Finite',
+    '✅ The Invite · è su Plex',
+    '✅ The Bear, stagione 2 · è su Plex',
+    '✅ Dune · è su Plex',
+    '❌ The Invite · non è in italiano, non si può sistemare',
+    '✅ The Invite · non era in italiano, ora va bene',
+    '❌ The Bear, stagione 1 · non si può aggiungere',
+    '',
+    'Quando ci sono novità ti scrivo io.',
+  ]);
 });
 
 it('shows a shared report without its note and never the reports of others', async () => {
@@ -93,7 +126,7 @@ it('fits the longest list in one message and says how many are left', async () =
   const long = '🎬'.repeat(80);
   for (let index = 1; index <= 40; index += 1) {
     await seedRequest(chat, index, long);
-    await seedRequest(chat, index + 40, long, index % 2 ? 'completata' : 'declinata');
+    await seedRequest(chat, index + 40, long, { status: index % 2 ? 'completata' : 'declinata' });
     await seedIssue(chat, index, { title: long, status: index > 15 ? 'resolved' : 'active' });
     await chat.seed('series_follows', {
       id: `f-${index}`,

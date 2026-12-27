@@ -38,29 +38,35 @@ const donation = (donations: boolean): string =>
 interface Subject {
   /** Per esempio "La stagione 4 di The Bear". */
   name: Piece[];
+  arrived: string;
   plural?: boolean;
 }
 
 const subjectOf = (request: RequestRecord): Subject => {
   if (!request.title) {
-    return { name: ['La tua richiesta'] };
+    return { name: ['La tua richiesta'], arrived: '✅ È arrivata!' };
   }
   const title = bold(request.title);
   if (request.season !== undefined) {
-    return { name: [`La stagione ${request.season} di `, title] };
+    return { name: [`La stagione ${request.season} di `, title], arrived: '✅ È arrivata!' };
   }
   const seasons = manySeasons(request);
-  return seasons ? { name: [`Le ${seasons} di `, title], plural: true } : { name: [title] };
+  return seasons
+    ? { name: [`Le ${seasons} di `, title], arrived: '✅ Sono arrivate!', plural: true }
+    : {
+        name: [title],
+        arrived: request.content_type === 'series' ? '✅ È arrivata!' : '✅ È arrivato!',
+      };
 };
 
 const outcome = (
   chat: number,
-  { name, plural }: Subject,
+  { name, arrived: headline, plural }: Subject,
   action: AdminAction,
   donations: boolean
 ): TvNotification => {
   if (action === 'success') {
-    return notice(chat, plural ? '✅ Sono arrivate!' : '✅ È arrivato!', [
+    return notice(chat, headline, [
       ...name,
       ` ${plural ? 'sono' : 'è'} su Plex. ${text.enjoy}${donation(donations)}`,
     ]);

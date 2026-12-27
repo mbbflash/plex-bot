@@ -95,3 +95,12 @@ L'elenco SHALL comprendere i problemi segnalati dalla persona, con il motivo sce
 
 - **WHEN** un problema è stato segnalato soltanto da un'altra persona
 - **THEN** non compare nell'elenco
+
+### Requirement: Solo l'ultimo esito
+
+Se la persona ha chiesto più volte lo stesso titolo e la stessa stagione, l'elenco SHALL mostrare solo l'esito più recente. Le richieste ancora aperte SHALL comparire sempre; stagioni diverse e segnalazioni SHALL NOT essere unite.
+
+#### Scenario: Titolo chiesto più volte
+
+- **WHEN** un titolo rifiutato è stato chiesto di nuovo ed è arrivato
+- **THEN** compare una volta sola, come arrivato
