@@ -2,22 +2,12 @@ import { extractImdbId } from '../src/domain/imdb-identity';
 import { weekMessage } from '../src/domain/radar-text';
 import { seasonState } from '../src/domain/series-overview';
 import { singleLine } from '../src/domain/user-text';
-import { ImdbAdapter } from '../src/infrastructure/imdb';
 import { TmdbTitles } from '../src/infrastructure/tmdb-titles';
 import { library } from './support/present-series';
 
 it('accepts only IMDb numbers that can exist', () => {
   expect(extractImdbId('imdb.com/title/tt12345678')).toBe('tt12345678');
   expect(extractImdbId(`tt${'1'.repeat(40)}`)).toBeUndefined();
-});
-
-it('looks for the whole IMDb number and remembers for a while that it is missing', async () => {
-  const client = jest.fn(async () => undefined);
-  const adapter = new ImdbAdapter(client as never);
-  await expect(adapter.find('tt123456789', 'movie')).resolves.toEqual({ status: 'unavailable' });
-  await adapter.find('tt12345678', 'movie');
-  await adapter.find('tt12345678', 'movie');
-  expect(client).toHaveBeenCalledTimes(1);
 });
 
 it('does not take a blank name for a name', () => {

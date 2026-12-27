@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { formatDistanceToNow, fromUnixTime, isValid, parseISO } from 'date-fns';
-import { it } from 'date-fns/locale';
+import { fromUnixTime } from 'date-fns';
 import type { ContentType } from './content-type';
 import { formatLegacyRequestId } from './imdb-identity';
 
@@ -107,15 +106,3 @@ export const isClosed = (row: Pick<RequestRecord, 'status'>): boolean =>
 export const requesterIds = (users: string): string[] => [
   ...new Set(users.split('&').filter(Boolean)),
 ];
-
-const parseTimestamp = (timestamp: string): Date | undefined => {
-  const parsed = parseISO(timestamp);
-  return isValid(parsed) ? parsed : undefined;
-};
-
-export const formatRequestAge = (timestamp: string): string => {
-  const parsed = parseTimestamp(timestamp);
-  return parsed
-    ? formatDistanceToNow(parsed, { addSuffix: true, locale: it })
-    : 'data non disponibile';
-};

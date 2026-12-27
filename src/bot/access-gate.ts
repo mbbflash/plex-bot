@@ -132,7 +132,7 @@ export const createAccessGate = (deps: AccessDependencies) => {
       if (user.status === 'approved') {
         return true;
       }
-      if (deps.simpleFlow && user.status === 'pending' && user.cardMessageId !== undefined) {
+      if (user.status === 'pending' && user.cardMessageId !== undefined) {
         const introduction = known && !message.text?.startsWith('/') ? message.text : undefined;
         if (introduction) {
           await introduceUser(deps, user, introduction);

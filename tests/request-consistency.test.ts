@@ -3,10 +3,9 @@ import { createSerialQueue, serializeBotUpdate } from '../src/domain/serial-queu
 import { requestActions, withRequestAction } from '../src/domain/request-actions';
 import { requestConsistencyReport } from '../src/domain/request-consistency-report';
 import { SqlRequestStore } from '../src/infrastructure/sql-request-store';
-import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
 import { handleLogChannelCallback } from '../src/bot/handlers/log-channel-handler';
 import { memoryDatabase } from './support/memory-database';
-import { buildApi, plexResult, query } from './support/present-series';
+import { buildApi, query } from './support/present-series';
 
 const record = (extra: Partial<RequestRecord> = {}): RequestRecord => ({
   request_id: 'one',
@@ -113,50 +112,6 @@ it('allows only one terminal transition and one round of notifications', async (
   expect(data()[0].status).toBe('completata');
   expect(requestActions(data()[0].action_ids)).toEqual(['create', 'complete']);
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);
-});
-
-it('recognizes a closed creation action from a new store and handler before Plex', async () => {
-  const { second, data } = await memory(
-    record({ status: 'completata', action_ids: '["query-1"]' })
-  );
-  const { api, methods } = buildApi();
-  const plex = plexResult({ status: 'absent' });
-  await createCallbackQueryHandler({ api, store: second, logChannel: '-100', plex })(
-    query('movie:tt1234567')
-  );
-  expect(plex.find).not.toHaveBeenCalled();
-  expect(data()).toHaveLength(1);
-  expect(methods.sendMessage).toHaveBeenCalledWith(
-    10,
-    expect.stringContaining('già stata registrata'),
-    expect.any(Object)
-  );
-});
-
-it('serializes whole submissions so concurrent users join one request', async () => {
-  const { first, second, data } = await memory();
-  const { api } = buildApi();
-  const plex = plexResult({ status: 'absent' });
-  const metadata = { find: jest.fn().mockResolvedValue({ status: 'unavailable' }) };
-  const one = createCallbackQueryHandler({ api, store: first, logChannel: '-100', plex, metadata });
-  const two = createCallbackQueryHandler({
-    api,
-    store: second,
-    logChannel: '-100',
-    plex,
-    metadata,
-  });
-  const next = {
-    ...query('movie:tt1234567'),
-    id: 'query-2',
-    from: { id: 8, is_bot: false, first_name: 'Bob', username: 'bob' },
-  };
-  await Promise.all([
-    serializeBotUpdate(() => one(query('movie:tt1234567'))),
-    serializeBotUpdate(() => two(next)),
-  ]);
-  expect(data()).toHaveLength(1);
-  expect(data()[0].users).toBe('7&8');
 });
 
 it('rejects corrupt or oversized durable history and reports collisions without edits', () => {

@@ -3,17 +3,14 @@ import { refreshClosedTvLog } from './tv-progress-log';
 import {
   goalsFromCell,
   goalsCell,
-  episodeList,
   remainingEpisodes,
   type EpisodeGoal,
 } from '../domain/episode-goals';
-import { formatSeason } from '../domain/episode-code';
-import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import { isClosed, type RequestRecord } from '../domain/request';
 import { seasonState } from '../domain/series-overview';
 import type { AvailabilityResult } from '../domain/plex-availability';
 import type { SeriesFollow } from '../domain/tv-state';
-import { notification, notificationEvents, deliverTvEvents } from './tv-notifications';
+import { notificationEvents, deliverTvEvents } from './tv-notifications';
 import { saveTvState } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
 import { followNotice, goalNotice } from './ask/notices';
@@ -57,26 +54,7 @@ export const persistGoalProgress = async (
     if (JSON.stringify(goal) === before[i]) {
       continue;
     }
-    if (deps.simpleFlow) {
-      events.push({ ...goalNotice(request, goal, Boolean(deps.donationUrl)), user: goal.user });
-      continue;
-    }
-    const state =
-      goal.status === 'satisfied'
-        ? 'disponibile'
-        : goal.status === 'paused'
-          ? 'in attesa'
-          : goal.status === 'denied'
-            ? 'rifiutata'
-            : `parzialmente disponibile; restano ${episodeList(remainingEpisodes(goal))}`;
-    events.push({
-      ...notification(
-        goal.chat,
-        `${formatSeason(request.season ?? 0)} · ${goal.generic ? 'stagione richiesta' : episodeList(goal.episodes)}: ${state}.\n${formatItalianImdbUrl(request.id)}${goal.status === 'satisfied' ? '\nBuona visione! 🍿 Puoi sostenere il servizio con /dona.' : ''}`,
-        goal.user
-      ),
-      completion: goal.status === 'satisfied',
-    });
+    events.push({ ...goalNotice(request, goal, Boolean(deps.donationUrl)), user: goal.user });
   }
   if (
     !force &&
@@ -174,12 +152,7 @@ export const reconcileTvFollow = async (
     const fresh = present.filter((n) => !follow.seen.includes(n));
     if (follow.baselineKnown !== false && fresh.length) {
       follow.events.push({
-        ...(deps.simpleFlow
-          ? followNotice(follow, fresh)
-          : notification(
-              follow.chat,
-              `${formatSeason(follow.season)} · ${episodeList(fresh)} aggiunti su Plex. Audio italiano non verificato.\n${formatItalianImdbUrl(follow.imdb)}`
-            )),
+        ...followNotice(follow, fresh),
         user: follow.user,
       });
     }

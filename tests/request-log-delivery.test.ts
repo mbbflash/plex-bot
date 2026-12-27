@@ -1,14 +1,10 @@
-import { requestCard } from '../src/bot/request-log-view';
 jest.mock('../src/bot/delivery-metrics', () => ({ deliveryMetric: jest.fn() }));
 
 import { deliverRequestLog, recoverRequestLogs } from '../src/bot/request-log-delivery';
 import { deliveryMetric } from '../src/bot/delivery-metrics';
 import { deliveryDue } from '../src/domain/request-delivery';
 import type { RequestRecord } from '../src/domain/request';
-import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
-import { buildApi, buildStore, plexResult, query } from './support/present-series';
-import { formatRequestHistoryPage } from '../src/domain/request-history-format';
-import { buildRequestHistoryPage } from '../src/domain/request-history';
+import { buildApi, buildStore } from './support/present-series';
 
 const NOW = Date.parse('2026-10-04T12:00:00Z');
 const fixture = (extra: Partial<RequestRecord> = {}) => {
@@ -135,45 +131,6 @@ it('recreates a deleted known message on a later attempt, but accepts not-modifi
   });
   expect(await deliverRequestLog(row, dependencies, { now: NOW + 60_000 })).toBe(true);
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);
-});
-
-it('retains semantic snapshot and displays incomplete forwarding in history', () => {
-  const { row } = fixture({
-    season: 1,
-    users: '7&8',
-    log_kind: 'Episodi mancanti E03',
-    log_coverage: 'E01, E02, E04',
-    log_observed_at: '2026-10-01T12:00:00Z',
-  });
-  expect(requestCard(row).text).toContain('Da aggiungere, tutta la stagione');
-  expect(requestCard(row).text).toContain('Su Plex ci sono gli episodi 1, 2, 4');
-  expect(requestCard(row).text).toContain('e un’altra persona');
-  expect(formatRequestHistoryPage(buildRequestHistoryPage([row], 'active', 0))).toContain(
-    'Inoltro in attesa'
-  );
-});
-
-it('never tells the user forwarding succeeded when the log send fails, including unknown Plex', async () => {
-  const store = buildStore();
-  const { api, methods } = buildApi();
-  const send = methods.sendMessage.getMockImplementation()!;
-  methods.sendMessage.mockImplementation((chat, text, options) =>
-    chat === '-100' ? Promise.reject(new Error('Down')) : send(chat, text, options)
-  );
-  const handler = createCallbackQueryHandler({
-    api,
-    store,
-    logChannel: '-100',
-    plex: plexResult({ status: 'unknown', reason: 'network' }),
-  });
-  await handler(query('movie:tt1234567'));
-  const feedback = methods.sendMessage.mock.calls
-    .filter((call) => call[0] === 10)
-    .map((call) => call[1])
-    .join('\n');
-  expect(feedback).toContain('Richiesta registrata');
-  expect(feedback).not.toContain('inoltrata');
-  expect(feedback).not.toContain('Ho comunque inoltrato');
 });
 
 it('emits recovery errors without hiding storage failures', async () => {

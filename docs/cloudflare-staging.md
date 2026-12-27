@@ -40,8 +40,6 @@ Durable Objects. Keep heavy work out of `worker.ts`.
 - A Telegram bot reserved for staging, and a private channel where it is an administrator.
 - Optional: a new, empty Google spreadsheet, the Plex values, the TMDB values and
   `DONATION_URL`, the contacts and the Google script for backups, as explained in `.env.staging.example`.
-- `SIMPLE_FLOW_ENABLED=true` tries the simplified request flow; `false` keeps the previous
-  one, so the two can be compared on the same bot.
 
 Copy `.env.staging.example` to `.env.staging` and fill in `CLOUDFLARE_ACCOUNT_ID`, the bot
 token and the channel ID. Git ignores the copy; never commit it.

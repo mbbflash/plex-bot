@@ -165,17 +165,13 @@ operation. See [the Cloudflare guide](docs/cloudflare-staging.md).
 
 `npm run deploy:production` publishes the production bot with the values in `.env.production`.
 Until `npm run switch:production -- --now` moves Telegram to it, the bot stays asleep. The order of
-the steps and the way back are in [the production guide](docs/cloudflare-production.md).
+the steps is in [the production guide](docs/cloudflare-production.md).
 
 ## Continuous integration
 
 GitHub Actions runs `npm run check` on pushes to `main` and `develop`, plus every
 pull request. It never deploys and holds no credentials. See [`docs/ci-cd.md`](docs/ci-cd.md)
 for the branch and release model.
-
-IMDb metadata enrichment is best effort and uses only the existing `imdbFind`
-provider. If lookup is unavailable, request flows and `/richieste` continue with
-the canonical Italian IMDb link.
 
 ## Common commands
 
@@ -274,7 +270,7 @@ User counts come from distinct persisted membership. See
 
 Only people approved by a log channel administrator can use the bot. Administrators approve from the channel card and manage everyone with `/utenti`. Existing requesters are approved when their data is imported. See [the user access guide](docs/user-access.md).
 
-With `SIMPLE_FLOW_ENABLED=true` people write a title and answer one question at a time. See [the simple request flow](docs/simple-request-flow.md).
+People write a title and answer one question at a time. See [the request flow](docs/simple-request-flow.md).
 
 With `RECAP_CHANNEL_ID` administrators can publish in a channel what is new on Plex, once a month or with `/recap`, always after a preview. See [the recap guide](docs/recap.md).
 
@@ -288,13 +284,9 @@ Every Sunday the admin channel receives the series coming out in the next seven 
 
 ### Recoverable admin logs
 
-Registered requests retain admin delivery state on their own row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery wakes the same writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. Seasonal log snapshots survive retries and joins. See [the recovery guide](docs/request-log-recovery.md) for legacy repair and monitoring.
+Registered requests retain admin delivery state on their own row. Forwarding is confirmed only after canonical association and keyboard activation; failed sends remain visibly pending. The normal thirty-minute schedule uses the same bot writer to recover one due log row, plus one legacy request with notification effects due. Admin-controlled fast recovery wakes the same writer about every thirty seconds. Retries are bounded, and explicit confirmation or resend can restart exhausted log delivery. See [the recovery guide](docs/request-log-recovery.md) for legacy repair and monitoring.
 
 Completed notification outcomes are archived without deleting their history.
 Expired choices are removed automatically, never the incomplete batches. Caches have
 explicit capacity and lifetime. See
 [maintenance and archive policies](docs/codebase-maintenance.md).
-
-### Seasonal request intent
-
-Season buttons persist the displayed need before publication. Confirmation rereads Plex and asks for a new choice when the meaning changes; a satisfied need creates no request. Accepted needs and their users survive joins, retries and resend. Different needs require explicit consent for the same open instance. See [the seasonal intent guide](docs/season-request-intent.md) for storage, expiration and cleanup.

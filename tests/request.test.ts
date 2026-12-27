@@ -1,6 +1,5 @@
 import {
   buildRequestRecord,
-  formatRequestAge,
   isClosed,
   requesterIds,
   parseSeason,
@@ -112,19 +111,4 @@ it('treats only completata/declinata as closed', () => {
 it('parses requester ids from the legacy ampersand-separated column', () => {
   expect(requesterIds('7&8&9')).toEqual(['7', '8', '9']);
   expect(requesterIds('')).toEqual([]);
-});
-
-describe('request date formatting', () => {
-  beforeEach(() => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-07-18T12:00:00.000Z'));
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('formats relative ages in Italian and never exposes Invalid date', () => {
-    expect(formatRequestAge('2026-07-15T12:00:00.000Z')).toBe('3 giorni fa');
-    expect(formatRequestAge('not-an-iso-date')).toBe('data non disponibile');
-  });
 });

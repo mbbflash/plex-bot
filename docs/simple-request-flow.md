@@ -1,8 +1,8 @@
-# Simple request flow
+# Request flow
 
-With `SIMPLE_FLOW_ENABLED=true` a person writes a title in the private chat and answers one question
-at a time. Without the variable the previous film and series flows are unchanged. Buttons of older
-messages keep working in both modes.
+A person writes a title in the private chat and answers one question at a time. Buttons left in a
+chat by the previous versions of the bot no longer do anything on their own; they answer that they
+have expired and open the start screen, so nobody is left without a reply.
 
 Most people who use the bot are not used to bots, so three rules hold for every screen:
 

@@ -17,10 +17,10 @@ it('asks Matteo once and answers the newcomer without opening the bot', async ()
   await test.write(20, '/start');
   expect(test.users.get('20')).toMatchObject({ status: 'pending', username: 'nick20' });
   expect(test.sentTo(LOG)).toEqual([expect.stringContaining('ID: 20')]);
-  expect(test.sentTo(20)).toEqual([template.accessRequested, template.accessPending]);
+  expect(test.sentTo(20)).toEqual([template.accessAskName, template.accessPending]);
 });
 
-it.each(['/richieste', '/resend tt1234567', '/dona', '/utenti', 'testo libero', 'Film', 'Annulla'])(
+it.each(['/richieste', '/resend tt1234567', '/dona', '/utenti'])(
   'blocks %s before approval',
   async (text) => {
     const test = accessBot({ users: [accessUser('20', { status: 'pending', cardMessageId: 3 })] });
@@ -77,14 +77,14 @@ it('keeps every popup within the Telegram limit', () => {
 it('lets approved people through and follows username changes', async () => {
   const test = accessBot({ users: [accessUser('20', { username: 'vecchio' })] });
   await test.write(20, '/start');
-  expect(test.sentTo(20)).toEqual([template.start]);
+  expect(test.sentTo(20)).toEqual([expect.stringContaining('Che cosa cerchi?')]);
   expect(test.users.get('20')).toMatchObject({ status: 'approved', username: 'nick20' });
 });
 
 it('admits a channel administrator without approval', async () => {
   const test = accessBot();
   await test.write(ADMIN, '/start');
-  expect(test.sentTo(ADMIN)).toEqual([template.start]);
+  expect(test.sentTo(ADMIN)).toEqual([expect.stringContaining('Che cosa cerchi?')]);
   expect(test.sentTo(LOG)).toEqual([]);
 });
 
@@ -123,13 +123,13 @@ it('retries a card the channel did not receive', async () => {
 it('answers someone without access only a few times', async () => {
   const test = accessBot({ users: [accessUser('20', { status: 'pending', cardMessageId: 3 })] });
   for (let count = 0; count < 15; count++) {
-    await test.write(20, 'ciao');
+    await test.write(20, '/start');
     await test.press(20, 'start:new');
   }
   expect(test.sentTo(20).length).toBeLessThanOrEqual(6);
   expect(test.calls.length).toBeLessThanOrEqual(6);
   await test.write(21, '/start');
-  expect(test.sentTo(21)).toEqual([template.accessRequested]);
+  expect(test.sentTo(21)).toEqual([template.accessAskName]);
 });
 
 it('drops a flood from an approved person before any work', async () => {

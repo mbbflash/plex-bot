@@ -22,12 +22,7 @@ export const handleAdminConfirmation = async (query: CallbackQuery, deps: Resolv
     return true;
   }
   const context = await ownedTvContext(deps, match[1], query.from.id, query.message.chat.id);
-  if (
-    !context?.adminAction ||
-    context.mode !== 'admin-attest' ||
-    context.consumed ||
-    !deps.tvFlowEnabled
-  ) {
+  if (!context?.adminAction || context.mode !== 'admin-attest' || context.consumed) {
     return true;
   }
   const request = await deps.store.getRow({ request_id: context.requestId });

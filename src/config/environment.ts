@@ -17,7 +17,6 @@ export interface Environment {
   /** Persone a cui l'utente può scrivere; senza, i testi non danno link. */
   contacts?: Contacts;
   /** Attiva il percorso di richiesta semplificato. */
-  simpleFlow: boolean;
   /** Recap delle novità; assente finché non è indicato il suo canale. */
   recap?: RecapSettings;
   /** Nome mostrato nel canale quando due bot di staging lo condividono. */
@@ -199,7 +198,6 @@ const environmentConfig = {
     plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
     contacts: parseContacts(process.env),
-    simpleFlow: optionalBoolean('SIMPLE_FLOW_ENABLED', process.env.SIMPLE_FLOW_ENABLED),
     recap: recapSettings(),
   }),
   development: (): Environment => ({
@@ -208,7 +206,6 @@ const environmentConfig = {
     plex: plexEnvironment('PLEX_DEV', false),
     donationUrl: parseDonationUrl(process.env.DONATION_URL),
     contacts: parseContacts(process.env),
-    simpleFlow: optionalBoolean('SIMPLE_FLOW_ENABLED', process.env.SIMPLE_FLOW_ENABLED),
   }),
   googleServiceAccount,
 };

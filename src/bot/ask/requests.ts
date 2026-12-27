@@ -1,5 +1,4 @@
 import type { User } from 'grammy/types';
-import type { AvailableLocalizedContentMetadata } from '../../domain/content-metadata';
 import { goalsCell, goalsFromCell, newGoal, remainingEpisodes } from '../../domain/episode-goals';
 import { extractImdbId } from '../../domain/imdb-identity';
 import type { AvailabilityResult } from '../../domain/plex-availability';
@@ -12,12 +11,11 @@ import {
 } from '../../domain/request';
 import { accessProfile } from '../../domain/user-access';
 import { withRequestAction } from '../../domain/request-actions';
-import { metadataToRequestUpdate } from '../../domain/request-metadata';
 import { tryDeliverRequestLog } from '../request-log-delivery';
 import { createTvContext } from '../tv-common';
 import { aggregateGoalStatus } from '../tv-progress';
 import { refreshRequestPanel } from '../tv-progress-log';
-import { registerTvGoal } from '../tv-request';
+import { registerTvGoal, type TitleCells } from '../tv-request';
 import { assertCanRequest } from '../user-limits';
 import type { AskDependencies, Asker, KnownTitle } from './card';
 import { capital, seasons } from './texts';
@@ -26,12 +24,11 @@ import { capital, seasons } from './texts';
 export const askerName = (user: User): string =>
   user.username ?? `${accessProfile(user).name ?? 'Senza nome'} (ID ${user.id})`;
 
-const metadataOf = (known: KnownTitle): AvailableLocalizedContentMetadata => ({
-  status: 'available',
+const titleCells = (known: KnownTitle): TitleCells => ({
   title: known.title,
-  ...(known.year ? { year: known.year } : {}),
-  contentType: known.ref.type,
-  acquiredAt: new Date().toISOString(),
+  ...(known.year ? { year: String(known.year) } : {}),
+  content_type: known.ref.type,
+  metadata_updated_at: new Date().toISOString(),
 });
 
 /** Per chi gestisce: nessuno ha potuto controllare se il titolo c'è già. */
@@ -147,7 +144,7 @@ export const requestWhole = async (
       },
       deps.logChannel
     ),
-    ...metadataToRequestUpdate(metadataOf(known)),
+    ...titleCells(known),
     action_ids: withRequestAction(undefined, action),
     delivery_status: 'pending',
     delivery_attempts: 0,
@@ -182,24 +179,22 @@ export const requestSeason = async (
     // Lo stesso tocco ricevuto due volte non deve creare una seconda richiesta.
     id: asker.query!.id,
   };
-  const request = await registerTvGoal(
-    { ...deps, metadata: { find: async () => metadataOf(known) } },
-    {
-      context,
-      season: order.season,
-      goal: newGoal({
-        user: String(asker.user.id),
-        chat: asker.chat,
-        episodes,
-        generic: !episodes.length,
-        language: 'it',
-        source: 'catalog',
-        observedAt: new Date().toISOString(),
-      }),
-      availability: order.availability,
-      username: askerName(asker.user),
-    }
-  );
+  const request = await registerTvGoal(deps, {
+    context,
+    title: titleCells(known),
+    season: order.season,
+    goal: newGoal({
+      user: String(asker.user.id),
+      chat: asker.chat,
+      episodes,
+      generic: !episodes.length,
+      language: 'it',
+      source: 'catalog',
+      observedAt: new Date().toISOString(),
+    }),
+    availability: order.availability,
+    username: askerName(asker.user),
+  });
   if (request) {
     await tryDeliverRequestLog(request, deps, { explicit: true });
   }

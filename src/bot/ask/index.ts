@@ -22,9 +22,7 @@ import { searchKind, searchMessage, showNext } from './search';
 import { askNewEpisodes, askSeason, showMore, showSeasons } from './seasons';
 import { askMissing, askWholeSeries, confirmSeries, enough } from './series';
 import * as text from './texts';
-
-const enabled = (deps: ResolvedDependencies): deps is AskDependencies =>
-  !!deps.simpleFlow && !!deps.titles;
+import * as template from '../templates';
 
 const numberOf = (arg?: string): number | undefined =>
   arg !== undefined && /^\d{1,4}$/.test(arg) ? Number(arg) : undefined;
@@ -114,12 +112,12 @@ const withinLimits = async (
   }
 };
 
-/** Pulsanti del percorso semplificato; quelli dei messaggi più vecchi restano ai flussi storici. */
+/** Falso per un pulsante che questa versione non conosce. */
 export const handleAskCallback = async (
   query: CallbackQuery,
   deps: ResolvedDependencies
 ): Promise<boolean> => {
-  if (!enabled(deps) || !query.message) {
+  if (!query.message) {
     return false;
   }
   const asker: Asker = { user: query.from, chat: query.message.chat.id, query };
@@ -144,6 +142,17 @@ export const handleAskCallback = async (
   return true;
 };
 
+/** I pulsanti lasciati nelle chat dalle versioni precedenti portano a un nuovo inizio. */
+export const handleOldButton = async (
+  query: CallbackQuery,
+  deps: ResolvedDependencies
+): Promise<void> => {
+  const asker: Asker = { user: query.from, chat: query.message!.chat.id, query };
+  if (await claim(deps, asker)) {
+    await showHome(deps, asker, template.oldButton);
+  }
+};
+
 const command = (message: Message): string | undefined =>
   message.text?.match(/^\/(\w+)(?:@\w+)?(?:\s|$)/)?.[1].toLowerCase();
 
@@ -156,7 +165,7 @@ export const handleAskCommand = async (
   message: Message,
   deps: ResolvedDependencies
 ): Promise<boolean> => {
-  if (!enabled(deps) || message.chat.type !== 'private' || !message.from) {
+  if (message.chat.type !== 'private' || !message.from) {
     return false;
   }
   const asker: Asker = { user: message.from, chat: message.chat.id };
@@ -240,7 +249,7 @@ export const handleAskMessage = async (
   message: Message,
   deps: ResolvedDependencies
 ): Promise<boolean> => {
-  if (!enabled(deps) || message.chat.type !== 'private' || !message.from) {
+  if (message.chat.type !== 'private' || !message.from) {
     return false;
   }
   const asker: Asker = { user: message.from, chat: message.chat.id };

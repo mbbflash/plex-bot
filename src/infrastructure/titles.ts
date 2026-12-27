@@ -1,6 +1,5 @@
 import { splitYear, type TitleCatalog } from '../domain/title-catalog';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
-import { disabledTvCatalog, type TvEpisodeCatalog } from '../domain/tv-catalog';
 import { ImdbTitles } from './imdb-titles';
 import { TmdbTitles } from './tmdb-titles';
 
@@ -39,19 +38,5 @@ export const createTitleCatalog = (
         (ref.type === 'series' ? imdb.details(ref) : undefined)
       );
     },
-  };
-};
-
-/** Il catalogo delle stagioni segue la stessa scelta: da spento risponde come se non ci fosse. */
-export const switchedTvCatalog = (
-  catalog: Required<TvEpisodeCatalog>,
-  active: Active
-): TvEpisodeCatalog => {
-  const current = async (): Promise<TvEpisodeCatalog> =>
-    (await active.enabled()) ? catalog : disabledTvCatalog;
-  return {
-    series: async (imdbId) => (await current()).series(imdbId),
-    season: async (imdbId, season) => (await current()).season(imdbId, season),
-    seasons: async (imdbId, seasons) => (await current()).seasons?.(imdbId, seasons),
   };
 };

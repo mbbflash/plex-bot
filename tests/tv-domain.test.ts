@@ -1,84 +1,11 @@
-import { episodeCoverage, releasedEpisodes, romeDay, validAirDate } from '../src/domain/tv-catalog';
+import { validAirDate } from '../src/domain/calendar-day';
 import { goalsCell, newGoal, parseEpisodes, personalRequest } from '../src/domain/episode-goals';
 import { parseTvState } from '../src/domain/tv-state';
 import { createTvContext, tvButton } from '../src/bot/tv-common';
-import { library, range, IMDB } from './support/present-series';
-import { sampleCatalog } from './support/tv-flow';
+import { IMDB } from './support/present-series';
 const now = new Date('2026-10-05T10:00:00Z');
-const catalog = () => ({ ...sampleCatalog(), observedAt: now.toISOString() });
-it('finds missing final episodes and holes across the union of libraries', () => {
-  expect(
-    episodeCoverage(
-      { status: 'present', entries: [library('a', { 3: [1, 2, 4] }), library('b', { 3: [5, 6] })] },
-      3,
-      catalog(),
-      now
-    )
-  ).toEqual({ present: [1, 2, 4, 5, 6], missing: [3, 7, 8], status: 'missing' });
-  expect(
-    episodeCoverage(
-      { status: 'present', entries: [library('a', { 3: range(1, 6) })] },
-      3,
-      catalog(),
-      now
-    ).missing
-  ).toEqual([7, 8]);
-});
-it('does not infer conclusion from a contiguous Plex range', () => {
-  expect(
-    episodeCoverage(
-      { status: 'present', entries: [library('a', { 3: range(1, 8) })] },
-      3,
-      catalog(),
-      now
-    ).status
-  ).toBe('current');
-  expect(
-    episodeCoverage(
-      { status: 'present', entries: [library('a', { 3: range(1, 8) })] },
-      3,
-      { ...catalog(), concluded: true },
-      now
-    ).status
-  ).toBe('complete');
-});
-it('uses Rome dates and excludes unknown, future and today releases', () => {
-  expect(romeDay(new Date('2026-10-04T23:00:00Z'))).toBe('2026-10-05');
-  expect(
-    releasedEpisodes(
-      {
-        ...catalog(),
-        episodes: [
-          { episode: 1, airDate: '2026-10-04' },
-          { episode: 2, airDate: '2026-10-05' },
-          { episode: 3, airDate: '2026-10-06' },
-          { episode: 4 },
-        ],
-      },
-      now
-    )
-  ).toEqual([1]);
+it('rejects a day that does not exist', () => {
   expect(validAirDate('2026-02-30')).toBe(false);
-});
-it.each(['offline', 'stale', 'mismatch', 'invalid-date'])('retains uncertainty for %s', (type) => {
-  const result = episodeCoverage(
-    type === 'offline'
-      ? { status: 'unknown', reason: 'network' }
-      : { status: 'present', entries: [library('a', { 3: type === 'mismatch' ? [99] : [1] })] },
-    3,
-    {
-      ...catalog(),
-      observedAt:
-        type === 'stale'
-          ? '2026-10-04T00:00:00Z'
-          : type === 'invalid-date'
-            ? 'invalid'
-            : now.toISOString(),
-    },
-    now
-  );
-  expect(result.status).toBe('unknown');
-  expect(result.missing).toBeUndefined();
 });
 it.each(['0', '8-7', '1-201', '10001', '7,x', ''])(
   'rejects invalid episode selections %s',

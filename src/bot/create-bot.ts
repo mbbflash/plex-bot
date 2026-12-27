@@ -168,9 +168,6 @@ const recoverIssues = async (
   dependencies: HandlerDependencies,
   deadline: number
 ): Promise<void> => {
-  if (!dependencies.tvFlowEnabled || !dependencies.store.listTvState) {
-    return;
-  }
   try {
     await recoverOneIssue(withDefaultDependencies(dependencies), deadline);
   } catch (error) {
@@ -221,8 +218,8 @@ export const createPlexBot = ({
     // Vale anche per chi amministrava il canale ed è tornato in attesa.
     excluded: async (user) => ((await access.get(user))?.status ?? 'approved') !== 'approved',
   };
-  const { logChannel, simpleFlow, openCards } = options;
-  const accessDependencies = { api: bot.api, logChannel, simpleFlow, openCards, access };
+  const { logChannel, openCards } = options;
+  const accessDependencies = { api: bot.api, logChannel, openCards, access };
   const recover = () => recoverRequestLogs(dependencies);
   if (recoveryAdapters) {
     if (recoveryAdapters.panelStore) {
@@ -279,9 +276,7 @@ export const createPlexBot = ({
     ...noticeJobs(dependencies),
     announceArrivals: () => serializeBotUpdate(() => announceArrivals(dependencies)),
     fastRecovery: (event: FastRecoveryTick) =>
-      serializeBotUpdate(async () => {
-        await dependencies.recovery?.fastTick(event);
-      }),
+      turn(async () => void (await dependencies.recovery?.fastTick(event))),
   });
 };
 

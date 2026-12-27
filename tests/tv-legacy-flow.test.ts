@@ -1,6 +1,7 @@
 import { goalsFromCell, newGoal } from '../src/domain/episode-goals';
 import { createTvContext } from '../src/bot/tv-common';
-import { confirmTvRequest } from '../src/bot/tv-request';
+import { tryDeliverRequestLog } from '../src/bot/request-log-delivery';
+import { registerTvGoal } from '../src/bot/tv-request';
 import { reconcileTvRequest } from '../src/bot/tv-progress';
 import { handleTvAdminCallback } from '../src/bot/handlers/tv-admin-handler';
 import { callbackData, library, IMDB, query } from './support/present-series';
@@ -15,19 +16,17 @@ const goal = (user = '7', episodes = [7, 8], language: 'it' | 'any' = 'any') =>
     source: 'manual',
     observedAt: new Date().toISOString(),
   });
-const context = (user = 7, episodes = [7, 8]) => {
-  const ctx = createTvContext(user, {
-    chat: 10,
-    imdb: IMDB,
+const join = async (h: ReturnType<typeof tvHarness>, episodes = [7, 8]) => {
+  const context = createTvContext(7, { chat: 10, imdb: IMDB, season: 3 });
+  const row = await registerTvGoal(h.deps, {
+    title: {},
+    context,
     season: 3,
+    goal: goal('7', episodes),
+    availability: present([1]),
+    username: 'alice',
   });
-  ctx.goals = [
-    {
-      season: 3,
-      goal: goal(String(user), episodes),
-    },
-  ];
-  return ctx;
+  await tryDeliverRequestLog(row!, h.deps);
 };
 const present = (episodes: number[]) => ({
   status: 'present' as const,
@@ -48,7 +47,7 @@ it('preserves legacy scope during a v2 join until separate explicit verification
     timestamp: new Date().toISOString(),
   };
   await h.store.saveRequest(legacy);
-  await confirmTvRequest(h.deps, context(7, [7]), 'alice');
+  await join(h, [7]);
   let row = (await h.store.getRow({
     request_id: legacy.request_id,
   }))!;
@@ -94,7 +93,7 @@ it('allows the new admin decline action to close inherited legacy scope with a n
     timestamp: new Date().toISOString(),
   };
   await h.store.saveRequest(legacy);
-  await confirmTvRequest(h.deps, context(), 'alice');
+  await join(h);
   let row = (await h.store.getRow({
     request_id: legacy.request_id,
   }))!;

@@ -13,7 +13,7 @@ it('approves from the channel card once and opens the menu for the person', asyn
   await test.pressInChannel(ADMIN, 'ac:approve:20');
   await test.pressInChannel(ADMIN, 'ac:deny:20');
   expect(test.users.get('20')).toMatchObject({ status: 'approved', decidedBy: '@nick1' });
-  expect(test.sentTo(20)).toEqual([template.accessApproved]);
+  expect(test.sentTo(20)).toEqual([expect.stringContaining(template.accessApproved)]);
   expect(test.last('editMessageText')).toMatchObject({
     message_id: 3,
     text: expect.stringContaining('deciso da @nick1'),
@@ -99,7 +99,7 @@ it('adds people from the Telegram picker, even if they never started the bot', a
   expect(reply).toContain('aveva già l’accesso');
   test.unreachable.clear();
   await test.write(21, '/start');
-  expect(test.sentTo(21).at(-1)).toBe(template.start);
+  expect(test.sentTo(21).at(-1)).toContain('Che cosa cerchi?');
 });
 
 it('refuses shared people from someone who is not an administrator', async () => {

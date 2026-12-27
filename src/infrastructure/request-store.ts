@@ -1,6 +1,4 @@
 import type { RequestRecord } from '../domain/request';
-import type { RequestMetadataUpdate } from '../domain/request-metadata';
-import type { SeasonContext, SeasonJoin } from '../domain/season-intent';
 import type { TvState, TvTable } from '../domain/tv-state';
 
 export interface RequestSelector {
@@ -18,10 +16,8 @@ export interface RequestStore {
   putTvState?(table: TvTable, state: TvState): Promise<void>;
   getEpisodeRequests?(): Promise<RequestRecord[]>;
   getOpenRequests?(): Promise<RequestRecord[]>;
-  saveSeasonContexts?(contexts: SeasonContext[]): Promise<void>;
   /** Toglie le scelte scadute, che nessun pulsante può più usare. */
   removeExpiredContexts?(now: number): Promise<void>;
-  getSeasonContext?(token: string): Promise<SeasonContext | undefined>;
   getRecoverableRequests?(now: number): Promise<RequestRecord[]>;
   getNotificationRequests?(now: number): Promise<RequestRecord[]>;
   /** Le richieste con almeno un avviso mai tentato. */
@@ -31,14 +27,9 @@ export interface RequestStore {
   getRowsByUser(userId: number | string): Promise<RequestRecord[]>;
   saveRequest(request: RequestRecord): Promise<void>;
   updateRequest(request: RequestSelector, update: Partial<RequestRecord>): Promise<void>;
-  updateMetadata(
-    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
-    update: RequestMetadataUpdate
-  ): Promise<void>;
   addUser(
     request: RequestSelector,
     userId: number | string,
-    actionId?: string,
-    seasonJoin?: SeasonJoin
+    actionId?: string
   ): Promise<RequestRecord>;
 }

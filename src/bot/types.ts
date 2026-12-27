@@ -3,11 +3,9 @@ import type { RequestStore } from '../infrastructure/request-store';
 import type { SqlArrivals } from '../infrastructure/sql-arrivals';
 import type { SqlPresentNotices } from '../infrastructure/sql-present-notices';
 import type { PlexAvailability } from '../domain/plex-availability';
-import type { LocalizedMetadataProvider } from '../domain/content-metadata';
 import type { PlexServerStatus } from '../domain/plex-server-status';
 import type { RecoveryControl } from './recovery-control';
 import type { RecoveryPanel } from './recovery-panel';
-import type { TvEpisodeCatalog } from '../domain/tv-catalog';
 import type { TitleCatalog } from '../domain/title-catalog';
 import type { OpenCards } from '../domain/open-card';
 import type { Usage } from '../domain/free-limits';
@@ -26,10 +24,8 @@ export interface HandlerDependencies {
   logChannel: string;
   plex?: PlexAvailability;
   plexStatus?: PlexServerStatus;
-  metadata?: LocalizedMetadataProvider;
   recovery?: RecoveryControl;
   recoveryPanel?: RecoveryPanel;
-  tvCatalog?: TvEpisodeCatalog;
   /** Presente solo quando TMDB è configurato: il logo è la condizione per usarlo. */
   tvAttributionLogoUrl?: string;
   /** Le immagini di `/credits`, con e senza il logo di TMDB; senza, i crediti sono un testo. */
@@ -40,7 +36,6 @@ export interface HandlerDependencies {
   onCloudflare?: boolean;
   /** Il consumo del piano gratuito; assente senza il token per leggerlo. */
   usage?: () => Promise<Usage>;
-  tvFlowEnabled?: boolean;
   /** Se manca, `/dona` non esiste e le notifiche non la citano. */
   donationUrl?: string;
   /** Recap delle novità; assente finché non è configurato il suo canale. */
@@ -49,8 +44,6 @@ export interface HandlerDependencies {
   statistics?: Statistics;
   /** Uscite e titoli che mancano, per chi gestisce il bot; assente senza TMDB o senza Plex. */
   radar?: Radar;
-  /** Percorso semplificato: si scrive il titolo e si chiede con un tocco. */
-  simpleFlow?: boolean;
   titles?: TitleCatalog;
   /** L'ultima schermata di ogni chat; senza, i pulsanti superati restano visibili. */
   openCards?: OpenCards;
@@ -65,4 +58,4 @@ export interface HandlerDependencies {
 
 /** Dipendenze con i default già applicati, consumate dai flussi interni. */
 export type ResolvedDependencies = HandlerDependencies &
-  Required<Pick<HandlerDependencies, 'plex' | 'plexStatus' | 'metadata'>>;
+  Required<Pick<HandlerDependencies, 'plex' | 'plexStatus' | 'titles'>>;

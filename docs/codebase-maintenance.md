@@ -1,9 +1,5 @@
 # Conservazione dei dati e manutenzione del codebase
 
-Il piano di analisi del 19 ottobre 2026 è stato approvato integralmente. Le
-correzioni erano nate sull'archivio Google Sheets e valgono ora sul database del Durable
-Object, sempre con un solo writer.
-
 ## Archivio notifiche
 
 `notification_archive` contiene `id`, `owner`, `payload`. Conserva integralmente
@@ -35,8 +31,7 @@ eliminato. Richieste, obiettivi e `action_ids` non vengono toccati.
 Le righe del database restano in memoria finché l'istanza è attiva e ogni scrittura aggiorna
 prima il database e poi la memoria. Un errore di scrittura non lascia in memoria valori non salvati.
 
-Le cache di risultati Plex e metadati IMDb hanno al massimo 256 chiavi ciascuna.
-La prima usa il TTL della policy Plex; la seconda scade dopo 24 ore. Le letture
+La cache dei risultati Plex ha al massimo 256 chiavi e usa il TTL della policy Plex. Le letture
 eliminano elementi scaduti e aggiornano l'ordine d'uso; gli inserimenti espellono
 gli elementi scaduti e poi quello meno recentemente utilizzato. La cache TMDB
 mantiene il limite e il TTL già previsti.
@@ -69,29 +64,3 @@ non compaiono.
 `GOOGLE_SPREADSHEET_ID` indica il foglio del report, facoltativo; senza, il bot funziona e non scrive
 nulla. Le schede e le loro colonne sono in `src/bot/report.ts`. `IMPORT_SPREADSHEET_ID` indica il foglio da cui importare i dati della versione
 precedente, che viene soltanto letto. In sviluppo locale non serve alcun foglio.
-
-## Interventi approvati e verifica
-
-| Intervento | Implementazione                                                                                                                        |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| R01        | Stato, action ID ed eventi destinatari persistiti insieme; consegna e recupero condivisi anche per richieste chiuse senza obiettivi TV |
-| R02        | Un tentativo del pannello chiuso per tick e rispetto del backoff                                                                       |
-| R03        | Selezione del lavoro effettivo delle segnalazioni in ordine di scadenza                                                                |
-| R04        | Archivio completo degli esiti terminali prima della compattazione                                                                      |
-| R05        | Vista delle letture limitata alla singola operazione; intestazioni e righe non ricaricate inutilmente                                  |
-| R06        | Piano offline con snapshot, digest, archivio e protezione dei batch parziali                                                           |
-| R07        | Cache IMDb e risultati Plex con capacità e scadenza                                                                                    |
-| R08        | Riconoscimento condiviso degli edit Telegram identici                                                                                  |
-| R09        | Selezione esplicita e validata del documento per ambiente                                                                              |
-| R10        | Rimozione della tastiera inutilizzata, mantenendo i parser legacy                                                                      |
-| R11        | Prompt TV e regola di verifica legacy condivisi                                                                                        |
-| R12        | Contratti importati separatamente dallo store; eliminata la riesportazione circolare TV                                                |
-| R13        | Validatori sugli oggetti riutilizzati da parsing e serializzazione                                                                     |
-| R14        | Raggruppamento episodi senza copie ripetute e ricerca lineare del massimo                                                              |
-| R15        | Giorno italiano calcolato una volta per selezione e helper condiviso con la build                                                      |
-| R16        | Errori sanitizzati nei comandi; contratti minimi delle operazioni e parsing TMDB da unknown                                            |
-| R17        | Documentazione allineata a frequenze, controlli e versione effettivi                                                                   |
-
-La tabella descrive gli interventi di allora; R05, R06 e R09 riguardavano l'archivio su foglio e
-sono stati superati dal database. Le regressioni verificano perdita parziale delle notifiche,
-riavvio, 403, backoff, code di segnalazione e compattazione interrotta.

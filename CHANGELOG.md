@@ -26,7 +26,7 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Accesso su approvazione; gli amministratori approvano o rifiutano chi scrive al bot e
   gestiscono le persone con `/utenti`. Chi aveva già fatto richieste resta abilitato
   (Claude per @mbbflash).
-- Percorso guidato, attivabile nella configurazione, con una sola domanda per schermata. Si sceglie
+- Percorso guidato, con una sola domanda per schermata. Si sceglie
   tra film e serie, si scrive il titolo e il bot ne propone uno alla volta con "È questo?"; il sì
   basta anche per chiederlo, se su Plex non c'è. Ogni percorso finisce con un messaggio che dice
   com'è andata e "Hai finito", e con il solo pulsante "Torna all'inizio". Non serve più uno username
@@ -50,8 +50,8 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   rispondere; facoltativo, con uno script gratuito nel proprio account Google (Claude per
   @mbbflash).
 - Pubblicazione della produzione su Cloudflare, separata dalle prove. Il bot nuovo resta fermo
-  finché un comando apposito non gli passa i messaggi di Telegram, dopo aver confrontato i dati, e
-  un altro comando torna al server precedente (Claude per @mbbflash).
+  finché un comando apposito non gli passa i messaggi di Telegram, dopo aver confrontato i dati
+  (Claude per @mbbflash).
 - `/credits` prende il posto di `/about`; un'immagine in stile titoli di coda con chi ha realizzato e
   mantiene il bot e con i servizi che usa davvero, e sotto i relativi link. I contatti arrivano dalla
   configurazione. `/about` continua a funzionare (Claude per @mbbflash).
@@ -126,6 +126,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 
 ### Rimosso
 
+- Il vecchio percorso delle richieste, con le sue schede, i filtri di `/richieste` e gli elenchi di
+  episodi. Un pulsante rimasto da allora risponde che non vale più e riporta all'inizio
+  (Claude per @mbbflash).
 - Tutto ciò che serviva ad AWS; il bot si pubblica solo su Cloudflare. I dati della versione
   precedente si importano dal suo foglio Google (Claude per @mbbflash).
 

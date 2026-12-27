@@ -51,22 +51,3 @@ export const assertCanReport = (issues: ContentIssue[], user: string): void => {
     );
   }
 };
-
-/** Un limite raggiunto si spiega in chat; ogni altro errore prosegue. */
-export const explainLimits =
-  <Input>(
-    api: HandlerDependencies['api'],
-    chatOf: (input: Input) => number | undefined,
-    handle: (input: Input) => Promise<void>
-  ) =>
-  async (input: Input): Promise<void> => {
-    try {
-      await handle(input);
-    } catch (error) {
-      const chat = chatOf(input);
-      if (!(error instanceof UserLimitError) || chat === undefined) {
-        throw error;
-      }
-      await api.sendMessage(chat, error.message);
-    }
-  };

@@ -1,8 +1,7 @@
-import { confirmTvFollow } from '../src/bot/tv-follow';
-import { createTvContext } from '../src/bot/tv-common';
 import { newSeriesRound, NOTICES_PER_PASS, SERIES_PER_PASS } from '../src/bot/tv-recovery';
 import { goalsCell, newGoal } from '../src/domain/episode-goals';
 import type { SeriesFollow } from '../src/domain/tv-state';
+import { follow } from './support/follow-and-report';
 import { library } from './support/present-series';
 import { recoverTvSeries } from './support/recover-series';
 import { tvHarness } from './support/tv-flow';
@@ -14,11 +13,6 @@ const present = (...episodes: number[]) => ({
   status: 'present' as const,
   entries: [library('tv', { 3: episodes })],
 });
-const follow = (h: Harness, id: string, user = 7) =>
-  confirmTvFollow(
-    h.deps,
-    createTvContext(user, { chat: user, imdb: id, season: 3, mode: 'follow' })
-  );
 const openSeason = (h: Harness, id: string, language: 'it' | 'any') =>
   h.store.saveRequest({
     request_id: `r-${id}`,
@@ -61,7 +55,7 @@ it('checks a followed series at every round, whatever else is open', async () =>
   for (let index = 1; index <= 10; index += 1) {
     await openSeason(h, imdb(index), 'it');
   }
-  await follow(h, imdb(99));
+  await follow(h, { imdb: imdb(99) });
   h.plex.find.mockClear();
   for (let round = 1; round <= 3; round += 1) {
     now += HALF_HOUR;
@@ -86,7 +80,7 @@ it('tells every follower once, even when they do not fit in one execution', asyn
   const h = tvHarness();
   const people = NOTICES_PER_PASS + 5;
   for (let user = 1; user <= people; user += 1) {
-    await follow(h, imdb(1), user);
+    await follow(h, { imdb: imdb(1), user: String(user), chat: user });
   }
   now += HALF_HOUR;
   h.methods.sendMessage.mockClear();
@@ -113,7 +107,7 @@ it('survives an unreadable request', async () => {
     status: '',
     episode_goals: '{',
   });
-  await follow(h, imdb(2));
+  await follow(h, { imdb: imdb(2) });
   now += HALF_HOUR;
   await wholeRound(h);
   const [state] = [...h.states.get('series_follows')!.values()] as SeriesFollow[];

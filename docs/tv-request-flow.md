@@ -1,16 +1,15 @@
-# Richieste TV v2: flusso e preparazione della release
+# Richieste e segnalazioni delle serie
 
-Obiettivi, scelte, follow e segnalazioni stanno nel database del bot. L’integrazione in `develop` non attiva il bot di produzione.
+Che cosa vede chi chiede sta in [simple-request-flow.md](simple-request-flow.md). Qui ci sono gli
+obiettivi per episodio, la gestione nel canale degli amministratori, le stagioni seguite e i tentativi.
 
-## Comportamento
+## Obiettivi
 
-Dopo l’identificazione IMDb, la scheda propone l’ultima stagione regolare presente su Plex, al massimo la successiva nota e «Altre opzioni». Se la serie è assente o ha soltanto speciali, propone S01. La navigazione modifica lo stesso messaggio e disattiva le anteprime.
-
-«Aggiorna» confronta gli episodi con prima uscita originale trascorsa con l’unione delle librerie Plex. Il giorno di uscita, una data nulla e un episodio futuro restano fuori dal calcolo automatico. Senza dati attendibili si possono indicare episodi o richiedere una verifica generica. Anime, ordini alternativi e numerazioni incompatibili passano alla selezione manuale. L’intera serie usa al massimo 20 stagioni e 200 episodi per conferma; senza catalogo rimane disponibile una richiesta generica esplicitamente non verificata.
-
-Il riepilogo accetta un insieme finito e consente di cambiarne il requisito audio. Italiano è il default: la presenza su Plex non prova il doppiaggio. L’amministratore deve attestare il requisito italiano; gli obiettivi in qualsiasi lingua possono avanzare automaticamente. TMDB non prova la conclusione della singola stagione: il bot usa «tutti gli episodi usciti risultano su Plex».
-
-Una conferma autorizza la creazione o l’unione nella stessa pratica stagionale. Il controllo finale Plex non amplia l’insieme. Ogni utente conserva il proprio obiettivo e il proprio stato. Le vecchie richieste mantengono il loro ambito: dopo un join v2 occorre confermare anche la richiesta precedente prima della chiusura aggregata.
+Una richiesta riguarda una stagione e conserva, per ogni persona, gli episodi voluti e l’audio.
+Italiano è il default; la presenza su Plex non prova il doppiaggio, quindi un amministratore lo deve
+confermare. Gli obiettivi in qualsiasi lingua avanzano da soli. Le richieste arrivate dal bot
+precedente mantengono il loro ambito; se qualcuno si aggiunge, prima della chiusura va confermata
+anche la richiesta precedente.
 
 ## Gestione amministrativa delle serie
 
@@ -28,28 +27,25 @@ Una richiesta generica viene indicata come «episodi non precisati». I vecchi p
 
 Se la richiesta cambia durante una selezione o un riepilogo, la conferma viene invalidata e il pannello invita a rileggere la richiesta. «Annulla» ripristina il pannello senza aggiornare il progresso. Clic ripetuti sulla stessa conferma non generano altri eventi logici. Gli errori callback usano un avviso Telegram senza pubblicare nuovi messaggi di errore nella chat.
 
-«Segui» è un’adesione distinta, limitata alla stagione scelta. Stabilisce una baseline e avvisa delle nuove disponibilità Plex, senza acquisizione automatica. La prima osservazione attendibile dopo un errore non genera notifiche retroattive. La revoca resta disponibile anche con il flusso sospeso. Audio, sottotitoli, file e qualità hanno un percorso separato di segnalazione; la presenza su Plex non risolve una segnalazione.
+Chi segue una serie riceve un avviso per i nuovi episodi della stagione in corso e della successiva,
+contati da quelli già presenti; la prima osservazione attendibile dopo un errore non genera avvisi
+retroattivi. Un problema con un titolo ha una scheda propria, e la presenza su Plex non lo risolve.
 
-## Dati e preparazione
+## Dati
 
-Le colonne `episode_goals`, `episode_events` e `legacy_verification` delle richieste e le tabelle `series_request_batches`, `series_follows` e `content_issues`, con `id` e `payload`, fanno parte del database e non richiedono preparazione.
+Le colonne `episode_goals`, `episode_events` e `legacy_verification` delle richieste e le tabelle
+`series_request_batches`, `series_follows` e `content_issues`, con `id` e `payload`, fanno parte del
+database e non richiedono preparazione. `season_intents` conserva le esigenze delle richieste
+importate dal bot precedente; quelle nuove non la scrivono.
 
-Prima di un rilascio:
-
-1. Impostare insieme `TMDB_READ_ACCESS_TOKEN` e `TMDB_ATTRIBUTION_LOGO_URL`. L’URL deve essere pubblico HTTPS, PNG/JPEG e mostrare un [logo approvato TMDB](https://www.themoviedb.org/about/logos-attribution), senza alterazioni. `/credits` mostra logo e avviso richiesti dalle [condizioni d’uso](https://www.themoviedb.org/api-terms-of-use), paragrafo 3; il logo deve notarsi meno del nome del bot. Senza entrambe le impostazioni il runtime usa il fallback manuale. Il comando di pubblicazione controlla token e logo.
-2. Verificare `/credits` sul bot di prova. Non stampare il token e non inserirlo nell’URL.
-3. Provare E01–E06 presenti contro E01–E08 usciti, unione a pratica aperta, arrivo E07, attestazione italiana E07/E08, revoca follow e una segnalazione. Controllare che ogni giro visiti tutte le serie dovute e che un errore provider non blocchi le altre.
-
-Il batch interattivo conserva il progresso e propone la ripresa quando esaurisce il tempo previsto. `TV_FLOW_ENABLED=false` sospende il flusso.
+TMDB è facoltativo. `TMDB_READ_ACCESS_TOKEN` e `TMDB_ATTRIBUTION_LOGO_URL` si impostano insieme;
+l’indirizzo deve essere HTTPS pubblico, PNG o JPEG, e mostrare un
+[logo approvato TMDB](https://www.themoviedb.org/about/logos-attribution) senza alterazioni, come
+chiedono le [condizioni d’uso](https://www.themoviedb.org/api-terms-of-use), paragrafo 3. Il comando
+di pubblicazione controlla token e logo.
 
 ## Retry e limiti
 
-Ogni stagione ha un’azione idempotente, il batch salva il progresso e il retry riprende solo le parti pendenti. Le celle hanno il limite operativo di 40.000 caratteri e vengono validate prima della scrittura; non vengono troncate. Le notifiche persistono il tentativo prima dell’invio e l’esito dopo, con massimo cinque tentativi. Un esito Telegram sconosciuto può produrre una copia al retry. Un 403 disabilita il follow interessato. Gli stati falliti rimangono ispezionabili nei payload operativi.
+Le celle hanno il limite operativo di 40.000 caratteri e vengono validate prima della scrittura; non vengono troncate. Le notifiche persistono il tentativo prima dell’invio e l’esito dopo, con massimo cinque tentativi. Un esito Telegram sconosciuto può produrre una copia al retry. Un 403 disabilita il follow interessato. Gli stati falliti rimangono ispezionabili nei payload operativi.
 
 Ogni 30 minuti si controllano tutte le serie dovute, cinque per esecuzione e con esecuzioni consecutive; ogni esecuzione invia al massimo 15 avvisi. Una serie si interroga su Plex solo se qualcuno la segue o se una sua richiesta può cambiare senza un amministratore. Il tick rapido del recupero log non riconcilia le serie. Monitorare crescita di celle e backlog prima di aumentare frequenza o volume.
-
-## Sospensione e rollback
-
-Per sospendere gli ingressi e i tick v2, rilasciare la stessa build con `TV_FLOW_ENABLED=false`. Richieste e payload restano salvati; i pannelli v2 sono in sola lettura, le vecchie callback non possono chiuderli e i follow possono essere revocati.
-
-Un rollback avviene tramite revert su `develop` e nuova release `develop` → `main`. La build di rollback deve conservare lettori e guardie v2 oppure mantenere le pratiche v2 in sola lettura. Tornare semplicemente a una build precedente senza tali guardie permetterebbe chiusure legacy improprie. Non eliminare colonne, tabelle, eventi o obiettivi per eseguire il rollback. Verificare nuovamente il webhook e provare le callback dei pannelli precedenti.

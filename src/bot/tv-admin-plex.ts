@@ -1,5 +1,4 @@
 import { extractImdbId } from '../domain/imdb-identity';
-import { plexCheckOptions } from '../domain/plex-availability';
 import { episodeList, goalsFromCell } from '../domain/episode-goals';
 import { seasonState } from '../domain/series-overview';
 import { isClosed, type RequestRecord } from '../domain/request';
@@ -9,11 +8,10 @@ import { openGoal, showAdminCard } from './tv-admin-view';
 
 export const checkAdminPlex = async (deps: ResolvedDependencies, request: RequestRecord) => {
   const imdb = extractImdbId(request.id)!;
-  const availability = await deps.plex.find(
-    imdb,
-    'series',
-    plexCheckOptions(deps.metadata, imdb, 'series', { skipRecent: true, forceRefresh: true })
-  );
+  const availability = await deps.plex.find(imdb, 'series', {
+    skipRecent: true,
+    forceRefresh: true,
+  });
   const state = seasonState(availability, request.season ?? 0);
   const coverage =
     availability.status === 'unknown'

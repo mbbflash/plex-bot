@@ -1,7 +1,12 @@
 import type { ContentType } from '../domain/content-type';
 import { boundedText } from './bounded-body';
-import { MAX_SUGGESTIONS_BYTES, parseJsonp } from './imdb-suggestions';
 import type { TitleCatalog, TitleDetails, TitleMatch, TitleRef } from '../domain/title-catalog';
+
+const MAX_SUGGESTIONS_BYTES = 1024 * 1024;
+
+/** La risposta è JSONP, `imdb$titolo({...})`: il JSON sta tra la prima e l'ultima graffa. */
+const parseJsonp = (body: string): { d?: unknown } =>
+  JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)) as { d?: unknown };
 
 const TIMEOUT_MS = 5_000;
 const MAX_MATCHES = 10;

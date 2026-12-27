@@ -1,26 +1,16 @@
 import type { BotDatabase } from './bot-database';
 import type { TableRow } from './stored-tables';
 import { serializeMutation } from '../domain/serial-queue';
-import { findRequestRow, matchesRequestId } from './sql-request-selector';
-import { isClosed, RequestRecord, requesterIds, sameSeason } from '../domain/request';
-import type { RequestMetadataUpdate } from '../domain/request-metadata';
+import { findRequestRow } from './sql-request-selector';
+import { isClosed, RequestRecord, requesterIds } from '../domain/request';
 import {
   keepsRequestActions,
   requestActions,
   validateCell,
   withRequestAction,
 } from '../domain/request-actions';
-import {
-  acceptedSeasonIntents,
-  seasonContextActions,
-  withSeasonContextActions,
-  SeasonContext,
-  SeasonJoin,
-} from '../domain/season-intent';
-
-import { seasonJoinUpdate } from '../domain/season-join';
+import { acceptedSeasonIntents } from '../domain/season-intent';
 import { assertSavedInstance, optionalString, toRequestRecord } from './sql-request-record';
-import { getSeasonContext, saveSeasonContexts } from './sql-season-contexts';
 import { deliveryDue, deliveryPending } from '../domain/request-delivery';
 
 import type { RequestSelector, RequestStore } from './request-store';
@@ -54,16 +44,8 @@ export class SqlRequestStore implements RequestStore {
       .map((row) => toRequestRecord(row.toObject() as Record<string, unknown>));
   }
 
-  async saveSeasonContexts(contexts: SeasonContext[]): Promise<void> {
-    return serializeMutation(() => saveSeasonContexts(this.database, contexts));
-  }
-
   async removeExpiredContexts(now: number): Promise<void> {
     return serializeMutation(() => removeExpiredContexts(this.database, now));
-  }
-
-  async getSeasonContext(token: string): Promise<SeasonContext | undefined> {
-    return getSeasonContext(this.database, token);
   }
 
   private loadRows(): Promise<TableRow[]> {
@@ -204,33 +186,10 @@ export class SqlRequestStore implements RequestStore {
     throw new Error('Request instance not found');
   }
 
-  async updateMetadata(
-    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
-    update: RequestMetadataUpdate
-  ): Promise<void> {
-    return serializeMutation(() => this.applyMetadata(request, update));
-  }
-
-  private async applyMetadata(
-    request: Pick<RequestRecord, 'id' | 'timestamp' | 'request_id' | 'season'>,
-    update: RequestMetadataUpdate
-  ): Promise<void> {
-    const rows = await this.loadRows();
-    const row = findRequestRow(
-      rows,
-      request.request_id ? { request_id: request.request_id } : request
-    );
-    if (row) {
-      row.assign(update);
-      await row.save();
-    }
-  }
-
   async addUser(
     request: RequestSelector,
     userId: number | string,
-    actionId?: string,
-    seasonJoin?: SeasonJoin
+    actionId?: string
   ): Promise<RequestRecord> {
     return serializeMutation(async () => {
       const rows = await this.loadRows();
@@ -239,23 +198,6 @@ export class SqlRequestStore implements RequestStore {
         throw new Error('Request instance is closed or missing');
       }
       const current = toRequestRecord(row.toObject() as Record<string, unknown>);
-      const seasonUpdate: Partial<RequestRecord> = {};
-      if (seasonJoin) {
-        const { context } = seasonJoin;
-        if (
-          !matchesRequestId(row, context.intent.imdbId) ||
-          !sameSeason(row.get('season'), context.intent.season)
-        ) {
-          throw new Error('Explicit consent for this request instance required');
-        }
-        for (const action of seasonContextActions(context)) {
-          const consumed = findRequestRow(rows, { action_id: action });
-          if (consumed && consumed !== row) {
-            throw new Error('Season context already consumed');
-          }
-        }
-        Object.assign(seasonUpdate, seasonJoinUpdate(current, seasonJoin, userId));
-      }
       if (actionId) {
         const prior = findRequestRow(rows, { action_id: actionId });
         if (prior && prior !== row) {
@@ -267,11 +209,7 @@ export class SqlRequestStore implements RequestStore {
       );
       row.assign({
         users: validateCell(users),
-        ...seasonUpdate,
-        action_ids: withSeasonContextActions(
-          withRequestAction(current.action_ids, actionId),
-          seasonJoin?.context
-        ),
+        action_ids: withRequestAction(current.action_ids, actionId),
         delivery_status: 'pending',
         delivery_next_retry_at: '',
       });

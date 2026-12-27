@@ -7,7 +7,6 @@ import type { Environment, PlexEnvironment } from './config/environment';
 import type { RecoveryScheduler } from './domain/recovery-control';
 import type { BotDatabase } from './infrastructure/bot-database';
 import { readUsage, usageConfig } from './infrastructure/cloudflare-usage';
-import { imdbMetadataProvider } from './infrastructure/imdb';
 import { CachedPlexAvailability } from './infrastructure/plex-availability';
 import { PlexClient } from './infrastructure/plex-client';
 import {
@@ -27,8 +26,7 @@ import { prepareRecoveryPanel, SqlRecoveryPanelStore } from './infrastructure/sq
 import { SqlRequestStore } from './infrastructure/sql-request-store';
 import { prepareUserAccess, SqlUserAccessStore } from './infrastructure/sql-user-access';
 import { SqlTmdbSwitch } from './infrastructure/sql-tmdb-switch';
-import { createTitleCatalog, switchedTvCatalog } from './infrastructure/titles';
-import { TmdbCatalog } from './infrastructure/tmdb-catalog';
+import { createTitleCatalog } from './infrastructure/titles';
 import { TmdbRadar } from './infrastructure/tmdb-radar';
 import { wantedSeries } from './infrastructure/wanted-series';
 
@@ -91,7 +89,6 @@ export const configuredBot = (
     botInfo: environment.botInfo,
     logChannel: environment.logChannel,
     donationUrl: environment.donationUrl,
-    simpleFlow: environment.simpleFlow,
     label: environment.label,
     titles: createTitleCatalog(token, tmdb),
     openCards: database.openCards,
@@ -125,8 +122,6 @@ export const configuredBot = (
             wanted: () => wantedSeries(database),
           }
         : undefined,
-    metadata: imdbMetadataProvider,
-    tvCatalog: tmdb && switchedTvCatalog(new TmdbCatalog(token), tmdb),
     tmdb,
     tvAttributionLogoUrl: token && process.env.TMDB_ATTRIBUTION_LOGO_URL,
     creditsImages: {
@@ -136,7 +131,6 @@ export const configuredBot = (
     // Gli allarmi che fanno da orologio esistono solo su Cloudflare, mai in locale.
     onCloudflare: scheduler !== undefined,
     usage: usage && (() => readUsage(usage)),
-    tvFlowEnabled: process.env.TV_FLOW_ENABLED !== 'false',
     recoveryAdapters: scheduler && {
       store: new SqlRecoveryStateStore(database),
       panelStore: new SqlRecoveryPanelStore(database),

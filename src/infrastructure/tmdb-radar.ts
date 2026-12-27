@@ -1,5 +1,5 @@
 import type { AiredEpisode, RadarFilm, RadarSeries } from '../domain/radar';
-import { validAirDate } from '../domain/tv-catalog';
+import { validAirDate } from '../domain/calendar-day';
 import { boundedText } from './bounded-body';
 import { globalFetch } from './global-fetch';
 

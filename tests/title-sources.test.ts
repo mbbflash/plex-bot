@@ -1,7 +1,6 @@
 import { searchTitles, type TitleCatalog, type TitleMatch } from '../src/domain/title-catalog';
-import type { TvEpisodeCatalog } from '../src/domain/tv-catalog';
 import { ImdbTitles } from '../src/infrastructure/imdb-titles';
-import { createTitleCatalog, switchedTvCatalog } from '../src/infrastructure/titles';
+import { createTitleCatalog } from '../src/infrastructure/titles';
 import { ANNA, askBot } from './support/ask-bot';
 import { film, series } from './support/ask-titles';
 
@@ -68,26 +67,6 @@ it('makes no TMDB call at all while it is off', async () => {
   expect(tmdb.details).not.toHaveBeenCalled();
   state.enabled = true;
   expect(await catalog.search('dune')).toEqual([fromTmdb]);
-});
-
-it('switches the detailed season screens at once', async () => {
-  const seasons = jest.fn().mockResolvedValue(new Map());
-  const full = {
-    series: jest.fn().mockResolvedValue({ title: 'x' }),
-    season: jest.fn().mockResolvedValue({ season: 1 }),
-    seasons,
-  } as unknown as Required<TvEpisodeCatalog>;
-  let enabled = false;
-  const catalog = switchedTvCatalog(full, { enabled: async () => enabled });
-  expect(await catalog.series('tt1')).toBeUndefined();
-  expect(await catalog.season('tt1', 1)).toBeUndefined();
-  expect(await catalog.seasons!('tt1', [1])).toBeUndefined();
-  expect(full.series).not.toHaveBeenCalled();
-  expect(seasons).not.toHaveBeenCalled();
-  enabled = true;
-  expect(await catalog.series('tt1')).toEqual({ title: 'x' });
-  expect(await catalog.season('tt1', 1)).toEqual({ season: 1 });
-  expect(await catalog.seasons!('tt1', [1])).toEqual(new Map());
 });
 
 it('goes on from a TMDB card after TMDB is turned off', async () => {

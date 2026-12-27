@@ -1,7 +1,7 @@
 import type { CallbackQuery } from 'grammy/types';
 import { randomUUID } from 'node:crypto';
 import { requestNotificationEvents } from '../../domain/request-notifications';
-import { legacyStatusEvents, deliverLegacyRequestEffects } from '../request-notifications';
+import { deliverLegacyRequestEffects } from '../request-notifications';
 import { isClosed, sameSeason, RequestRecord } from '../../domain/request';
 import { extractImdbId } from '../../domain/imdb-identity';
 import { requestActions, withRequestAction } from '../../domain/request-actions';
@@ -14,28 +14,24 @@ import { requestKeyFromLog } from '../log-message';
 import { requestNotices } from '../ask/notices';
 import type { HandlerDependencies } from '../types';
 
-type LogChannelDependencies = Pick<
-  HandlerDependencies,
-  'api' | 'store' | 'donationUrl' | 'simpleFlow'
->;
+type LogChannelDependencies = Pick<HandlerDependencies, 'api' | 'store' | 'donationUrl'>;
 
 const statusTransitions = { stall: 'attesa', success: 'completata', deny: 'declinata' } as const;
 
 /** Salva l'esito e gli avvisi per chi ha chiesto, da mandare con `deliverLegacyRequestEffects`. */
 export const saveOutcome = async (
-  { store, simpleFlow, donationUrl }: LogChannelDependencies,
+  { store, donationUrl }: LogChannelDependencies,
   request: RequestRecord,
   action: AdminAction,
   pressed?: string
 ): Promise<RequestRecord> => {
-  const statusEvents = simpleFlow ? requestNotices : legacyStatusEvents;
   const update: Partial<RequestRecord> = {
     request_id: request.request_id ?? randomUUID(),
     status: statusTransitions[action],
     action_ids: withRequestAction(request.action_ids, pressed),
     episode_events: JSON.stringify([
       ...requestNotificationEvents(request.episode_events),
-      ...statusEvents(request, action, Boolean(donationUrl)),
+      ...requestNotices(request, action, Boolean(donationUrl)),
     ]),
     delivery_status: 'pending',
     delivery_attempts: 0,

@@ -164,7 +164,7 @@ export const recoverSeriesPass = async (
   deps: ResolvedDependencies,
   { round, deadline, turn }: PassOptions
 ): Promise<boolean> => {
-  if (!deps.tvFlowEnabled || !deps.store.getEpisodeRequests) {
+  if (!deps.store.getEpisodeRequests) {
     return false;
   }
   round.notices = 0;

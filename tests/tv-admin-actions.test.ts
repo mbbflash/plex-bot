@@ -3,9 +3,8 @@ import { parseTvState } from '../src/domain/tv-state';
 import { requestCard } from '../src/bot/request-log-view';
 import { adminKeyboard } from '../src/bot/admin-actions';
 import { saveTvState } from '../src/bot/tv-common';
-import { handleTvAdminCallback } from '../src/bot/handlers/tv-admin-handler';
 import { makeGoal, setup } from './support/tv-admin';
-import { callbackData, labels, query, range } from './support/present-series';
+import { callbackData, labels, range } from './support/present-series';
 
 it('completes a generic Italian season from channel buttons, with explicit consent and no text replies', async () => {
   const observedAt = '2026-10-08T20:44:42.830Z';
@@ -36,7 +35,7 @@ it('completes a generic Italian season from channel buttons, with explicit conse
   });
   expect(h.methods.sendMessage).toHaveBeenCalledWith(
     7,
-    expect.stringContaining('disponibile'),
+    expect.stringContaining('è su Plex'),
     expect.anything()
   );
   expect(h.methods.sendMessage.mock.calls.some((call) => Number(call[0]) === -100)).toBe(false);
@@ -154,7 +153,7 @@ it('rejects a confirmation after another requester expands the request', async (
   expect(h.context().consumed).toBe(true);
 });
 
-it.each(['foreign', 'expired', 'replaced', 'nonadmin', 'disabled'])(
+it.each(['foreign', 'expired', 'replaced', 'nonadmin'])(
   'rejects a %s confirmation',
   async (reason) => {
     const h = await setup();
@@ -170,27 +169,9 @@ it.each(['foreign', 'expired', 'replaced', 'nonadmin', 'disabled'])(
     if (reason === 'nonadmin') {
       h.methods.getChatMember.mockResolvedValue({ status: 'member' });
     }
-    if (reason === 'disabled') {
-      h.deps.tvFlowEnabled = false;
-    }
-    // The router resolves its own dependency object; call the TV handler to test the runtime flag.
     const overrides =
       reason === 'foreign' ? { from: { id: 8, is_bot: false, first_name: 'Other' } } : {};
-    if (reason === 'disabled') {
-      await handleTvAdminCallback(
-        {
-          ...query(`ta:${ctx.id}:confirm`),
-          message: {
-            message_id: 4321,
-            date: 1,
-            chat: { id: -100, type: 'channel', title: 'Admin' },
-          },
-        },
-        h.deps
-      );
-    } else {
-      await h.click(`ta:${ctx.id}:confirm`, overrides);
-    }
+    await h.click(`ta:${ctx.id}:confirm`, overrides);
     expect(goalsFromCell((await h.row()).episode_goals)[0].status).toBe('active');
     expect(h.methods.sendMessage).not.toHaveBeenCalled();
   }

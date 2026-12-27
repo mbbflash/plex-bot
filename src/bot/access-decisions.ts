@@ -7,16 +7,12 @@ import {
 } from '../domain/user-access';
 import { accessCardKeyboard, accessCardText } from './access-view';
 import { logCallbackFailure } from './callback-feedback';
-import { startMenuOptions } from './start-menu';
 import { say } from './ask/screen';
 import { homeScreen } from './ask/screens';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
 
-export type AccessDependencies = Pick<
-  HandlerDependencies,
-  'api' | 'logChannel' | 'simpleFlow' | 'openCards'
-> & {
+export type AccessDependencies = Pick<HandlerDependencies, 'api' | 'logChannel' | 'openCards'> & {
   access: UserAccessStore;
 };
 export type AccessDecision = Exclude<AccessStatus, 'pending'>;
@@ -104,10 +100,8 @@ export const notifyAccess = async (
   status: 'approved' | 'denied'
 ): Promise<boolean> => {
   try {
-    if (status === 'approved' && deps.simpleFlow) {
-      await say(deps, { chat: Number(id) }, homeScreen(template.accessApprovedSimple));
-    } else if (status === 'approved') {
-      await deps.api.sendMessage(Number(id), template.accessApproved, startMenuOptions());
+    if (status === 'approved') {
+      await say(deps, { chat: Number(id) }, homeScreen(template.accessApproved));
     } else {
       await deps.api.sendMessage(Number(id), template.accessDenied());
     }

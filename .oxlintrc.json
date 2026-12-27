@@ -22,6 +22,7 @@
     "eslint/no-lonely-if": "error",
     "eslint/no-unneeded-ternary": "error",
     "eslint/no-useless-return": "error",
+    "eslint/no-unused-vars": "error",
     "eslint/prefer-object-spread": "off",
     "eslint/no-console": "off"
   }

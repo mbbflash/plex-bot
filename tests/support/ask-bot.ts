@@ -227,10 +227,7 @@ export const askBot = (titles?: TitleCatalog) => {
       presentNotices: database.presentNotices,
       access: access.store,
       plex: { find },
-      metadata: { find: async () => ({ status: 'unavailable' }) },
       titles: titles ?? { search, details: async () => world.details },
-      simpleFlow: true,
-      tvFlowEnabled: true,
     });
     started.api.config.use(transformer);
     return started;

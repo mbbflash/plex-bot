@@ -3,17 +3,13 @@ import * as template from '../src/bot/templates';
 import { parseContacts } from '../src/domain/contact-url';
 
 const access = () => [template.accessDenied(), template.accessRevoked()];
-const outcomes = () => [
-  template.stall('imdb.com/title/tt0133093'),
-  template.deny('imdb.com/title/tt0133093'),
-];
 const second = { SECOND_CONTACT_NAME: 'Prova', SECOND_CONTACT_URL: 'example.test/due' };
 
 afterEach(() => setContacts());
 
 it('names the administrator without a link when there is no contact', () => {
   expect(contactButtons()).toEqual([]);
-  for (const text of [...access(), ...outcomes(), template.donate()]) {
+  for (const text of [...access(), template.donate()]) {
     expect(text).toContain('Matteo');
     expect(text).not.toMatch(/undefined|\[Matteo\]| su $/);
   }
@@ -23,10 +19,6 @@ it('sends people only to whoever runs the bot', () => {
   setContacts(parseContacts({ CONTACT_URL: 'example.test/uno', ...second }));
   expect(contactButtons()).toEqual([{ text: 'Scrivi a Matteo', url: 'https://example.test/uno' }]);
   expect(access().every((text) => text.endsWith(' su example.test/uno'))).toBe(true);
-  for (const text of outcomes()) {
-    expect(text).toContain('contatta [Matteo](https://example.test/uno)\\.');
-    expect(text).not.toContain('Prova');
-  }
   expect(template.donate()).toContain('[Matteo](https://example.test/uno)');
 });
 

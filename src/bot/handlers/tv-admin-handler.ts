@@ -6,7 +6,6 @@ import { goalsFromCell, parseEpisodes } from '../../domain/episode-goals';
 import { withRequestAction, requestActions } from '../../domain/request-actions';
 import { withDefaultDependencies } from '../dependencies';
 import { ALREADY_CLOSED, CHANGED, declineQuestion, isSameRequest, TOLD } from '../decline';
-import { requestCard } from '../request-log-view';
 import { isCallbackAdministrator } from '../admin-access';
 import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
 import { handleAdminConfirmation } from '../tv-admin-confirmation';
@@ -16,14 +15,6 @@ import { checkAdminPlex } from '../tv-admin-plex';
 import { ownedTvContext, replyTvToken, saveTvState, tvPrompt } from '../tv-common';
 import { deliverGoalEvents, persistGoalProgress } from '../tv-progress';
 
-const showSuspended = (deps: ResolvedDependencies, request: RequestRecord) =>
-  editAdminPanel(
-    deps,
-    request,
-    requestCard(request, ['Gestione serie temporaneamente sospesa.']),
-    []
-  );
-
 /** Mette in pausa o rifiuta ciò che è ancora aperto; il rifiuto solo dopo la conferma. */
 const setAside = async (
   deps: ResolvedDependencies,
@@ -32,11 +23,6 @@ const setAside = async (
   { action, scope }: { action: 'pause' | 'deny'; scope?: string }
 ): Promise<void> => {
   const answer = (text?: string) => acknowledgeCallback(deps.api, query.id, text);
-  if (!deps.tvFlowEnabled) {
-    await answer();
-    await showSuspended(deps, request);
-    return;
-  }
   if (requestActions(request.action_ids).includes(query.id)) {
     await answer();
     return;
@@ -104,10 +90,6 @@ export const handleTvAdminCallback = async (
     return true;
   }
   await answer();
-  if (!deps.tvFlowEnabled) {
-    await showSuspended(deps, request);
-    return true;
-  }
   if (match[2] === 'check') {
     await checkAdminPlex(deps, request);
   } else if (match[2] === 'back') {
@@ -134,7 +116,7 @@ export const handleTvAdminReply = async (
   if (context?.mode !== 'admin-attest') {
     return false;
   }
-  if (!deps.tvFlowEnabled || context.consumed || context.adminAction) {
+  if (context.consumed || context.adminAction) {
     return true;
   }
   const request = await deps.store.getRow({

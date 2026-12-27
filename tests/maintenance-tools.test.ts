@@ -4,8 +4,6 @@ import { contextDisposition } from '../src/domain/context-maintenance';
 import { createTvContext } from '../src/bot/tv-common';
 import { newGoal } from '../src/domain/episode-goals';
 import { romeDay } from '../src/domain/calendar-day';
-import { seasonContext, seasonIntent } from '../src/domain/season-intent';
-import { ImdbAdapter } from '../src/infrastructure/imdb';
 
 it('expires cache entries and evicts the least recently used key at capacity', () => {
   let time = 0;
@@ -20,17 +18,6 @@ it('expires cache entries and evicts the least recently used key at capacity', (
   cache.set('d', 4, 100);
   expect(cache.get('d')).toBe(4);
   expect(() => new ExpiringCache(0)).toThrow('capacity');
-});
-
-it('refreshes IMDb metadata after the one-day cache lifetime', async () => {
-  let time = 0;
-  const client = jest.fn(async () => ({ id: 'tt1234567', name: 'Title', type: 'feature' }));
-  const adapter = new ImdbAdapter(client, 100, () => new Date(time));
-  await adapter.find('tt1234567', 'movie');
-  time += 24 * 60 * 60_000;
-  expect(adapter.cached('tt1234567', 'movie')).toBeUndefined();
-  await adapter.find('tt1234567', 'movie');
-  expect(client).toHaveBeenCalledTimes(2);
 });
 
 it('accepts only the bare identifier of the spreadsheet', () => {
@@ -72,8 +59,18 @@ it('removes only expired choices, never cursors, partial batches or invalid payl
     })),
   };
   const legacy = {
-    ...seasonContext(10, seasonIntent('tt1234567', 3, { status: 'absent' })),
+    token: '00000000-0000-4000-8000-000000000001',
+    chatId: 10,
     expiresAt: now - 1,
+    intent: {
+      imdbId: 'tt1234567',
+      season: 3,
+      kind: 'absent-season',
+      missing: [],
+      label: 'Stagione intera',
+      coverage: 'Non presente',
+      observedAt: new Date(now).toISOString(),
+    },
   };
   const season = {
     token: legacy.token,

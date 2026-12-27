@@ -1,21 +1,5 @@
-import { extractImdbId, formatLegacyRequestId, requireImdbId } from '../domain/imdb-identity';
+import { extractImdbId, formatLegacyRequestId } from '../domain/imdb-identity';
 import type { RequestRecord } from '../domain/request';
-import { creator, linkedTitle, type AdminCard } from './request-log-view';
-import { rich } from './ask/rich';
-import { smallPreview } from './telegram-messages';
-
-/** Messaggio senza pulsanti per un film già presente su Plex. */
-export const satisfiedCard = (
-  request: Pick<RequestRecord, 'id' | 'madeby'>,
-  availability: string
-): AdminCard => ({
-  ...rich([
-    '✅ ',
-    linkedTitle(request.id),
-    `\nC’era già su Plex · chiesto da ${creator(request.madeby)}\n\n${availability}`,
-  ]),
-  link_preview_options: smallPreview(requireImdbId(request.id)),
-});
 
 /**
  * Ricava la chiave della richiesta dal testo di una scheda del vecchio formato, l'unica con pulsanti

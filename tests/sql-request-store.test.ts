@@ -163,48 +163,6 @@ describe('addUser', () => {
   });
 });
 
-describe('updateMetadata', () => {
-  it('uses the immutable ID when timestamps collide and rejects ambiguous legacy rows', async () => {
-    const { store, saved } = await setup(
-      { id: 'x', timestamp: 'same', request_id: 'one', users: '7' },
-      { id: 'x', timestamp: 'same', request_id: 'two', users: '8' }
-    );
-    await store.updateMetadata(
-      { id: 'x', timestamp: 'same', request_id: 'two' },
-      { title: 'Second' }
-    );
-    expect(saved().map(({ title }) => title)).toEqual([undefined, 'Second']);
-    await expect(
-      store.updateMetadata({ id: 'x', timestamp: 'same' }, { title: 'Ambiguous' })
-    ).rejects.toThrow('Ambiguous');
-  });
-
-  it('targets one legacy row by canonical IMDb id and timestamp, changing nothing else', async () => {
-    const closed = {
-      request_id: 'closed',
-      id: 'imdb.com/title/tt0133093',
-      timestamp: 'old',
-      status: 'completata',
-      users: '1',
-    };
-    const open = {
-      ...closed,
-      request_id: 'open',
-      timestamp: 'new',
-      status: '',
-      madeby: 'alice',
-      title: 'Matrix',
-    };
-    const { store, saved } = await setup(closed, open);
-    const update = { year: '1999', metadata_updated_at: '2026-07-18T12:00:00.000Z' };
-    await store.updateMetadata(
-      { id: 'https://www.imdb.com/it/title/tt0133093/', timestamp: 'new' },
-      update
-    );
-    expect(saved()).toEqual([closed, { ...open, ...update }]);
-  });
-});
-
 it('rejects duplicate legacy message references and preserves another reopened instance', async () => {
   const instance = { id: 'x', chat_id: '-100', status: '' };
   const { store, saved } = await setup(

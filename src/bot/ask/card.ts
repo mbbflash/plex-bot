@@ -1,14 +1,9 @@
 import type { CallbackQuery, InlineKeyboardButton, Message, User } from 'grammy/types';
-import {
-  formatTitleRef,
-  parseTitleRef,
-  type TitleCatalog,
-  type TitleRef,
-} from '../../domain/title-catalog';
+import { formatTitleRef, parseTitleRef, type TitleRef } from '../../domain/title-catalog';
 import type { ResolvedDependencies } from '../types';
 import { KINDS } from './texts';
 
-export type AskDependencies = ResolvedDependencies & { titles: TitleCatalog };
+export type AskDependencies = ResolvedDependencies;
 
 /** Chi sta parlando con il bot e, dopo un tocco, il messaggio da aggiornare. */
 export interface Asker {

@@ -20,19 +20,19 @@ const message = (text: string, prompt?: string): Message =>
 const setup = (donationUrl?: string) => {
   const store = buildStore();
   const { api, methods } = buildApi();
-  const findContent = jest.fn().mockResolvedValue('tt1234567');
+  const search = jest.fn().mockResolvedValue([]);
   const plex = plexResult({ status: 'absent' });
   const plexStatus = { check: jest.fn().mockResolvedValue('up') };
   const handler = createMessageHandler({
     api,
     store,
     logChannel: '-100',
-    findContent,
+    titles: { search, details: jest.fn().mockResolvedValue(undefined) },
     plex,
     plexStatus,
     donationUrl,
   });
-  return { handler, store, methods, findContent, plex, plexStatus };
+  return { handler, store, methods, search, plex, plexStatus };
 };
 
 describe.each(prompts)('commands with prompt %s', (prompt) => {
@@ -48,11 +48,11 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
     '/credits',
     '/about',
   ])('routes %s before interpreting replies', async (command) => {
-    const { handler, store, methods, findContent, plex, plexStatus } = setup(
+    const { handler, store, methods, search, plex, plexStatus } = setup(
       'https://example.test/dona'
     );
     await handler(message(command, prompt));
-    expect(findContent).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
     expect(plex.find).not.toHaveBeenCalled();
     if (/richieste/i.test(command)) {
       expect(store.getRowsByUser).toHaveBeenCalledWith(7);
@@ -71,7 +71,9 @@ describe.each(prompts)('commands with prompt %s', (prompt) => {
       );
     } else {
       const expected = /start|help/i.test(command)
-        ? 'Quale tipo'
+        ? /start/.test(command)
+          ? 'Che cosa cerchi'
+          : 'Di che cosa hai bisogno'
         : command === '/dona'
           ? 'PayPal'
           : 'Non riconosco';
@@ -96,15 +98,8 @@ it('opens the configured donation page and hides the command without one', async
 it.each(['Face/Off', '/non-comando'])(
   'keeps ordinary titles such as %s searchable',
   async (title) => {
-    const { handler, findContent } = setup();
+    const { handler, search } = setup();
     await handler(message(title, prompts[1]));
-    expect(findContent).toHaveBeenCalledWith(title, 'movie');
+    expect(search).toHaveBeenCalledWith(title);
   }
 );
-
-it.each(['3', 'S03', 'stagione 3', 'S00'])('keeps season input %s', async (input) => {
-  const { handler, plex, findContent } = setup();
-  await handler(message(input, prompts[3]));
-  expect(plex.find).toHaveBeenCalledWith('tt1234567', 'series', undefined);
-  expect(findContent).not.toHaveBeenCalled();
-});

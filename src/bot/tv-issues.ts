@@ -1,18 +1,14 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { CallbackQuery, InlineKeyboardButton } from 'grammy/types';
-import type { ContentIssue, TvContext } from '../domain/tv-state';
-import { episodeList } from '../domain/episode-goals';
-import { formatSeason } from '../domain/episode-code';
-import { formatItalianImdbUrl } from '../domain/imdb-identity';
-import { notification, deliverTvEvents } from './tv-notifications';
-import { tvStates, saveTvState, tvButton, tvPresent } from './tv-common';
+import type { ContentIssue } from '../domain/tv-state';
+import { deliverTvEvents } from './tv-notifications';
+import { tvStates, saveTvState, tvButton } from './tv-common';
 import { issueNotice } from './ask/notices';
 import { bold } from './ask/rich';
 import { ALREADY_CLOSED, CHANGED, declineKeyboard } from './decline';
 import { isIssueClosed, issueCard } from './issue-card';
 import type { AdminCard } from './request-log-view';
 import type { ResolvedDependencies } from './types';
-import { assertCanReport } from './user-limits';
 import { isCallbackAdministrator } from './admin-access';
 import { acknowledgeCallback, rejectNonAdministrator } from './callback-feedback';
 import { isMessageNotModified } from './telegram-messages';
@@ -99,82 +95,6 @@ export const deliverTvIssue = async (deps: ResolvedDependencies, issue: ContentI
   }
   await saveTvState(deps, 'content_issues', issue);
 };
-export const confirmTvIssue = async (
-  deps: ResolvedDependencies,
-  context: TvContext,
-  messageId?: number
-) => {
-  if (context.consumed) {
-    await tvPresent(deps, {
-      chat: context.chat,
-      text: 'Questa segnalazione è già registrata.',
-      keyboard: [[tvButton('Le mie segnalazioni', 'tv:issues:0')]],
-      messageId: messageId,
-    });
-    return;
-  }
-  const episodes = context.goals[0]?.goal.episodes ?? [];
-  const issues = await tvStates(deps, 'content_issues');
-  let issue =
-    issues.find(
-      (item): item is ContentIssue => item.kind === 'issue' && item.actions.includes(context.id)
-    ) ??
-    issues.find(
-      (item): item is ContentIssue =>
-        item.kind === 'issue' &&
-        item.status !== 'resolved' &&
-        item.status !== 'denied' &&
-        item.imdb === context.imdb &&
-        item.season === context.season &&
-        item.reason === context.issueReason &&
-        item.note === (context.note ?? '') &&
-        JSON.stringify(item.episodes) === JSON.stringify(episodes)
-    );
-  if (issue && ['resolved', 'denied'].includes(issue.status)) {
-    context.consumed = true;
-    await saveTvState(deps, 'series_request_batches', context);
-    return;
-  }
-  if (!issue?.users.some((item) => item.user === context.user)) {
-    assertCanReport(
-      issues.filter((item): item is ContentIssue => item.kind === 'issue'),
-      context.user
-    );
-  }
-  if (!issue) {
-    issue = {
-      id: randomUUID(),
-      kind: 'issue',
-      imdb: context.imdb,
-      season: context.season,
-      episodes,
-      reason: context.issueReason!,
-      note: context.note ?? '',
-      users: [],
-      status: 'active',
-      events: [],
-      actions: [],
-    };
-  }
-  if (!issue.users.some((item) => item.user === context.user)) {
-    issue.users.push({
-      user: context.user,
-      chat: context.chat,
-    });
-    issue.actions.push(context.id);
-    issue.retryAt = 0;
-    await saveTvState(deps, 'content_issues', issue);
-  }
-  context.consumed = true;
-  await saveTvState(deps, 'series_request_batches', context);
-  await deliverTvIssue(deps, issue);
-  await tvPresent(deps, {
-    chat: context.chat,
-    text: `Segnalazione registrata per ${formatSeason(issue.season)} · ${episodeList(issue.episodes)}.${issue.retryAt === Number.MAX_SAFE_INTEGER ? '' : '\nInoltro amministrativo in attesa.'}`,
-    keyboard: [[tvButton('Le mie segnalazioni', 'tv:issues:0')]],
-    messageId: messageId,
-  });
-};
 export const handleTvIssueAdmin = async (
   query: CallbackQuery,
   deps: ResolvedDependencies
@@ -227,12 +147,7 @@ export const handleTvIssueAdmin = async (
   issue.actions.push(query.id);
   for (const user of issue.users) {
     issue.events.push({
-      ...(deps.simpleFlow
-        ? issueNotice(issue, user.chat)
-        : notification(
-            user.chat,
-            `Segnalazione ${issue.reason} · ${formatSeason(issue.season)} · ${episodeList(issue.episodes)}: ${issue.status === 'resolved' ? 'risolta' : issue.status === 'paused' ? 'in attesa' : 'rifiutata'}.\n${formatItalianImdbUrl(issue.imdb)}`
-          )),
+      ...issueNotice(issue, user.chat),
       user: user.user,
     });
   }
@@ -244,42 +159,4 @@ export const handleTvIssueAdmin = async (
     save: () => saveTvState(deps, 'content_issues', issue),
   });
   return true;
-};
-export const showTvIssues = async (
-  deps: ResolvedDependencies,
-  target: {
-    user: number;
-    chat: number;
-    page: number;
-    messageId?: number;
-  }
-) => {
-  const { user, chat, page, messageId } = target;
-  const issues = (await tvStates(deps, 'content_issues')).filter(
-    (item): item is ContentIssue =>
-      item.kind === 'issue' && item.users.some((u) => u.user === String(user))
-  );
-  const pages = Math.max(1, Math.ceil(issues.length / 5)),
-    index = Math.min(page, pages - 1);
-  const keyboard = [[tvButton('Le mie richieste', 'requests:active:0')]];
-  if (index > 0) {
-    keyboard.unshift([tvButton('◀', `tv:issues:${index - 1}`)]);
-  }
-  if (index + 1 < pages) {
-    keyboard.unshift([tvButton('▶', `tv:issues:${index + 1}`)]);
-  }
-  await tvPresent(deps, {
-    chat: chat,
-    text: `Le tue segnalazioni · ${index + 1}/${pages}\n\n${
-      issues
-        .slice(index * 5, index * 5 + 5)
-        .map(
-          (issue) =>
-            `${formatSeason(issue.season)} · ${episodeList(issue.episodes)} · ${issue.reason}\nStato: ${issue.status}\n${formatItalianImdbUrl(issue.imdb)}`
-        )
-        .join('\n\n') || 'Nessuna segnalazione.'
-    }`,
-    keyboard: keyboard,
-    messageId: messageId,
-  });
 };
