@@ -1,8 +1,7 @@
-import { verifyLegacyReply, declinedLegacyRequest } from '../tv-legacy-verification';
+import { declinedLegacyRequest } from '../tv-legacy-verification';
 import { isClosed, type RequestRecord } from '../../domain/request';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
-import type { Message, CallbackQuery } from 'grammy/types';
-import { goalsFromCell, parseEpisodes } from '../../domain/episode-goals';
+import type { CallbackQuery } from 'grammy/types';
 import { withRequestAction, requestActions } from '../../domain/request-actions';
 import { withDefaultDependencies } from '../dependencies';
 import { ALREADY_CLOSED, CHANGED, declineQuestion, isSameRequest, TOLD } from '../decline';
@@ -12,7 +11,6 @@ import { handleAdminConfirmation } from '../tv-admin-confirmation';
 import { beginAdminConfirmation, pickAdminGoal } from '../tv-admin-panels';
 import { editAdminPanel, showAdminCard } from '../tv-admin-view';
 import { checkAdminPlex } from '../tv-admin-plex';
-import { ownedTvContext, replyTvToken, saveTvState, tvPrompt } from '../tv-common';
 import { deliverGoalEvents, persistGoalProgress } from '../tv-progress';
 
 /** Mette in pausa o rifiuta ciò che è ancora aperto; il rifiuto solo dopo la conferma. */
@@ -99,66 +97,5 @@ export const handleTvAdminCallback = async (
   } else {
     await beginAdminConfirmation(deps, query, request, match[2]);
   }
-  return true;
-};
-export const handleTvAdminReply = async (
-  message: Message,
-  deps: ResolvedDependencies
-): Promise<boolean> => {
-  if (!message.from || message.chat.id !== Number(deps.logChannel)) {
-    return false;
-  }
-  const token = replyTvToken(message);
-  if (!token) {
-    return false;
-  }
-  const context = await ownedTvContext(deps, token, message.from.id, message.chat.id);
-  if (context?.mode !== 'admin-attest') {
-    return false;
-  }
-  if (context.consumed || context.adminAction) {
-    return true;
-  }
-  const request = await deps.store.getRow({
-    request_id: context.requestId,
-  });
-  if (
-    !request?.episode_goals ||
-    isClosed(request) ||
-    request.msg_id !== String(context.adminMessageId) ||
-    request.chat_id !== String(message.chat.id)
-  ) {
-    return true;
-  }
-  if (context.goalIndex === -1) {
-    return verifyLegacyReply(message, deps, context, request);
-  }
-  const goal = goalsFromCell(request.episode_goals)[context.goalIndex!];
-  const episodes = parseEpisodes(message.text ?? '');
-  const generic = goal?.generic && message.text?.trim() === 'VERIFICATA';
-  if (!goal || (!generic && (!episodes || episodes.some((n) => !goal.episodes.includes(n))))) {
-    await tvPrompt(
-      deps,
-      context,
-      'Input non valido. Indica solo episodi dell’obiettivo selezionato, oppure VERIFICATA per la richiesta generica.'
-    );
-    return true;
-  }
-  const changed = await persistGoalProgress(deps, request, (item, index) => {
-    if (index !== context.goalIndex) {
-      return;
-    }
-    item.satisfied = [...new Set([...item.satisfied, ...(episodes ?? [])])].toSorted(
-      (a, b) => a - b
-    );
-    item.status = generic ? 'satisfied' : 'active';
-  });
-  context.consumed = true;
-  await saveTvState(deps, 'series_request_batches', context);
-  await deliverGoalEvents(deps, changed);
-  await deps.api.sendMessage(
-    message.chat.id,
-    'Attestazione registrata per gli episodi e i requisiti selezionati.'
-  );
   return true;
 };

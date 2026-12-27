@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { CallbackQuery, InlineKeyboardButton } from 'grammy/types';
 import type { ContentIssue } from '../domain/tv-state';
-import { deliverTvEvents } from './tv-notifications';
+import { deliverNotificationEvents } from './tv-notifications';
 import { tvStates, saveTvState, tvButton } from './tv-common';
 import { issueNotice } from './ask/notices';
 import { bold } from './ask/rich';
@@ -154,7 +154,7 @@ export const handleTvIssueAdmin = async (
   await saveTvState(deps, 'content_issues', issue);
   await answer('Fatto, lo dico a chi l’ha segnalato.');
   await editIssue(deps, issue);
-  await deliverTvEvents(deps, {
+  await deliverNotificationEvents(deps, {
     events: issue.events,
     save: () => saveTvState(deps, 'content_issues', issue),
   });

@@ -1,13 +1,13 @@
 ## ADDED Requirements
 
-### Requirement: Comando Telegram Matflix Status
+### Requirement: Comando Telegram Plex Status
 
-Il sistema SHALL registrare `matflixstatus` nel menu ufficiale Telegram con una descrizione italiana dello stato Matflix e SHALL riconoscere `/matflixstatus`, il suffisso opzionale `@nome_bot` e le varianti di maiuscole digitate manualmente. Il sistema SHALL rendere il comando disponibile a tutti gli utenti del bot.
+Il sistema SHALL registrare `matflixstatus` nel menu ufficiale Telegram con una descrizione italiana dello stato Plex e SHALL riconoscere `/matflixstatus`, il suffisso opzionale `@nome_bot` e le varianti di maiuscole digitate manualmente. Il sistema SHALL rendere il comando disponibile a tutti gli utenti del bot.
 
 #### Scenario: Comando selezionato dal menu
 
 - **WHEN** un utente seleziona `/matflixstatus` dal menu Telegram
-- **THEN** il bot avvia un controllo dello stato del server Matflix configurato
+- **THEN** il bot avvia un controllo dello stato del server Plex configurato
 
 #### Scenario: Comando con suffisso bot
 
@@ -35,7 +35,7 @@ Ogni controllo completato SHALL eseguire una nuova richiesta di rete alla radice
 
 #### Scenario: Probe senza scansione librerie
 
-- **WHEN** il sistema controlla lo stato Matflix
+- **WHEN** il sistema controlla lo stato Plex
 - **THEN** interroga soltanto quanto necessario a risolvere e verificare il server senza richiedere endpoint di librerie o metadati
 
 ### Requirement: Classificazione tri-state
@@ -55,7 +55,7 @@ Il sistema SHALL restituire `up` soltanto quando il server è raggiungibile e pr
 #### Scenario: Machine identifier inatteso
 
 - **WHEN** il server raggiunto restituisce un machine identifier diverso da quello configurato
-- **THEN** lo stato è `unknown` e il sistema non dichiara né online né offline il server Matflix atteso
+- **THEN** lo stato è `unknown` e il sistema non dichiara né online né offline il server Plex atteso
 
 #### Scenario: Plex non configurato
 
@@ -78,7 +78,7 @@ Discovery, probe, invalidazione e un eventuale singolo retry SHALL condividere u
 
 ### Requirement: Messaggio utente sintetico e sicuro
 
-Il bot SHALL inviare un solo messaggio finale per ogni comando completato. Per `up` SHALL inviare `🟢 Matflix è online e raggiungibile.`; per `unreachable` SHALL inviare `🔴 Matflix non è raggiungibile in questo momento.`; per `unknown` SHALL inviare `🟠 Non riesco a verificare lo stato di Matflix in questo momento.`. I messaggi SHALL NOT includere cause tecniche, token, URL, hostname, indirizzi IP, porte, machine identifier, tipo di connessione o tempi di risposta.
+Il bot SHALL inviare un solo messaggio finale per ogni comando completato. Per `up` SHALL inviare `🟢 Plex è online e raggiungibile.`; per `unreachable` SHALL inviare `🔴 Plex non è raggiungibile in questo momento.`; per `unknown` SHALL inviare `🟠 Non riesco a verificare lo stato di Plex in questo momento.`. I messaggi SHALL NOT includere cause tecniche, token, URL, hostname, indirizzi IP, porte, machine identifier, tipo di connessione o tempi di risposta.
 
 #### Scenario: Risposta online
 

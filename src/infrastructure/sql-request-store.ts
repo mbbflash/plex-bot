@@ -19,7 +19,7 @@ import { listTvState, putTvState } from './sql-tv-state';
 import { goalsFromCell } from '../domain/episode-goals';
 import { legacyRecoveryPending } from '../domain/request-notifications';
 import { compactRequestEvents } from './notification-archive';
-import { removeExpiredContexts } from './context-retention';
+import { removeExpiredContexts, removeOldNotices } from './context-retention';
 
 export class SqlRequestStore implements RequestStore {
   constructor(private readonly database: BotDatabase) {}
@@ -45,7 +45,10 @@ export class SqlRequestStore implements RequestStore {
   }
 
   async removeExpiredContexts(now: number): Promise<void> {
-    return serializeMutation(() => removeExpiredContexts(this.database, now));
+    return serializeMutation(async () => {
+      await removeExpiredContexts(this.database, now);
+      await removeOldNotices(this.database, now);
+    });
   }
 
   private loadRows(): Promise<TableRow[]> {

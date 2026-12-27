@@ -1,7 +1,7 @@
 import { handleTvIssueAdmin } from '../src/bot/tv-issues';
 import { reconcileTvFollow } from '../src/bot/tv-progress';
 import { recoverTvSeries } from './support/recover-series';
-import { deliverTvEvents, notification } from '../src/bot/tv-notifications';
+import { deliverNotificationEvents, notification } from '../src/bot/tv-notifications';
 import {
   firstFollow,
   firstIssue,
@@ -55,7 +55,7 @@ it('persists attempts before send and bounds an unknown outcome at five attempts
     events = [notification(10, 'Disponibile')],
     save = jest.fn(async () => {});
   h.methods.sendMessage.mockRejectedValueOnce(new Error('timeout'));
-  await deliverTvEvents(h.deps, {
+  await deliverNotificationEvents(h.deps, {
     events,
     save,
   });
@@ -68,7 +68,7 @@ it('persists attempts before send and bounds an unknown outcome at five attempts
   );
   events[0].attempts = 5;
   events[0].retryAt = 0;
-  await deliverTvEvents(h.deps, {
+  await deliverNotificationEvents(h.deps, {
     events,
     save,
   });

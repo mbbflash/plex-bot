@@ -25,7 +25,7 @@ Il bot SHALL riconoscere `/credits`, anche seguito da `@nome_bot`, e il nome pre
 Solo a chi amministra il canale di log la risposta SHALL riportare in fondo versione, build e data di rilascio, nel formato:
 
 ```
-Matflix bot ver <major>.<minor>.<patch> build <buildNumber>
+<server name> bot ver <major>.<minor>.<patch> build <buildNumber>
 rilasciato il <gg>/<mm>/<aaaa>
 ```
 

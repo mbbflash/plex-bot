@@ -16,6 +16,29 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
+## [3.0.4] - non rilasciata
+
+### Modificato
+
+- Il nome del server nei messaggi, in `/credits` e nella copertina del recap viene da `RECAP_SERVER_NAME`;
+  senza, compare "Plex" (Claude per @mbbflash).
+- Gli avvisi già consegnati si conservano per 90 giorni, non più per sempre (Claude per @mbbflash).
+
+### Corretto
+
+- Una segnalazione o una serie seguita con dati illeggibili non ferma più quelle degli altri
+  (Claude per @mbbflash).
+
+### Sicurezza
+
+- Istruzioni per segnalare in privato una vulnerabilità, in `SECURITY.md` (Claude per @mbbflash).
+- Controlli più uniformi sulle chiamate ai cataloghi dei titoli (Claude per @mbbflash).
+
+### Rimosso
+
+- Le risposte scritte degli amministratori alle vecchie richieste di verifica; si usano i pulsanti
+  (Claude per @mbbflash).
+
 ## [3.0.3] - 2026-12-27
 
 ### Corretto
@@ -355,7 +378,7 @@ Due rilasci nella stessa sera.
 
 - Il controllo su Plex avviene alla conferma; le richieste già soddisfatte vengono
   registrate (@mbbflash).
-- Controllo dello stato di Matflix più affidabile, con messaggio di avanzamento
+- Controllo dello stato di Plex più affidabile, con messaggio di avanzamento
   (@mbbflash).
 - Tutti i link IMDb aprono la pagina italiana (@mbbflash).
 
@@ -363,7 +386,7 @@ Due rilasci nella stessa sera.
 
 ### Aggiunto
 
-- Comando per controllare lo stato di Matflix (@mbbflash).
+- Comando per controllare lo stato di Plex (@mbbflash).
 - Il bot trova da solo l'indirizzo attuale del server Plex (@mbbflash).
 
 ### Modificato

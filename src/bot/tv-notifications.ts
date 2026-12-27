@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { TvNotification } from '../domain/tv-state';
-import { requestNotificationEvents } from '../domain/request-notifications';
 import { smallPreview } from './telegram-messages';
 import type { HandlerDependencies } from './types';
 /** In un gruppo la chat non dice per chi è l'avviso: lo dice `user`. */
@@ -34,7 +33,6 @@ const refused = (event: TvNotification, error: unknown, events: TvNotification[]
   }
   return true;
 };
-export const notificationEvents = requestNotificationEvents;
 /**
  * Persist attempt before Telegram, then outcome. An unknown send may be repeated.
  * Returns how many messages it tried to send.
@@ -112,5 +110,3 @@ export const deliverNotificationEvents = async (
   }
   return sent;
 };
-
-export const deliverTvEvents = deliverNotificationEvents;

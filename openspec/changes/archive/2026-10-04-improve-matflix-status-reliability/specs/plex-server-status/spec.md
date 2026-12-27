@@ -12,7 +12,7 @@ Discovery, probe, invalidazione e un eventuale singolo retry SHALL condividere u
 
 #### Scenario: Endpoint funzionante sul percorso rapido
 
-- **WHEN** discovery e primo probe verificano Matflix entro le rispettive scadenze
+- **WHEN** discovery e primo probe verificano Plex entro le rispettive scadenze
 - **THEN** il sistema restituisce `up` senza invalidare l'endpoint o avviare un secondo tentativo
 
 #### Scenario: Budget complessivo esaurito
@@ -27,7 +27,7 @@ Discovery, probe, invalidazione e un eventuale singolo retry SHALL condividere u
 
 ### Requirement: Messaggio utente sintetico e sicuro
 
-Il bot SHALL adattare il feedback alla durata del controllo. Se il controllo termina entro 1,5 secondi, SHALL inviare direttamente un solo messaggio finale. Se il controllo è ancora in corso dopo 1,5 secondi, SHALL inviare `⏳ Sto verificando la connessione a Matflix…` e SHALL sostituire il testo dello stesso messaggio con il risultato finale al completamento. Per `up` il testo finale SHALL essere `🟢 Matflix è online e raggiungibile.`; per `unreachable` SHALL essere `🔴 Matflix non è raggiungibile in questo momento.`; per `unknown` SHALL essere `🟠 Non riesco a verificare lo stato di Matflix in questo momento.`. I messaggi SHALL NOT includere cause tecniche, token, URL, hostname, indirizzi IP, porte, machine identifier, tipo di connessione o tempi di risposta.
+Il bot SHALL adattare il feedback alla durata del controllo. Se il controllo termina entro 1,5 secondi, SHALL inviare direttamente un solo messaggio finale. Se il controllo è ancora in corso dopo 1,5 secondi, SHALL inviare `⏳ Sto verificando la connessione a Plex…` e SHALL sostituire il testo dello stesso messaggio con il risultato finale al completamento. Per `up` il testo finale SHALL essere `🟢 Plex è online e raggiungibile.`; per `unreachable` SHALL essere `🔴 Plex non è raggiungibile in questo momento.`; per `unknown` SHALL essere `🟠 Non riesco a verificare lo stato di Plex in questo momento.`. I messaggi SHALL NOT includere cause tecniche, token, URL, hostname, indirizzi IP, porte, machine identifier, tipo di connessione o tempi di risposta.
 
 #### Scenario: Risposta completata sul percorso rapido
 
@@ -43,14 +43,14 @@ Il bot SHALL adattare il feedback alla durata del controllo. Se il controllo ter
 #### Scenario: Risposta online dopo recupero
 
 - **WHEN** il secondo tentativo verifica il server dopo che il messaggio temporaneo è stato inviato
-- **THEN** il bot modifica lo stesso messaggio in `🟢 Matflix è online e raggiungibile.`
+- **THEN** il bot modifica lo stesso messaggio in `🟢 Plex è online e raggiungibile.`
 
 #### Scenario: Risposta non raggiungibile dopo recupero
 
 - **WHEN** il controllo lento termina con `unreachable`
-- **THEN** il bot modifica lo stesso messaggio in `🔴 Matflix non è raggiungibile in questo momento.`
+- **THEN** il bot modifica lo stesso messaggio in `🔴 Plex non è raggiungibile in questo momento.`
 
 #### Scenario: Risposta non verificabile dopo recupero
 
 - **WHEN** il controllo lento termina con `unknown`
-- **THEN** il bot modifica lo stesso messaggio in `🟠 Non riesco a verificare lo stato di Matflix in questo momento.`
+- **THEN** il bot modifica lo stesso messaggio in `🟠 Non riesco a verificare lo stato di Plex in questo momento.`

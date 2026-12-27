@@ -1,15 +1,15 @@
 ## MODIFIED Requirements
 
-### Requirement: Vincolo al server Matflix autorizzato
+### Requirement: Vincolo al server Plex autorizzato
 
-Il sistema SHALL risolvere le connessioni Plex esclusivamente dal dispositivo Resources il cui `clientIdentifier` coincide con quello configurato per `Matflix Plex Server`, oppure dall'URL statico esplicitamente configurato come fallback. Prima di leggere sezioni o contenuti, il sistema SHALL verificare che il `machineIdentifier` restituito dall'endpoint selezionato coincida con quello configurato. Il sistema SHALL NOT scoprire, selezionare o interrogare automaticamente altri server associati all'account Plex.
+Il sistema SHALL risolvere le connessioni Plex esclusivamente dal dispositivo Resources il cui `clientIdentifier` coincide con quello configurato per `Plex Media Server`, oppure dall'URL statico esplicitamente configurato come fallback. Prima di leggere sezioni o contenuti, il sistema SHALL verificare che il `machineIdentifier` restituito dall'endpoint selezionato coincida con quello configurato. Il sistema SHALL NOT scoprire, selezionare o interrogare automaticamente altri server associati all'account Plex.
 
-#### Scenario: Identità Matflix valida tramite endpoint dinamico
+#### Scenario: Identità Plex valida tramite endpoint dinamico
 
 - **WHEN** Plex Resources pubblica una connessione autorizzata per il machine identifier configurato e il server raggiunto restituisce il medesimo `machineIdentifier`
 - **THEN** il sistema può interrogare esclusivamente le librerie autorizzate di quel server
 
-#### Scenario: Identità Matflix valida tramite fallback statico
+#### Scenario: Identità Plex valida tramite fallback statico
 
 - **WHEN** la discovery non produce una connessione utilizzabile, un fallback statico è configurato e il server raggiunto restituisce il `machineIdentifier` atteso
 - **THEN** il sistema può interrogare esclusivamente le librerie autorizzate di quel server

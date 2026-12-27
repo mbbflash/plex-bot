@@ -265,7 +265,7 @@ export class PlexClient {
           Accept: 'application/json',
           'X-Plex-Token': this.config.token,
           'X-Plex-Client-Identifier': 'plex-request-bot',
-          'X-Plex-Product': 'Matflix Request Bot',
+          'X-Plex-Product': 'Plex Request Bot',
         },
         signal: options.signal
           ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])

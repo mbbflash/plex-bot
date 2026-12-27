@@ -2,7 +2,7 @@
 
 `add-plex-library-check` introduce un indice IMDb in memoria, costruito paginando tutte le librerie autorizzate, e un refresh completo forzato alla conferma. In un processo di polling la cache tende a sopravvivere, mentre su AWS Lambda ogni container possiede una cache indipendente e può essere eliminato in qualsiasi momento. Un cache miss o un refresh forzato può quindi produrre una pausa visibile senza alcun feedback Telegram.
 
-Uno spike read-only del 18 luglio 2026 su Matflix Plex Server ha verificato che `/library/sections/{id}/all?guid=...` restituisce zero risultati per `tt0499549` in tutti i formati IMDb provati, nonostante Avatar sia presente. Lo stesso server, interrogato con `/library/sections/{id}/all?title=Avatar&includeGuids=1`, ha restituito due candidati nella libreria corretta, uno con IMDb ID esatto, in 5–163 ms per sezione. La ricerca testuale è quindi utile per restringere rapidamente i candidati ma non può dimostrare da sola l'assenza, soprattutto con titoli localizzati diversamente.
+Uno spike read-only del 18 luglio 2026 su Plex Media Server ha verificato che `/library/sections/{id}/all?guid=...` restituisce zero risultati per `tt0499549` in tutti i formati IMDb provati, nonostante Avatar sia presente. Lo stesso server, interrogato con `/library/sections/{id}/all?title=Avatar&includeGuids=1`, ha restituito due candidati nella libreria corretta, uno con IMDb ID esatto, in 5–163 ms per sezione. La ricerca testuale è quindi utile per restringere rapidamente i candidati ma non può dimostrare da sola l'assenza, soprattutto con titoli localizzati diversamente.
 
 Questa change dipende dai contratti e dai vincoli di sicurezza di `add-plex-library-check` e non li sostituisce.
 

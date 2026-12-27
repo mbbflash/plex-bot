@@ -1,5 +1,5 @@
 import { pendingLegacy } from '../domain/legacy-request';
-import { refreshClosedTvLog } from './tv-progress-log';
+import { refreshRequestPanel } from './tv-progress-log';
 import {
   goalsFromCell,
   goalsCell,
@@ -10,7 +10,8 @@ import { isClosed, type RequestRecord } from '../domain/request';
 import { seasonState } from '../domain/series-overview';
 import type { AvailabilityResult } from '../domain/plex-availability';
 import type { SeriesFollow } from '../domain/tv-state';
-import { notificationEvents, deliverTvEvents } from './tv-notifications';
+import { requestNotificationEvents } from '../domain/request-notifications';
+import { deliverNotificationEvents } from './tv-notifications';
 import { saveTvState } from './tv-common';
 import { tryDeliverRequestLog } from './request-log-delivery';
 import { followNotice, goalNotice } from './ask/notices';
@@ -43,7 +44,7 @@ export const persistGoalProgress = async (
 ) => {
   const { force = false } = options;
   const goals = goalsFromCell(request.episode_goals);
-  const events = notificationEvents(request.episode_events);
+  const events = requestNotificationEvents(request.episode_events);
   const before = goals.map((goal) => JSON.stringify(goal));
   goals.forEach(change);
   for (let i = 0; i < goals.length; i++) {
@@ -84,7 +85,7 @@ export const persistGoalProgress = async (
   };
   // Closed requests still retain their canonical panel; close it without a new delivery.
   if (isClosed(changed)) {
-    return refreshClosedTvLog(deps, changed);
+    return refreshRequestPanel(deps, changed);
   }
   await tryDeliverRequestLog(changed, deps);
 
@@ -126,8 +127,8 @@ export const deliverGoalEvents = async (
   request: RequestRecord,
   deadline?: number
 ): Promise<number> => {
-  const events = notificationEvents(request.episode_events);
-  return deliverTvEvents(deps, {
+  const events = requestNotificationEvents(request.episode_events);
+  return deliverNotificationEvents(deps, {
     events: events,
     save: () =>
       deps.store.updateRequest(request, {
@@ -161,7 +162,7 @@ export const reconcileTvFollow = async (
   }
   follow.nextCheck = Date.now() + CHECK_AGAIN_MS;
   await saveTvState(deps, 'series_follows', follow);
-  return deliverTvEvents(deps, {
+  return deliverNotificationEvents(deps, {
     events: follow.events,
     save: () => saveTvState(deps, 'series_follows', follow),
     onBlocked: () => {

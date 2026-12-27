@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { InlineKeyboardButton, Message } from 'grammy/types';
+import type { InlineKeyboardButton } from 'grammy/types';
 import { validateTvState, type TvContext, type TvState, type TvTable } from '../domain/tv-state';
 import type { ResolvedDependencies } from './types';
 export const tvButton = (
@@ -65,18 +65,3 @@ export const ownedTvContext = async (
     ? state
     : undefined;
 };
-export const tvPrompt = async (deps: ResolvedDependencies, context: TvContext, text: string) => {
-  await saveTvState(deps, 'series_request_batches', context);
-  await deps.api.sendMessage(context.chat, `${text}\n\nRif. scelta ${context.id}`, {
-    reply_markup: {
-      force_reply: true,
-    },
-    link_preview_options: {
-      is_disabled: true,
-    },
-  });
-};
-export const replyTvToken = (message: Message): string | undefined =>
-  message.reply_to_message?.from?.is_bot !== true
-    ? undefined
-    : message.reply_to_message?.text?.match(/Rif\. scelta ([0-9a-f-]{36})/)?.[1];

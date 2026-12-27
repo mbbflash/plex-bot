@@ -2,7 +2,7 @@
 
 Il bot registra oggi i comandi `start`, `richieste` e `crediti` e inoltra tutti i messaggi a un unico message handler con dipendenze iniettate. Il controllo Plex esistente è orientato alla disponibilità di un titolo: può cercare sezioni, caricare inventari e applicare cache o cooldown che non rappresentano lo stato corrente del server.
 
-La change `resolve-plex-endpoint-dynamically` introduce discovery, cache endpoint, verifica del machine identifier e retry limitato. Il comando di stato deve riusare quella infrastruttura, ma effettuare un probe di rete fresco: la semplice `verifyServer()` può considerare già verificato un endpoint nel container e quindi non garantisce una nuova richiesta HTTP. Lo stato comunicato descrive la raggiungibilità di Matflix dal bot, non l'uptime assoluto del computer o la possibilità di streaming da ogni rete utente.
+La change `resolve-plex-endpoint-dynamically` introduce discovery, cache endpoint, verifica del machine identifier e retry limitato. Il comando di stato deve riusare quella infrastruttura, ma effettuare un probe di rete fresco: la semplice `verifyServer()` può considerare già verificato un endpoint nel container e quindi non garantisce una nuova richiesta HTTP. Lo stato comunicato descrive la raggiungibilità di Plex dal bot, non l'uptime assoluto del computer o la possibilità di streaming da ogni rete utente.
 
 ## Goals / Non-Goals
 
@@ -70,9 +70,9 @@ L'adapter registrerà stato, durata e ragione normalizzata. Non registrerà toke
 
 Il comando invierà un solo messaggio conclusivo per evitare di riempire la chat con messaggi di avanzamento persistenti:
 
-- `🟢 Matflix è online e raggiungibile.`
-- `🔴 Matflix non è raggiungibile in questo momento.`
-- `🟠 Non riesco a verificare lo stato di Matflix in questo momento.`
+- `🟢 Plex è online e raggiungibile.`
+- `🔴 Plex non è raggiungibile in questo momento.`
+- `🟠 Non riesco a verificare lo stato di Plex in questo momento.`
 
 Il testo non mostrerà durata né suggerirà modifiche di configurazione agli utenti comuni.
 

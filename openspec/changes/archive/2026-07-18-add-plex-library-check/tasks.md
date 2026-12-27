@@ -5,7 +5,7 @@
 - [x] 1.3 Validare URL, whitelist non vuote e liste di section ID; aggiungere test per valori mancanti, parziali o non validi senza includere token nei messaggi d'errore
 - [x] 1.4 Aggiornare `.env.example`, README e `serverless.yml` documentando soltanto placeholder e modalità sicure di provisioning
 
-## 2. Client Plex read-only e vincolo Matflix
+## 2. Client Plex read-only e vincolo Plex
 
 - [x] 2.1 Implementare un client HTTP basato su `fetch` con `Accept: application/json`, `X-Plex-Token`, identificatori client, timeout e sanitizzazione degli errori
 - [x] 2.2 Implementare `GET /` e bloccare ogni lettura successiva se il `machineIdentifier` non coincide con quello configurato
@@ -42,7 +42,7 @@
 - [x] 6.2 Aggiungere test degli handler per contenuto presente, assente, sconosciuto e aggiunto tra ricerca e callback; verificare in ogni caso le chiamate o non chiamate al RequestStore
 - [x] 6.3 Eseguire `npm run check` e correggere tutte le regressioni mantenendo i limiti di dimensione e complessità del repository
 - Attività originaria riconciliata: 6.4 Eseguire un package build Serverless non deployante per validare bundle e variabili d'ambiente
-- [x] 6.5 Recuperare in modo sicuro `machineIdentifier` e section ID reali di Matflix; confermare whitelist iniziali e l'esclusione di `Playlist` e `Youtube`
+- [x] 6.5 Recuperare in modo sicuro `machineIdentifier` e section ID reali di Plex; confermare whitelist iniziali e l'esclusione di `Playlist` e `Youtube`
 - Attività originaria riconciliata: 6.6 Configurare i secret nel GitHub environment `production`, rilasciare tramite il flusso PR previsto e verificare film, serie, paginazione, assenza e fail open sulla Lambda in `eu-central-1`
 
 ## Riconciliazione del 4 ottobre 2026

@@ -56,7 +56,7 @@ const serviceRow = (y: number, { name, role }: CreditedService, folder: string) 
 
 /** L'immagine di `/credits`: titolo, persone e un servizio per riga. */
 export const creditsSvg = (
-  contacts: Contacts,
+  { serverName, ...contacts }: Contacts & { serverName?: string },
   services: CreditedService[],
   folder = creditsFolder
 ): string => {
@@ -76,9 +76,11 @@ export const creditsSvg = (
     y += 14;
   }
   services.forEach((service) => row(serviceRow(y, service, folder)));
+  const name = (serverName || 'Plex').toUpperCase();
   const title = text(
-    { x: WIDTH / 2 + 2, y: 80, size: 74 },
-    'MATFLIX',
+    // Bebas Neue con la spaziatura occupa poco meno di metà dell'altezza per lettera.
+    { x: WIDTH / 2 + 2, y: 80, size: Math.min(74, (WIDTH - 40) / (name.length * 0.46)) },
+    name,
     'text-anchor="middle" fill="#ffd9a0" font-family="Bebas Neue" letter-spacing="4"'
   );
   const subtitle = text(
@@ -91,7 +93,7 @@ export const creditsSvg = (
 
 type ImageConfig = Pick<
   DeployConfig,
-  'contactUrl' | 'secondContactName' | 'secondContactUrl' | 'plexToken' | 'tmdbToken'
+  'serverName' | 'contactUrl' | 'secondContactName' | 'secondContactUrl' | 'plexToken' | 'tmdbToken'
 >;
 
 /** Con TMDB acceso serve il suo logo: senza, il bot usa il testo e manda il logo a parte. */
@@ -99,18 +101,19 @@ export const creditsImages = async (
   config: ImageConfig,
   folder = creditsFolder
 ): Promise<{ plain: Buffer; withTmdb?: Buffer }> => {
-  const contacts: Contacts = {
+  const names = {
+    serverName: config.serverName,
     ...(config.contactUrl && { owner: config.contactUrl }),
     ...(config.secondContactUrl && {
       second: { name: config.secondContactName, url: config.secondContactUrl },
     }),
   };
   const services = creditedServices({ plex: Boolean(config.plexToken), cloudflare: true });
-  const plain = await png(creditsSvg(contacts, services, folder));
+  const plain = await png(creditsSvg(names, services, folder));
   if (!config.tmdbToken || !existsSync(logoFile(tmdbCredit.name, folder))) {
     return { plain };
   }
-  return { plain, withTmdb: await png(creditsSvg(contacts, [...services, tmdbCredit], folder)) };
+  return { plain, withTmdb: await png(creditsSvg(names, [...services, tmdbCredit], folder)) };
 };
 
 /**
