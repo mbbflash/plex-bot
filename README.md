@@ -211,7 +211,7 @@ src/
 ├── cloudflare/      Public Worker, Durable Object, alarms, alerts and backups
 ├── config/          Environment selection and runtime configuration
 ├── domain/          Request state and domain formatting rules
-├── infrastructure/  SQLite, Google Sheets copy, IMDb, TMDB and Plex adapters
+├── infrastructure/  SQLite, Google Sheets report, IMDb, TMDB and Plex adapters
 ├── configured-bot.ts  The same bot for both entry points
 └── local.ts         Local entry point with Telegram polling
 ```
@@ -257,8 +257,8 @@ Every feature and fix adds an entry to [CHANGELOG.md](CHANGELOG.md), whose first
 ### Storage
 
 The only database is the SQLite storage of the Cloudflare Durable Object, limited to the
-European Union. Google Sheets, when configured, is a one-way copy for reading: the bot
-overwrites it and never takes data from it. The `database:cloudflare` command imports the
+European Union. Google Sheets, when configured, is a report for whoever runs the bot, with
+requests, users, problems and statistics: the bot overwrites it and never takes data from it. The `database:cloudflare` command imports the
 spreadsheet of an earlier version, exports, restores and verifies. See
 [the Cloudflare guide](docs/cloudflare-staging.md).
 

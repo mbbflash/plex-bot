@@ -14,7 +14,7 @@ const RETRY_MS = 3_000;
 const problems: Record<string, string> = {
   'not-empty': 'The database already has requests; repeat with --replace to overwrite them',
   'copy-incomplete':
-    'The Google Sheets copy is not complete; wait a minute, repeat, then read the bot logs',
+    'The Google Sheets report was not written; wait a minute and repeat; if a worksheet is missing or its columns were changed, delete it and deploy again',
   'backup-off': 'Backups are not configured; see "Alerts and backups" in the guide',
   'backup-failed': 'The Google script did not receive the backup; read the bot logs',
   'invalid-data': 'The bot refused the imported data and went back to the previous database',

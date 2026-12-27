@@ -46,8 +46,8 @@ exist.
   people. They avoid reading the whole history every night.
 - One row for each day with the peak and the converted share, for a year, without people.
 
-These tables, `bot_viewing` and `bot_plex_load`, are not copied to Google Sheets and are not part of the
-nightly backup. If they are lost the bot reads Plex again. Cloudflare keeps its own copies of the
+These tables, `bot_viewing` and `bot_plex_load`, are not part of the nightly backup. The Google Sheets
+report shows only totals and the most watched titles, never who watched what. If they are lost the bot reads Plex again. Cloudflare keeps its own copies of the
 database for 30 days. Messages already sent stay in the channel until someone deletes them.
 
 ## How it runs

@@ -8,7 +8,7 @@ export type SavedTables = Record<TableName, Record<string, string>[]>;
 export type MaintenanceRequest =
   | { action: 'status' }
   | { action: 'export' }
-  /** Completa subito la copia su Google Sheets. */
+  /** Aggiorna subito il report su Google Sheets. */
   | { action: 'copy' }
   /** Manda subito un backup cifrato allo script Google. */
   | { action: 'backup' }

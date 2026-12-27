@@ -4,11 +4,11 @@ import type { DeployConfig } from './deploy-config';
 import { readUsage } from '../src/infrastructure/cloudflare-usage';
 import { callWatchdog } from '../src/cloudflare/watchdog';
 import type { GoogleServiceAccount } from '../src/config/environment';
-import { prepareWorksheets } from '../src/infrastructure/sheet-mirror';
+import { prepareWorksheets } from '../src/infrastructure/sheet-report';
 
 type Open = (account: GoogleServiceAccount, id: string) => GoogleSpreadsheet;
 
-/** Crea i fogli mancanti. Senza questo controllo un errore di Google si vedrebbe solo nei log. */
+/** Crea le schede mancanti. Senza questo controllo un errore di Google si vedrebbe solo nei log. */
 export const checkGoogle = async (config: DeployConfig, open?: Open): Promise<void> => {
   if (!config.google) {
     return;

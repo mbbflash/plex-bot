@@ -16,13 +16,13 @@ The `bot_users` table holds one row per Telegram ID with plain columns:
 `user_id`, `username`, `name`, `status`, `requested_at`, `decided_at`,
 `decided_by`, `card_message_id`. `status` is `pending`, `approved`, `denied` or
 `revoked`; any other value is treated as `denied`. Names come from strangers and
-are copied raw, so Google Sheets never evaluates them as formulas.
+are written raw in the report, so Google Sheets never evaluates them as formulas.
 
 Handlers only know the `UserAccessStore` interface in
 `src/domain/user-access.ts`. Moving to another database means writing another
 implementation and copying the rows.
 
-Decisions are taken only from the bot. The Google Sheets copy is never read back, so editing it
+Decisions are taken only from the bot. The Google Sheets report is never read back, so editing it
 changes nothing.
 
 ## First import

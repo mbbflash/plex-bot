@@ -111,12 +111,11 @@ step fails it prints the command to run by hand. Before sending anything it asks
 the address of your Worker and stops if Telegram points elsewhere.
 
 - `status` shows the jurisdiction confirmed by Cloudflare and the number of rows.
-- `copy` completes the Google Sheets copy now instead of within thirty minutes.
+- `copy` writes the Google Sheets report now instead of within thirty minutes.
 - `backup` sends an encrypted backup to Google Drive now instead of tonight.
 - `export` saves the database on the PC. The file contains Telegram IDs and usernames; Git
   ignores the `.backup.json` extension.
-- `import` reads a file or, without one, `IMPORT_SPREADSHEET_ID`, which defaults to the live
-  copy. It never changes the spreadsheet. It accepts one written by the version before 3.0.0:
+- `import` reads a file or, without one, `IMPORT_SPREADSHEET_ID`. It never changes the spreadsheet. It accepts one written by the version before 3.0.0:
   missing worksheets stay empty, missing request IDs are calculated and existing requesters
   are approved. It writes everything or nothing, then compares every cell. It refuses a
   database that already has requests unless `--replace` is present. People already denied or
@@ -125,13 +124,16 @@ the address of your Worker and stops if Telegram points elsewhere.
   restore print an `undo` value; pass it to `restore` to cancel the operation.
   Restoring also brings back old access decisions: `excludeAgainWithUtenti` lists the people who
   were denied or excluded and no longer are.
-- `rehearse` is for staging only. It checks the jurisdiction, compares the Google Sheets copy,
+- `rehearse` is for staging only. It checks the jurisdiction, counts the requests in the Google Sheets report,
   imports the data without the last request, restores the previous point and verifies that the
   request is back.
 
-Do not import the real requests into staging: its channel does not have their messages. The
-copy stops if the spreadsheet contains only requests unknown to the database, so after going
-back to a moment before the first request use a new spreadsheet.
+Do not import the real requests into staging: its channel does not have their messages.
+
+The Google Sheets report has four worksheets; Richieste, Utenti, Problemi and Statistiche. The bot
+rewrites them and never touches the others, so the ones of an earlier version can be deleted by hand.
+It never writes in a worksheet whose columns were changed; delete that worksheet and deploy again.
+Problems imported from a file or a spreadsheet have no date, because the bot does not store one.
 
 ## Alerts and backups
 
@@ -142,7 +144,7 @@ starts, once a day while it lasts and once when it is solved:
 | --------------------------------------------------------- | -------------- |
 | A message to a person or to the channel failed five times | at once        |
 | Telegram cannot deliver updates to the bot                | about 30 min   |
-| The Google Sheets copy does not complete                  | 2 hours        |
+| The Google Sheets report is not written                   | 2 hours        |
 | The Google script does not answer                         | 6 hours        |
 | The backup on Google Drive fails                          | 2 days         |
 | The usage of the free plan cannot be read                 | 6 hours        |

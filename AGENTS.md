@@ -7,8 +7,8 @@ These instructions apply to every automated agent working in this repository.
 - On 25 December 2026, after measuring both platforms, the user chose Cloudflare Free for
   production: one Durable Object with its own SQLite database, limited to the EU. The same
   day AWS was removed from this repository; do not add a second platform or database.
-- Google Sheets is only a live, one-way copy for reading, plus the source from which the
-  data of the previous bot is imported. It is never a database nor a fallback.
+- Google Sheets is only a report for people, written by the bot and never read back, plus the
+  source from which the data of the previous bot is imported. It is never a database nor a fallback.
 - Hosting and database must stay on Workers Free, which refuses requests above its quotas
   and never bills. Do not add paid services without a new decision.
 - The live bot still runs the previous version, kept in another repository. Moving it needs

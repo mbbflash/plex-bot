@@ -38,7 +38,7 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 - Bot e database su Cloudflare Workers, con dati nell'Unione europea e comandi per copiare,
   esportare, importare e ripristinare il database (Claude per @mbbflash).
 - Avvisi nel canale degli amministratori quando qualcosa non funziona; messaggi non consegnati,
-  Telegram, copia su Google Sheets e backup. Uno all'inizio, uno al giorno finché dura e
+  Telegram, report su Google Sheets e backup. Uno all'inizio, uno al giorno finché dura e
   uno quando è risolto (Claude per @mbbflash).
 - Messaggio nel canale degli amministratori quando Plex va offline e quando torna online, con la
   durata dell'interruzione (Claude per @mbbflash).
@@ -109,8 +109,9 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
   cerca non aspetta più quella lettura (Claude per @mbbflash).
 - Avvisi più rapidi sui nuovi episodi; ogni 30 minuti si controllano tutte le serie seguite e le
   richieste aperte, non più una sola serie per volta (Claude per @mbbflash).
-- Google Sheets diventa una copia in sola lettura del database; il bot non lo usa più come
-  archivio, nemmeno in sviluppo (Claude per @mbbflash).
+- Il foglio Google non è più l'archivio del bot, nemmeno in sviluppo, e diventa un report da leggere, in
+  quattro schede; richieste, utenti con quante ne hanno fatte, problemi segnalati e statistiche con i
+  soli totali e i titoli più visti. Non contiene ID Telegram (Claude per @mbbflash).
 - Sul proprio computer il bot si avvia senza account Google; i dati stanno in un file locale
   (Claude per @mbbflash).
 - Link per le donazioni e contatto di chi gestisce il bot si scelgono nella configurazione; senza, il

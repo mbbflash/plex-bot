@@ -1,8 +1,6 @@
 import { BotDatabase } from '../src/infrastructure/bot-database';
 import { SqlRequestStore } from '../src/infrastructure/sql-request-store';
-import { SheetMirror } from '../src/infrastructure/sheet-mirror';
 import { createTvContext } from '../src/bot/tv-common';
-import { copySheets } from './support/copy-sheets';
 import { IMDB } from './support/present-series';
 import { localDatabase } from '../src/infrastructure/local-database';
 
@@ -15,8 +13,6 @@ afterEach(() => jest.restoreAllMocks());
 const TABLE = 'series_request_batches';
 const context = (user: number) =>
   createTvContext(user, { chat: user, imdb: IMDB, season: 1, mode: 'request' });
-
-const row = (id: string) => ({ id, payload: `{"id":"${id}"}` });
 
 it('keeps only the latest choices of each person', async () => {
   const database = new BotDatabase(localDatabase());
@@ -48,17 +44,4 @@ it('removes expired choices a few at a time and only those', async () => {
   await store.removeExpiredContexts!(Date.now());
   // Anche dopo un riavvio restano solo quelle ancora valide.
   expect((await new BotDatabase(sql).read(TABLE)).map(({ id }) => id)).toEqual([live.id]);
-});
-
-it('removes the same rows from the copy without rewriting the others', async () => {
-  const database = new BotDatabase(localDatabase());
-  for (const id of ['b', 'c']) {
-    await database.table(TABLE).addRow(row(id));
-  }
-  const sheets = copySheets({ [TABLE]: [row('a'), row('b'), row('c')] });
-  await new SheetMirror(database, () => sheets.google).copyAll();
-  expect(sheets.data[TABLE].map(({ id }) => id)).toEqual(['b', 'c']);
-  expect(sheets.writes.mock.calls.filter(([, table]) => table === TABLE)).toEqual([
-    ['delete', TABLE],
-  ]);
 });

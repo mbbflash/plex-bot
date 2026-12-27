@@ -60,7 +60,7 @@ Joins SHALL reread exact instance and open state, persist a unique set of user I
 
 ### Requirement: Storage limits
 
-Cells that grow with use SHALL be limited to 40,000 characters, so that they fit in the Google Sheets copy. Exceeding a limit SHALL cause an error instead of a silent truncation.
+Cells that grow with use SHALL be limited to 40,000 characters. Exceeding a limit SHALL cause an error instead of a silent truncation.
 
 #### Scenario: Database unavailable
 

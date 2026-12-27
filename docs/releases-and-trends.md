@@ -43,7 +43,7 @@ undo while that list is the last one. Only administrators can use it.
 
 The `radar` alarm job works in small steps, each with its own 50 external calls: at most 40 series
 matched, or 15 cards read, for each execution. The state is in the `bot_radar` table, which is not
-copied to Google Sheets. The Plex library is the one already read every thirty minutes, so Plex gets no
+written to Google Sheets. The Plex library is the one already read every thirty minutes, so Plex gets no
 extra calls. The TMDB numbers of the series on Plex are kept for five months, because TMDB allows at
 most six.
 

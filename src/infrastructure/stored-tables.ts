@@ -28,7 +28,7 @@ export interface Table {
 
 export interface StoredRow {
   id: string;
-  /** Ordine di inserimento, lo stesso delle righe nella copia su Sheets. */
+  /** Ordine di inserimento; per le righe nate nel bot è l’istante in milionesimi di secondo. */
   position: number;
   /** Cambia a ogni scrittura: chi ha letto una versione precedente non può sovrascriverla. */
   revision: string;
@@ -89,7 +89,7 @@ export const tableSchemas: Record<TableName, { key: string; headers: string[] }>
 };
 export const tableNames = Object.keys(tableSchemas) as TableName[];
 
-/** Solo testo, come nella copia su Sheets; `undefined` lascia la cella com'è. */
+/** Solo testo; `undefined` lascia la cella com'è. */
 export const mergeCells = (data: Data, values: object): Data => ({
   ...data,
   ...Object.fromEntries(

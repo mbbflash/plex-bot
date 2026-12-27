@@ -27,8 +27,8 @@ const problems: Record<Problem, Rule> = {
   },
   sheets: {
     wait: 2 * HOUR_MS,
-    text: 'La copia su Google Sheets è ferma da almeno due ore',
-    solved: 'La copia su Google Sheets è di nuovo aggiornata',
+    text: 'Il report su Google Sheets è fermo da almeno due ore',
+    solved: 'Il report su Google Sheets è di nuovo aggiornato',
   },
   plex: {
     // Si controlla ogni 5 minuti: un riavvio veloce non deve disturbare.

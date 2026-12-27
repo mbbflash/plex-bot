@@ -6,7 +6,7 @@ import environmentConfig from '../config/environment';
 import { configuredBot, prepareTables } from '../configured-bot';
 import { safeError, withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
-import { SheetMirror } from '../infrastructure/sheet-mirror';
+import { SheetReport } from '../infrastructure/sheet-report';
 import { BotDatabase } from '../infrastructure/bot-database';
 import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
 import { SqlViewing } from '../infrastructure/sql-viewing';
@@ -28,7 +28,7 @@ export class PlexBotObject extends DurableObject {
   private readonly bot: PlexBot;
   private readonly jobs: AlarmJobs;
   private readonly database: BotDatabase;
-  private readonly mirror?: SheetMirror;
+  private readonly report?: SheetReport;
   private readonly guard: Guard;
   private readonly failures: FailedUpdates;
   private readonly usage = usageConfig(process.env);
@@ -43,6 +43,7 @@ export class PlexBotObject extends DurableObject {
     this.jobs = new AlarmJobs(ctx.storage);
     this.failures = new FailedUpdates(ctx.storage.sql);
     const environment = environmentConfig.production();
+    const viewing = new SqlViewing(ctx.storage.sql);
     this.bot = configuredBot(environment, database, this.jobs, {
       inventory: savedInventory(ctx.storage.sql),
       recap: {
@@ -50,7 +51,7 @@ export class PlexBotObject extends DurableObject {
         schedule: () => this.jobs.schedule('recap', Date.now()),
       },
       statistics: {
-        store: new SqlViewing(ctx.storage.sql),
+        store: viewing,
         schedule: () => this.jobs.schedule('statistics', Date.now()),
       },
       radar: {
@@ -59,11 +60,15 @@ export class PlexBotObject extends DurableObject {
       },
     });
     if (process.env.GOOGLE_SPREADSHEET_ID?.trim()) {
-      // Le librerie Google sono metà del codice: si caricano solo quando serve la copia.
-      this.mirror = new SheetMirror(database, async () => {
-        const { createDocument } = await import('../infrastructure/google-document.js');
-        return createDocument();
-      });
+      // Le librerie Google sono metà del codice: si caricano solo quando serve il report.
+      this.report = new SheetReport(
+        database,
+        async () => {
+          const { createDocument } = await import('../infrastructure/google-document.js');
+          return createDocument();
+        },
+        () => viewing.summary
+      );
     }
     this.guard = new Guard({
       sql: ctx.storage.sql,
@@ -113,7 +118,7 @@ export class PlexBotObject extends DurableObject {
   async maintain(request: MaintenanceRequest): Promise<MaintenanceResult> {
     this.measure('manutenzione');
     if (request.action === 'copy') {
-      const ok = Boolean(await this.mirror?.copyAll());
+      const ok = Boolean(await this.report?.copyAll());
       return { report: { ok, ...(!ok && { problem: 'copy-incomplete' }) }, restart: false };
     }
     if (request.action === 'backup') {
@@ -177,13 +182,11 @@ export class PlexBotObject extends DurableObject {
       }
     },
     'sheets-copy': async () => {
-      await this.mirror?.copyChanges();
-      await this.continueCopy();
+      await this.report?.copyChanges();
     },
     'sheets-check': async () => {
-      if (this.mirror) {
-        this.guard.sheetsCopied(await this.mirror.copyAll());
-        await this.continueCopy();
+      if (this.report) {
+        this.guard.sheetsCopied(await this.report.copyAll());
       }
     },
     recap: async () => {
@@ -240,17 +243,13 @@ export class PlexBotObject extends DurableObject {
     }
   }
 
-  /** Google accetta 60 scritture al minuto: una copia lunga prosegue dopo un minuto. */
-  private async continueCopy(): Promise<void> {
-    if (this.mirror?.unfinished()) {
-      await this.jobs.schedule('sheets-copy', Date.now() + 60_000);
-    }
-  }
-
-  /** La copia ha una sua esecuzione: chi usa il bot non la aspetta e non ne paga la CPU. */
+  /**
+   * Il report ha una sua esecuzione: chi usa il bot non lo aspetta e non ne paga la CPU. I dieci
+   * secondi raccolgono più tocchi in una sola scrittura; Google accetta 60 letture al minuto.
+   */
   private async scheduleCopy(): Promise<void> {
-    if (this.mirror && this.database.hasChanges()) {
-      await this.jobs.schedule('sheets-copy', Date.now() + 1_000);
+    if (this.report && this.database.hasChanges()) {
+      await this.jobs.schedule('sheets-copy', Date.now() + 10_000);
     }
   }
 

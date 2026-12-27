@@ -1,5 +1,5 @@
 import { assert } from './checks';
-import { differences, readSpreadsheet } from './database-source';
+import { differences } from './database-source';
 import type {
   MaintenanceReport,
   MaintenanceRequest,
@@ -23,7 +23,7 @@ const assertSame = (expected: SavedTables, found: SavedTables, what: string) => 
 };
 
 /**
- * Prova generale sullo staging: posizione dei dati, copia su Sheets, importazione e ripristino.
+ * Prova generale sullo staging: posizione dei dati, report su Sheets, importazione e ripristino.
  * L'importazione toglie una richiesta, così il ripristino deve davvero riportarla indietro.
  */
 export const rehearse = async (call: Call, sheets?: GoogleSpreadsheet) => {
@@ -33,7 +33,9 @@ export const rehearse = async (call: Call, sheets?: GoogleSpreadsheet) => {
   assert(original.requests.length, 'Send at least one request to the bot first');
   if (sheets) {
     await call({ action: 'copy' });
-    assertSame(original, await readSpreadsheet(sheets), 'The Google Sheets copy');
+    await sheets.loadInfo();
+    const { length } = (await sheets.sheetsByTitle.Richieste?.getRows()) ?? [];
+    assert(length === original.requests.length, 'The Google Sheets report misses some requests');
   }
   const shorter = { ...original, requests: original.requests.slice(0, -1) };
   const { undo } = await call({ action: 'import', tables: shorter, replace: true });
@@ -46,7 +48,7 @@ export const rehearse = async (call: Call, sheets?: GoogleSpreadsheet) => {
   assertSame(original, await exported(call), 'The restored data');
   return {
     jurisdiction,
-    sheetsCopy: sheets ? 'verified' : 'not configured',
+    sheetsReport: sheets ? 'verified' : 'not configured',
     import: 'verified',
     restore: 'verified',
     requests: original.requests.length,

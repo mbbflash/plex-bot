@@ -53,7 +53,7 @@ export class BotDatabase {
     return this.changed.size > 0;
   }
 
-  /** Tabelle scritte dall'ultima chiamata; servono alla copia su Sheets. */
+  /** Tabelle scritte dall'ultima chiamata; servono al report su Sheets. */
   takeChanged(): TableName[] {
     const names = [...this.changed];
     this.changed.clear();

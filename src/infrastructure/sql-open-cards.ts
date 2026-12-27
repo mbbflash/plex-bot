@@ -3,7 +3,7 @@ import type { SqlDatabase } from './bot-database';
 
 /**
  * Una riga per chat, in una tabella a parte: vale solo per la conversazione in corso, quindi non
- * finisce nella copia su Sheets né nel backup e non costa chiamate esterne.
+ * finisce nel report su Sheets né nel backup e non costa chiamate esterne.
  */
 export class SqlOpenCards implements OpenCards {
   constructor(private readonly sql: SqlDatabase) {

@@ -66,8 +66,8 @@ non compaiono.
 
 ## Google Sheets
 
-`GOOGLE_SPREADSHEET_ID` indica il foglio della copia, facoltativo; senza, il bot funziona e non
-copia nulla. `IMPORT_SPREADSHEET_ID` indica il foglio da cui importare i dati della versione
+`GOOGLE_SPREADSHEET_ID` indica il foglio del report, facoltativo; senza, il bot funziona e non scrive
+nulla. Le schede e le loro colonne sono in `src/bot/report.ts`. `IMPORT_SPREADSHEET_ID` indica il foglio da cui importare i dati della versione
 precedente, che viene soltanto letto. In sviluppo locale non serve alcun foglio.
 
 ## Interventi approvati e verifica

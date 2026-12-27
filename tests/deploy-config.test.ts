@@ -88,13 +88,13 @@ it('asks production for what staging can do without', () => {
   expect(workerSecrets(deployConfig(live, production), me)).not.toHaveProperty('BOT_LABEL');
 });
 
-it('never copies over the spreadsheet of the previous bot', () => {
+it('never writes over the spreadsheet of the previous bot', () => {
   const google = { ...live, GOOGLE_SERVICE_ACCOUNT_JSON: '{}', GOOGLE_SPREADSHEET_ID: 'new' };
   expect(() => deployConfig({ ...google, IMPORT_SPREADSHEET_ID: 'new' }, production)).toThrow(
     'must be a new spreadsheet'
   );
   expect(deployConfig(google, production).importSpreadsheet).toBe('');
-  expect(deployConfig(google).importSpreadsheet).toBe('new');
+  expect(deployConfig(google).importSpreadsheet).toBe('');
 });
 
 const read = ({ config }: typeof staging) => readFileSync(config, 'utf8');

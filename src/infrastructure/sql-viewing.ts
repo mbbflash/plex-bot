@@ -15,7 +15,7 @@ type SavedSeen = { films: string[]; shows: [string, number, string[]][] };
 
 /**
  * Solo riepiloghi, rifatti ogni notte: chi ha guardato che cosa resta in Plex. Queste tabelle non
- * finiscono né nella copia su Google Sheets né nel backup; se si perdono, si rileggono da Plex.
+ * finiscono nel backup; se si perdono, si rileggono da Plex. Nel report vanno solo totali e titoli.
  */
 export class SqlViewing {
   constructor(private readonly sql: SqlDatabase) {

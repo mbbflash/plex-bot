@@ -72,7 +72,7 @@ it('reports a problem once, reminds daily, survives restarts and says when it is
   expect(h.tell).not.toHaveBeenCalled();
   h.guard.sheetsCopied(false);
   await after(h, 1);
-  expect(texts(h)).toEqual([expect.stringContaining('Google Sheets è ferma')]);
+  expect(texts(h)).toEqual([expect.stringContaining('Google Sheets è fermo')]);
   const restarted = { guard: h.create() };
   await after(restarted, 1);
   await after(restarted, 22);
@@ -115,7 +115,7 @@ it('hands to the script the problems it cannot write in the channel', async () =
   h.guard.sheetsCopied(false);
   await after(h, 0);
   await after(h, 2);
-  expect(h.script.messages[1].problems).toEqual([expect.stringContaining('Google Sheets è ferma')]);
+  expect(h.script.messages[1].problems).toEqual([expect.stringContaining('Google Sheets è fermo')]);
   h.tell.mockResolvedValue();
   await after(h, 0.5);
   expect(h.script.messages[2].problems).toEqual([]);

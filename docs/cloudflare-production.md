@@ -37,7 +37,7 @@ no date. Set the same date in `src/domain/app-version.ts`.
 1. Copy `.env.production.example` to `.env.production` and fill it in. Git ignores it.
    `IMPORT_SPREADSHEET_ID` is the spreadsheet of the previous bot, shared with the service account
    as viewer; `GOOGLE_SPREADSHEET_ID` is a new and empty one. They cannot be the same, because the
-   live copy would overwrite the data needed to go back.
+   previous one is needed to go back.
 2. Run `npm ci`, `npx wrangler login`, then `npm run deploy:production`. The bot is asleep.
 3. Try the import, as many times as needed. It only reads the spreadsheet.
 

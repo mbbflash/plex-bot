@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Store the operational data of the bot in the SQLite database of its Cloudflare Durable Object, inside the Workers Free quotas, and keep a readable live copy in Google Sheets.
+Store the operational data of the bot in the SQLite database of its Cloudflare Durable Object, inside the Workers Free quotas, and keep a readable report in Google Sheets.
 
 ## Requirements
 
@@ -10,10 +10,10 @@ Store the operational data of the bot in the SQLite database of its Cloudflare D
 
 The SQLite database of the single Durable Object SHALL be the only source of truth and SHALL stay in the European Union. Local development SHALL use a separate SQLite file. Google Sheets SHALL NOT be read by the running bot as a source of data.
 
-#### Scenario: Copy not configured
+#### Scenario: Report not configured
 
 - **WHEN** no spreadsheet is configured
-- **THEN** the bot works normally and copies nothing
+- **THEN** the bot works normally and writes no report
 
 #### Scenario: Daily quota exhausted
 
@@ -29,14 +29,14 @@ A row SHALL have a unique identity, and an insert SHALL fail if its identity exi
 - **WHEN** saving a row fails
 - **THEN** the caller receives the error and the next read returns the previous values
 
-### Requirement: Live copy in Google Sheets
+### Requirement: Report in Google Sheets
 
-After an update the bot SHALL copy the changed tables to the configured spreadsheet as plain text, and every thirty minutes it SHALL compare all of them. Manual edits SHALL be overwritten. A copy failure SHALL NOT affect the reply to the user.
+After an update that changes requests, users or problems, and every thirty minutes, the bot SHALL compare the report with the database and rewrite as plain text the worksheets that differ. The report SHALL NOT contain Telegram IDs nor what each person watches. Manual edits SHALL be overwritten and worksheets with other columns SHALL NOT be changed. A failure SHALL NOT affect the reply to the user.
 
 #### Scenario: Google is unavailable
 
-- **WHEN** a copy fails
-- **THEN** the data stays in the database, a later pass completes the copy, and the admin channel is told when the copy has been stuck for two hours
+- **WHEN** writing the report fails
+- **THEN** the data stays in the database, a later pass writes the report, and the admin channel is told when it has been stuck for two hours
 
 ### Requirement: Controlled import
 

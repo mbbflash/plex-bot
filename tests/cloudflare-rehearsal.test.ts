@@ -4,7 +4,7 @@ import { checkGoogle, checkTmdb } from '../scripts/deploy-services';
 import type { DeployConfig } from '../scripts/deploy-config';
 import type { SavedTables } from '../src/cloudflare/maintenance';
 import { tableNames } from '../src/infrastructure/stored-tables';
-import { copySheets } from './support/copy-sheets';
+import { reportSheets } from './support/report-sheets';
 
 const request = (digit: string) => ({
   request_id: `${digit.repeat(8)}-1111-4111-8111-${digit.repeat(12)}`,
@@ -43,13 +43,13 @@ const fakeBot = (
   return { call, actions };
 };
 
-it('proves location, copy, import and restore', async () => {
+it('proves location, report, import and restore', async () => {
   const tables = tablesWith('1', '2');
   const { call, actions } = fakeBot(tables);
-  const { google: source } = copySheets({ requests: tables.requests });
+  const { google: source } = reportSheets({ Richieste: [['Dune'], ['Heat']] });
   await expect(rehearse(call, source)).resolves.toEqual({
     jurisdiction: 'eu',
-    sheetsCopy: 'verified',
+    sheetsReport: 'verified',
     import: 'verified',
     restore: 'verified',
     requests: 2,
@@ -62,8 +62,8 @@ it('reports what failed in the rehearsal', async () => {
   const elsewhere = fakeBot(tables, { jurisdiction: '' });
   await expect(rehearse(elsewhere.call)).rejects.toThrow('in the EU');
   await expect(rehearse(fakeBot(tablesWith()).call)).rejects.toThrow('at least one request');
-  const { google: source } = copySheets({ requests: [request('1')] });
-  await expect(rehearse(fakeBot(tables).call, source)).rejects.toThrow('Google Sheets copy');
+  const { google: source } = reportSheets({ Richieste: [['Dune']] });
+  await expect(rehearse(fakeBot(tables).call, source)).rejects.toThrow('misses some requests');
   await expect(rehearse(fakeBot(tables, { restore: true }).call)).rejects.toThrow('restored data');
 });
 
@@ -71,7 +71,7 @@ const config = (values: Partial<DeployConfig>) => values as DeployConfig;
 const google = JSON.stringify({ client_email: 'bot@test.iam', private_key: 'private' });
 
 it('prepares the spreadsheet and never prints the key', async () => {
-  const { google: doc } = copySheets();
+  const { google: doc } = reportSheets();
   const open = jest.fn(() => doc);
   await checkGoogle(config({ google: '' }), open);
   expect(open).not.toHaveBeenCalled();

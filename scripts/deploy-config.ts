@@ -57,7 +57,7 @@ export const deployConfig = (values: Values, target = staging) => {
   );
   assert(
     Boolean(value('GOOGLE_SERVICE_ACCOUNT_JSON')) === Boolean(value('GOOGLE_SPREADSHEET_ID')),
-    'Set both Google values, or leave both empty to skip the Sheets copy'
+    'Set both Google values, or leave both empty to skip the Sheets report'
   );
   const plex = [...plexNames, 'PLEX_BASE_URL'].filter((name) => value(name));
   assert(
@@ -76,7 +76,7 @@ export const deployConfig = (values: Values, target = staging) => {
     target.name === 'staging' || plex.length,
     'Production needs the Plex values: without them nobody would know what is already there'
   );
-  // Scrivere la copia sul foglio di partenza cancellerebbe la strada per tornare indietro.
+  // Il foglio di partenza serve per tornare indietro: il bot nuovo non deve scriverci.
   assert(
     target.name === 'staging' ||
       !value('IMPORT_SPREADSHEET_ID') ||
@@ -97,9 +97,7 @@ export const deployConfig = (values: Values, target = staging) => {
     webhookSecret: randomBytes(32).toString('hex'),
     google: google && compactJson('GOOGLE_SERVICE_ACCOUNT_JSON', google),
     spreadsheet: value('GOOGLE_SPREADSHEET_ID'),
-    importSpreadsheet:
-      value('IMPORT_SPREADSHEET_ID') ||
-      (target.name === 'staging' ? value('GOOGLE_SPREADSHEET_ID') : ''),
+    importSpreadsheet: value('IMPORT_SPREADSHEET_ID'),
     /** Il segreto del server precedente, se ne usava uno; serve solo per tornare indietro. */
     previousWebhookSecret: value('PREVIOUS_WEBHOOK_SECRET'),
     /** Distingue due bot di staging nello stesso canale. */

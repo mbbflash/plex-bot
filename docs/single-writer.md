@@ -5,7 +5,7 @@ one instance of the object in the world, so a second writer cannot exist. Inside
 are processed one at a time, and a second queue protects each read-modify-write operation of the
 request store. Local polling has its own database file and never touches the hosted one.
 
-Google Sheets receives a copy after the changes. Manual edits there are overwritten and never
+Google Sheets receives a report after the changes. Manual edits there are overwritten and never
 reach the bot; to change data use the bot or `database:cloudflare`.
 
 ## Repeated deliveries
@@ -25,8 +25,7 @@ restarted one. A search repeated by Telegram can only show the same card twice.
 
 ## Limits and failures
 
-Mutable history and users cells are limited to 40,000 characters, less than what a
-Google Sheets cell accepts, so that the copy is always complete. Limits or corrupt history cause
+Mutable history and users cells are limited to 40,000 characters. Limits or corrupt history cause
 an error, never silent truncation. Older callback IDs leave first, so nobody can fill the cell.
 Membership is an exact ID set. A closed instance cannot gain users or change terminal state.
 

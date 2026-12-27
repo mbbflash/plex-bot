@@ -59,7 +59,7 @@ search, or a reminder when a question is still open.
 
 `open_cards` keeps one row per chat with the last screen: its message, whether it has buttons, the
 question that can be answered in writing and the title that was searched. It is only about the
-conversation in progress, so it is neither copied to Sheets nor saved in backups; without it the bot
+conversation in progress, so it is neither shown in the Google Sheets report nor saved in backups; without it the bot
 still works, but old buttons stay visible.
 
 Every tap first goes through `claim`. A button of the open screen is accepted. For any other message the

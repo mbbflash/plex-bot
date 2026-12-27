@@ -2,7 +2,7 @@ import type { SqlDatabase } from './bot-database';
 
 /**
  * Le richieste di film già proposte come arrivate e il messaggio che le elenca, nello stesso ordine:
- * ognuna si propone una volta sola. Non finisce nella copia su Sheets né nel backup.
+ * ognuna si propone una volta sola. Non finisce nel report su Sheets né nel backup.
  */
 export class SqlArrivals {
   constructor(private readonly sql: SqlDatabase) {
