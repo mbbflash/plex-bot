@@ -2,8 +2,10 @@
 
 The workflow in `.github/workflows/ci-cd.yml` runs `Quality checks` on every pull request and on
 pushes to `main`: `npm run check` and, on pull requests, also version and changelog
-(`npm run check:version`). It has read-only access to the repository, uses no secrets and never
-deploys. A separate workflow [publishes the bots](github-publishing.md).
+(`npm run check:version`). The static checks and the tests run side by side in the same job, because a
+second job would spend more time installing the dependencies again than it saves. It has read-only
+access to the repository, uses no secrets and never deploys. A separate workflow
+[publishes the bots](github-publishing.md).
 
 ## Branch and release model
 

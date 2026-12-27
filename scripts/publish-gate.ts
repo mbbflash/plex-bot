@@ -4,13 +4,15 @@ import { reportFailure } from './deploy-telegram';
 // Account GitHub che possono avviare o rilanciare la produzione; l'accesso in scrittura non basta.
 const PUBLISHERS = ['mbbflash', 'duckyb'];
 
+type Commit = { sha: string; parents: { sha: string }[]; commit: { tree: { sha: string } } };
+
 /**
- * Su GitHub si pubblica solo la punta di main; in produzione solo se la chiede uno dei PUBLISHERS
- * e se quel commit è già stato pubblicato con successo sul bot di prova.
+ * Su GitHub si pubblica solo la punta di main, se ha superato i controlli. In produzione solo se la
+ * chiede uno dei PUBLISHERS e se quel commit è già stato pubblicato con successo sul bot di prova.
  */
 export const assertPublishable = async (values = process.env): Promise<void> => {
   const { GITHUB_REPOSITORY, GITHUB_SHA } = values;
-  const read = async (path: string) => {
+  const read = async <T>(path: string) => {
     const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/${path}`, {
       headers: {
         accept: 'application/vnd.github+json',
@@ -19,10 +21,24 @@ export const assertPublishable = async (values = process.env): Promise<void> => 
       signal: AbortSignal.timeout(15_000),
     });
     assert(response.ok, 'GitHub does not answer; run it again');
-    return (await response.json()) as { sha?: string; total_count?: number };
+    return (await response.json()) as T;
   };
-  const { sha } = await read('commits/main');
-  assert(GITHUB_SHA && sha === GITHUB_SHA, 'This commit is not the latest of main');
+  const succeeded = async (workflow: string, query: string) =>
+    (
+      await read<{ total_count?: number }>(
+        `actions/workflows/${workflow}/runs?status=success&${query}`
+      )
+    ).total_count;
+  const tip = await read<Commit>('commits/main');
+  assert(GITHUB_SHA && tip.sha === GITHUB_SHA, 'This commit is not the latest of main');
+  // L'unione di una pull request aggiornata ha gli stessi file del suo ultimo commit, già controllato.
+  const merged = await read<Commit>(`commits/${tip.parents.at(-1)?.sha}`);
+  assert(
+    (merged.commit.tree.sha === tip.commit.tree.sha &&
+      (await succeeded('ci-cd.yml', `head_sha=${merged.sha}`))) ||
+      (await succeeded('ci-cd.yml', `head_sha=${GITHUB_SHA}`)),
+    'The checks of this commit have not passed; run it again once they are green'
+  );
   if (values.GITHUB_EVENT_NAME === 'push') {
     return;
   }
@@ -36,10 +52,10 @@ export const assertPublishable = async (values = process.env): Promise<void> => 
     values.REQUESTED_COMMIT === GITHUB_SHA,
     'main has moved on since the go-ahead; ask for a new one'
   );
-  const runs = await read(
-    `actions/workflows/publish.yml/runs?event=push&branch=main&status=success&head_sha=${GITHUB_SHA}`
+  assert(
+    await succeeded('publish.yml', `event=push&branch=main&head_sha=${GITHUB_SHA}`),
+    'This commit was not published on staging yet'
   );
-  assert(runs.total_count, 'This commit was not published on staging yet');
 };
 
 if (require.main === module) {

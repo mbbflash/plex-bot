@@ -34,7 +34,11 @@ jobs:
         run: npm ci
 
       - name: Run quality checks
-        run: npm run check
+        # The same as npm run check, side by side in one job: a second job would install everything again.
+        run: |
+          npm run check:static &
+          npm run test:coverage
+          wait $!
 
       - name: Check version and changelog
         if: github.event_name == 'pull_request'
