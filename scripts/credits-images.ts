@@ -16,8 +16,13 @@ export const creditsFolder = 'credits';
 // Il disegno è in unità da 337 di larghezza, quanto una foto in una chat sul telefono.
 const WIDTH = 337;
 const ROW = 27;
-const LEFT = 154;
-const RIGHT = 166;
+const MARGIN = 20;
+// L'etichetta più lunga a sinistra e i due contatti a destra lasciano lo stesso margine.
+const LEFT = 136;
+const RIGHT = 148;
+const VALUE = 15;
+/** Larghezza media di una lettera di Roboto, in parti dell'altezza; il margine copre la differenza. */
+const LETTER = 0.53;
 
 /** I loghi che contengono già il nome lo sostituiscono; gli altri gli stanno accanto. */
 const wordmarks: Record<string, { width: number; height: number }> = {
@@ -38,10 +43,21 @@ const text = (at: { x: number; y: number; size: number }, content: string, rest:
 const label = (y: number, content: string) =>
   text({ x: LEFT, y: y + 4.5, size: 13 }, content, 'fill="#a79f90" text-anchor="end"');
 
-/** Due contatti lunghi si stringono invece di uscire dal bordo. */
+/** La misura più grande, fino a `size`, con cui il testo resta nello spazio dato. */
+const fitted = (content: string, size: number, room: number) =>
+  Math.min(size, room / (content.length * LETTER));
+
 const value = (x: number, y: number, content: string) => {
-  const size = Math.min(15, (WIDTH - 8 - x) / (content.length * 0.53));
-  return text({ x, y: y + 5.3, size }, content, 'fill="#f2ead8" font-weight="500"');
+  const size = fitted(content, VALUE, WIDTH - MARGIN - x);
+  return text({ x, y: y + size * 0.35, size }, content, 'fill="#f2ead8" font-weight="500"');
+};
+
+/** Due contatti che insieme non ci stanno vanno su due righe: stringerli li renderebbe illeggibili. */
+const peopleLines = (names: string[]): string[] => {
+  const line = names.join(' e ');
+  return fitted(line, VALUE, WIDTH - MARGIN - RIGHT) < VALUE
+    ? names.map((name, index) => (index < names.length - 1 ? `${name} e` : name))
+    : [line];
 };
 
 const serviceRow = (y: number, { name, role }: CreditedService, folder: string) => {
@@ -77,7 +93,9 @@ export const creditsSvg = (
     y += ROW;
   };
   if (people.length) {
-    row(label(y, 'Realizzato da') + value(RIGHT, y, people.join(' e ')));
+    const [first, ...others] = peopleLines(people);
+    row(label(y, 'Realizzato da') + value(RIGHT, y, first));
+    others.forEach((line) => row(value(RIGHT, y, line)));
     if (owner) {
       row(label(y, 'Mantenuto da') + value(RIGHT, y, owner));
     }
@@ -87,7 +105,7 @@ export const creditsSvg = (
   const name = `${serverName || 'Plex'} bot`.toUpperCase();
   const title = text(
     // Bebas Neue con la spaziatura occupa poco meno di metà dell'altezza per lettera.
-    { x: WIDTH / 2 + 2, y: 80, size: Math.min(74, (WIDTH - 40) / (name.length * 0.46)) },
+    { x: WIDTH / 2, y: 80, size: Math.min(74, (WIDTH - MARGIN * 2) / (name.length * 0.46)) },
     name,
     'text-anchor="middle" fill="#ffd9a0" font-family="Bebas Neue" letter-spacing="4"'
   );
@@ -97,7 +115,7 @@ export const creditsSvg = (
         {
           x: WIDTH / 2,
           y: 105 + index * 17,
-          size: Math.min(13, (WIDTH - 20) / (line.length * 0.53)),
+          size: fitted(line, 13, WIDTH - MARGIN * 2),
         },
         line,
         'text-anchor="middle" fill="#a79f90"'

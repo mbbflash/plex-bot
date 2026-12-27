@@ -2,16 +2,20 @@ import { personalRequest } from '../../domain/episode-goals';
 import { extractImdbId } from '../../domain/imdb-identity';
 import { isClosed, type RequestRecord } from '../../domain/request';
 import type { TitleRef } from '../../domain/title-catalog';
-import type { SeriesFollow } from '../../domain/tv-state';
+import type { ContentIssue, SeriesFollow } from '../../domain/tv-state';
+import { singleLine } from '../../domain/user-text';
+import { isIssueClosed, issueReasons } from '../issue-card';
 import { askButton, type AskDependencies, type Asker } from './card';
 import { activeFollows } from './follow';
 import { cancelRequest, manySeasons } from './requests';
-import { bold } from './rich';
+import { bold, type Piece } from './rich';
 import { change, homeRow, say } from './screen';
 import { ending } from './screens';
 
-const MAX_OPEN = 20;
 const MAX_RECENT = 5;
+const MAX_TITLE = 60;
+/** Caratteri per ogni parte: insieme, con le intestazioni, restano sotto i 4096 di un messaggio. */
+const ROOM = { open: 2_000, closed: 1_400, followed: 400 };
 /** Telegram accetta 100 pulsanti e uno serve per uscire; il limite di richieste aperte è più basso. */
 const MAX_CANCELLABLE = 99;
 
@@ -31,8 +35,42 @@ const rowRef = (row: RequestRecord): TitleRef => ({
 const newestFirst = (rows: RequestRecord[]): RequestRecord[] =>
   rows.toSorted((left, right) => right.timestamp.localeCompare(left.timestamp));
 
-const group = (title: string, rows: string[]): string[] =>
-  rows.length ? [`${title}\n${rows.map((row) => `• ${row}`).join('\n')}`] : [];
+/** Una parte dell'elenco: le righe che ci stanno e, se serve, quante ne restano. */
+const section = (title: string, rows: string[], room: number): Piece[][] => {
+  if (!rows.length) {
+    return [];
+  }
+  let used = 0;
+  const shown = rows.filter((row) => (used += row.length + 1) <= room);
+  const left = rows.length - shown.length;
+  const more = left === 1 ? ['…e un’altra'] : left ? [`…e altre ${left}`] : [];
+  return [[bold(title), `\n${[...shown, ...more].join('\n')}`]];
+};
+
+const requestLine = (icon: string, outcome: string) => (row: RequestRecord) =>
+  `${icon} ${label({ ...row, title: row.title && singleLine(row.title, MAX_TITLE) })} · ${outcome}`;
+
+/** Senza la nota: può contenere le parole di altre persone. */
+const issueLine = ({ title, season, reason, status }: ContentIssue): string => {
+  const { told, was } = issueReasons[reason];
+  const [icon, outcome] = {
+    active: ['🔧', told],
+    paused: ['⏸️', `${told}, ci vuole tempo`],
+    resolved: ['✅', `${was}, ora va bene`],
+    denied: ['❌', `${told}, non si può sistemare`],
+  }[status];
+  const name = singleLine(title ?? '', MAX_TITLE) || 'Titolo non disponibile';
+  return `${icon} ${name}${season ? `, stagione ${season}` : ''} · ${outcome}`;
+};
+
+/** Solo le segnalazioni a cui la persona ha partecipato, dall'ultima aperta. */
+const userIssues = async (deps: AskDependencies, user: number): Promise<ContentIssue[]> =>
+  ((await deps.store.listTvState?.('content_issues')) ?? [])
+    .filter(
+      (item): item is ContentIssue =>
+        item.kind === 'issue' && item.users.some((person) => person.user === String(user))
+    )
+    .toReversed();
 
 const userRows = async (deps: AskDependencies, user: number): Promise<RequestRecord[]> =>
   newestFirst(
@@ -50,19 +88,30 @@ export const showMyRequests = async (deps: AskDependencies, asker: Asker): Promi
   const coming = withStatus('');
   const paused = withStatus('attesa');
   const followed = await followedSeries(deps, asker);
-  const body = [
-    ...group('In arrivo', coming.slice(0, MAX_OPEN).map(label)),
-    ...group('In pausa, per ora non si trova', paused.slice(0, MAX_OPEN).map(label)),
-    ...group('Già su Plex', withStatus('completata').slice(0, MAX_RECENT).map(label)),
-    ...group('Non si possono aggiungere', withStatus('declinata').slice(0, MAX_RECENT).map(label)),
-    ...group(
-      'Ti avviso dei nuovi episodi',
-      followed.map((item) => item.title ?? 'Serie senza titolo')
-    ),
-    ...(coming.length ? ['Quando arriva qualcosa ti scrivo io.'] : []),
-  ].join('\n\n');
+  const issues = await userIssues(deps, asker.user.id);
+  const open = [
+    ...coming.map(requestLine('⏳', 'in arrivo')),
+    ...paused.map(requestLine('⏸️', 'per ora non si trova')),
+    ...issues.filter((issue) => !isIssueClosed(issue)).map(issueLine),
+  ];
+  const closed = [
+    ...withStatus('completata').slice(0, MAX_RECENT).map(requestLine('✅', 'è su Plex')),
+    ...issues.filter(isIssueClosed).slice(0, MAX_RECENT).map(issueLine),
+    ...withStatus('declinata').slice(0, MAX_RECENT).map(requestLine('❌', 'non si può aggiungere')),
+  ];
+  const series = followed.map(
+    (item) => `🔔 ${singleLine(item.title ?? '', MAX_TITLE) || 'Serie senza titolo'}`
+  );
+  const parts = [
+    ...section('Ancora in corso', open, ROOM.open),
+    ...section('Finite', closed, ROOM.closed),
+    ...section('Ti avviso dei nuovi episodi', series, ROOM.followed),
+    ...(open.length ? [['Quando ci sono novità ti scrivo io.']] : []),
+  ];
   await change(deps, asker, {
-    pieces: [body || 'Non hai ancora chiesto niente.'],
+    pieces: parts.length
+      ? parts.flatMap((part, index) => (index ? ['\n\n', ...part] : part))
+      : ['Non hai ancora chiesto niente e non hai segnalato problemi.'],
     keyboard: [
       ...(coming.length + paused.length ? [[askButton('Annulla una richiesta', 'cancel')]] : []),
       ...(followed.length ? [[askButton('Non avvisarmi più', 'cancel', undefined, 'follow')]] : []),

@@ -45,7 +45,7 @@ export const pickAdminGoal = async (
   if ((page + 1) * 5 < choices.length) {
     rows.push([tvButton('▶', `tg:${request.request_id}:pick:${page + 1}`)]);
   }
-  rows.push([tvButton('Indietro', `tg:${request.request_id}:back`)]);
+  rows.push([tvButton('⬅️ Indietro', `tg:${request.request_id}:back`)]);
   await editAdminPanel(
     deps,
     request,

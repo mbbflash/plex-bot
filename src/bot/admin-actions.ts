@@ -49,7 +49,7 @@ export const adminKeyboard = (request: Pick<RequestRecord, 'request_id' | 'episo
             button('✅ Aggiunta tutta', `tg:${id}:all`),
             ...(choice ? [button(choice, `tg:${id}:pick`)] : []),
           ],
-          [button('🔄 Controlla Plex', `tg:${id}:check`), button('⏸ In attesa', `tg:${id}:pause`)],
+          [button('🔄 Controlla Plex', `tg:${id}:check`), button('⏸️ In attesa', `tg:${id}:pause`)],
           [button('❌ Rifiuta', `tg:${id}:deny`)],
         ],
       },
@@ -59,7 +59,7 @@ export const adminKeyboard = (request: Pick<RequestRecord, 'request_id' | 'episo
   return {
     reply_markup: {
       inline_keyboard: [
-        [button('✅ Aggiunto', data('s', 'success')), button('⏸ In attesa', data('w', 'stall'))],
+        [button('✅ Aggiunto', data('s', 'success')), button('⏸️ In attesa', data('w', 'stall'))],
         [button('❌ Rifiuta', data('d', 'deny'))],
       ],
     },

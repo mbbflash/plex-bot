@@ -1,3 +1,4 @@
+import type { MessageEntity } from 'grammy/types';
 import { validEpisodes, assertEpisodeGoals, type EpisodeGoal } from './episode-goals';
 import { validateCell, requestActions } from './request-actions';
 
@@ -44,6 +45,8 @@ export interface TvNotification {
   /** La persona a cui è destinato, quando si sa. */
   user?: string;
   text: string;
+  /** Grassetti del testo; assenti negli avvisi salvati prima. */
+  entities?: MessageEntity[];
   attempts: number;
   retryAt: number;
   delivered: boolean;
@@ -107,6 +110,7 @@ export const validNotifications = (events: unknown): events is TvNotification[] 
       (event.user === undefined || /^\d+$/.test(event.user)) &&
       typeof event.text === 'string' &&
       event.text.length <= 4096 &&
+      (event.entities === undefined || Array.isArray(event.entities)) &&
       Number.isSafeInteger(event.attempts) &&
       event.attempts >= 0 &&
       event.attempts <= 5 &&

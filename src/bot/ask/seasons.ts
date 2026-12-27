@@ -149,6 +149,7 @@ export const showMore = async (
     titleQuestion(known, '', 'Che cosa manca?', [
       ...best,
       ...(guesses.length === MAX_GUESSES ? [] : [[askButton('Un’altra stagione', 'grid', ref)]]),
+      homeRow(),
     ])
   );
 };

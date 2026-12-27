@@ -9,6 +9,7 @@ import { accessCardKeyboard, accessCardText } from './access-view';
 import { logCallbackFailure } from './callback-feedback';
 import { say } from './ask/screen';
 import { homeScreen } from './ask/screens';
+import { boldHeadline } from './telegram-messages';
 import * as template from './templates';
 import type { HandlerDependencies } from './types';
 
@@ -31,6 +32,7 @@ export const publishAccessCard = async (
   let messageId: number;
   try {
     const message = await deps.api.sendMessage(deps.logChannel, accessCardText(user), {
+      entities: boldHeadline(accessCardText(user)),
       reply_markup: { inline_keyboard: accessCardKeyboard(user) },
       link_preview_options: { is_disabled: true },
     });
@@ -70,6 +72,7 @@ export const introduceUser = async (
       user.cardMessageId,
       `${accessCardText(user)}\nSi presenta come: ${cleanName(introduction)}`,
       {
+        entities: boldHeadline(accessCardText(user)),
         reply_markup: { inline_keyboard: accessCardKeyboard(user) },
         link_preview_options: { is_disabled: true },
       }
@@ -85,6 +88,7 @@ const refreshCard = async (deps: AccessDependencies, user: AccessUser): Promise<
   }
   try {
     await deps.api.editMessageText(deps.logChannel, user.cardMessageId, accessCardText(user), {
+      entities: boldHeadline(accessCardText(user)),
       reply_markup: { inline_keyboard: accessCardKeyboard(user) },
       link_preview_options: { is_disabled: true },
     });

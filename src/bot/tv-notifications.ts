@@ -73,6 +73,7 @@ export const deliverNotificationEvents = async (
         ...(event.parseMode
           ? { parse_mode: event.parseMode }
           : {
+              entities: event.entities,
               link_preview_options: smallPreview(event.imdb),
             }),
         ...(event.buttons

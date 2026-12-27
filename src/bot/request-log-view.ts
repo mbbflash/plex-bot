@@ -167,7 +167,7 @@ export const requestCard = (request: RequestRecord, ending?: Piece[]): AdminCard
     ...rich([
       ...requestHeader(request),
       `\n${capital(askedBy(request))}${lines.length ? `\n\n${lines.join('\n')}` : ''}\n\n`,
-      ...(ending ?? [request.status === 'attesa' ? '⏸ In attesa' : '📨 Nuova']),
+      ...(ending ?? [request.status === 'attesa' ? '⏸️ In attesa' : '📨 Nuova']),
     ]),
     link_preview_options: smallPreview(requireImdbId(request.id)),
   };

@@ -62,7 +62,7 @@ const accessLabels: Record<AccessStatus, string> = {
 };
 const issueLabels: Record<ContentIssue['status'], string> = {
   active: '📨 Da sistemare',
-  paused: '⏸ Ci vuole tempo',
+  paused: '⏸️ Ci vuole tempo',
   resolved: '✅ Sistemato',
   denied: '❌ Non si può sistemare',
 };

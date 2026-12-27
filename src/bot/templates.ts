@@ -34,8 +34,7 @@ export const accessIntroduced =
 
 export const accessApproved = 'Matteo ti ha dato l’accesso 🎉';
 
-export const unknownCommand =
-  'Non riconosco questo comando. Per avviare una nuova richiesta premi qui:\n\n👉🏻 /start';
+export const unknownCommand = 'Non riconosco questo comando. Per cercare un titolo riparti da qui.';
 
 export const privateOnly = 'Qui non posso aiutarti. Scrivimi in privato e premi /start.';
 
@@ -52,8 +51,8 @@ export const serverStatus = {
 export const serverStatusProgress = () => `⏳ Sto verificando la connessione a ${serverName()}…`;
 
 export const donate =
-  () => `Il server Plex di ${ownerName()} è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.
+  () => `Il server Plex di ${ownerName()} è gratuito e senza limiti, ma ha delle spese di gestione e mantenimento, oltre a quelle di realizzazione\\.
 
-Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto con una *donazione di libero importo* tramite PayPal, in totale sicurezza, cliccando il pulsante sottostate 👇🏻
+Se credi nel progetto e vorresti dare una mano puoi dimostrare il tuo supporto con una *donazione di libero importo* tramite PayPal, in totale sicurezza, cliccando sul pulsante sottostante\\.
 
 *Grazie\\!*`;

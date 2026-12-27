@@ -1,9 +1,15 @@
+import type { MessageEntity } from 'grammy/types';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import type { TelegramApi } from './types';
 
 /** L'anteprima punta solo alla pagina italiana di IMDb, mai agli altri link del messaggio. */
 export const smallPreview = (imdb: string | undefined) =>
   imdb ? { url: formatItalianImdbUrl(imdb), prefer_small_media: true } : { is_disabled: true };
+
+/** La prima riga in grassetto, per i messaggi del canale scritti come testo semplice. */
+export const boldHeadline = (text: string): MessageEntity[] => [
+  { type: 'bold', offset: 0, length: text.split('\n', 1)[0].length },
+];
 
 /** Telegram rifiuta una modifica identica al contenuto attuale: il messaggio è già quello giusto. */
 export const isMessageNotModified = (error: unknown): boolean =>

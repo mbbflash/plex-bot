@@ -11,7 +11,7 @@ const goal = (status: EpisodeGoal['status']) =>
 it('previews only the title that arrives', () => {
   const [arrived] = requestNotices(request(), 'success', true);
   expect(arrived.imdb).toBe('tt1234567');
-  expect(arrived.text).toMatch(/scrivi\n\/dona\.$/);
+  expect(arrived.text).toMatch(/tocca\n\/dona$/);
   expect(validNotifications([arrived])).toBe(true);
   expect(goalNotice(request(), goal('satisfied'), false).imdb).toBe('tt1234567');
   expect(goalNotice(request(), goal('active'), false).imdb).toBe('tt1234567');
@@ -20,6 +20,17 @@ it('previews only the title that arrives', () => {
   for (const action of ['stall', 'deny'] as const) {
     expect(requestNotices(request(), action, true)[0]).not.toHaveProperty('imdb');
   }
+});
+
+it('writes the headline and the title in bold', () => {
+  const [{ text, entities }] = requestNotices(request(), 'success', false);
+  expect(entities!.map(({ offset, length }) => text.slice(offset, offset + length))).toEqual([
+    '✅ È arrivato!',
+    'The Bear',
+  ]);
+  const [untitled] = requestNotices({ ...request(), title: undefined }, 'success', false);
+  expect(untitled.entities).toHaveLength(1);
+  expect(validNotifications([{ ...untitled, entities: 'bold' }])).toBe(false);
 });
 
 it('sends the text alone without an IMDb number', () => {

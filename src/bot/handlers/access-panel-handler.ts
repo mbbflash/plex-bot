@@ -17,7 +17,7 @@ import {
 } from '../access-view';
 import { isAdministratorMessage, isBotAdministrator } from '../admin-access';
 import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
-import { isMessageNotModified } from '../telegram-messages';
+import { boldHeadline, isMessageNotModified } from '../telegram-messages';
 
 const CANCEL = 'Annulla';
 const decisions: Record<string, AccessDecision> = {
@@ -50,6 +50,7 @@ const listView = async (deps: AccessDependencies, position: AccessPage) => {
 
 type View = Awaited<ReturnType<typeof listView>>;
 const viewOptions = (view: View) => ({
+  entities: boldHeadline(view.text),
   reply_markup: { inline_keyboard: view.keyboard },
   link_preview_options: { is_disabled: true },
 });

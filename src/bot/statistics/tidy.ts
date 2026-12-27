@@ -55,7 +55,7 @@ export const tidyText = (summary: ViewingSummary): Piece[] => {
       : []),
     ...(paused.length
       ? section(
-          ['⏸', 'Serie lasciate a metà da tutti'],
+          ['⏸️', 'Serie lasciate a metà da tutti'],
           `${series(paused.length)} senza visioni da oltre 2 mesi`,
           paused.map(pausedLine)
         )

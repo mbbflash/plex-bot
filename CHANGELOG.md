@@ -16,6 +16,29 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
+## [3.1.0] - 2026-12-27
+
+### Aggiunto
+
+- "Le mie richieste" mostra anche i problemi segnalati e a che punto sono (Claude per @mbbflash).
+
+### Modificato
+
+- "Le mie richieste" separa ciò che è ancora in corso da ciò che è finito, con lo stato accanto a ogni
+  titolo (Claude per @mbbflash).
+- Gli avvisi su richieste, serie seguite e problemi hanno in grassetto l'esito e il titolo, come le altre
+  schermate (Claude per @mbbflash).
+- Il messaggio di `/dona` è più breve (Claude per @mbbflash).
+- Nel canale di chi gestisce il bot i titoli di accessi, limiti e recupero sono in grassetto; il simbolo
+  della pausa e il pulsante "Indietro" sono uguali ovunque (Claude per @mbbflash).
+
+### Corretto
+
+- "Che cosa manca?" e la risposta a un comando sconosciuto hanno il pulsante per tornare all'inizio
+  (Claude per @mbbflash).
+- Nell'immagine di `/credits` i nomi di chi ha fatto il bot non arrivano più al bordo; se sono lunghi vanno
+  su due righe (Claude per @mbbflash).
+
 ## [3.0.5] - 2026-12-27
 
 ### Modificato

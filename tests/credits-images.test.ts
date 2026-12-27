@@ -64,6 +64,34 @@ it('escapes the names taken from the configuration', () => {
   expect(svg).toContain('D&#39;A&#60;b&#62;');
 });
 
+const people = (first: string, second: string) => {
+  const contacts = {
+    second: { name: first, url: 'https://example.test' },
+    owner: `https://t.me/${second}`,
+  };
+  const svg = creditsSvg(contacts, [], folder);
+  return [...svg.matchAll(/font-size="([\d.]+)"[^>]*font-weight="500">([^<]*)/g)].map(
+    ([, size, name]) => ({ size: Number(size), name })
+  );
+};
+it('keeps two short contacts on one line and gives a line each to longer ones', () => {
+  expect(people('Anna', 'esempio')).toEqual([
+    { size: 15, name: 'Anna e @esempio' },
+    { size: 15, name: '@esempio' },
+  ]);
+  expect(people('Anna Maria', 'secondo_esempio').map(({ name }) => name)).toEqual([
+    'Anna Maria e',
+    '@secondo_esempio',
+    '@secondo_esempio',
+  ]);
+});
+
+it('shrinks a contact that is too long even alone', () => {
+  const [, longest] = people('Anna', 'a'.repeat(32));
+  expect(longest.size).toBeLessThan(15);
+  expect(longest.size).toBeGreaterThan(9);
+});
+
 const publish = async (values = config) => {
   const assets = join(folder, 'assets');
   const secrets = await writeCreditsAssets(values, 'https://bot.test', assets, folder);

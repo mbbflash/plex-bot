@@ -76,7 +76,7 @@ export const issueCard = (issue: ContentIssue, ending?: Piece[]): AdminCard => {
       `\n${noteLines(issue)}\nSegnalato da ${people === 1 ? 'una persona' : `${people} persone`}\n`,
       ...(ending
         ? ['\n', ...ending]
-        : [issue.status === 'paused' ? '⏸ Ci vuole tempo' : '📨 Da sistemare']),
+        : [issue.status === 'paused' ? '⏸️ Ci vuole tempo' : '📨 Da sistemare']),
     ]),
     link_preview_options,
   };
