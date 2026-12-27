@@ -165,7 +165,7 @@ it('checks Plex every five minutes and reads the library when it is back', async
     await instance.recover();
     now += 10;
     await alarms(instance, 6);
-    expect(operations().slice(-2)).toEqual(['plex-check', 'arrivals']);
+    expect(operations().slice(-2)).toEqual(['guard', 'arrivals']);
     bot.refreshPlex.mockClear();
     for (let check = 0; check < 2; check += 1) {
       now += 299_000;
@@ -179,6 +179,50 @@ it('checks Plex every five minutes and reads the library when it is back', async
     await instance.alarm();
     expect(bot.refreshPlex).toHaveBeenCalledTimes(1);
   } finally {
+    bot.plexReachable = undefined;
+    clock.mockRestore();
+  }
+});
+
+it.each([
+  ['at the next check', false],
+  ['in the round of the 30 minutes', true],
+])('checks Plex again %s before saying that it is offline', async (_when, round) => {
+  let now = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+  process.env.CLOUDFLARE_ANALYTICS_TOKEN = 'token';
+  let up = false;
+  bot.plexReachable = async () => up;
+  bot.api.sendMessage.mockClear();
+  const next = async (instance: PlexBotObject) => {
+    // Il giro arriva poco prima del controllo successivo, con quello precedente già vecchio.
+    now += round ? 290_000 : 300_000;
+    if (round) {
+      await instance.recover();
+      now += 10;
+    }
+    await alarms(instance, 7);
+  };
+  try {
+    const instance = object();
+    await instance.recover();
+    now += 10;
+    await alarms(instance, 7);
+    up = true;
+    await next(instance);
+    expect(bot.api.sendMessage).not.toHaveBeenCalled();
+    up = false;
+    await next(instance);
+    await next(instance);
+    up = true;
+    await next(instance);
+    expect(bot.api.sendMessage.mock.calls.map(([, text]) => text)).toEqual([
+      expect.stringContaining('Plex è offline'),
+      expect.stringContaining('Plex è tornato online'),
+    ]);
+  } finally {
+    delete process.env.CLOUDFLARE_ANALYTICS_TOKEN;
     bot.plexReachable = undefined;
     clock.mockRestore();
   }
