@@ -16,6 +16,7 @@ optionally, access to a Plex server; no data or credentials are included here.
 - [How the code is organized](#project-structure).
 - [What changed in each version](CHANGELOG.md), in Italian.
 - Most guides in `docs/` and the specifications in `openspec/` are in Italian.
+- How changes are planned with OpenSpec is in [AGENTS.md](AGENTS.md).
 
 Licensed under the [MIT License](LICENSE).
 

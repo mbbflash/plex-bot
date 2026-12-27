@@ -29,7 +29,8 @@
     "database:production": "tsx scripts/database-cloudflare.ts --production",
     "switch:production": "tsx scripts/switch-production.ts",
     "backup:setup:production": "tsx scripts/backup-setup.ts --production",
-    "measure:production": "tsx scripts/measure-cloudflare.ts --production"
+    "measure:production": "tsx scripts/measure-cloudflare.ts --production",
+    "openspec": "npx --yes @fission-ai/openspec@latest"
   },
   "author": "duckyb",
   "license": "MIT",
@@ -47,7 +48,6 @@
   "devDependencies": {
     "@expo-google-fonts/bebas-neue": "^0.4.1",
     "@expo-google-fonts/roboto": "^0.4.3",
-    "@fission-ai/openspec": "^2.4.2",
     "@resvg/resvg-wasm": "^2.6.2",
     "@swc/core": "^1.16.32",
     "@swc/jest": "^0.2.39",
@@ -64,8 +64,7 @@
   },
   "overrides": {
     "glob": "^15.0.12",
-    "minimatch": "^11.0.23",
-    "skills": "^1.12.2"
+    "minimatch": "^11.0.23"
   },
   "allowScripts": {
     "@parcel/watcher": false,

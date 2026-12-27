@@ -31,7 +31,7 @@ A deployment SHALL verify the signed-in Cloudflare account, the bot, its admin c
 
 ### Requirement: Explicit production switch
 
-Moving Telegram to the production bot SHALL be a separate command that changes nothing without explicit confirmation. Until then the published bot SHALL refuse updates, send no message and run no background job. Before moving, the command SHALL verify that the data is in the European Union and equal to the source spreadsheet, unless the comparison is explicitly skipped, and SHALL save the previous webhook.
+Moving Telegram to the production bot SHALL be a separate command that changes nothing without explicit confirmation. Until then the published bot SHALL refuse updates, send no message and run no background job. Before moving, the command SHALL verify that the data is in the European Union and equal to the source spreadsheet, unless the comparison is explicitly skipped.
 
 #### Scenario: Data changed after the import
 
@@ -42,8 +42,3 @@ Moving Telegram to the production bot SHALL be a separate command that changes n
 
 - **WHEN** the command stops after moving the webhook and before waking the bot
 - **THEN** updates are refused so that Telegram keeps them, and repeating the command completes the switch
-
-#### Scenario: Going back
-
-- **WHEN** the explicit way back is requested
-- **THEN** the bot is put to sleep before the previous webhook is restored

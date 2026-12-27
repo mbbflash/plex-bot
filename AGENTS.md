@@ -5,14 +5,15 @@ These instructions apply to every automated agent working in this repository.
 ## Current storage decision
 
 - On 25 December 2026, after measuring both platforms, the user chose Cloudflare Free for
-  production: one Durable Object with its own SQLite database, limited to the EU. The same
-  day AWS was removed from this repository; do not add a second platform or database.
+  production: one Durable Object with its own SQLite database, limited to the EU. Do not add a
+  second platform or database.
 - Google Sheets is only a report for people, written by the bot and never read back, plus the
   source from which the data of the previous bot is imported. It is never a database nor a fallback.
 - Hosting and database must stay on Workers Free, which refuses requests above its quotas
   and never bills. Do not add paid services without a new decision.
 - The live bot still runs the previous version, kept in another repository. Moving it needs
-  an explicit go-ahead from the user. Until then keep the import from its spreadsheet working.
+  an explicit go-ahead from the user. Until then keep working the import from its spreadsheet and
+  the buttons of its open admin cards (`tests/imported-cards.test.ts`).
 - Try risky changes on staging first (`docs/cloudflare-staging.md`). Never point it at the
   production bot, spreadsheet or account.
 
@@ -27,6 +28,17 @@ These instructions apply to every automated agent working in this repository.
 - This repository is public. Never put credentials, personal data, real Telegram,
   Cloudflare or spreadsheet IDs, staging names or local paths in code, documents, commits
   or pull requests. Commit with a GitHub noreply address.
+
+## Tools, always at their latest version
+
+Take them from the official source every time; keep no copy and pin no version in this repository.
+
+- [OpenSpec](https://github.com/Fission-AI/OpenSpec) for the plan of every change that alters what the
+  bot does. Where its instructions say `openspec`, run `npm run -s openspec --`, which calls the latest
+  version. Refresh the instructions with `npm run -s openspec -- update`, also when Windows checked out the
+  links in `.claude/skills` as text files, and read the diff before committing it.
+- [ponytail](https://github.com/DietrichGebert/ponytail) for how to write code; the smallest complete change.
+- [security-audit-skill](https://github.com/cloudflare/security-audit-skill) for the reviews below.
 
 ## Feature workflow
 
@@ -63,7 +75,7 @@ These instructions apply to every automated agent working in this repository.
 
 - Every feature needs a security review of its changes and of the code they touch before
   it is published.
-- A full audit with <https://github.com/cloudflare/security-audit-skill> is required for
+- A full audit with the security-audit skill is required for
   every major version, when access, webhook or user data handling changes, and at least
   every six months.
 - Nothing is published with serious security problems still open.
