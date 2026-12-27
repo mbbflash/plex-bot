@@ -58,24 +58,15 @@ const readHead = ({ source = '', changelog = '' }: VersionFiles) => {
 /** Vero quando la prima versione del changelog ha una data e coincide con quella del codice. */
 export const releasedVersion = (files: VersionFiles): boolean => readHead(files).released;
 
-export const checkVersionPolicy = (
-  subjects: string[],
-  base: VersionFiles,
-  head: VersionFiles,
-  release = false
-) => {
+export const checkVersionPolicy = (subjects: string[], base: VersionFiles, head: VersionFiles) => {
   const next = readHead(head);
   const required = requiredPart(subjects);
   if (required !== undefined && base.changelog === head.changelog) {
     throw new Error('Features and fixes require an entry in CHANGELOG.md');
   }
-  if (release && !next.released) {
-    throw new Error('A production release requires a dated version in CHANGELOG.md');
-  }
   const released = changelogVersions(base.changelog ?? '').find(({ date }) => date);
   const previous = released?.parts ?? (base.source && sourceVersion(base.source).parts);
-  const minimum = required ?? (release ? 2 : undefined);
-  if (previous && minimum !== undefined && increasedPart(previous, next.parts) > minimum) {
+  if (previous && required !== undefined && increasedPart(previous, next.parts) > required) {
     throw new Error('Version increment is too small for the changes since the last release');
   }
 };

@@ -18,9 +18,4 @@ const versionFiles = (sha: string): VersionFiles => ({
   source: fileAt(sha, 'src/domain/app-version.ts'),
   changelog: fileAt(sha, 'CHANGELOG.md'),
 });
-checkVersionPolicy(
-  subjects,
-  versionFiles(base),
-  versionFiles(head),
-  process.env.PR_BASE_REF === 'main'
-);
+checkVersionPolicy(subjects, versionFiles(base), versionFiles(head));

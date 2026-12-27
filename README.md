@@ -74,8 +74,8 @@ optionally, TMDB. An optional Google spreadsheet receives a report that the bot 
 | Expected behaviour             | [Specifications](openspec/specs), mostly in Italian                                                                |
 | What changed in each version   | [Changelog](CHANGELOG.md), in Italian                                                                              |
 
-Changes start from `develop`, never from `main`. The rules for contributing, also for automated agents,
-are in [AGENTS.md](AGENTS.md).
+Every change starts from `main`, in its own branch, and returns there through a pull request. The
+rules for contributing, also for automated agents, are in [AGENTS.md](AGENTS.md).
 
 ## Authors and license
 
