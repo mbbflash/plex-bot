@@ -3,8 +3,9 @@ import { seasonState } from '../../domain/series-overview';
 import { plexSeasons, seasonNeed } from '../../domain/series-plan';
 import type { ReleasedSeason } from '../../domain/title-catalog';
 import { askButton, type AskDependencies, type Asker, type KnownTitle } from './card';
+import { madeNow, waiting } from './film';
 import { tellPresent } from './present-notice';
-import { requestSeason } from './requests';
+import { asksEpisodes, manySeasons, requestSeason } from './requests';
 import { bold } from './rich';
 import { change, homeRow, say, type Screen } from './screen';
 import { ending, titleQuestion } from './screens';
@@ -48,6 +49,30 @@ const seasonThere = (
   };
 };
 
+/** Dice "ho chiesto" solo se la richiesta è salvata; ciò che la persona aspettava già resta com'è. */
+const order = async (
+  deps: AskDependencies,
+  asker: Asker,
+  known: KnownTitle,
+  {
+    reading: { availability, open },
+    what,
+    ...wanted
+  }: { reading: Reading; what: string; season: number; episodes: number[] }
+): Promise<void> => {
+  // Chi sceglie una stagione pur avendo chiesto tutta la serie vuole proprio quella.
+  const already = open.filter(
+    (row) =>
+      (row.season !== undefined || manySeasons(row)) && asksEpisodes(row, asker.user.id, wanted)
+  );
+  if (already.length && !madeNow(open, asker)) {
+    await say(deps, asker, waiting(known, already, what));
+    return;
+  }
+  await requestSeason(deps, asker, known, { ...wanted, availability });
+  await say(deps, asker, requested(known, what));
+};
+
 export const askSeason = async (
   deps: AskDependencies,
   asker: Asker,
@@ -55,7 +80,7 @@ export const askSeason = async (
   season: number
 ): Promise<void> => {
   const reading = await readSeries(deps, asker, known);
-  const { availability, details, open } = reading;
+  const { availability, details } = reading;
   const need = seasonNeed(availability, season, details?.seasons);
   if (need.kind === 'present') {
     await say(deps, asker, seasonThere(known, reading, season));
@@ -64,14 +89,11 @@ export const askSeason = async (
     }
     return;
   }
-  if (!open.some((row) => row.season === season)) {
-    await requestSeason(deps, asker, known, { season, episodes: need.episodes, availability });
-  }
   const what =
     need.kind === 'missing'
       ? `${text.episodes(need.episodes)} della stagione ${season}`
       : `la stagione ${season}`;
-  await say(deps, asker, requested(known, what));
+  await order(deps, asker, known, { reading, what, season, episodes: need.episodes });
 };
 
 /** Chi chiede sa che è uscito altro e il bot no: gli episodi restano da precisare per Matteo. */
@@ -81,11 +103,12 @@ export const askNewEpisodes = async (
   known: KnownTitle,
   season: number
 ): Promise<void> => {
-  const { availability, open } = await readSeries(deps, asker, known);
-  if (!open.some((row) => row.season === season)) {
-    await requestSeason(deps, asker, known, { season, episodes: [], availability });
-  }
-  await say(deps, asker, requested(known, `i nuovi episodi della stagione ${season}`));
+  await order(deps, asker, known, {
+    reading: await readSeries(deps, asker, known),
+    what: `i nuovi episodi della stagione ${season}`,
+    season,
+    episodes: [],
+  });
 };
 
 /** Le due cose più probabili; l'elenco delle stagioni compare solo se ce ne sono altre. */
@@ -94,12 +117,12 @@ export const showMore = async (
   asker: Asker,
   known: KnownTitle
 ): Promise<void> => {
-  const { plan, asked } = await readSeries(deps, asker, known);
+  const { plan, asked, awaited } = await readSeries(deps, asker, known);
   const { ref } = known;
   const latest = plan.present.at(-1) ?? 0;
   const { gap } = plan;
   const guesses = [
-    ...(gap && !asked(gap.season)
+    ...(gap && !awaited(gap)
       ? [
           askButton(
             text.capital(`${text.episodes(gap.episodes)}, stagione ${gap.season}`),
@@ -115,7 +138,7 @@ export const showMore = async (
     ...(asked(latest + 1)
       ? []
       : [askButton(`La stagione ${latest + 1}`, 'season', ref, latest + 1)]),
-    ...(!latest || gap?.season === latest || asked(latest)
+    ...(!latest || gap?.season === latest || awaited({ season: latest, episodes: [] })
       ? []
       : [askButton(`Episodi della stagione ${latest}`, 'fresh', ref, latest)]),
   ];

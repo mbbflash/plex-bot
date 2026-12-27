@@ -7,7 +7,15 @@ import { askButton, type AskDependencies, type Asker, type KnownTitle } from './
 import { madeNow, unverified, waiting } from './film';
 import { activeFollows } from './follow';
 import { tellPresent } from './present-notice';
-import { manySeasons, openRequests, PLEX_UNKNOWN, requestWhole } from './requests';
+import {
+  asksEpisodes,
+  asksSeason,
+  manySeasons,
+  openRequests,
+  PLEX_UNKNOWN,
+  requestWhole,
+  seasonsKind,
+} from './requests';
 import { bold } from './rich';
 import { say, type Screen } from './screen';
 import { ending, titleQuestion } from './screens';
@@ -20,9 +28,10 @@ export const readSeries = async (deps: AskDependencies, asker: Asker, known: Kno
     openRequests(deps, asker.user.id, known.ref.imdb),
   ]);
   const plan = seriesPlan(availability, details?.seasons);
-  const whole = open.some((row) => row.season === undefined);
-  const asked = (season: number) => whole || open.some((row) => row.season === season);
-  return { availability, details, open, plan, asked };
+  const asked = (season: number) => open.some((row) => asksSeason(row, season));
+  const awaited = (order: { season: number; episodes: number[] }) =>
+    open.some((row) => asksEpisodes(row, asker.user.id, order));
+  return { availability, details, open, plan, asked, awaited };
 };
 export type Reading = Awaited<ReturnType<typeof readSeries>>;
 
@@ -78,7 +87,10 @@ const complete = async (
 };
 
 /** Prima le stagioni che mancano; gli episodi solo se non manca una stagione intera. */
-const missingQuestion = (known: KnownTitle, { plan, asked }: Reading): Screen | undefined => {
+const missingQuestion = (
+  known: KnownTitle,
+  { plan, asked, awaited }: Reading
+): Screen | undefined => {
   const { ref } = known;
   const absent = plan.absent.filter((season) => !asked(season));
   const no = [askButton('No, mi basta così', 'enough', ref)];
@@ -101,7 +113,7 @@ const missingQuestion = (known: KnownTitle, { plan, asked }: Reading): Screen | 
       askButton('Sì, chiedile', 'missing', ref)
     );
   }
-  if (plan.gap && !asked(plan.gap.season)) {
+  if (plan.gap && !awaited(plan.gap)) {
     const { season, episodes } = plan.gap;
     const one = episodes.length === 1;
     return question(
@@ -197,11 +209,8 @@ export const askMissing = async (
     await confirmSeries(deps, asker, known);
     return;
   }
-  const what = text.seasons(absent);
-  await requestWhole(deps, asker, known, {
-    kind: text.capital(what.replace(/^l(?:e|a) /, '')),
-  });
-  await say(deps, asker, requested(known, what));
+  await requestWhole(deps, asker, known, { kind: seasonsKind(absent) });
+  await say(deps, asker, requested(known, text.seasons(absent)));
 };
 
 export const enough = (deps: AskDependencies, asker: Asker, known: KnownTitle): Promise<void> =>

@@ -155,7 +155,7 @@ export const mergeGoal = (cell: string | undefined, goal: EpisodeGoal): string =
       item.user === goal.user &&
       item.language === goal.language &&
       item.generic === goal.generic &&
-      item.status !== 'denied' &&
+      (item.status === 'active' || item.status === 'paused') &&
       JSON.stringify(item.episodes) === JSON.stringify(goal.episodes)
   );
   if (!equal) {

@@ -1,6 +1,6 @@
 import type { User } from 'grammy/types';
 import type { AvailableLocalizedContentMetadata } from '../../domain/content-metadata';
-import { goalsCell, goalsFromCell, newGoal } from '../../domain/episode-goals';
+import { goalsCell, goalsFromCell, newGoal, remainingEpisodes } from '../../domain/episode-goals';
 import { extractImdbId } from '../../domain/imdb-identity';
 import type { AvailabilityResult } from '../../domain/plex-availability';
 import {
@@ -20,6 +20,7 @@ import { refreshRequestPanel } from '../tv-progress-log';
 import { registerTvGoal } from '../tv-request';
 import { assertCanRequest } from '../user-limits';
 import type { AskDependencies, Asker, KnownTitle } from './card';
+import { capital, seasons } from './texts';
 
 /** Chi non ha uno username resta riconoscibile da nome e ID, senza doverne creare uno. */
 export const askerName = (user: User): string =>
@@ -39,6 +40,62 @@ export const PLEX_UNKNOWN = 'Plex non rispondeva, da controllare';
 /** "stagioni 4 e 5": più stagioni chieste insieme stanno in una riga sola, che le descrive così. */
 export const manySeasons = (row: RequestRecord): string | undefined =>
   /^Stagioni [\d ,edall]+$/.exec(row.log_kind ?? '')?.[0].toLowerCase();
+
+/** Le stagioni di una riga che ne chiede solo alcune; `undefined` se le chiede tutte. */
+const someSeasons = (kind = ''): number[] | undefined => {
+  if (!/^Stagion[ei] [\d ,edall]+$/.test(kind)) {
+    return undefined;
+  }
+  const numbers = (kind.match(/\d+/g) ?? []).map(Number);
+  const [from, to] = numbers;
+  return kind.includes('dalla')
+    ? Array.from({ length: to - from + 1 }, (_, index) => from + index)
+    : numbers;
+};
+
+export const seasonsKind = (numbers: number[]): string =>
+  capital(seasons(numbers).replace(/^l(?:e|a) /, ''));
+
+/** La riga è condivisa: se chi si aggiunge vuole altre stagioni, deve chiederle anche a Matteo. */
+const widerKind = ({ log_kind: saved }: RequestRecord, kind?: string): string | undefined => {
+  const before = someSeasons(saved);
+  if (!before || !kind) {
+    return undefined;
+  }
+  const wanted = someSeasons(kind);
+  if (!wanted) {
+    return kind;
+  }
+  const all = [...new Set([...before, ...wanted])].toSorted((a, b) => a - b);
+  return all.length > before.length ? seasonsKind(all) : undefined;
+};
+
+/** Vero se la riga chiede quella stagione, in tutto o in parte. */
+export const asksSeason = (row: RequestRecord, season: number): boolean =>
+  row.season === undefined
+    ? (someSeasons(row.log_kind)?.includes(season) ?? true)
+    : row.season === season;
+
+/** Vero se la persona aspetta già proprio questi episodi; vuoto vuol dire episodi non precisati. */
+export const asksEpisodes = (
+  row: RequestRecord,
+  user: number,
+  { season, episodes }: Pick<SeasonOrder, 'season' | 'episodes'>
+): boolean => {
+  if (!asksSeason(row, season)) {
+    return false;
+  }
+  const own = goalsFromCell(row.episode_goals).filter((goal) => goal.user === String(user));
+  if (row.season === undefined || !own.length) {
+    return true;
+  }
+  const open = own.filter(({ status }) => status === 'active' || status === 'paused');
+  const awaited = open.flatMap(remainingEpisodes);
+  return (
+    open.some(({ generic }) => generic) ||
+    (episodes.length > 0 && episodes.every((episode) => awaited.includes(episode)))
+  );
+};
 
 /** Richieste ancora aperte di una persona per un titolo. */
 export const openRequests = async (
@@ -64,11 +121,20 @@ export const requestWhole = async (
   }
   const existing = await deps.store.getRow({ id: known.ref.imdb });
   if (existing) {
-    if (!requesterIds(existing.users).includes(String(asker.user.id))) {
-      await assertCanRequest(deps, asker.user.id);
-      const joined = await deps.store.addUser(existing, asker.user.id, action);
-      await tryDeliverRequestLog(joined, deps, { explicit: true });
+    const member = requesterIds(existing.users).includes(String(asker.user.id));
+    const kind = widerKind(existing, options.kind);
+    if (member && !kind) {
+      return;
     }
+    if (!member) {
+      await assertCanRequest(deps, asker.user.id);
+    }
+    if (kind) {
+      await deps.store.updateRequest(existing, { log_kind: kind, delivery_status: 'pending' });
+    }
+    const joined = await deps.store.addUser(existing, asker.user.id, action);
+    // Con altre stagioni la scheda è nuova: cambiare quella vecchia non avviserebbe nessuno.
+    await tryDeliverRequestLog(joined, deps, { explicit: true, replace: !!kind });
     return;
   }
   await assertCanRequest(deps, asker.user.id);

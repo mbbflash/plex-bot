@@ -45,7 +45,10 @@ export const waiting = ({ ref, title }: KnownTitle, rows: RequestRecord[], what 
 
 /** La richiesta è nata da questo stesso tocco, che Telegram ha consegnato di nuovo. */
 export const madeNow = (rows: RequestRecord[], { query }: Asker): boolean =>
-  !!query && rows.some((row) => requestActions(row.action_ids).includes(query.id));
+  !!query &&
+  rows
+    .flatMap((row) => requestActions(row.action_ids))
+    .some((action) => action === query.id || action.startsWith(`tv:${query.id}:`));
 
 export const unverified = 'Ora non riesco a guardare su Plex, quindi controlla lui se c’è già. ';
 

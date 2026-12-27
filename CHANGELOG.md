@@ -131,6 +131,10 @@ portava i numeri da 2.7 a 2.15, mai usciti in produzione.
 
 ### Corretto
 
+- Chi si aggiunge alla richiesta di alcune stagioni e ne vuole anche altre le ottiene tutte; la richiesta
+  si allarga e gli amministratori ricevono una scheda nuova (Claude per @mbbflash).
+- "Ho chiesto i nuovi episodi" compare solo se la richiesta è salvata, anche quando la stagione ne aveva
+  già una aperta (Claude per @mbbflash).
 - Un tocco che Telegram consegna di nuovo quando la richiesta è già stata chiusa viene
   riconosciuto e non dà più errore (Claude per @mbbflash).
 - Un messaggio che continua a dare errore non trattiene più quelli arrivati dopo; il bot riprova per
