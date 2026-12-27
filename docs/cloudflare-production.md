@@ -37,7 +37,7 @@ no date. Set the same date in `src/domain/app-version.ts`.
 1. Copy `.env.production.example` to `.env.production` and fill it in. Git ignores it.
    `IMPORT_SPREADSHEET_ID` is the spreadsheet of the previous bot, shared with the service account
    as viewer; `GOOGLE_SPREADSHEET_ID` is a new and empty one. They cannot be the same, because the
-   previous one is needed to go back.
+   previous one is only read.
 2. Run `npm ci`, `npx wrangler login`, then `npm run deploy:production`. The bot is asleep.
 3. Try the import, as many times as needed. It only reads the spreadsheet.
 
@@ -64,34 +64,20 @@ no date. Set the same date in `src/domain/app-version.ts`.
 4. Move Telegram: `npm run switch:production -- --now`.
 
 The last command repeats the checks and stops if the spreadsheet changed after the import. Then it
-saves the previous address in `.env.production.previous-webhook.json`, which Git ignores, renews
-the webhook secret, points Telegram to the Worker, wakes the bot up and registers the commands.
-If it is interrupted, run it again; until it finishes Telegram keeps the updates.
+renews the webhook secret, points Telegram to the Worker, wakes the bot up and registers the commands.
+If it is interrupted or fails at any step, run it again; until the bot is awake Telegram keeps the
+updates. There is no command to return to the previous bot: if something goes wrong, fix this one and
+run `npm run deploy:production`; the data can be restored to any moment of the last 30 days.
 
 `--without-comparison` skips the comparison, for a first installation without a previous bot.
 
 Afterwards check `/credits`, a request, its message in the admin channel and a button under an old
 message. Within thirty minutes `npm run database:production -- copy` must succeed.
 
-## Going back
-
-```powershell
-npm run switch:production -- --back
-```
-
-The new bot goes back to sleep and Telegram uses the saved address again. Then start the previous
-bot and its scheduled jobs. Keep in mind that:
-
-- requests and approvals made on the new bot are not in the previous spreadsheet. Save them with
-  `npm run database:production -- export NAME.backup.json`;
-- if the previous server checks a webhook secret, write it in `PREVIOUS_WEBHOOK_SECRET` first.
-  Telegram never reveals the one in use;
-- if the token changed, the previous bot also needs the new one.
-
 ## Changing the bot token
 
-Change it when the old token may be known to others. Changing it after the switch has been verified
-keeps the way back simple; changing it before also guarantees that the previous bot is stopped.
+Change it when the old token may be known to others. Changing it before the switch also guarantees
+that the previous bot is stopped.
 
 Write the new token in `.env.production` and run `npm run deploy:production`. If the answer is that
 the bot is asleep, Telegram lost the webhook with the old token; after the switch, run
@@ -100,8 +86,7 @@ the bot is asleep, Telegram lost the webhook with the old token; after the switc
 ## Later updates
 
 Date the version in `CHANGELOG.md` and `src/domain/app-version.ts`, commit, then run
-`npm run deploy:production`. Once going back is no longer needed, empty `IMPORT_SPREADSHEET_ID` and
-delete `.env.production.previous-webhook.json`. A bot in use refuses to import from a spreadsheet,
+`npm run deploy:production`. After the switch, empty `IMPORT_SPREADSHEET_ID`. A bot in use refuses to import from a spreadsheet,
 which would overwrite newer requests; it accepts only a backup file.
 
 If an update fails because the bot is not awake, a switch was left unfinished; repeat

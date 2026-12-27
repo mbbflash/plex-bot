@@ -76,7 +76,7 @@ export const deployConfig = (values: Values, target = staging) => {
     target.name === 'staging' || plex.length,
     'Production needs the Plex values: without them nobody would know what is already there'
   );
-  // Il foglio di partenza serve per tornare indietro: il bot nuovo non deve scriverci.
+  // Nel foglio di partenza ci sono i dati del bot vecchio: quello nuovo non deve scriverci.
   assert(
     target.name === 'staging' ||
       !value('IMPORT_SPREADSHEET_ID') ||
@@ -98,8 +98,6 @@ export const deployConfig = (values: Values, target = staging) => {
     google: google && compactJson('GOOGLE_SERVICE_ACCOUNT_JSON', google),
     spreadsheet: value('GOOGLE_SPREADSHEET_ID'),
     importSpreadsheet: value('IMPORT_SPREADSHEET_ID'),
-    /** Il segreto del server precedente, se ne usava uno; serve solo per tornare indietro. */
-    previousWebhookSecret: value('PREVIOUS_WEBHOOK_SECRET'),
     /** Distingue due bot di staging nello stesso canale. */
     label: target.name === 'staging' ? 'Cloudflare' : '',
     plexBaseUrl: value('PLEX_BASE_URL'),

@@ -11,7 +11,6 @@ const world = {
   steps: [] as string[],
   tables: {} as SavedTables,
   source: {} as SavedTables,
-  previous: undefined as unknown,
 };
 
 const api = {
@@ -30,7 +29,11 @@ jest.mock('grammy', () => ({
   ...jest.requireActual('grammy'),
   Bot: jest.fn(() => ({ api })),
 }));
-jest.mock('../src/bot/commands', () => ({ registerTelegramCommands: jest.fn() }));
+const mockMenus = jest.fn(async () => {});
+jest.mock('../src/bot/commands', () => ({
+  registerTelegramCommands: jest.fn(),
+  registerAdminCommands: () => mockMenus(),
+}));
 jest.mock('../src/infrastructure/google-document', () => ({ createDocument: jest.fn() }));
 jest.mock('../scripts/database-source', () => ({
   ...jest.requireActual('../scripts/database-source'),
@@ -56,16 +59,8 @@ jest.mock('../scripts/deploy-config', () => ({
     webhookSecret: 'w'.repeat(40),
     google: '{}',
     importSpreadsheet: 'source',
-    previousWebhookSecret: '',
   }),
   workerSecrets: () => ({ TELEGRAM_WEBHOOK_SECRET: 'w'.repeat(40) }),
-}));
-jest.mock('../scripts/webhook-switch', () => ({
-  ...jest.requireActual('../scripts/webhook-switch'),
-  savePrevious: (value: unknown) => {
-    world.previous = value;
-  },
-  readPrevious: () => world.previous,
 }));
 jest.mock('../scripts/cloudflare-cli', () => ({
   signedInAccount: () => 'a',
@@ -131,7 +126,6 @@ const tables = (...ids: string[]) =>
 beforeEach(() => {
   jest.spyOn(globalThis, 'fetch').mockImplementation(answer as typeof fetch);
   world.webhook = old;
-  world.previous = undefined;
   world.tables = tables('a');
   world.source = tables('a');
   world.secrets = new Map([
@@ -172,23 +166,32 @@ it('only checks without an explicit request', async () => {
   expect(world.steps).toEqual([]);
 });
 
-it('moves Telegram before waking the bot, and goes back after putting it to sleep', async () => {
-  await run('switch-production', '--now');
-  const sleep = ['put BOT_STANDBY', 'put TELEGRAM_WEBHOOK_SECRET'];
-  expect(world.steps).toEqual([...sleep, 'webhook own', 'delete BOT_STANDBY']);
-  expect(world.previous).toMatchObject({ url: old });
-  await expect(run('switch-production', '--now')).resolves.toContain('Nothing to do');
+it('moves Telegram before waking the bot', async () => {
+  await expect(run('switch-production', '--now')).resolves.toMatch(/now points to this bot$/);
+  expect(world.steps).toEqual([
+    'put BOT_STANDBY',
+    'put TELEGRAM_WEBHOOK_SECRET',
+    'webhook own',
+    'delete BOT_STANDBY',
+  ]);
+  expect(process.exitCode).toBeUndefined();
+  await expect(run('switch-production', '--now')).resolves.toContain('Nothing else to do');
   expect(world.steps).toEqual([]);
-  await run('switch-production', '--back');
-  expect(world.steps).toEqual([...sleep, 'webhook old']);
-  expect(world.secrets.has('BOT_STANDBY')).toBe(true);
+});
+
+it('registers the commands when only the last step was missing', async () => {
+  mockMenus.mockRejectedValueOnce(new Error('offline'));
+  await expect(run('switch-production', '--now')).resolves.toContain('The operation failed');
+  expect(process.exitCode).toBe(1);
+  mockMenus.mockClear();
+  await run('switch-production', '--now');
+  expect(mockMenus).toHaveBeenCalledTimes(1);
 });
 
 it('finishes a switch interrupted before waking the bot', async () => {
   await run('switch-production', '--now');
   world.secrets.set('BOT_STANDBY', 'true');
   world.source = tables('changed');
-  await run('switch-production', '--now');
+  await expect(run('switch-production', '--now')).resolves.toMatch(/now points to this bot$/);
   expect(world.secrets.has('BOT_STANDBY')).toBe(false);
-  expect(world.previous).toMatchObject({ url: old });
 });

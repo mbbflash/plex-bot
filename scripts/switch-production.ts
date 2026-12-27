@@ -13,17 +13,7 @@ import {
 } from './deploy-telegram';
 import { assertPublished, withMaintenance } from './maintenance-access';
 import { production } from './target';
-import {
-  checkData,
-  previousFile,
-  previousWebhook,
-  readPrevious,
-  restorePrevious,
-  savePrevious,
-} from './webhook-switch';
-
-const usage =
-  'Use: npm run switch:production (checks only) | -- --now [--without-comparison] | -- --back';
+import { checkData } from './check-data';
 
 interface Context {
   bot: Bot;
@@ -67,20 +57,9 @@ const moveHere = async (context: Context) => {
   await registerMenus(bot, config);
 };
 
-const goBack = async (context: Context, connected: boolean) => {
-  const { bot, config } = context;
-  const previous = readPrevious((await bot.api.getMe()).id);
-  assert(connected, 'Telegram does not point to this Worker: there is nothing to undo');
-  await putToSleep(context);
-  await restorePrevious(bot.api, previous, config.previousWebhookSecret);
-  console.log(
-    'Telegram points to the previous server again and this bot is asleep. Requests made in the meantime are only in this database; save them with: npm run database:production -- export NAME.backup.json'
-  );
-};
-
 const main = async () => {
-  const [now, back] = ['--now', '--back'].map((flag) => process.argv.includes(flag));
-  assert(!(now && back), usage);
+  // Senza `--now` controlla soltanto.
+  const now = process.argv.includes('--now');
   const config = readConfig(production);
   console.log(`Cloudflare account: ${signedInAccount(config.accountId)}`);
   const bot = new Bot(config.token);
@@ -89,13 +68,8 @@ const main = async () => {
   const context = { bot, config, url };
   const info = await bot.api.getWebhookInfo();
   const connected = info.url?.replace(/\/$/, '') === url;
-  if (back) {
-    await goBack(context, connected);
-    return;
-  }
   const me = await bot.api.getMe();
   await assertLogChannel(bot.api, config.logChannel, me.id);
-  const previous = previousWebhook(me.id, info);
   const source = connected ? undefined : await sourceOf(config);
   const report = await withMaintenance(config.accountId, production, url, async (call) =>
     connected ? call({ action: 'status' }) : checkData(call, source)
@@ -109,19 +83,19 @@ const main = async () => {
     })
   );
   if (connected && 'asleep' in report && !report.asleep) {
-    console.log('Telegram already points to this bot, and it is awake. Nothing to do');
+    if (now) {
+      // L'ultimo passo di un comando interrotto: ripeterlo non cambia altro.
+      await registerMenus(bot, config);
+    }
+    console.log('Telegram already points to this bot, and it is awake. Nothing else to do');
     return;
   }
   if (!now) {
     console.log('Checks passed, nothing was moved. To move Telegram here add: -- --now');
     return;
   }
-  if (info.url && !connected) {
-    savePrevious(previous);
-    console.log(`Previous server saved in ${previousFile}`);
-  }
   await moveHere(context);
-  console.log('Telegram now points to this bot. To go back: npm run switch:production -- --back');
+  console.log('Telegram now points to this bot');
 };
 
 /** Finisce con il comando, anche se fallisce; serve ai test. */
