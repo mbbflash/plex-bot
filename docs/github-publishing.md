@@ -5,7 +5,7 @@ which keep working.
 
 |            | Staging                              | Production                                            |
 | ---------- | ------------------------------------ | ----------------------------------------------------- |
-| Starts     | by itself, at every merge in `main`  | by hand, only the owner of the repository             |
+| Starts     | by itself, at every merge in `main`  | by hand, only `mbbflash` and `duckyb`                 |
 | Publishes  | the latest commit of `main`          | the latest commit of `main`, already on staging       |
 | Also needs | `Checks before publishing` succeeded | a dated version, as explained in the production guide |
 | Values     | secrets of the `staging` environment | secrets of the `production` environment               |
@@ -16,15 +16,23 @@ could read them.
 
 ## Publish production
 
-After the maintainer's explicit go-ahead for that commit, in the GitHub app or site open Actions, Publish, Run
-workflow, keep `main` and paste the full SHA of the commit. The same from a terminal:
+Only the accounts in `PUBLISHERS`, in `scripts/publish-gate.ts`, can start it or run it again, and they
+need write access to the repository. After the maintainer's explicit go-ahead for that commit, on the site
+or in the GitHub app:
+
+1. Open the commits of `main` and copy the full SHA of the first one.
+2. Open Actions, Publish. The run of that commit must be green: it is the one that published staging.
+3. Choose Run workflow, keep the branch `main`, paste the SHA and confirm.
+4. Open the new run and wait for it to turn green.
+
+The same from a terminal:
 
 ```sh
 gh api -X POST repos/OWNER/REPO/actions/workflows/publish.yml/dispatches -f ref=main -f "inputs[commit]=SHA"
 ```
 
 The run stops before touching the bot when `main` has a newer commit, when staging was not published
-from this one, or when someone else started it. After the run check `/credits` on the bot.
+from this one, or when another account started it or ran it again. After the run check `/credits` on the bot.
 
 A failed run can be repeated with "Re-run failed jobs" as long as its commit is still the latest of
 `main`. Repeat it soon if it stopped after publishing: until then Telegram may be refused, and it keeps

@@ -1,8 +1,11 @@
 import { assert } from './checks';
 import { reportFailure } from './deploy-telegram';
 
+// Account GitHub che possono avviare o rilanciare la produzione; l'accesso in scrittura non basta.
+const PUBLISHERS = ['mbbflash', 'duckyb'];
+
 /**
- * Su GitHub si pubblica solo la punta di main; in produzione solo se la chiede il proprietario
+ * Su GitHub si pubblica solo la punta di main; in produzione solo se la chiede uno dei PUBLISHERS
  * e se quel commit è già stato pubblicato con successo sul bot di prova.
  */
 export const assertPublishable = async (values = process.env): Promise<void> => {
@@ -24,8 +27,10 @@ export const assertPublishable = async (values = process.env): Promise<void> => 
     return;
   }
   assert(
-    values.GITHUB_TRIGGERING_ACTOR === values.GITHUB_REPOSITORY_OWNER,
-    'Only the owner of the repository publishes production'
+    [values.GITHUB_ACTOR, values.GITHUB_TRIGGERING_ACTOR].every((name) =>
+      PUBLISHERS.includes(name ?? '')
+    ),
+    'This account cannot publish production'
   );
   assert(
     values.REQUESTED_COMMIT === GITHUB_SHA,

@@ -21,11 +21,11 @@ Ogni commit che arriva in `main` SHALL essere pubblicato sul bot di prova dopo i
 
 ### Requirement: Produzione solo con avvio esplicito
 
-GitHub SHALL pubblicare la produzione solo con un avvio manuale del proprietario della repository che indica il commit completo. Il commit SHALL essere la punta di `main` ed essere già stato pubblicato con successo sul bot di prova. Una modifica unita SHALL NOT pubblicare la produzione.
+GitHub SHALL pubblicare la produzione solo con un avvio manuale di uno degli account autorizzati per nome, che indica il commit completo. Lo stesso SHALL valere per chi rilancia un avvio. Il commit SHALL essere la punta di `main` ed essere già stato pubblicato con successo sul bot di prova. Una modifica unita SHALL NOT pubblicare la produzione.
 
 #### Scenario: Commit provato
 
-- **WHEN** il proprietario avvia la pubblicazione con la punta di `main`, già sul bot di prova
+- **WHEN** un account autorizzato avvia la pubblicazione con la punta di `main`, già sul bot di prova
 - **THEN** la produzione viene pubblicata da quel commit
 
 #### Scenario: Commit non provato
@@ -38,9 +38,9 @@ GitHub SHALL pubblicare la produzione solo con un avvio manuale del proprietario
 - **WHEN** dopo l'ok arriva in `main` un altro commit
 - **THEN** l'avvio si ferma e serve un nuovo ok
 
-#### Scenario: Avvio di un collaboratore
+#### Scenario: Avvio di un altro collaboratore
 
-- **WHEN** l'avvio viene da un account diverso dal proprietario
+- **WHEN** un account non autorizzato, anche con accesso in scrittura, avvia o rilancia la pubblicazione
 - **THEN** la produzione non cambia
 
 ### Requirement: Chiavi separate e protette

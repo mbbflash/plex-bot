@@ -4,8 +4,8 @@ import { assertPublishable } from '../scripts/publish-gate';
 const sha = 'a'.repeat(40);
 const run = {
   GITHUB_REPOSITORY: 'owner/bot',
-  GITHUB_REPOSITORY_OWNER: 'owner',
-  GITHUB_TRIGGERING_ACTOR: 'owner',
+  GITHUB_ACTOR: 'mbbflash',
+  GITHUB_TRIGGERING_ACTOR: 'mbbflash',
   GITHUB_EVENT_NAME: 'workflow_dispatch',
   GITHUB_SHA: sha,
   REQUESTED_COMMIT: sha,
@@ -27,16 +27,27 @@ it('publishes production from the latest commit already on staging', async () =>
   );
 });
 
+it.each([
+  ['duckyb', 'duckyb'],
+  ['mbbflash', 'duckyb'],
+])('lets %s start and %s run it again', async (starter, repeater) => {
+  github(sha, 1);
+  const values = { ...run, GITHUB_ACTOR: starter, GITHUB_TRIGGERING_ACTOR: repeater };
+  await expect(assertPublishable(values)).resolves.toBeUndefined();
+});
+
 it('publishes staging without asking for a previous run', async () => {
   github(sha, 0);
-  const push = { ...run, GITHUB_EVENT_NAME: 'push', GITHUB_TRIGGERING_ACTOR: 'friend' };
+  const push = { ...run, GITHUB_EVENT_NAME: 'push', GITHUB_ACTOR: 'friend' };
   await expect(assertPublishable(push)).resolves.toBeUndefined();
 });
 
 it.each([
   ['an old commit on staging', { GITHUB_EVENT_NAME: 'push', GITHUB_SHA: 'old' }, 'not the latest'],
   ['an old commit or another branch', { GITHUB_SHA: 'old' }, 'not the latest'],
-  ['a collaborator', { GITHUB_TRIGGERING_ACTOR: 'friend' }, 'Only the owner'],
+  ['a run started by someone else', { GITHUB_ACTOR: 'friend' }, 'This account'],
+  ['a run repeated by someone else', { GITHUB_TRIGGERING_ACTOR: 'friend' }, 'This account'],
+  ['a missing account', { GITHUB_ACTOR: undefined }, 'This account'],
   ['a different go-ahead', { REQUESTED_COMMIT: 'b'.repeat(40) }, 'new one'],
   ['a missing commit', { REQUESTED_COMMIT: '' }, 'new one'],
 ])('refuses %s', async (_, values, message) => {

@@ -16,7 +16,7 @@ I comandi `deploy:cloudflare` e `deploy:production` fanno già tutto il lavoro e
 - **Solo la punta di `main`.** Workflow, codice pubblicato e commit approvato sono così lo stesso oggetto. Se `main` è avanzato dopo l'ok, la pubblicazione si ferma. Accettare un commit qualsiasi già provato avrebbe permesso di tornare indietro per errore.
 - **La prova è l'esito del workflow.** Un avvio su `main` finito bene per quel commit significa che il bot di prova è stato pubblicato e ha risposto. Non serve un registro a parte. Finché la repository è privata l'intero workflow è saltato, quindi un controllo riuscito non può passare per una pubblicazione.
 - **Due ambienti GitHub, `staging` e `production`**, limitati al branch `main`. È la barriera che ferma un workflow modificato su un altro branch. I segreti della repository non l'avrebbero.
-- **Avvia la produzione solo il proprietario della repository**, perché un collaboratore con accesso in scrittura può avviare i workflow.
+- **Avviano la produzione solo gli account elencati per nome**, oggi `mbbflash` e `duckyb`. L'accesso in scrittura non basta, perché permette a chiunque lo abbia di avviare i workflow. Il controllo vale per chi avvia e per chi rilancia.
 - **Un segreto per ogni valore**, con gli stessi nomi del file `.env`. GitHub nasconde nei log i segreti interi; un solo segreto con tutto il file lascerebbe scoperti i singoli valori.
 - **Uscita del comando scartata su GitHub.** Wrangler stampa indirizzi e nomi di file che non sono segreti di GitHub e non verrebbero nascosti. Restano i messaggi d'errore scritti da noi.
 - **Token Cloudflare con ruolo Editor su un solo Worker.** Non può leggere il sottodominio dell'account, quindi l'indirizzo si chiede al Worker e solo in mancanza all'account.
