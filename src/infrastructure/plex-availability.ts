@@ -22,29 +22,24 @@ import {
   untilAborted,
 } from './plex-availability-policy';
 import { PlexClient, PlexMetadata, PlexSection } from './plex-client';
-import { imdbIdFromMetadata, summarizeEpisodes, toDate } from './plex-metadata';
+import { PlexClientError } from './plex-client-error';
+import {
+  inventoryItem,
+  inventorySource,
+  loadInventory,
+  saveInventory,
+  type Inventory,
+  type InventoryItem,
+  type InventoryStorage,
+  type TimedInventory,
+} from './plex-inventory';
+import { imdbIdFromMetadata, summarizeEpisodes } from './plex-metadata';
 
-export type {
-  PlexAvailabilityDiagnostic,
-  PlexAvailabilityPolicy,
-  PlexInventoryRefreshDiagnostic,
-} from './plex-availability-policy';
 export { imdbIdFromMetadata, summarizeEpisodes } from './plex-metadata';
 
-interface InventoryItem {
-  ratingKey: string;
-  addedAt?: Date;
-  libraryId: string;
-  libraryTitle: string;
-}
-
-interface Inventory {
-  movie: Map<string, InventoryItem[]>;
-  series: Map<string, InventoryItem[]>;
-}
-
 export class CachedPlexAvailability implements PlexAvailability {
-  private cached?: { value: Inventory; expiresAt: number };
+  private cached?: TimedInventory;
+  private readonly storage?: InventoryStorage;
   private refreshPromise?: Promise<Inventory>;
   private unavailable?: { until: number; reason: AvailabilityResult & { status: 'unknown' } };
   private readonly results = new ExpiringCache<AvailabilityResult>(256, () => this.now());
@@ -59,11 +54,17 @@ export class CachedPlexAvailability implements PlexAvailability {
     private readonly client = new PlexClient(config),
     options: CachedPlexAvailabilityOptions = {}
   ) {
-    this.ttlMs = options.ttlMs ?? 10 * 60 * 1_000;
+    this.storage = options.storage;
+    this.ttlMs = options.ttlMs ?? 24 * 60 * 60_000;
     this.now = options.now ?? Date.now;
     this.policy = { ...defaultPolicy, ...options.policy };
     this.log = options.log ?? defaultLogger;
     this.logRefresh = options.logRefresh ?? defaultRefreshLogger;
+  }
+
+  async refresh(): Promise<void> {
+    // L'esito è già nei log e nella pausa dopo un errore.
+    await (this.refreshPromise ?? this.startRefresh()).catch(() => {});
   }
 
   async find(
@@ -83,12 +84,14 @@ export class CachedPlexAvailability implements PlexAvailability {
     }
     const signal = AbortSignal.timeout(this.policy.budgetMs);
     let path: AvailabilityPath = options?.title ? 'fast' : 'inventory';
+    let readingTitle = false;
     try {
       const quick = options?.title
         ? await this.fastMatches(imdbId, options.title, type, signal)
         : [];
       path = type === 'movie' && quick.length > 0 ? 'fast' : 'inventory';
       const matches = await this.selectMatches({ imdbId, type, options, signal, trace }, quick);
+      readingTitle = true;
       const result: AvailabilityResult =
         matches.length === 0
           ? { status: 'absent' }
@@ -104,7 +107,14 @@ export class CachedPlexAvailability implements PlexAvailability {
         status: 'unknown',
         reason: failureReason(error),
       };
-      this.remember(result);
+      if (readingTitle && error instanceof PlexClientError && !error.endpointFailure) {
+        // Il server risponde, è questa scheda a non leggersi: gli altri titoli restano verificabili.
+        this.results.set(key, result, this.policy.cooldownMs);
+        // Potrebbe essere stata tolta o sostituita dopo l'ultima lettura della libreria.
+        this.refreshOlderThan(this.policy.staleTitleMs);
+      } else {
+        this.remember(result);
+      }
       return this.report(result, path, startedAt, trace);
     }
   }
@@ -170,7 +180,7 @@ export class CachedPlexAvailability implements PlexAvailability {
       }
       for (const metadata of items) {
         if (imdbIdFromMetadata(metadata) === imdbId.toLowerCase()) {
-          const item = this.inventoryItem(metadata, libraryId, sections);
+          const item = inventoryItem(metadata, libraryId, sections);
           if (item) {
             matches.push(item);
           }
@@ -186,11 +196,24 @@ export class CachedPlexAvailability implements PlexAvailability {
     signal: AbortSignal,
     trace: CheckTrace
   ): Promise<Inventory> {
-    if (!forceRefresh && this.cached && this.cached.expiresAt > this.now()) {
-      return this.cached.value;
+    if (!forceRefresh) {
+      this.cached ??=
+        this.storage && loadInventory(this.storage, this.now(), inventorySource(this.config));
+      if (this.cached && this.cached.expiresAt > this.now()) {
+        this.refreshOlderThan(this.policy.freshMs);
+        return this.cached.value;
+      }
     }
     trace.awaitedRefresh = true;
     return untilAborted(this.refreshPromise ?? this.startRefresh(), signal);
+  }
+
+  /** In background: chi sta cercando riceve subito la risposta dall'inventario che c'è. */
+  private refreshOlderThan(ageMs: number): void {
+    const readAt = (this.cached?.expiresAt ?? 0) - this.ttlMs;
+    if (this.now() - readAt > ageMs && !this.refreshPromise) {
+      void this.startRefresh();
+    }
   }
 
   /**
@@ -199,7 +222,7 @@ export class CachedPlexAvailability implements PlexAvailability {
    */
   private startRefresh(): Promise<Inventory> {
     const startedAt = this.now();
-    const promise = this.refresh(AbortSignal.timeout(this.policy.refreshBudgetMs));
+    const promise = this.readLibrary(AbortSignal.timeout(this.policy.refreshBudgetMs));
     this.refreshPromise = promise;
     // Il gestore è sempre collegato: un fallimento senza controlli in attesa resta gestito.
     promise.then(
@@ -229,7 +252,7 @@ export class CachedPlexAvailability implements PlexAvailability {
     return promise;
   }
 
-  private async refresh(signal: AbortSignal): Promise<Inventory> {
+  private async readLibrary(signal: AbortSignal): Promise<Inventory> {
     await this.client.verifyServer(signal);
     const sections = await this.client.validateSections(signal);
     const inventory: Inventory = { movie: new Map(), series: new Map() };
@@ -242,6 +265,9 @@ export class CachedPlexAvailability implements PlexAvailability {
     );
     await runWithConcurrency(jobs, 3);
     this.cached = { value: inventory, expiresAt: this.now() + this.ttlMs };
+    if (this.storage) {
+      saveInventory(this.storage, this.cached, inventorySource(this.config));
+    }
     return inventory;
   }
 
@@ -258,28 +284,12 @@ export class CachedPlexAvailability implements PlexAvailability {
     const items = await this.client.sectionItems(libraryId, signal);
     for (const metadata of items) {
       const imdbId = imdbIdFromMetadata(metadata);
-      const entry = this.inventoryItem(metadata, libraryId, sections);
+      const entry = inventoryItem(metadata, libraryId, sections);
       if (!imdbId || !entry) {
         continue;
       }
       inventory[type].set(imdbId, [...(inventory[type].get(imdbId) ?? []), entry]);
     }
-  }
-
-  private inventoryItem(
-    metadata: PlexMetadata,
-    libraryId: string,
-    sections: Map<string, PlexSection>
-  ): InventoryItem | undefined {
-    if (!metadata.ratingKey) {
-      return undefined;
-    }
-    return {
-      ratingKey: metadata.ratingKey,
-      addedAt: toDate(metadata.addedAt),
-      libraryId,
-      libraryTitle: sections.get(libraryId)?.title ?? libraryId,
-    };
   }
 
   private async entry(

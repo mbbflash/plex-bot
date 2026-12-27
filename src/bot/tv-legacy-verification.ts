@@ -23,7 +23,8 @@ export const verifiedLegacyRequest = (request: RequestRecord): RequestRecord => 
     events.push(
       notification(
         goals.find((goal) => goal.user === user)?.chat ?? Number(user),
-        `La richiesta precedente è stata verificata, compresi i requisiti indicati.\n${formatItalianImdbUrl(request.id)}`
+        `La richiesta precedente è stata verificata, compresi i requisiti indicati.\n${formatItalianImdbUrl(request.id)}`,
+        user
       )
     );
   }
@@ -56,7 +57,8 @@ export const verifyLegacyReply = async (
       events.push({
         ...notification(
           goals.find((goal) => goal.user === user)?.chat ?? Number(user),
-          `L’ambito della richiesta precedente è stato verificato. Le nuove richieste episodiche restano valutate separatamente.\n${formatItalianImdbUrl(request.id)}${isClosed(changed) ? '\nPuoi sostenere il servizio con /dona.' : ''}`
+          `L’ambito della richiesta precedente è stato verificato. Le nuove richieste episodiche restano valutate separatamente.\n${formatItalianImdbUrl(request.id)}${isClosed(changed) ? '\nPuoi sostenere il servizio con /dona.' : ''}`,
+          user
         ),
         completion: isClosed(changed),
       });
@@ -105,7 +107,8 @@ export const declinedLegacyRequest = (request: RequestRecord): RequestRecord => 
     events.push(
       notification(
         goals.find((goal) => goal.user === user)?.chat ?? Number(user),
-        `L’ambito della richiesta precedente è stato rifiutato.\n${formatItalianImdbUrl(request.id)}`
+        `L’ambito della richiesta precedente è stato rifiutato.\n${formatItalianImdbUrl(request.id)}`,
+        user
       )
     );
   }

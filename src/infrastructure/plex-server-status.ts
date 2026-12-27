@@ -15,12 +15,15 @@ interface PlexServerStatusOptions {
   log?: (event: PlexServerStatusDiagnostic) => void;
 }
 
+const REPEAT_MS = 20_000;
+
 const defaultLogger = (event: PlexServerStatusDiagnostic): void => {
   console.info('Plex server status', event);
 };
 
 export class LivePlexServerStatus implements PlexServerStatus {
   private pending?: Promise<PlexServerStatusResult>;
+  private last?: { status: PlexServerStatusResult; until: number };
   private readonly budgetMs: number;
   private readonly now: () => number;
   private readonly log: (event: PlexServerStatusDiagnostic) => void;
@@ -34,7 +37,11 @@ export class LivePlexServerStatus implements PlexServerStatus {
     this.log = options.log ?? defaultLogger;
   }
 
+  /** Chi ripete la domanda riceve la risposta di poco prima, senza far aspettare gli altri. */
   check(): Promise<PlexServerStatusResult> {
+    if (this.last && this.last.until > this.now()) {
+      return Promise.resolve(this.last.status);
+    }
     if (!this.pending) {
       const pending = this.probe().finally(() => {
         if (this.pending === pending) {
@@ -57,6 +64,7 @@ export class LivePlexServerStatus implements PlexServerStatus {
       status =
         error instanceof PlexClientError && error.endpointFailure ? 'unreachable' : 'unknown';
     }
+    this.last = { status, until: this.now() + REPEAT_MS };
     this.log({
       status,
       durationMs: Math.max(0, this.now() - startedAt),

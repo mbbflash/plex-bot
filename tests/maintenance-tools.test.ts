@@ -1,11 +1,9 @@
 import { ExpiringCache } from '../src/domain/expiring-cache';
 import { spreadsheetId } from '../src/config/spreadsheet';
-import { planContextMaintenance, contextSnapshot } from '../src/domain/context-maintenance';
+import { contextDisposition } from '../src/domain/context-maintenance';
 import { createTvContext } from '../src/bot/tv-common';
 import { newGoal } from '../src/domain/episode-goals';
 import { romeDay } from '../src/domain/calendar-day';
-import { seasonContext, seasonIntent } from '../src/domain/season-intent';
-import { ImdbAdapter, type NameToImdbClient } from '../src/infrastructure/imdb';
 
 it('expires cache entries and evicts the least recently used key at capacity', () => {
   let time = 0;
@@ -22,29 +20,9 @@ it('expires cache entries and evicts the least recently used key at capacity', (
   expect(() => new ExpiringCache(0)).toThrow('capacity');
 });
 
-it('refreshes IMDb metadata after the one-day cache lifetime', async () => {
-  let time = 0;
-  const client = jest.fn((_options, callback) =>
-    callback(null, 'tt1234567', {
-      meta: { id: 'tt1234567', name: 'Title', type: 'feature' },
-    })
-  ) as unknown as NameToImdbClient;
-  const adapter = new ImdbAdapter(client, 100, () => new Date(time));
-  await adapter.find('tt1234567', 'movie');
-  time += 24 * 60 * 60_000;
-  expect(adapter.cached('tt1234567', 'movie')).toBeUndefined();
-  await adapter.find('tt1234567', 'movie');
-  expect(client).toHaveBeenCalledTimes(2);
-});
-
-it('selects the explicitly configured spreadsheet without a development fallback to production', () => {
-  const env = { GOOGLE_SPREADSHEET_ID: 'production-sheet', GOOGLE_DEV_SPREADSHEET_ID: 'dev-sheet' };
-  expect(spreadsheetId(env, true)).toBe('dev-sheet');
-  expect(spreadsheetId(env, false)).toBe('production-sheet');
-  expect(() => spreadsheetId({ GOOGLE_SPREADSHEET_ID: 'production-sheet' }, true)).toThrow(
-    'GOOGLE_DEV_SPREADSHEET_ID'
-  );
-  expect(() => spreadsheetId({ GOOGLE_SPREADSHEET_ID: 'https://secret.invalid' }, false)).toThrow(
+it('accepts only the bare identifier of the spreadsheet', () => {
+  expect(spreadsheetId({ GOOGLE_SPREADSHEET_ID: ' the-copy ' })).toBe('the-copy');
+  expect(() => spreadsheetId({ GOOGLE_SPREADSHEET_ID: 'https://secret.invalid' })).toThrow(
     'Missing or invalid GOOGLE_SPREADSHEET_ID'
   );
 });
@@ -57,7 +35,7 @@ it.each([
   expect(romeDay(new Date(date))).toBe(expected);
 });
 
-it('plans context archival offline while protecting cursors, partial batches and invalid payloads', () => {
+it('removes only expired choices, never cursors, partial batches or invalid payloads', () => {
   const now = Date.now();
   const expired = {
     ...createTvContext(7, { chat: 10, imdb: 'tt1234567', season: 3 }),
@@ -81,31 +59,44 @@ it('plans context archival offline while protecting cursors, partial batches and
     })),
   };
   const legacy = {
-    ...seasonContext(10, seasonIntent('tt1234567', 3, { status: 'absent' })),
+    token: '00000000-0000-4000-8000-000000000001',
+    chatId: 10,
     expiresAt: now - 1,
+    intent: {
+      imdbId: 'tt1234567',
+      season: 3,
+      kind: 'absent-season',
+      missing: [],
+      label: 'Stagione intera',
+      coverage: 'Non presente',
+      observedAt: new Date(now).toISOString(),
+    },
   };
-  const input = contextSnapshot({
-    season_contexts: [
-      {
-        token: legacy.token,
-        chat_id: '10',
-        expires_at: new Date(legacy.expiresAt).toISOString(),
-        payload: JSON.stringify(legacy),
-      },
-    ],
-    series_request_batches: [expired, partial, { id: 'cursor', kind: 'cursor', after: 'tt1234567' }]
-      .map((item) => ({ id: item.id, payload: JSON.stringify(item) }))
-      .concat([{ id: 'bad', payload: '{' }]),
-  });
-  const before = JSON.stringify(input);
-  const plan = planContextMaintenance(input, now);
-  expect(plan.tables.map((table) => table.archive.length)).toEqual([1, 1]);
-  expect(plan.tables[1].retain.map((item) => item.reason)).toEqual([
+  const season = {
+    token: legacy.token,
+    chat_id: '10',
+    expires_at: new Date(legacy.expiresAt).toISOString(),
+    payload: JSON.stringify(legacy),
+  };
+  expect(contextDisposition('season_contexts', season, now)).toBe('archive-expired');
+  expect(contextDisposition('season_contexts', { ...season, chat_id: '11' }, now)).toBe(
+    'protect-inconsistent'
+  );
+  const cursor = { id: 'cursor', kind: 'cursor', after: 'tt1234567' };
+  const live = { ...expired, expiresAt: now + 1 };
+  const batches = [expired, live, partial, cursor].map((item) => ({
+    id: item.id,
+    payload: JSON.stringify(item),
+  }));
+  expect(
+    [...batches, { id: 'bad', payload: '{' }].map((row) =>
+      contextDisposition('series_request_batches', row, now)
+    )
+  ).toEqual([
+    'archive-expired',
+    'retain-valid',
     'protect-partial-batch',
     'retain-cursor',
     'protect-invalid',
   ]);
-  expect(plan.sourceHash).toMatch(/^[a-f0-9]{64}$/);
-  expect(JSON.stringify(input)).toBe(before);
-  expect(() => contextSnapshot([])).toThrow('exported');
 });

@@ -69,11 +69,11 @@ it('claims ticks durably across cold starts and rejects duplicate sub-thirty-sec
   expect(test.recover).toHaveBeenCalledTimes(2);
 });
 
-it('persists stop before disabling and makes in-flight ticks inert even on AWS failure', async () => {
+it('persists stop before disabling and makes in-flight ticks inert even on alarm failure', async () => {
   const test = setup();
   await test.control().start();
   const tick = test.tick();
-  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('AWS failure'));
+  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('Alarm failure'));
   await expect(test.control().stop()).rejects.toThrow();
   expect(test.state().mode).toBe('normal');
   await test.control().fastTick(tick);

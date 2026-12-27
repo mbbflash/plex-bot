@@ -1,6 +1,7 @@
-import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type { PlexFailureReason } from '../domain/plex-availability';
 import { isTimeoutError, PlexClientError } from './plex-client-error';
+import { boundedText, OversizedBodyError } from './bounded-body';
+import { globalFetch } from './global-fetch';
 
 export interface PlexResourceConnection {
   uri?: string;
@@ -24,12 +25,19 @@ const RESOURCES_URL = 'https://plex.tv/api/resources?includeHttps=1&includeRelay
 const MAX_RESOURCES_BYTES = 1024 * 1024;
 const unsafeXml = /<!DOCTYPE|<!ENTITY/i;
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '',
-  processEntities: false,
-  allowBooleanAttributes: false,
-});
+/** Il parser serve solo per trovare il server: caricarlo dopo accorcia ogni avvio a freddo. */
+const parseResources = async (xml: string): Promise<ResourcesDocument | undefined> => {
+  const { XMLParser, XMLValidator } = await import('fast-xml-parser');
+  if (XMLValidator.validate(xml) !== true) {
+    return undefined;
+  }
+  return new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '',
+    processEntities: false,
+    allowBooleanAttributes: false,
+  }).parse(xml) as ResourcesDocument;
+};
 
 const asArray = <Value>(value?: Value | Value[]): Value[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
@@ -44,7 +52,7 @@ export interface PlexResourceSource {
 export class PlexResourceClient implements PlexResourceSource {
   constructor(
     private readonly token: string,
-    private readonly fetcher: Fetch = fetch,
+    private readonly fetcher: Fetch = globalFetch,
     private readonly timeoutMs = 1_000
   ) {}
 
@@ -67,21 +75,22 @@ export class PlexResourceClient implements PlexResourceSource {
     }
     let xml: string;
     try {
-      xml = await response.text();
+      xml = await boundedText(response, MAX_RESOURCES_BYTES);
     } catch (error) {
-      throw new PlexClientError(failureReason(error));
+      throw new PlexClientError(
+        error instanceof OversizedBodyError ? 'invalid-response' : failureReason(error)
+      );
     }
-    if (
-      Buffer.byteLength(xml) > MAX_RESOURCES_BYTES ||
-      unsafeXml.test(xml) ||
-      XMLValidator.validate(xml) !== true
-    ) {
+    if (unsafeXml.test(xml)) {
       throw new PlexClientError('invalid-response');
     }
-    let document: ResourcesDocument;
+    let document: ResourcesDocument | undefined;
     try {
-      document = parser.parse(xml) as ResourcesDocument;
+      document = await parseResources(xml);
     } catch {
+      throw new PlexClientError('invalid-response');
+    }
+    if (!document) {
       throw new PlexClientError('invalid-response');
     }
     const devices = asArray(document.MediaContainer?.Device).filter(

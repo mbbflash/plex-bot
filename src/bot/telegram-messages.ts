@@ -1,4 +1,9 @@
+import { formatItalianImdbUrl } from '../domain/imdb-identity';
 import type { TelegramApi } from './types';
+
+/** L'anteprima punta solo alla pagina italiana di IMDb, mai agli altri link del messaggio. */
+export const smallPreview = (imdb: string | undefined) =>
+  imdb ? { url: formatItalianImdbUrl(imdb), prefer_small_media: true } : { is_disabled: true };
 
 /** Telegram rifiuta una modifica identica al contenuto attuale: il messaggio è già quello giusto. */
 export const isMessageNotModified = (error: unknown): boolean =>

@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Define serialized request mutations and durable action recognition with Google Sheets as the operational store, including the supported single-writer topology and explicit storage limitations.
+Define serialized request mutations and durable action recognition in the bot database, including the single-writer topology and explicit storage limits.
 
 ## Requirements
 
 ### Requirement: Serialized operational writer
 
-The system SHALL keep Google Sheets authoritative and serialize whole bot updates and request read-modify-write operations. Production SHALL reserve one simultaneous invocation for the single bot function. The supported topology SHALL exclude independent writers and concurrent manual edits. This SHALL NOT be described as a distributed Sheets transaction.
+The system SHALL run as one Durable Object instance and SHALL serialize whole bot updates and request read-modify-write operations. No other writer SHALL reach its database, except the protected maintenance commands that run inside the same instance.
 
 #### Scenario: Concurrent confirmations
 
@@ -27,22 +27,17 @@ The system SHALL keep Google Sheets authoritative and serialize whole bot update
 
 ### Requirement: Durable callback action recognition
 
-The system SHALL persist callback IDs in action_ids on the same row write as create, join or status change and SHALL look them up across closed history. Blank legacy cells SHALL mean no recorded actions. Invalid cells or size limits SHALL fail without truncation. An already recorded action SHALL NOT create another instance, add another user or repeat a transition after cold start or closure. A distinct click SHALL remain a distinct action.
+The system SHALL persist callback IDs in action_ids on the same row write as create, join or status change and SHALL look them up across closed history. Blank legacy cells SHALL mean no recorded actions. Each request SHALL keep its last 200 actions, dropping only the oldest. Invalid cells or size limits SHALL fail without any other truncation. An already recorded action SHALL NOT create another instance, add another user or repeat a transition after a restart or closure. A distinct click SHALL remain a distinct action.
 
 #### Scenario: Redelivery after closure
 
-- **WHEN** a creation callback already recorded on a closed row is delivered again after cold start
+- **WHEN** a creation callback already recorded on a closed row is delivered again after a restart
 - **THEN** no new instance or log is created
 
-#### Scenario: Lost append response
+#### Scenario: Redelivery while the request is open
 
-- **WHEN** append returns an error after the row became visible
-- **THEN** the writer rereads by stable ID and recognizes the unique consistent persisted row without appending again
-
-#### Scenario: Unresolved append
-
-- **WHEN** an append outcome cannot be established by rereading
-- **THEN** the writer propagates an error without an immediate blind append or a success confirmation
+- **WHEN** Telegram delivers again an update whose request was already saved
+- **THEN** the request keeps one row, one card and one entry for that person
 
 ### Requirement: Persisted membership and guarded state
 
@@ -63,16 +58,11 @@ Joins SHALL reread exact instance and open state, persist a unique set of user I
 - **WHEN** an action has already been recorded or the row is closed
 - **THEN** no second transition or requester notification is initiated
 
-### Requirement: Verifiable activation and storage limits
+### Requirement: Storage limits
 
-The project SHALL provide an offline immutable-snapshot report of duplicate request IDs, action IDs and open keys. Activation SHALL require a collision-free report, action_ids header, drained previous writers and no concurrent manual editing. Documentation SHALL explain throttling, reduced throughput and the residual ambiguous-write/delayed-visibility limitation of Sheets. Sheets outages SHALL cause storage errors rather than claim an independently available repository.
+Cells that grow with use SHALL be limited to 40,000 characters. Exceeding a limit SHALL cause an error instead of a silent truncation.
 
-#### Scenario: Existing duplicates
+#### Scenario: Database unavailable
 
-- **WHEN** a snapshot contains duplicate open keys
-- **THEN** the report identifies the rows without merging or deleting them
-
-#### Scenario: Sheet unavailable
-
-- **WHEN** storage cannot be read or a write cannot be established
-- **THEN** no mutation success is confirmed and the caller receives a recoverable error
+- **WHEN** storage cannot be read or a write fails
+- **THEN** no success is confirmed and the caller receives an error

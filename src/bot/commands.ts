@@ -3,13 +3,20 @@ import type { TelegramApi } from './types';
 
 /** Menu ufficiale mostrato da Telegram; deve restare sincronizzato con gli handler. */
 export const telegramCommands: BotCommand[] = [
-  { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
-  { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
-  { command: 'matflixstatus', description: 'Verifica se Matflix è raggiungibile.' },
-  { command: 'about', description: 'Mostra versione e data di rilascio del bot.' },
+  { command: 'start', description: 'Torna all’inizio e cerca un titolo.' },
+  { command: 'richieste', description: 'Guarda che cosa hai chiesto.' },
+  { command: 'aiuto', description: 'Qualcosa non funziona o hai un dubbio.' },
+  { command: 'credits', description: 'Chi ha fatto il bot e con che cosa.' },
 ];
 
 export const adminRecoveryCommands: BotCommand[] = [
+  { command: 'aperte', description: 'Le richieste e i problemi che aspettano te.' },
+  { command: 'utenti', description: 'Gestisci chi può usare il bot.' },
+  { command: 'limiti', description: 'Quanto resta del piano gratuito di Cloudflare.' },
+  { command: 'statistiche', description: 'Chi guarda Plex, quanto e che cosa.' },
+  { command: 'recap', description: 'Prepara il recap delle novità su Plex.' },
+  { command: 'uscite', description: 'Le serie in uscita nei prossimi sette giorni.' },
+  { command: 'tendenze', description: 'I titoli di successo che mancano su Plex.' },
   { command: 'verifica_avvia', description: 'Avvia recupero rapido, circa ogni 30 secondi.' },
   { command: 'verifica_ferma', description: 'Torna al recupero ogni 30 minuti.' },
   { command: 'verifica_stato', description: 'Mostra la modalità di recupero attiva.' },

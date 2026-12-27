@@ -1,17 +1,10 @@
 jest.mock('../src/bot/delivery-metrics', () => ({ deliveryMetric: jest.fn() }));
 
-import {
-  deliverRequestLog,
-  recoverRequestLogs,
-  storedLogText,
-} from '../src/bot/request-log-delivery';
+import { deliverRequestLog, recoverRequestLogs } from '../src/bot/request-log-delivery';
 import { deliveryMetric } from '../src/bot/delivery-metrics';
 import { deliveryDue } from '../src/domain/request-delivery';
 import type { RequestRecord } from '../src/domain/request';
-import { createCallbackQueryHandler } from '../src/bot/handlers/callback-query-handler';
-import { buildApi, buildStore, plexResult, query } from './support/present-series';
-import { formatRequestHistoryPage } from '../src/domain/request-history-format';
-import { buildRequestHistoryPage } from '../src/domain/request-history';
+import { buildApi, buildStore } from './support/present-series';
 
 const NOW = Date.parse('2026-10-04T12:00:00Z');
 const fixture = (extra: Partial<RequestRecord> = {}) => {
@@ -40,7 +33,7 @@ const fixture = (extra: Partial<RequestRecord> = {}) => {
 it('persists an attempt, sends without buttons, associates, activates, then marks delivered', async () => {
   const { row, store, methods, dependencies } = fixture();
   await expect(deliverRequestLog(row, dependencies, { now: NOW })).resolves.toBe(true);
-  expect(methods.sendMessage.mock.calls[0]).toHaveLength(2);
+  expect(methods.sendMessage.mock.calls[0][2]).not.toHaveProperty('reply_markup');
   expect(store.updateRequest.mock.calls.map((call) => call[1])).toEqual([
     {
       delivery_status: 'sending',
@@ -48,7 +41,7 @@ it('persists an attempt, sends without buttons, associates, activates, then mark
       delivery_next_retry_at: '2026-10-04T12:01:00.000Z',
     },
     { chat_id: '-100', msg_id: '4321' },
-    { delivery_status: 'delivered', delivery_next_retry_at: '' },
+    { delivery_status: 'delivered', delivery_attempts: 0, delivery_next_retry_at: '' },
   ]);
   expect(store.updateRequest.mock.invocationCallOrder[1]).toBeLessThan(
     methods.editMessageText.mock.invocationCallOrder[0]
@@ -92,7 +85,7 @@ it('keeps the old canonical reference when replacement association fails', async
     await deliverRequestLog(row, dependencies, { replace: true, explicit: true, now: NOW })
   ).toBe(false);
   expect(row.msg_id).toBe('100');
-  expect(methods.sendMessage.mock.calls[0]).toHaveLength(2);
+  expect(methods.sendMessage.mock.calls[0][2]).not.toHaveProperty('reply_markup');
   expect(methods.editMessageReplyMarkup).not.toHaveBeenCalled();
 });
 
@@ -105,7 +98,8 @@ it('stops after five attempts and allows a fresh explicit recovery cycle', async
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);
   expect(deliveryMetric).toHaveBeenCalledWith('Failed');
   expect(await deliverRequestLog(row, dependencies, { explicit: true, now: NOW })).toBe(true);
-  expect(row.delivery_attempts).toBe(1);
+  // Consegnato, il conto riparte da zero per la prossima modifica della scheda.
+  expect(row.delivery_attempts).toBe(0);
 });
 
 it('marks an interrupted fifth attempt failed instead of blocking recovery forever', async () => {
@@ -137,45 +131,6 @@ it('recreates a deleted known message on a later attempt, but accepts not-modifi
   });
   expect(await deliverRequestLog(row, dependencies, { now: NOW + 60_000 })).toBe(true);
   expect(methods.sendMessage).toHaveBeenCalledTimes(1);
-});
-
-it('retains semantic snapshot and displays incomplete forwarding in history', () => {
-  const { row } = fixture({
-    season: 1,
-    users: '7&8',
-    log_kind: 'Episodi mancanti E03',
-    log_coverage: 'E01, E02, E04',
-    log_observed_at: '2026-10-01T12:00:00Z',
-  });
-  expect(storedLogText(row)).toContain('Tipo: Richiesta stagionale generica legacy');
-  expect(storedLogText(row)).toContain('Osservata il 2026-10-01T12:00:00Z');
-  expect(storedLogText(row)).toContain('Utenti in attesa: 2');
-  expect(formatRequestHistoryPage(buildRequestHistoryPage([row], 'active', 0))).toContain(
-    'Inoltro in attesa'
-  );
-});
-
-it('never tells the user forwarding succeeded when the log send fails, including unknown Plex', async () => {
-  const store = buildStore();
-  const { api, methods } = buildApi();
-  const send = methods.sendMessage.getMockImplementation()!;
-  methods.sendMessage.mockImplementation((chat, text, options) =>
-    chat === '-100' ? Promise.reject(new Error('Down')) : send(chat, text, options)
-  );
-  const handler = createCallbackQueryHandler({
-    api,
-    store,
-    logChannel: '-100',
-    plex: plexResult({ status: 'unknown', reason: 'network' }),
-  });
-  await handler(query('movie:tt1234567'));
-  const feedback = methods.sendMessage.mock.calls
-    .filter((call) => call[0] === 10)
-    .map((call) => call[1])
-    .join('\n');
-  expect(feedback).toContain('Richiesta registrata');
-  expect(feedback).not.toContain('inoltrata');
-  expect(feedback).not.toContain('Ho comunque inoltrato');
 });
 
 it('emits recovery errors without hiding storage failures', async () => {

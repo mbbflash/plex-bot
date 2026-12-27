@@ -8,11 +8,11 @@ Definire il comando Telegram e il probe sicuro usati per comunicare la raggiungi
 
 ### Requirement: Comando Telegram Matflix Status
 
-Il sistema SHALL registrare `matflixstatus` nel menu ufficiale Telegram con una descrizione italiana dello stato Matflix e SHALL riconoscere `/matflixstatus`, il suffisso opzionale `@nome_bot` e le varianti di maiuscole digitate manualmente. Il sistema SHALL rendere il comando disponibile a tutti gli utenti del bot.
+Il sistema SHALL riconoscere `/matflixstatus`, il suffisso opzionale `@nome_bot` e le varianti di maiuscole. Il comando SHALL essere disponibile a tutti gli utenti abilitati e SHALL NOT comparire nel menu, dove lo stato di Plex si raggiunge dall'aiuto.
 
-#### Scenario: Comando selezionato dal menu
+#### Scenario: Comando scritto
 
-- **WHEN** un utente seleziona `/matflixstatus` dal menu Telegram
+- **WHEN** un utente invia `/matflixstatus`
 - **THEN** il bot avvia un controllo dello stato del server Matflix configurato
 
 #### Scenario: Comando con suffisso bot
@@ -23,7 +23,7 @@ Il sistema SHALL registrare `matflixstatus` nel menu ufficiale Telegram con una 
 #### Scenario: Casing digitato manualmente
 
 - **WHEN** un utente invia manualmente `/MatflixStatus`
-- **THEN** il bot riconosce il comando pur mantenendo `matflixstatus` minuscolo nel menu ufficiale
+- **THEN** il bot riconosce lo stesso comando
 
 ### Requirement: Probe fresco e autorevole
 

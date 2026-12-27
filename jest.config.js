@@ -12,11 +12,7 @@ module.exports = {
       statements: 55,
     },
   },
-  modulePathIgnorePatterns: [
-    '<rootDir>/.serverless/',
-    '<rootDir>/.claude/worktrees/',
-    '<rootDir>/.pnpm-store/',
-  ],
+  modulePathIgnorePatterns: ['<rootDir>/.claude/worktrees/', '<rootDir>/.pnpm-store/'],
   testEnvironment: 'node',
   testMatch: ['<rootDir>/tests/**/*.test.ts'],
   transform: {

@@ -1,0 +1,67 @@
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { creditsSvg, logoFile, writeCreditsAssets } from '../scripts/credits-images';
+import { creditedServices } from '../src/domain/credits';
+
+const config = {
+  contactUrl: 'https://t.me/primo_esempio',
+  secondContactName: 'Anna',
+  secondContactUrl: 'https://t.me/secondo_esempio',
+  plexToken: 'token',
+  tmdbToken: 'token',
+};
+const services = creditedServices({ plex: true, cloudflare: true });
+let folder = '';
+
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'credits-test-'));
+  mkdirSync(join(folder, 'logos'));
+});
+afterEach(() => rmSync(folder, { recursive: true }));
+
+const addLogo = (name: string) =>
+  writeFileSync(
+    logoFile(name, folder),
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 2"><path d="M0 0h4v2H0z"/></svg>'
+  );
+
+it('writes the names when there are no logos', () => {
+  const svg = creditsSvg({}, services, folder);
+  expect(svg).not.toContain('<image');
+  expect(svg).not.toContain('Realizzato da');
+  services.forEach(({ name }) => expect(svg).toContain(`>${name}</text>`));
+});
+
+it('puts a logo beside the name, or in its place when it contains the name', () => {
+  addLogo('Plex');
+  addLogo('Claude Code');
+  const svg = creditsSvg({}, services, folder);
+  expect(svg.match(/<image/g)).toHaveLength(2);
+  expect(svg).not.toContain('>Plex</text>');
+  expect(svg).toContain('>Claude Code</text>');
+});
+
+it('escapes the names taken from the configuration', () => {
+  const svg = creditsSvg({ second: { name: `D'A<b>`, url: 'https://example.test' } }, [], folder);
+  expect(svg).toContain('D&#39;A&#60;b&#62;');
+});
+
+const publish = async (values = config) => {
+  const assets = join(folder, 'assets');
+  const secrets = await writeCreditsAssets(values, 'https://bot.test', assets, folder);
+  return { secrets, files: readdirSync(assets) };
+};
+
+it('publishes the image with TMDB only together with its logo', async () => {
+  const names = await publish();
+  expect(Object.keys(names.secrets)).toEqual(['CREDITS_IMAGE_URL']);
+  addLogo('TMDB');
+  const { secrets, files } = await publish();
+  expect(Object.keys(secrets)).toEqual(['CREDITS_IMAGE_URL', 'CREDITS_IMAGE_TMDB_URL']);
+  expect(secrets.CREDITS_IMAGE_URL).toBe(names.secrets.CREDITS_IMAGE_URL);
+  expect(secrets.CREDITS_IMAGE_TMDB_URL).toMatch(/^https:\/\/bot\.test\/[a-f\d]{32}\.png$/);
+  expect(files).toHaveLength(2);
+  const off = await publish({ ...config, tmdbToken: '' });
+  expect(Object.keys(off.secrets)).toEqual(['CREDITS_IMAGE_URL']);
+});

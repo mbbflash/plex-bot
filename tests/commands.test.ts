@@ -12,10 +12,10 @@ it('registers the complete Telegram command menu', async () => {
 
   expect(setMyCommands).toHaveBeenCalledWith(telegramCommands);
   expect(telegramCommands).toEqual([
-    { command: 'start', description: 'Crea una nuova richiesta per Plex.' },
-    { command: 'richieste', description: 'Elenca le tue richieste e il loro stato.' },
-    { command: 'matflixstatus', description: 'Verifica se Matflix è raggiungibile.' },
-    { command: 'about', description: 'Mostra versione e data di rilascio del bot.' },
+    { command: 'start', description: 'Torna all’inizio e cerca un titolo.' },
+    { command: 'richieste', description: 'Guarda che cosa hai chiesto.' },
+    { command: 'aiuto', description: 'Qualcosa non funziona o hai un dubbio.' },
+    { command: 'credits', description: 'Chi ha fatto il bot e con che cosa.' },
   ]);
 });
 

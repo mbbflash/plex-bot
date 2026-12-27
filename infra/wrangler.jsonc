@@ -1,0 +1,18 @@
+{
+  // Free plan only: `limits` is a Workers Paid setting and must stay out of this file.
+  "name": "plex-bot-staging",
+  "main": "../src/cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "BOT", "class_name": "PlexBotObject" }],
+    // The default keeps the previous code and secrets running for up to five minutes.
+    "code_update_strategy": { "mode": "immediate" },
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlexBotObject"] }],
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "vars": { "BOT_STAGE": "staging", "NODE_ENV": "production" },
+  "observability": { "enabled": true },
+}

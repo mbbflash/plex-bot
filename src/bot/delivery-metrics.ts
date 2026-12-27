@@ -1,19 +1,6 @@
+/** Una riga nei log del Worker, senza titoli, nomi o ID. */
 export const deliveryMetric = (
-  name: 'Delivered' | 'Pending' | 'Failed' | 'RecoveryError'
+  name: 'Delivered' | 'Pending' | 'Failed' | 'RecoveryError' | 'ReportError'
 ): void => {
-  process.stdout.write(
-    JSON.stringify({
-      _aws: {
-        Timestamp: Date.now(),
-        CloudWatchMetrics: [
-          {
-            Namespace: 'PlexBot/Delivery',
-            Dimensions: [[]],
-            Metrics: [{ Name: name, Unit: 'Count' }],
-          },
-        ],
-      },
-      [name]: 1,
-    }) + '\n'
-  );
+  console.log(JSON.stringify({ delivery: name }));
 };

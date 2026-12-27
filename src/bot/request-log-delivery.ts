@@ -2,31 +2,29 @@ import { randomUUID } from 'node:crypto';
 import { deliveryPending, deliveryRetryAt } from '../domain/request-delivery';
 import { isClosed, RequestRecord } from '../domain/request';
 import { adminKeyboard } from './admin-actions';
+import { requestCard } from './request-log-view';
 import { clearInlineKeyboard, isMessageNotModified } from './telegram-messages';
 import { deliveryMetric } from './delivery-metrics';
 import type { HandlerDependencies } from './types';
 import { deliverLegacyRequestEffects } from './request-notifications';
 
-type Dependencies = Pick<HandlerDependencies, 'api' | 'store' | 'logChannel'>;
+type Dependencies = Pick<HandlerDependencies, 'api' | 'store' | 'logChannel' | 'excluded'>;
 interface Options {
   explicit?: boolean;
   replace?: boolean;
   now?: number;
 }
-import { storedLogText } from './request-log-view';
-export { storedLogText } from './request-log-view';
 
 const telegramDescription = (error: unknown): string =>
   error && typeof error === 'object' && 'description' in error ? String(error.description) : '';
 
 const editKnownLog = async (request: RequestRecord, dependencies: Dependencies): Promise<void> => {
+  const { text, ...options } = requestCard(request);
   try {
-    await dependencies.api.editMessageText(
-      request.chat_id!,
-      Number(request.msg_id),
-      storedLogText(request),
-      adminKeyboard(request)
-    );
+    await dependencies.api.editMessageText(request.chat_id!, Number(request.msg_id), text, {
+      ...options,
+      ...adminKeyboard(request),
+    });
   } catch (error) {
     if (!isMessageNotModified(error)) {
       throw error;
@@ -38,10 +36,8 @@ const sendAndAssociate = async (
   request: RequestRecord,
   dependencies: Dependencies
 ): Promise<RequestRecord> => {
-  const message = await dependencies.api.sendMessage(
-    dependencies.logChannel,
-    storedLogText(request)
-  );
+  const { text, ...options } = requestCard(request);
+  const message = await dependencies.api.sendMessage(dependencies.logChannel, text, options);
   const reference = { chat_id: String(message.chat.id), msg_id: String(message.message_id) };
   await dependencies.store.updateRequest(request, reference);
   return { ...request, ...reference };
@@ -104,6 +100,7 @@ export const deliverRequestLog = async (
     await editKnownLog(request, dependencies);
     await dependencies.store.updateRequest(request, {
       delivery_status: 'delivered',
+      delivery_attempts: 0,
       delivery_next_retry_at: '',
     });
     deliveryMetric('Delivered');

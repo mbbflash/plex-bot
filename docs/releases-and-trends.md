@@ -1,0 +1,55 @@
+# Releases and trends
+
+Two messages for the people who run the bot, sent only to the admin channel. They give information
+and links; the bot does not request or add anything by itself.
+
+| Message                              | When                         | On demand   |
+| ------------------------------------ | ---------------------------- | ----------- |
+| Series coming out in the next 7 days | Sunday, 19:00 Italian time   | `/uscite`   |
+| Popular titles missing from Plex     | the 15th, 19:00 Italian time | `/tendenze` |
+
+In a channel shared by several bots write `/uscite@name_of_the_bot`. The answer takes a minute or
+two. A missed message is sent later, within two days for the weekly one and seven for the monthly
+one. They need Plex, TMDB and Cloudflare; there is nothing else to configure.
+
+## What is chosen
+
+The week starts the day after the message. Its sections, in order:
+
+1. series that are on Plex, or that someone requested or follows;
+2. new series, only from the main platforms;
+3. new seasons of other series, with at least 50 votes on TMDB;
+4. new episodes of the most followed series, with at least 100 votes and an average of 7;
+5. series on Plex or requested that return within 30 days.
+
+The monthly message has up to five series (100 votes) and five films (300 votes) with an average of at
+least 7, taken from the TMDB trends of the week. Films must be available in Italy at home, on a
+subscription or to rent; up to two that are only in cinemas are named apart.
+
+Reality, talk shows, news, soap operas, documentaries and programmes for children are left out, unless
+they are on Plex or requested. "Non mi interessa" hides a title from both messages; press it again to
+undo while that list is the last one. Only administrators can use it.
+
+## Limits of the data
+
+- Dates are those of the country of origin. A series that airs in the evening in the United States is
+  often available in Italy the next day.
+- The Italian platform is known for a series, not for each season, and a later Italian release of a
+  season is not known.
+- Titles are matched with Plex by IMDb code. One that has no IMDb code on Plex can appear as missing;
+  one that has none on TMDB is not proposed.
+
+## How it runs
+
+The `radar` alarm job works in small steps, each with its own 50 external calls: at most 40 series
+matched, or 15 cards read, for each execution. The state is in the `bot_radar` table, which is not
+written to Google Sheets. The Plex library is the one already read every thirty minutes, so Plex gets no
+extra calls. The TMDB numbers of the series on Plex are kept for five months, because TMDB allows at
+most six.
+
+After an error the last step is repeated, three times in a row and then every thirty minutes; after
+twelve attempts, or three for a command, the bot says that it gave up. When TMDB is turned off from
+`/credits` both messages stop and the bot says so once.
+
+TMDB data is free for non-commercial use, with attribution to TMDB and to JustWatch for the platforms;
+both are named at the end of each message.

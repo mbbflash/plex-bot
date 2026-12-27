@@ -1,12 +1,25 @@
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
+import { parseContacts, type Contacts } from '../domain/contact-url';
+import { parseDonationUrl } from '../domain/donation-url';
+import { parseRecap, type RecapSettings } from './recap';
+import { validWebhookSecret } from '../domain/webhook-secret';
 
 /** Configurazione già validata consumata dal resto dell'applicazione. */
 export interface Environment {
   token: string;
   logChannel: string;
-  polling: boolean;
-  botInfo?: UserFromGetMe;
+  botInfo?: BotFullInfo;
+  /** Assente solo in locale, dove il polling non espone alcun endpoint. */
+  webhookSecret?: string;
   plex?: PlexEnvironment;
+  /** Assente quando chi gestisce il bot non raccoglie donazioni. */
+  donationUrl?: string;
+  /** Persone a cui l'utente può scrivere; senza, i testi non danno link. */
+  contacts?: Contacts;
+  /** Recap delle novità; assente finché non è indicato il suo canale. */
+  recap?: RecapSettings;
+  /** Nome mostrato nel canale quando due bot di staging lo condividono. */
+  label?: string;
 }
 
 export interface PlexEnvironment {
@@ -65,7 +78,7 @@ const googleServiceAccount = (): GoogleServiceAccount =>
     'must be valid JSON with client_email and private_key fields.'
   );
 
-const telegramBotInfo = (): UserFromGetMe =>
+const telegramBotInfo = (): BotFullInfo =>
   jsonEnvironmentVariable(
     'TELEGRAM_BOT_INFO_JSON',
     isTelegramBotInfo,
@@ -119,12 +132,19 @@ const plexEnvironment = (
   if (values.baseUrl) {
     try {
       const parsed = new URL(values.baseUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+      // Il token viaggia in ogni richiesta: in chiaro solo verso questo stesso computer.
+      const local =
+        prefix === 'PLEX_DEV' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+      if (
+        !(parsed.protocol === 'https:' || (local && parsed.protocol === 'http:')) ||
+        parsed.username ||
+        parsed.password
+      ) {
         throw new Error('unsupported protocol');
       }
       baseUrl = parsed.toString().replace(/\/$/, '');
     } catch {
-      throw new Error(`${names.baseUrl} must be a valid HTTP(S) URL.`);
+      throw new Error(`${names.baseUrl} must be a valid HTTPS URL.`);
     }
   }
   return {
@@ -138,8 +158,8 @@ const plexEnvironment = (
   };
 };
 
-const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
-  const botInfo = value as Partial<UserFromGetMe> | null;
+const isTelegramBotInfo = (value: unknown): value is BotFullInfo => {
+  const botInfo = value as Partial<BotFullInfo> | null;
   return (
     typeof botInfo?.id === 'number' &&
     botInfo.is_bot === true &&
@@ -148,19 +168,43 @@ const isTelegramBotInfo = (value: unknown): value is UserFromGetMe => {
   );
 };
 
+const webhookSecret = (): string => {
+  const value = requiredEnvironmentVariable('TELEGRAM_WEBHOOK_SECRET');
+  if (!validWebhookSecret(value)) {
+    throw new Error('TELEGRAM_WEBHOOK_SECRET must be 32-256 characters among A-Z a-z 0-9 _ -');
+  }
+  return value;
+};
+
+/** Il rilascio ha già controllato questi valori; se cambiano a mano, si spegne solo il recap. */
+const recapSettings = (): RecapSettings | undefined => {
+  try {
+    return parseRecap(process.env);
+  } catch (error) {
+    console.error(`Recap off: ${(error as Error).message}`);
+    return undefined;
+  }
+};
+
 const environmentConfig = {
   production: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_BOT_TOKEN'),
     botInfo: telegramBotInfo(),
     logChannel: requiredEnvironmentVariable('TELEGRAM_LOG_CHANNEL_ID'),
-    polling: false,
-    plex: plexEnvironment('PLEX', true),
+    webhookSecret: webhookSecret(),
+    label: process.env.BOT_LABEL?.trim() || undefined,
+    // In staging si può provare il bot anche senza dargli accesso al server Plex.
+    plex: plexEnvironment('PLEX', process.env.BOT_STAGE !== 'staging'),
+    donationUrl: parseDonationUrl(process.env.DONATION_URL),
+    contacts: parseContacts(process.env),
+    recap: recapSettings(),
   }),
   development: (): Environment => ({
     token: requiredEnvironmentVariable('TELEGRAM_DEV_BOT_TOKEN'),
     logChannel: requiredEnvironmentVariable('TELEGRAM_DEV_LOG_CHANNEL_ID'),
-    polling: true,
     plex: plexEnvironment('PLEX_DEV', false),
+    donationUrl: parseDonationUrl(process.env.DONATION_URL),
+    contacts: parseContacts(process.env),
   }),
   googleServiceAccount,
 };

@@ -66,11 +66,11 @@ it('keeps fast mode on inspection failure without repeating the claimed tick', a
   expect(pending).toHaveBeenCalledTimes(1);
 });
 
-it('persists automatic stop before a failed AWS disable and reconciles later', async () => {
+it('persists automatic stop before a failed alarm disable and reconciles later', async () => {
   const test = setup(async () => false);
   await test.control.start();
-  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('AWS unavailable'));
-  await expect(test.control.fastTick(test.tick)).rejects.toThrow('AWS unavailable');
+  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('Alarm unavailable'));
+  await expect(test.control.fastTick(test.tick)).rejects.toThrow('Alarm unavailable');
   expect(test.state().mode).toBe('normal');
   await test.control.fastTick(test.tick);
   expect(test.recover).toHaveBeenCalledTimes(1);

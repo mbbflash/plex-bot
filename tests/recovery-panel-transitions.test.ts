@@ -36,10 +36,10 @@ it('refreshes fast mode on start and normal mode on automatic completion', async
   expect(test.updatePanel).toHaveBeenLastCalledWith('normal');
 });
 
-it('updates the stored-mode display even if disabling AWS fails after stop', async () => {
+it('updates the stored-mode display even if disabling the alarm fails after stop', async () => {
   const test = setup();
   await test.control.start();
-  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('AWS unavailable'));
+  test.scheduler.setEnabled.mockRejectedValueOnce(new Error('Alarm unavailable'));
   await expect(test.control.stop()).rejects.toThrow();
   expect(test.state().mode).toBe('normal');
   expect(test.updatePanel).toHaveBeenLastCalledWith('normal');

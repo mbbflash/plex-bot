@@ -39,7 +39,7 @@ export const fakeClient = () => ({
 
 export const buildAvailability = (
   client: ReturnType<typeof fakeClient>,
-  options: Omit<CachedPlexAvailabilityOptions, 'ttlMs'> = {}
+  options: CachedPlexAvailabilityOptions = {}
 ) =>
   new CachedPlexAvailability(config, client as unknown as PlexClient, {
     ttlMs: 10 * 60 * 1_000,

@@ -1,19 +1,56 @@
 import { verifyLegacyReply, declinedLegacyRequest } from '../tv-legacy-verification';
-import { isClosed } from '../../domain/request';
+import { isClosed, type RequestRecord } from '../../domain/request';
 import type { HandlerDependencies, ResolvedDependencies } from '../types';
 import type { Message, CallbackQuery } from 'grammy/types';
 import { goalsFromCell, parseEpisodes } from '../../domain/episode-goals';
 import { withRequestAction, requestActions } from '../../domain/request-actions';
 import { withDefaultDependencies } from '../dependencies';
-import { storedLogText } from '../request-log-delivery';
-import { adminKeyboard } from '../admin-actions';
-import { acknowledgeCallback } from '../callback-feedback';
+import { ALREADY_CLOSED, CHANGED, declineQuestion, isSameRequest, TOLD } from '../decline';
+import { isCallbackAdministrator } from '../admin-access';
+import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
 import { handleAdminConfirmation } from '../tv-admin-confirmation';
 import { beginAdminConfirmation, pickAdminGoal } from '../tv-admin-panels';
-import { editAdminPanel, tvAdminAuthorized } from '../tv-admin-view';
+import { editAdminPanel, showAdminCard } from '../tv-admin-view';
 import { checkAdminPlex } from '../tv-admin-plex';
 import { ownedTvContext, replyTvToken, saveTvState, tvPrompt } from '../tv-common';
 import { deliverGoalEvents, persistGoalProgress } from '../tv-progress';
+
+/** Mette in pausa o rifiuta ciò che è ancora aperto; il rifiuto solo dopo la conferma. */
+const setAside = async (
+  deps: ResolvedDependencies,
+  query: CallbackQuery,
+  request: RequestRecord,
+  { action, scope }: { action: 'pause' | 'deny'; scope?: string }
+): Promise<void> => {
+  const answer = (text?: string) => acknowledgeCallback(deps.api, query.id, text);
+  if (requestActions(request.action_ids).includes(query.id)) {
+    await answer();
+    return;
+  }
+  if (action === 'deny' && !scope) {
+    await answer();
+    const { card, keyboard } = declineQuestion(request);
+    await editAdminPanel(deps, request, card, keyboard);
+    return;
+  }
+  if (action === 'deny' && !isSameRequest(request, scope)) {
+    await answer(CHANGED);
+    await showAdminCard(deps, request);
+    return;
+  }
+  const target = action === 'deny' ? declinedLegacyRequest(request) : request;
+  const changed = await persistGoalProgress(deps, target, (goal) => {
+    if (goal.status !== 'satisfied' && goal.status !== 'denied') {
+      goal.status = action === 'pause' ? 'paused' : 'denied';
+    }
+  });
+  await answer(changed === request ? 'Era già in attesa.' : TOLD);
+  await deps.store.updateRequest(changed, {
+    action_ids: withRequestAction(changed.action_ids, query.id),
+  });
+  await deliverGoalEvents(deps, changed);
+};
+
 export const handleTvAdminCallback = async (
   query: CallbackQuery,
   handlerDependencies: HandlerDependencies
@@ -23,13 +60,14 @@ export const handleTvAdminCallback = async (
     return true;
   }
   const match = query.data?.match(
-    /^tg:([\da-f-]{36}):(all|back|check|pick|pause|deny|legacy|\d+)(?::(\d+))?$/
+    /^tg:([\da-f-]{36}):(all|back|check|pick|pause|deny|legacy|\d+)(?::([\da-f]+))?$/
   );
   if (!match || !query.message || query.message.chat.id !== Number(deps.logChannel)) {
     return false;
   }
-  await acknowledgeCallback(deps.api, query.id);
-  if (!(await tvAdminAuthorized(deps, query))) {
+  const answer = (text?: string) => acknowledgeCallback(deps.api, query.id, text);
+  if (!(await isCallbackAdministrator(deps.api, query))) {
+    await rejectNonAdministrator(deps.api, query.id);
     return true;
   }
   const request = await deps.store.getRow({
@@ -37,46 +75,27 @@ export const handleTvAdminCallback = async (
   });
   if (
     !request?.episode_goals ||
-    isClosed(request) ||
     request.chat_id !== String(query.message.chat.id) ||
     request.msg_id !== String(query.message.message_id)
   ) {
+    await answer();
     return true;
   }
-  if (!deps.tvFlowEnabled) {
-    await editAdminPanel(
-      deps,
-      request,
-      `${storedLogText(request)}\n\nGestione serie temporaneamente sospesa.`,
-      []
-    );
+  if (isClosed(request)) {
+    await answer(ALREADY_CLOSED);
     return true;
   }
+  if (match[2] === 'pause' || match[2] === 'deny') {
+    await setAside(deps, query, request, { action: match[2], scope: match[3] });
+    return true;
+  }
+  await answer();
   if (match[2] === 'check') {
     await checkAdminPlex(deps, request);
   } else if (match[2] === 'back') {
-    await editAdminPanel(
-      deps,
-      request,
-      storedLogText(request),
-      adminKeyboard(request).reply_markup.inline_keyboard
-    );
-  } else if (match[2] === 'pause' || match[2] === 'deny') {
-    if (requestActions(request.action_ids).includes(query.id)) {
-      return true;
-    }
-    const target = match[2] === 'deny' ? declinedLegacyRequest(request) : request;
-    const changed = await persistGoalProgress(deps, target, (goal) => {
-      if (goal.status !== 'satisfied' && goal.status !== 'denied') {
-        goal.status = match[2] === 'pause' ? 'paused' : 'denied';
-      }
-    });
-    await deps.store.updateRequest(changed, {
-      action_ids: withRequestAction(changed.action_ids, query.id),
-    });
-    await deliverGoalEvents(deps, changed);
+    await showAdminCard(deps, request);
   } else if (match[2] === 'pick') {
-    await pickAdminGoal(deps, request, Number(match[3] ?? 0));
+    await pickAdminGoal(deps, request, Number(match[3] ?? 0) || 0);
   } else {
     await beginAdminConfirmation(deps, query, request, match[2]);
   }
@@ -97,7 +116,7 @@ export const handleTvAdminReply = async (
   if (context?.mode !== 'admin-attest') {
     return false;
   }
-  if (!deps.tvFlowEnabled || context.consumed || context.adminAction) {
+  if (context.consumed || context.adminAction) {
     return true;
   }
   const request = await deps.store.getRow({
