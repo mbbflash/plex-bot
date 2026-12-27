@@ -90,7 +90,7 @@ it.each([`rq:${FILM}:s`, 'success'])('completes a film from the card with %s', a
   const h = await imported(film());
   await h.press(data);
   expect(h.saved().status).toBe('completata');
-  expect(h.told(ANNA)).toEqual([expect.stringContaining('È arrivato')]);
+  expect(h.told(ANNA)).toEqual([expect.stringContaining('È arrivata')]);
   expect(h.drawn().reply_markup.inline_keyboard).toEqual([]);
   await h.press(data);
   expect(h.told(ANNA)).toHaveLength(1);

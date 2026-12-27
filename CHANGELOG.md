@@ -16,6 +16,16 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
+## [3.1.1] - 2026-12-27
+
+### Corretto
+
+- In "Le mie richieste" un titolo chiesto più volte compare una volta sola, con l'esito più recente
+  (Claude per @mbbflash).
+- L'avviso di una stagione o di una serie dice "È arrivata!" (Claude per @mbbflash).
+- La risposta a `/verifica_stato` ha il titolo in grassetto, come le altre del canale
+  (Claude per @mbbflash).
+
 ## [3.1.0] - 2026-12-27
 
 ### Aggiunto
