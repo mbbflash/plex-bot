@@ -1,5 +1,6 @@
 name: Publish
 
+# The checks are not repeated here: the gate looks for their green run on the same files.
 # A push to main publishes staging; production needs a manual run that names the commit.
 on:
   push:
@@ -19,42 +20,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    name: Checks before publishing
+  publish:
+    name: Publish the bot
     # Free plans protect the secrets of an environment only in a public repository.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    env:
-      TZ: Europe/Rome
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Run quality checks
-        run: npm run check
-
-  publish:
-    name: Publish the bot
-    needs: check
-    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      actions: read # to find the staging run of this commit
+      actions: read # to find the checks and the staging run of this commit
       contents: read
     environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
 

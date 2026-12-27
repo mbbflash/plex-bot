@@ -14,6 +14,7 @@ I comandi `deploy:cloudflare` e `deploy:production` fanno già tutto il lavoro e
 
 - **Avvio manuale (`workflow_dispatch`)** invece di un tag o di un branch di rilascio. Porta con sé il commit da pubblicare, non lascia nulla nella repository e si può avviare dall'API o dall'app di GitHub.
 - **Solo la punta di `main`.** Workflow, codice pubblicato e commit approvato sono così lo stesso oggetto. Se `main` è avanzato dopo l'ok, la pubblicazione si ferma. Accettare un commit qualsiasi già provato avrebbe permesso di tornare indietro per errore.
+- **I controlli non si ripetono.** Prima di pubblicare si cerca un esito verde di `Quality checks` sugli stessi file, sull'ultimo commit della pull request unita o su `main`. Rifarli allungava l'attesa senza provare nulla di nuovo.
 - **La prova è l'esito del workflow.** Un avvio su `main` finito bene per quel commit significa che il bot di prova è stato pubblicato e ha risposto. Non serve un registro a parte. Finché la repository è privata l'intero workflow è saltato, quindi un controllo riuscito non può passare per una pubblicazione.
 - **Due ambienti GitHub, `staging` e `production`**, limitati al branch `main`. È la barriera che ferma un workflow modificato su un altro branch. I segreti della repository non l'avrebbero.
 - **Avviano la produzione solo gli account elencati per nome**, oggi `mbbflash` e `duckyb`. L'accesso in scrittura non basta, perché permette a chiunque lo abbia di avviare i workflow. Il controllo vale per chi avvia e per chi rilancia.
