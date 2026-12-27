@@ -1,6 +1,5 @@
 coverage/
 node_modules/
 package-lock.json
-product-dealer-bot-84bd072ff700.json
 .wrangler/
 .agents/
