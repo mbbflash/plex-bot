@@ -6,6 +6,7 @@ import environmentConfig from '../config/environment';
 import { configuredBot, prepareTables } from '../configured-bot';
 import { safeError, withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
+import { fillMissingTitles, hasMissingTitles } from '../infrastructure/missing-titles';
 import { SheetReport } from '../infrastructure/sheet-report';
 import { BotDatabase } from '../infrastructure/bot-database';
 import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
@@ -202,6 +203,12 @@ export class PlexBotObject extends DurableObject {
         await this.scheduleCopy();
       }
     },
+    titles: async () => {
+      if (await fillMissingTitles(this.database)) {
+        await this.jobs.schedule('titles', Date.now());
+      }
+      await this.scheduleCopy();
+    },
     statistics: async () => {
       if (await this.bot.statistics?.run()) {
         await this.jobs.schedule('statistics', Date.now());
@@ -248,6 +255,9 @@ export class PlexBotObject extends DurableObject {
     }
     // Dopo la rilettura della libreria.
     await this.jobs.schedule('arrivals', now + 8);
+    if (await hasMissingTitles(this.database)) {
+      await this.jobs.schedule('titles', now + 9);
+    }
   }
 
   /**

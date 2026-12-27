@@ -53,7 +53,7 @@ export const showMyRequests = async (deps: AskDependencies, asker: Asker): Promi
   const body = [
     ...group('In arrivo', coming.slice(0, MAX_OPEN).map(label)),
     ...group('In pausa, per ora non si trova', paused.slice(0, MAX_OPEN).map(label)),
-    ...group('Arrivati da poco', withStatus('completata').slice(0, MAX_RECENT).map(label)),
+    ...group('Già su Plex', withStatus('completata').slice(0, MAX_RECENT).map(label)),
     ...group('Non si possono aggiungere', withStatus('declinata').slice(0, MAX_RECENT).map(label)),
     ...group(
       'Ti avviso dei nuovi episodi',

@@ -1,5 +1,6 @@
 import type { DurableObjectState } from 'cloudflare:workers';
 import type { SeriesRound } from '../src/bot/tv-recovery';
+import { BotDatabase } from '../src/infrastructure/bot-database';
 import { localDatabase } from '../src/infrastructure/local-database';
 
 jest.mock(
@@ -81,6 +82,26 @@ it('gives every job of the round its own execution', async () => {
   await instance.recover();
   await alarms(instance, 2);
   expect(bot.recoverSeries.mock.calls[2][0]).not.toBe(first);
+});
+
+it('looks for the missing titles once, in their own execution and without writing to anyone', async () => {
+  const instance = object();
+  const database = new BotDatabase(instance['ctx'].storage.sql);
+  await database.table('requests').addRow({ request_id: 'a', id: 'imdb.com/title/tt1' });
+  const fetcher = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response('imdb$tt1({"d":[{"id":"tt1","l":"Dune","q":"feature"}]})'));
+  bot.api.sendMessage.mockClear();
+  await instance.recover();
+  await alarms(instance, 7);
+  await instance.recover();
+  await alarms(instance, 7);
+  expect(operations().filter((name) => name === 'titles')).toHaveLength(1);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(await new BotDatabase(instance['ctx'].storage.sql).read('requests')).toEqual([
+    expect.objectContaining({ data: { request_id: 'a', id: 'imdb.com/title/tt1', title: 'Dune' } }),
+  ]);
+  expect(bot.api.sendMessage).not.toHaveBeenCalled();
 });
 
 it('gives the notices left their own execution, and stops when nobody is waiting', async () => {

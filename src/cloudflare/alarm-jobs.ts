@@ -14,6 +14,7 @@ export type JobName =
   | 'recap'
   | 'statistics'
   | 'radar'
+  | 'titles'
   | 'backup';
 export interface AlarmStorage {
   sql: SqlDatabase;
