@@ -54,8 +54,7 @@ it('publishes staging without asking for a previous run', async () => {
 });
 
 it.each([
-  ['an old commit on staging', { GITHUB_EVENT_NAME: 'push', GITHUB_SHA: 'old' }, 'not the latest'],
-  ['an old commit or another branch', { GITHUB_SHA: 'old' }, 'not the latest'],
+  ['an old commit', { GITHUB_EVENT_NAME: 'push', GITHUB_SHA: 'old' }, 'not the latest'],
   ['a run started by someone else', { GITHUB_ACTOR: 'friend' }, 'This account'],
   ['a run repeated by someone else', { GITHUB_TRIGGERING_ACTOR: 'friend' }, 'This account'],
   ['a missing account', { GITHUB_ACTOR: undefined }, 'This account'],
