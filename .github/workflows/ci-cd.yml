@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, edited]
 
@@ -10,26 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  release-policy:
-    name: Release policy
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.base.ref == 'main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-
-    steps:
-      - name: Require develop as the release source
-        env:
-          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          # Anche una copia della repository può avere un branch con lo stesso nome.
-          if [ "$HEAD_BRANCH" != "develop" ] || [ "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]; then
-            echo "Production release pull requests must target main from develop."
-            exit 1
-          fi
-
   quality:
     name: Quality checks
     runs-on: ubuntu-latest
@@ -59,7 +39,6 @@ jobs:
         if: github.event_name == 'pull_request'
         run: npm run check:version
         env:
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}

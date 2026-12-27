@@ -11,9 +11,9 @@ These instructions apply to every automated agent working in this repository.
   source from which the data of the previous bot is imported. It is never a database nor a fallback.
 - Hosting and database must stay on Workers Free, which refuses requests above its quotas
   and never bills. Do not add paid services without a new decision.
-- The live bot still runs the previous version, kept in another repository. Moving it needs
-  an explicit go-ahead from the user. Until then keep working the import from its spreadsheet and
-  the buttons of its open admin cards (`tests/imported-cards.test.ts`).
+- The live bot runs on Cloudflare since 27 December 2026, from version 3.0.1; there is no way
+  back to the previous bot. The import from its spreadsheet is no longer needed. Keep working the
+  buttons of its open admin cards (`tests/imported-cards.test.ts`) until a change removes them.
 - Try risky changes on staging first (`docs/cloudflare-staging.md`). Never point it at the
   production bot, spreadsheet or account.
 
@@ -22,8 +22,8 @@ These instructions apply to every automated agent working in this repository.
 - Never commit directly on `main`.
 - Never push directly to `main`, even when GitHub allows it.
 - Never force-push or rewrite `main` history.
-- Never open a production pull request to `main` from any branch except `develop`.
-- Create a dedicated branch for every change and merge it into `develop` through a pull request.
+- `main` is the only permanent branch. Create a dedicated branch for every change and merge it
+  into `main` through a pull request.
 - Treat these rules as mandatory because GitHub may not enforce them.
 - This repository is public. Never put credentials, personal data, real Telegram,
   Cloudflare or spreadsheet IDs, staging names or local paths in code, documents, commits
@@ -42,15 +42,16 @@ Take them from the official source every time; keep no copy and pin no version i
 
 ## Feature workflow
 
-1. Start from an up-to-date `develop` with a clean working tree.
+1. Start from an up-to-date `main` with a clean working tree.
 2. Create a branch named `agent/<short-description>`.
 3. Make only the scoped changes and preserve unrelated user work.
 4. Run `npm run check`. Ordinary development and test validation must not
    require credentials or a cloud account.
 5. Commit the intended files explicitly and push only the feature branch.
-6. Open a pull request targeting `develop` and wait for `Quality checks` to pass.
-7. Merge the pull request into `develop`; this is an integration checkpoint and
-   must not deploy production.
+6. Open a pull request targeting `main` and wait for `Quality checks` to pass.
+7. Merge the pull request into `main`; this must not deploy production.
+8. When the change touches the bot, publish the same `main` commit on staging with
+   `npm run deploy:cloudflare`. Staging follows `main`.
 
 ## Application version and changelog
 
@@ -66,8 +67,8 @@ Take them from the official source every time; keep no copy and pin no version i
 - A `!` before the colon marks a breaking change. Chore, docs and test changes need no entry.
 - The changelog is public. Describe security fixes in general terms until the version that
   contains them is live, and never include credentials, IDs or staging names.
-- CI compares PR titles and commit subjects with the last released version, and refuses
-  production releases whose version has no date.
+- CI compares PR titles and commit subjects with the last released version, and
+  `npm run deploy:production` refuses a version that has no date.
 - The deployment commands insert the build number and the release day in the published code; never
   write them in a file.
 
@@ -82,23 +83,22 @@ Take them from the official source every time; keep no copy and pin no version i
 
 ## Production release process
 
-A release is a reviewed pull request from `develop` into `main`. The merge alone does not
-deploy anything: GitHub Actions only runs the checks. `npm run deploy:production` publishes and
+A release publishes a `main` commit already tried on staging. A merge alone never deploys
+production: GitHub Actions only runs the checks. `npm run deploy:production` publishes and
 `npm run switch:production` moves Telegram; see `docs/cloudflare-production.md`. Each of them needs
-the user's explicit authorization.
+the explicit authorization of the maintainer, every time.
 
-1. Confirm `develop` contains exactly the changes intended for the release and that the
+1. Confirm `main` contains exactly the changes intended for the release and that the
    security review above is done.
-2. On `develop`, through a pull request, replace `non rilasciata` with the release date in
+2. Through a pull request to `main`, replace `non rilasciata` with the release date in
    `CHANGELOG.md` and set the same `fallbackReleaseDate` in `src/domain/app-version.ts`.
-3. Open a release pull request with base `main` and head `develop`.
-4. Wait for `Release policy` and `Quality checks` to pass.
-5. Merge the release pull request; do not bypass or cancel checks.
-6. After the user's go-ahead publish the released `main` commit with
+3. Wait for `Quality checks` to pass and merge; do not bypass or cancel checks.
+4. Publish that `main` commit on staging and try it.
+5. After the maintainer's explicit go-ahead publish the same commit with
    `npm run deploy:production`.
-7. Verify the Worker, the Telegram webhook status, the `/credits` version and any user-visible
+6. Verify the Worker, the Telegram webhook status, the `/credits` version and any user-visible
    behavior changed by the release.
-8. Tag the released `main` commit as `vX.Y.Z`, run `npm run sbom` on it and attach the file to the
+7. Tag the released `main` commit as `vX.Y.Z`, run `npm run sbom` on it and attach the file to the
    GitHub release of that tag.
 
 Credentials stay in ignored files or in the secrets of the Worker; never commit them or print
@@ -106,8 +106,7 @@ their values in logs.
 
 ## Rollback
 
-- Land the revert in `develop`, then release it through a new `develop` to `main`
-  pull request using the same validation process.
+- Land the revert in `main` through a pull request, then release it with the same process.
 - Do not reset, force-push, or rewrite `main` to undo a release.
 - Publish the reverted version and repeat the production verification steps. The database is
   separate from the code; `database:cloudflare -- restore` brings back its data of the last 30 days.

@@ -42,15 +42,6 @@ it('leaves maintenance changes alone', () => {
   expect(() => checkVersionPolicy(['chore: tidy', 'docs: note'], released, released)).not.toThrow();
 });
 
-it('requires a dated and higher version for a production release', () => {
-  const release = files('3.1.0', '2027-01-10');
-  expect(() => checkVersionPolicy(['chore: tidy'], released, release, true)).not.toThrow();
-  expect(() => checkVersionPolicy(['chore: tidy'], released, pending('3.1.0'), true)).toThrow(
-    'dated version'
-  );
-  expect(() => checkVersionPolicy(['chore: tidy'], released, released, true)).toThrow('too small');
-});
-
 it('continues from the older versions with two numbers', () => {
   const old = { source: files('2.6', '2026-10-16').source };
   expect(() => checkVersionPolicy(['feat: new'], old, files('3.0.0'))).not.toThrow();

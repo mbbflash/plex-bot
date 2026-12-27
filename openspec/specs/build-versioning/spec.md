@@ -63,7 +63,7 @@ Rispetto all'ultima versione rilasciata:
 
 La CI SHALL controllare ogni pull request leggendo i commit e il titolo, comprese le forme con ambito e con `!`. SHALL fallire se la versione non corrisponde al changelog, se l'incremento è troppo piccolo o se manca una voce richiesta. Un aggiornamento del titolo SHALL rieseguire il controllo. Le versioni precedenti con due numeri SHALL valere come patch zero.
 
-Un rilascio verso `main` SHALL avere una versione datata e più alta di quella già in `main`, con `fallbackReleaseDate` uguale alla data del changelog.
+Una pull request verso `main` MAY contenere una versione non ancora rilasciata. La pubblicazione in produzione SHALL richiedere una versione datata, con `fallbackReleaseDate` uguale alla data del changelog.
 
 #### Scenario: Incremento insufficiente
 
@@ -72,5 +72,5 @@ Un rilascio verso `main` SHALL avere una versione datata e più alta di quella g
 
 #### Scenario: Rilascio senza data
 
-- **WHEN** una pull request verso `main` contiene una versione ancora non rilasciata
-- **THEN** il controllo fallisce
+- **WHEN** si pubblica in produzione una versione ancora non rilasciata
+- **THEN** il comando si ferma prima di pubblicare
