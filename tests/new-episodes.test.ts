@@ -103,6 +103,43 @@ it('works in small steps, shows how far it is and turns the pages', async () => 
   expect(store.result).toBeUndefined();
 });
 
+const ended = (id: number, last: [number, number]) => {
+  const show = tmdbShow(id, [10, 8], last, 'Ended');
+  show.last_episode_to_air.air_date = '2021-12-10';
+  return show;
+};
+
+it('keeps the series that ended long ago in a list of their own', async () => {
+  const { add, data, press, shown, buttons, steps } = setup();
+  for (let id = 1; id <= 16; id += 1) {
+    add(id, [2, 10]);
+    data.shows.push(ended(id, [2, 8]));
+  }
+  add(17, [0, 10, 6]);
+  add(18, [0, 10, 8]);
+  add(19, [0, 18]);
+  add(20, [0, 12]);
+  data.shows.push(...[17, 18, 19, 20].map((id) => ended(id, [2, 8])));
+  await press('go');
+  await steps();
+  expect(shown()).toMatch(/^✅ Non manca niente/);
+  expect(buttons()).toEqual(['📼 Serie finite incomplete, 18', '🔄 Ricontrolla']);
+  await press('f0');
+  expect(shown()).toContain('📼 Serie finite, incomplete su Plex, pagina 1 di 2');
+  expect(shown()).toContain(
+    '📦 Stagioni che mancano, 16\nSerie 1\nstagione 2, 8 episodi · uscita il 10 dicembre 2021'
+  );
+  expect(buttons()).toEqual(['Dopo ▶', '◀ Episodi nuovi', '🔄 Ricontrolla']);
+  await press('f1');
+  expect(shown()).toContain(
+    '⏹️ Ultimi episodi che mancano, 1\nSerie 17\nstagione 2, episodi 7-8 · l’ultimo il 10 dicembre 2021'
+  );
+  expect(shown()).toContain('❓ Da guardare a mano, 1\nSerie 20');
+  expect(shown()).not.toMatch(/Serie 1[89]/);
+  await press('0');
+  expect(shown()).toMatch(/^✅ Non manca niente/);
+});
+
 it('says when nothing is missing', async () => {
   const { add, data, press, shown, steps } = setup();
   add(1, [0, 10]);

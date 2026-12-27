@@ -8,6 +8,8 @@ const KEEP_MS = 150 * 86_400_000;
 export interface ListedSeries extends SeriesFinding {
   title: string;
   url?: string;
+  /** Finita da più di un anno: sta nell'elenco a parte. */
+  old?: boolean;
 }
 
 /** Un controllo a metà: ogni esecuzione ne fa un pezzo e lo lascia scritto qui. */

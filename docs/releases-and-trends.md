@@ -60,6 +60,8 @@ both are named at the end of each message.
 the last twelve months. One message shows the progress, then the seasons and episodes released after the
 last one on Plex. Only administrators can start it, one check at a time; nothing runs by itself.
 
+- Series that ended more than a year ago have their own list, behind "Serie finite incomplete" under the
+  result; the same check prepares both.
 - Specials and episodes missing before the last one on Plex are left out.
 - A series whose last season on Plex does not match the ones of TMDB is ignored when Plex has at least as
   many episodes as were released; otherwise it is listed to be checked by hand.
@@ -68,6 +70,6 @@ last one on Plex. Only administrators can start it, one check at a time; nothing
 
 The `new-episodes` alarm job reads the library, then ten series for each execution, with one TMDB call
 each. Then Plex is asked for the episodes of each series, because its list of seasons does not say how
-many they have; series that ended more than a year ago are left out before that. Two series with the same
-title are shown with their year. After three errors in a row the message says whether Plex or TMDB does not answer. The state is in the
-`bot_new_episodes` table, not written to Google Sheets; the last result is deleted after 150 days.
+many they have. Two series with the same title are shown with their year. After three errors in a row
+the message says whether Plex or TMDB does not answer. The state is in the `bot_new_episodes` table, not
+written to Google Sheets; the last result is deleted after 150 days.

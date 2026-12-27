@@ -3,12 +3,13 @@ import { isBotAdministrator } from '../admin-access';
 import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
 import type { HandlerDependencies } from '../types';
 
-/** "Cerca episodi nuovi", "Ricontrolla" e le pagine del risultato, nel canale di chi gestisce. */
+/** "Cerca episodi nuovi", "Ricontrolla" e le pagine dei due elenchi, nel canale di chi gestisce. */
 export const handleNewEpisodesCallback = async (
   query: CallbackQuery,
   deps: HandlerDependencies
 ): Promise<boolean> => {
-  const action = query.data?.match(/^ne:(go|new|\d{1,3})$/)?.[1];
+  // `f` apre l'elenco delle serie finite.
+  const [, action, old, page] = query.data?.match(/^ne:(go|new|(f?)(\d{1,3}))$/) ?? [];
   if (!action || !query.message) {
     return false;
   }
@@ -27,7 +28,7 @@ export const handleNewEpisodesCallback = async (
       started ? undefined : 'Sto già controllando; il risultato arriva in questo canale.'
     );
   } else {
-    const shown = await newEpisodes.turn(message, Number(action));
+    const shown = await newEpisodes.turn(message, Number(page), Boolean(old));
     await answer(shown ? undefined : 'Questo elenco è vecchio. Premi Ricontrolla.');
   }
   return true;
