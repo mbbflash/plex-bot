@@ -46,6 +46,8 @@ The two Workers must already exist; the first deployment is done from a computer
    `Quality checks`, block force pushes and deletion. Whoever can change `main` can reach the secrets.
 2. Under Environments create `staging` and `production`. In both, under Deployment branches and tags,
    choose Selected branches and add only `main`.
+   GitHub creates by itself, without any limit, an environment that a run names and does not exist:
+   check the limit on both before storing any value.
 3. In the Cloudflare dashboard open Manage account, Account API tokens, and create two tokens, one for each
    Worker: scope Specified Workers, only that Worker, role Editor. Write each one in its own file, `.env.staging`
    or `.env.production`, as `CLOUDFLARE_API_TOKEN`. The commands on the computer do not use it.
