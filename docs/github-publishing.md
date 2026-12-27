@@ -42,20 +42,25 @@ new step, not even a part of it.
 
 The two Workers must already exist; the first deployment is done from a computer.
 
-1. In the settings of the repository, under Rules, protect `main`: require a pull request and
-   `Quality checks`, block force pushes and deletion. Whoever can change `main` can reach the secrets.
+1. In the settings of the repository, under Rules, protect `main`: require a pull request and the
+   `Quality checks` status (not `Checks before publishing`, which never runs on a pull request), block force pushes and deletion. Whoever can change `main` can reach the secrets.
 2. Under Environments create `staging` and `production`. In both, under Deployment branches and tags,
    choose Selected branches and add only `main`.
    GitHub creates by itself, without any limit, an environment that a run names and does not exist:
    check the limit on both before storing any value.
 3. In the Cloudflare dashboard open Manage account, Account API tokens, and create two tokens, one for each
-   Worker: scope Specified Workers, only that Worker, role Editor. Write each one in its own file, `.env.staging`
-   or `.env.production`, as `CLOUDFLARE_API_TOKEN`. The commands on the computer do not use it.
-4. From the folder with those files upload the values. The commands never show them.
+   Worker: scope Specified Workers, only that Worker, role Editor. Store each one in its environment; the
+   command asks for it without showing it.
 
    ```powershell
-   gh secret set --env staging --env-file .env.staging
-   gh secret set --env production --env-file .env.production
+   gh secret set CLOUDFLARE_API_TOKEN --env staging
+   ```
+
+4. After `npm ci`, from the folder with `.env.staging`, upload its values. The command prints only the names
+   and skips the empty ones. Repeat it with `production` in place of `staging`, twice in the line.
+
+   ```powershell
+   node -e "const {parse}=require('dotenv'),{spawnSync}=require('child_process');for(const [k,v] of Object.entries(parse(require('fs').readFileSync('.env.staging'))))if(v&&k!=='IMPORT_SPREADSHEET_ID')console.log(k,spawnSync('gh',['secret','set',k,'--env','staging'],{input:v}).status===0?'ok':'FAILED')"
    ```
 
    Repeat the command when a value changes. To empty an optional one, delete the secret on GitHub and
@@ -71,5 +76,6 @@ The two Workers must already exist; the first deployment is done from a computer
 6. Merge a change and check the staging bot before adding the production values. Repeating a run from
    when the repository was private skips it again.
 
-The secrets are named like the values in `.env.production.example`. `IMPORT_SPREADSHEET_ID` is not
+Without its required values a run stops before touching the bot. The secrets are named like the values in
+`.env.production.example`, plus `CLOUDFLARE_API_TOKEN` and `CREDITS_LOGOS`; `IMPORT_SPREADSHEET_ID` is not
 used here.
