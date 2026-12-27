@@ -70,16 +70,21 @@ Il sistema SHALL riconoscere cinque stati, cioè vuoto (nuova), `attesa`, `compl
 
 ### Requirement: Metadati salvati con la richiesta
 
-Una nuova richiesta SHALL salvare titolo, anno e tipo della scheda confermata, senza un'altra ricerca. I campi SHALL restare opzionali per leggere le righe storiche e SHALL NOT essere inventati.
+Una nuova richiesta SHALL salvare titolo, anno e tipo della scheda confermata, senza un'altra ricerca. I campi SHALL restare opzionali per leggere le righe storiche e SHALL NOT essere inventati. Il bot SHALL cercare su IMDb il titolo delle righe che non lo hanno e salvarlo una volta, senza cambiare altri campi né avvisare qualcuno.
 
 #### Scenario: Nuova richiesta
 
 - **WHEN** la persona conferma un titolo con anno
 - **THEN** la riga conserva titolo, anno e tipo mostrati
 
+#### Scenario: Titolo recuperato
+
+- **WHEN** una riga storica ha soltanto l'IMDb ID e IMDb lo riconosce
+- **THEN** entro il giro dei trenta minuti la riga conserva il titolo e il resto non cambia
+
 #### Scenario: Riga storica senza titolo
 
-- **WHEN** una riga storica ha soltanto l'IMDb ID
+- **WHEN** una riga storica ha soltanto l'IMDb ID e IMDb non lo riconosce
 - **THEN** la scheda amministrativa mostra l'ID con il link alla pagina IMDb
 
 ### Requirement: Avvisi dell'esito a chi aspetta

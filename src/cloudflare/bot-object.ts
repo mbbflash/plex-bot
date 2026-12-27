@@ -6,6 +6,7 @@ import environmentConfig from '../config/environment';
 import { configuredBot, prepareTables } from '../configured-bot';
 import { safeError, withSafeErrors } from '../domain/safe-error';
 import { resetSerialQueues } from '../domain/serial-queue';
+import { fillMissingTitles, hasMissingTitles } from '../infrastructure/missing-titles';
 import { SheetReport } from '../infrastructure/sheet-report';
 import { BotDatabase } from '../infrastructure/bot-database';
 import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
@@ -175,10 +176,11 @@ export class PlexBotObject extends DurableObject {
     // Controlla anche i consumi: una sveglia in più userebbe altra quota.
     'plex-check': async () => {
       await this.jobs.schedule('plex-check', Date.now() + PLEX_CHECK_MS);
-      await this.guard.checkUsage();
+      // Prima Plex: ogni controllo manda anche gli avvisi in sospeso, che devono essere ancora veri.
       if (await this.guard.checkPlex()) {
         await this.jobs.schedule('plex', Date.now());
       }
+      await this.guard.checkUsage();
       await this.bot.statistics?.sample();
     },
     series: async () => {
@@ -200,6 +202,12 @@ export class PlexBotObject extends DurableObject {
       } finally {
         await this.scheduleCopy();
       }
+    },
+    titles: async () => {
+      if (await fillMissingTitles(this.database)) {
+        await this.jobs.schedule('titles', Date.now());
+      }
+      await this.scheduleCopy();
     },
     statistics: async () => {
       if (await this.bot.statistics?.run()) {
@@ -223,14 +231,19 @@ export class PlexBotObject extends DurableObject {
     },
   };
 
-  /** Il giro dei 30 minuti, un'esecuzione per lavoro. Il controllo viene per ultimo. */
+  /** Il giro dei 30 minuti, un'esecuzione per lavoro. */
   private async scheduleRound(): Promise<void> {
     this.round = newSeriesRound();
     const now = Date.now();
     await this.jobs.schedule('plex', now);
     await this.jobs.schedule('series', now + 1);
     await this.jobs.schedule('sheets-check', now + 2);
-    await this.jobs.schedule('guard', now + 3);
+    if (this.bot.plexReachable || this.usage) {
+      // Da qui si ripete da solo; il giro lo rimette in moto se si fosse interrotto. Precede il
+      // controllo generale, che manda anche gli avvisi su Plex in sospeso.
+      await this.jobs.schedule('plex-check', now + 3);
+    }
+    await this.jobs.schedule('guard', now + 4);
     if (this.bot.recap?.due()) {
       await this.jobs.schedule('recap', now + 5);
     }
@@ -242,9 +255,8 @@ export class PlexBotObject extends DurableObject {
     }
     // Dopo la rilettura della libreria.
     await this.jobs.schedule('arrivals', now + 8);
-    if (this.bot.plexReachable || this.usage) {
-      // Da qui si ripete da solo; il giro lo rimette in moto se si fosse interrotto.
-      await this.jobs.schedule('plex-check', now + 4);
+    if (await hasMissingTitles(this.database)) {
+      await this.jobs.schedule('titles', now + 9);
     }
   }
 
