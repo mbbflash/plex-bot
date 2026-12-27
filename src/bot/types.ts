@@ -10,6 +10,7 @@ import type { TitleCatalog } from '../domain/title-catalog';
 import type { OpenCards } from '../domain/open-card';
 import type { Usage } from '../domain/free-limits';
 import type { TmdbSwitch } from '../domain/tmdb-switch';
+import type { NewEpisodes } from './new-episodes';
 import type { Radar } from './radar/radar';
 import type { Recap } from './recap/recap';
 import type { Statistics } from './statistics/statistics';
@@ -44,6 +45,8 @@ export interface HandlerDependencies {
   statistics?: Statistics;
   /** Uscite e titoli che mancano, per chi gestisce il bot; assente senza TMDB o senza Plex. */
   radar?: Radar;
+  /** Controllo degli episodi nuovi; assente senza TMDB o senza Plex. */
+  newEpisodes?: NewEpisodes;
   titles?: TitleCatalog;
   /** L'ultima schermata di ogni chat; senza, i pulsanti superati restano visibili. */
   openCards?: OpenCards;

@@ -20,6 +20,7 @@ For the people who run it, in a private admin channel:
 - each request is a card with buttons to complete, pause or refuse it;
 - only [approved people](docs/user-access.md) can use the bot, managed with `/utenti`;
 - `/aperte` lists what is still waiting, and a requested film that appears on Plex is proposed for closing;
+  one button there finds the [new episodes](docs/releases-and-trends.md#new-episodes-of-the-series-on-plex) of the series on Plex;
 - [viewing statistics](docs/statistics.md), [upcoming releases and popular titles that are
   missing](docs/releases-and-trends.md), and a [monthly recap](docs/recap.md) for a Telegram channel;
 - alerts when something stops working and an encrypted nightly backup on Google Drive.

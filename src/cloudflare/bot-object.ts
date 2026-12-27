@@ -10,6 +10,7 @@ import { SheetReport } from '../infrastructure/sheet-report';
 import { BotDatabase } from '../infrastructure/bot-database';
 import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
 import { SqlViewing } from '../infrastructure/sql-viewing';
+import { SqlNewEpisodes } from '../infrastructure/sql-new-episodes';
 import { SqlRadar } from '../infrastructure/sql-radar';
 import { SqlRecap } from '../infrastructure/sql-recap';
 import { savedInventory } from './saved-inventory';
@@ -57,6 +58,10 @@ export class PlexBotObject extends DurableObject {
       radar: {
         store: new SqlRadar(ctx.storage.sql),
         schedule: () => this.jobs.schedule('radar', Date.now()),
+      },
+      newEpisodes: {
+        store: new SqlNewEpisodes(ctx.storage.sql),
+        schedule: () => this.jobs.schedule('new-episodes', Date.now()),
       },
     });
     if (process.env.GOOGLE_SPREADSHEET_ID?.trim()) {
@@ -214,6 +219,12 @@ export class PlexBotObject extends DurableObject {
         await this.jobs.schedule('radar', Date.now() + wait);
       }
     },
+    'new-episodes': async () => {
+      const wait = await this.bot.newEpisodes?.run();
+      if (wait !== undefined) {
+        await this.jobs.schedule('new-episodes', Date.now() + wait);
+      }
+    },
     guard: async () => {
       await this.guard.check();
       if (this.guard.backupDue()) {
@@ -246,6 +257,9 @@ export class PlexBotObject extends DurableObject {
     }
     if (this.bot.radar?.due()) {
       await this.jobs.schedule('radar', now + 7);
+    }
+    if (this.bot.newEpisodes?.due()) {
+      await this.jobs.schedule('new-episodes', now + 9);
     }
     // Dopo la rilettura della libreria.
     await this.jobs.schedule('arrivals', now + 8);

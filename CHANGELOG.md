@@ -16,6 +16,14 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
+## [3.2.0] - non rilasciata
+
+### Aggiunto
+
+- In `/aperte` il pulsante "Cerca episodi nuovi" controlla tutte le serie su Plex ancora in corso, o
+  finite da meno di un anno, ed elenca le stagioni e gli episodi usciti dopo l'ultimo presente
+  (Claude per @mbbflash).
+
 ## [3.1.2] - 2026-12-27
 
 ### Rimosso

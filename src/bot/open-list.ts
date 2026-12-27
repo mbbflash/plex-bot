@@ -4,8 +4,9 @@ import { plexSince } from '../domain/plex-format';
 import { requesterIds, type RequestRecord } from '../domain/request';
 import type { ContentIssue } from '../domain/tv-state';
 import { singleLine } from '../domain/user-text';
-import { bold, rich, type Piece } from './ask/rich';
+import { rich, type Piece } from './ask/rich';
 import { issueReasons } from './issue-card';
+import { pagedList } from './paged-list';
 
 /** Così una pagina resta sotto i 4096 caratteri e i 100 collegamenti di un messaggio. */
 const PAGE = 25;
@@ -62,37 +63,21 @@ export const openList = (requests: RequestRecord[], issues: ContentIssue[], want
       ],
     ],
   ];
-  const lines = groups.flatMap(([name, items]) =>
-    items.map((line) => ({ header: `${name}, ${items.length}`, line }))
-  );
-  const last = Math.max(0, Math.ceil(lines.length / PAGE) - 1);
-  const page = Math.min(wanted, last);
-  const shown = lines.slice(page * PAGE, (page + 1) * PAGE);
+  const { pieces, page, turn } = pagedList({
+    icon: '📋',
+    title: 'Da gestire',
+    groups,
+    size: PAGE,
+    wanted,
+    go,
+  });
+  const empty = groups.every(([, items]) => !items.length);
   return {
     ...rich([
-      '📋 ',
-      bold('Da gestire'),
-      last ? `, pagina ${page + 1} di ${last + 1}` : '',
-      ...shown.flatMap(({ header, line }, index) => [
-        ...(header === shown[index - 1]?.header ? [] : ['\n\n', bold(header)]),
-        '\n',
-        ...line,
-      ]),
-      lines.length ? '\n\nTocca un titolo per aprire la sua scheda.' : '\n\nNon c’è niente.',
+      ...pieces,
+      empty ? '\n\nNon c’è niente.' : '\n\nTocca un titolo per aprire la sua scheda.',
     ]),
     link_preview_options: { is_disabled: true },
-    reply_markup: {
-      inline_keyboard: [
-        ...(last
-          ? [
-              [
-                ...(page ? [go('◀ Prima', page - 1)] : []),
-                ...(page < last ? [go('Dopo ▶', page + 1)] : []),
-              ],
-            ]
-          : []),
-        [go('🔄 Aggiorna', page)],
-      ],
-    },
+    reply_markup: { inline_keyboard: [...turn, [go('🔄 Aggiorna', page)]] },
   };
 };

@@ -2,17 +2,22 @@ import type { CallbackQuery, Message } from 'grammy/types';
 import type { ContentIssue } from '../../domain/tv-state';
 import { isAdminChatMessage, isBotAdministrator, isForAnotherBot } from '../admin-access';
 import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
+import { startButton } from '../new-episodes';
 import { openList } from '../open-list';
 import { isMessageNotModified } from '../telegram-messages';
 import type { HandlerDependencies } from '../types';
 
-const currentList = async ({ store }: HandlerDependencies, page?: number) => {
+const currentList = async ({ store, newEpisodes }: HandlerDependencies, page?: number) => {
   const issues = (await store.listTvState?.('content_issues')) ?? [];
-  return openList(
+  const list = openList(
     (await store.getOpenRequests?.()) ?? [],
     issues.filter((item): item is ContentIssue => item.kind === 'issue'),
     page
   );
+  if (newEpisodes) {
+    list.reply_markup.inline_keyboard.push([startButton('🔎 Cerca episodi nuovi', 'new')]);
+  }
+  return list;
 };
 
 /** `/aperte` vale solo nel canale di chi gestisce il bot. */
