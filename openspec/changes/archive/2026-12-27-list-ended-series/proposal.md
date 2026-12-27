@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- Sotto il risultato c'è "Serie finite incomplete", con il loro numero. Apre nello stesso messaggio l'elenco delle serie concluse da più di 12 mesi, con le stesse regole; "Episodi nuovi" torna indietro.
+- Sotto il risultato c'è "Serie finite incomplete", con il loro numero. Apre nello stesso messaggio l'elenco delle serie concluse da più di 12 mesi, con le stesse regole; "Torna agli episodi nuovi" torna indietro.
 - Un controllo solo prepara i due elenchi.
 - Non cambia: il pulsante in `/aperte` e l'elenco delle novità.
 

@@ -70,7 +70,7 @@ Il controllo SHALL restare sotto 50 chiamate esterne per esecuzione e riprendere
 #### Scenario: Risultato lungo
 
 - **WHEN** le serie da segnalare non stanno in una pagina
-- **THEN** il messaggio si sfoglia con "Prima" e "Dopo"
+- **THEN** il messaggio si sfoglia con "Pagina precedente" e "Pagina successiva"
 
 #### Scenario: Elenco superato
 

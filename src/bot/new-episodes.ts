@@ -103,11 +103,11 @@ const resultPage = (all: ListedSeries[], wanted = 0, old = false) => {
     keyboard: [
       ...turn,
       ...(old
-        ? [[go('◀ Episodi nuovi', 0)]]
+        ? [[go('↩️ Torna agli episodi nuovi', 0)]]
         : finished
           ? [[go(`📼 Serie finite incomplete, ${finished}`, 'f0')]]
           : []),
-      [startButton('🔄 Ricontrolla')],
+      [startButton('🔄 Rifai il controllo')],
     ],
   };
 };

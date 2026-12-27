@@ -24,6 +24,11 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   concluse da più di un anno a cui su Plex mancano le ultime stagioni o gli ultimi episodi (Claude per
   @mbbflash).
 
+### Modificato
+
+- Nelle liste del canale admin i pulsanti dicono "Pagina precedente", "Pagina successiva" e "Rifai il
+  controllo" invece di "Prima", "Dopo" e "Ricontrolla" (Claude per @mbbflash).
+
 ## [3.2.0] - 2026-12-28
 
 ### Aggiunto

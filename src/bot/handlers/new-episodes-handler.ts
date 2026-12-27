@@ -3,7 +3,7 @@ import { isBotAdministrator } from '../admin-access';
 import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
 import type { HandlerDependencies } from '../types';
 
-/** "Cerca episodi nuovi", "Ricontrolla" e le pagine dei due elenchi, nel canale di chi gestisce. */
+/** "Cerca episodi nuovi", "Rifai il controllo" e le pagine dei due elenchi, nel canale di chi gestisce. */
 export const handleNewEpisodesCallback = async (
   query: CallbackQuery,
   deps: HandlerDependencies
@@ -29,7 +29,7 @@ export const handleNewEpisodesCallback = async (
     );
   } else {
     const shown = await newEpisodes.turn(message, Number(page), Boolean(old));
-    await answer(shown ? undefined : 'Questo elenco è vecchio. Premi Ricontrolla.');
+    await answer(shown ? undefined : 'Questo elenco è vecchio. Premi «Rifai il controllo».');
   }
   return true;
 };
