@@ -1,0 +1,125 @@
+name: Publish
+
+# A push to main publishes staging; production needs a manual run that names the commit.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the latest commit of main, already on staging
+        required: true
+        type: string
+
+permissions: {}
+
+# A run in progress is never interrupted; a newer one waits for it.
+concurrency:
+  group: publish-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Checks before publishing
+    # Free plans protect the secrets of an environment only in a public repository.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      TZ: Europe/Rome
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Run quality checks
+        run: npm run check
+
+  publish:
+    name: Publish the bot
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read # to find the staging run of this commit
+      contents: read
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No cache here: another job could have written it.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Accept only the latest commit of main
+        run: npx --no-install tsx scripts/publish-gate.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+
+      - name: Add the logos of /credits
+        run: |
+          if [ -n "$CREDITS_LOGOS" ]; then
+            mkdir -p credits/logos
+            printf %s "$CREDITS_LOGOS" | base64 --decode | tar -xz -C credits/logos
+          fi
+        env:
+          CREDITS_LOGOS: ${{ secrets.CREDITS_LOGOS }}
+
+      # These logs are public: the output is dropped, only the messages of a failure remain.
+      - name: Publish
+        run: npm run -s "$COMMAND" > /dev/null
+        env:
+          COMMAND: ${{ github.event_name == 'workflow_dispatch' && 'deploy:production' || 'deploy:cloudflare' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_LOG_CHANNEL_ID: ${{ secrets.TELEGRAM_LOG_CHANNEL_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SPREADSHEET_ID: ${{ secrets.GOOGLE_SPREADSHEET_ID }}
+          PLEX_BASE_URL: ${{ secrets.PLEX_BASE_URL }}
+          PLEX_TOKEN: ${{ secrets.PLEX_TOKEN }}
+          PLEX_SERVER_MACHINE_ID: ${{ secrets.PLEX_SERVER_MACHINE_ID }}
+          PLEX_MOVIE_LIBRARY_IDS: ${{ secrets.PLEX_MOVIE_LIBRARY_IDS }}
+          PLEX_SHOW_LIBRARY_IDS: ${{ secrets.PLEX_SHOW_LIBRARY_IDS }}
+          DONATION_URL: ${{ secrets.DONATION_URL }}
+          CONTACT_URL: ${{ secrets.CONTACT_URL }}
+          SECOND_CONTACT_NAME: ${{ secrets.SECOND_CONTACT_NAME }}
+          SECOND_CONTACT_URL: ${{ secrets.SECOND_CONTACT_URL }}
+          WATCHDOG_URL: ${{ secrets.WATCHDOG_URL }}
+          WATCHDOG_SECRET: ${{ secrets.WATCHDOG_SECRET }}
+          BACKUP_PUBLIC_KEY: ${{ secrets.BACKUP_PUBLIC_KEY }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_ATTRIBUTION_LOGO_URL: ${{ secrets.TMDB_ATTRIBUTION_LOGO_URL }}
+          RECAP_CHANNEL_ID: ${{ secrets.RECAP_CHANNEL_ID }}
+          RECAP_SINCE: ${{ secrets.RECAP_SINCE }}
+          RECAP_GREETING: ${{ secrets.RECAP_GREETING }}
+          RECAP_CLOSING: ${{ secrets.RECAP_CLOSING }}
+          RECAP_ANIME_LIBRARIES: ${{ secrets.RECAP_ANIME_LIBRARIES }}
+          RECAP_SERVER_NAME: ${{ secrets.RECAP_SERVER_NAME }}
+          RECAP_SERVER_OWNER: ${{ secrets.RECAP_SERVER_OWNER }}

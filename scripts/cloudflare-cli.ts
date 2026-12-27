@@ -48,6 +48,10 @@ export const matchingAccount = (output: string, accountId: string): string => {
 };
 
 export const signedInAccount = (accountId: string): string => {
+  // Un token limitato a un Worker può non vedere l'account; Cloudflare rifiuta quello sbagliato.
+  if (process.env.CLOUDFLARE_API_TOKEN) {
+    return 'the one of CLOUDFLARE_API_TOKEN';
+  }
   const { stdout } = spawnSync(process.execPath, wranglerCommand(['whoami', '--json']), {
     encoding: 'utf8',
     // Qui l'account non va imposto: wrangler deve dire quali vede davvero.
@@ -72,6 +76,11 @@ export const authorizationHeaders = (output: string): Record<string, string> => 
   return { Authorization: `Bearer ${access.token}` };
 };
 
+/** Il Worker risponde con un oggetto, l'account con il solo nome. */
+interface Answer {
+  subdomain?: string | { url?: string };
+}
+
 /** L'indirizzo che il Worker ha davvero in questo account, chiesto a Cloudflare. */
 export const workerUrl = async (accountId: string, worker: string): Promise<string> => {
   const { stdout } = spawnSync(process.execPath, wranglerCommand(['auth', 'token', '--json']), {
@@ -79,19 +88,25 @@ export const workerUrl = async (accountId: string, worker: string): Promise<stri
     env: { ...process.env, ...quiet },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/subdomain`,
-    {
-      headers: authorizationHeaders(stdout ?? ''),
-      redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
-    }
-  );
-  const body = (await response.json().catch(() => ({}))) as { result?: { subdomain?: string } };
-  const subdomain = body.result?.subdomain;
+  const headers = authorizationHeaders(stdout ?? '');
+  const ask = async (path: string) => {
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/${path}`,
+      { headers, redirect: 'error', signal: AbortSignal.timeout(15_000) }
+    );
+    const body = (await response.json().catch(() => ({}))) as { result?: Answer };
+    return response.ok ? body.result : undefined;
+  };
+  // Un token limitato a un Worker vede solo quello; l'account serve quando manca l'indirizzo.
+  const own = (await ask(`workers/${worker}`))?.subdomain;
+  const url = typeof own === 'object' ? (own.url ?? '').replace(/\/$/, '') : '';
+  if (new RegExp(`^https://${worker}\\.[a-z0-9-]+\\.workers\\.dev$`).test(url)) {
+    return url;
+  }
+  const subdomain = (await ask('subdomain'))?.subdomain;
   assert(
-    response.ok && /^[a-z0-9-]+$/.test(subdomain ?? ''),
-    'Cloudflare did not return the workers.dev address of the account'
+    typeof subdomain === 'string' && /^[a-z0-9-]+$/.test(subdomain),
+    'Cloudflare did not return the workers.dev address of the bot'
   );
   return `https://${worker}.${subdomain}.workers.dev`;
 };
@@ -113,9 +128,15 @@ export const deployWorker = (
   }
   const { status } = spawnSync(process.execPath, wranglerCommand(args), {
     env: environment(accountId, { WRANGLER_OUTPUT_FILE_PATH: outputFile }),
-    stdio: 'inherit',
+    // I log di GitHub sono pubblici e wrangler stampa indirizzi e nomi dei file.
+    stdio: process.env.GITHUB_ACTIONS ? 'ignore' : 'inherit',
   });
-  assert(status === 0, 'Cloudflare refused the deployment; the reason is printed above');
+  assert(
+    status === 0,
+    process.env.GITHUB_ACTIONS
+      ? 'Cloudflare refused the deployment; publish from a computer to read the reason'
+      : 'Cloudflare refused the deployment; the reason is printed above'
+  );
 };
 
 /** Il valore passa dallo standard input: non compare nella riga di comando né a schermo. */

@@ -35,7 +35,7 @@ const prepareImages = async (config: DeployConfig, target: Target, assets: strin
   } catch (error) {
     // Al primo rilascio in un account l'indirizzo del Worker non esiste ancora.
     const reason = error instanceof CheckFailure ? error.message : 'unexpected error';
-    console.log(`/credits and the recap will have no image: ${reason}. Deploy again to add it`);
+    console.warn(`/credits and the recap will have no image: ${reason}. Deploy again to add it`);
     return { secrets: {} };
   }
 };
@@ -112,7 +112,7 @@ const main = async () => {
     await connectWebhook(bot, config, url);
     await registerMenus(bot, config);
   } else {
-    console.log('Published but asleep; Telegram was not touched. Next: npm run switch:production');
+    console.warn('Published but asleep; Telegram was not touched. Next: npm run switch:production');
   }
   console.log(
     JSON.stringify({

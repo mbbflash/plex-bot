@@ -109,6 +109,7 @@ const run = async (script: 'switch-production' | 'deploy-cloudflare', ...flags: 
   process.argv = ['node', script, ...flags];
   const done = (line: unknown) => printed.push(String(line));
   jest.spyOn(console, 'log').mockImplementation(done);
+  jest.spyOn(console, 'warn').mockImplementation(done);
   jest.spyOn(console, 'error').mockImplementation(done);
   await jest.isolateModulesAsync(async () => {
     const { finished } = (await import(`../scripts/${script}`)) as { finished: Promise<void> };

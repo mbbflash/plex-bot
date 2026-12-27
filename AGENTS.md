@@ -52,8 +52,8 @@ Take them from the official source every time; keep no copy and pin no version i
 5. Commit the intended files explicitly and push only the feature branch.
 6. Open a pull request targeting `main` and wait for `Quality checks` to pass.
 7. Merge the pull request into `main`; this must not deploy production.
-8. When the change touches the bot, publish the same `main` commit on staging with
-   `npm run deploy:cloudflare`. Staging follows `main`.
+8. Staging follows `main`: once `docs/github-publishing.md` is set up, GitHub publishes every merge
+   there. Until then, when the change touches the bot, run `npm run deploy:cloudflare` on that commit.
 
 ## Application version and changelog
 
@@ -86,25 +86,26 @@ Take them from the official source every time; keep no copy and pin no version i
 ## Production release process
 
 A release publishes a `main` commit already tried on staging. A merge alone never deploys
-production: GitHub Actions only runs the checks. `npm run deploy:production` publishes and
-`npm run switch:production` moves Telegram; see `docs/cloudflare-production.md`. Each of them needs
-the explicit authorization of the maintainer, every time.
+production. The `Publish` workflow, started by hand, or `npm run deploy:production` publishes and
+`npm run switch:production` moves Telegram; see `docs/github-publishing.md` and
+`docs/cloudflare-production.md`. Each of them needs the explicit authorization of the maintainer,
+every time.
 
 1. Confirm `main` contains exactly the changes intended for the release and that the
    security review above is done.
 2. Through a pull request to `main`, replace `non rilasciata` with the release date in
    `CHANGELOG.md` and set the same `fallbackReleaseDate` in `src/domain/app-version.ts`.
 3. Wait for `Quality checks` to pass and merge; do not bypass or cancel checks.
-4. Publish that `main` commit on staging and try it.
-5. After the maintainer's explicit go-ahead publish the same commit with
-   `npm run deploy:production`.
+4. Wait for that `main` commit to be on staging and try it.
+5. After the maintainer's explicit go-ahead for that commit start the `Publish` workflow with its full
+   SHA, or run `npm run deploy:production` on it. If `main` has moved on, ask again.
 6. Verify the Worker, the Telegram webhook status, the `/credits` version and any user-visible
    behavior changed by the release.
 7. Tag the released `main` commit as `vX.Y.Z`, run `npm run sbom` on it and attach the file to the
    GitHub release of that tag.
 
-Credentials stay in ignored files or in the secrets of the Worker; never commit them or print
-their values in logs.
+Credentials stay in ignored files, in the secrets of the Worker or in the two GitHub environments;
+never commit them or print their values in logs.
 
 ## Rollback
 

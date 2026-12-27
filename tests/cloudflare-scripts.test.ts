@@ -3,6 +3,7 @@ import {
   authorizationHeaders,
   deployedUrl,
   matchingAccount,
+  signedInAccount,
   workerUrl,
   wranglerCommand,
 } from '../scripts/cloudflare-cli';
@@ -38,20 +39,36 @@ it('reads the credentials of wrangler without ever showing them', () => {
   expect(() => authorizationHeaders('{"token": super-secret')).toThrow(/^(?!.*super-secret)/);
 });
 
+const missing = () => Response.json({}, { status: 404 });
+const named = (subdomain: unknown) => Response.json({ result: { subdomain } });
+
 it('asks Cloudflare for the address of the Worker', async () => {
   const spawn = jest.spyOn(childProcess, 'spawnSync').mockReturnValue({
     stdout: '{"type":"oauth","token":"abc"}',
   } as ReturnType<typeof childProcess.spawnSync>);
-  const fetcher = jest
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValueOnce(Response.json({ result: { subdomain: 'prova' } }))
-    .mockResolvedValueOnce(Response.json({ result: { subdomain: 'evil.test/' } }))
-    .mockResolvedValueOnce(Response.json({}, { status: 403 }));
+  const fetcher = jest.spyOn(globalThis, 'fetch');
+  const answers = (own: Response, account: Response) =>
+    fetcher.mockReset().mockResolvedValueOnce(own).mockResolvedValueOnce(account);
+
+  answers(named({ url: 'https://bot.prova.workers.dev' }), missing());
   await expect(workerUrl(accountId, 'bot')).resolves.toBe('https://bot.prova.workers.dev');
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  answers(named({ url: 'https://bot.evil.test' }), named('prova'));
+  await expect(workerUrl(accountId, 'bot')).resolves.toBe('https://bot.prova.workers.dev');
+  answers(missing(), named('evil.test/'));
   await expect(workerUrl(accountId, 'bot')).rejects.toThrow('workers.dev address');
+  answers(missing(), Response.json({}, { status: 403 }));
   await expect(workerUrl(accountId, 'bot')).rejects.toThrow('workers.dev address');
   fetcher.mockRestore();
   spawn.mockRestore();
+});
+
+it('does not ask for the account when the token belongs to one Worker', () => {
+  const spawn = jest.spyOn(childProcess, 'spawnSync');
+  jest.replaceProperty(process, 'env', { ...process.env, CLOUDFLARE_API_TOKEN: 'token' });
+  expect(signedInAccount(accountId)).toContain('CLOUDFLARE_API_TOKEN');
+  expect(spawn).not.toHaveBeenCalled();
+  jest.restoreAllMocks();
 });
 
 it('reads the public address from the deployment output', () => {

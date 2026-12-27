@@ -126,8 +126,11 @@ export const deployConfig = (values: Values, target = staging) => {
   };
 };
 
-/** Legge i valori del bot scelto dal suo file sul PC. */
+/** Legge i valori del bot scelto dal suo file sul PC; su GitHub arrivano dai segreti dell'ambiente. */
 export const readConfig = (target: Target) => {
+  if (process.env.GITHUB_ACTIONS) {
+    return deployConfig(process.env, target);
+  }
   assert(existsSync(target.envFile), `Missing ${target.envFile}; copy ${target.envFile}.example`);
   return deployConfig(parse(readFileSync(target.envFile, 'utf8')), target);
 };
