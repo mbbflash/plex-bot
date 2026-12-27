@@ -16,7 +16,7 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
-## [3.0.0] - non rilasciata
+## [3.0.0] - 2026-12-27
 
 Passaggio della produzione da AWS a Cloudflare. Raccoglie il lavoro che durante lo sviluppo
 portava i numeri da 2.7 a 2.15, mai usciti in produzione.
