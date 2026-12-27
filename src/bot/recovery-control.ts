@@ -67,8 +67,8 @@ export class RecoveryControl {
   async status(): Promise<string> {
     const state = await this.adapters.store.read();
     return state.mode === 'fast'
-      ? 'Verifica rapida attiva: circa ogni 30 secondi, al massimo una scheda per giro. Torna automaticamente a ogni 30 minuti quando il recupero è concluso.\nPer fermarla: /verifica_ferma'
-      : 'Verifica normale: ogni 30 minuti, al massimo una scheda per giro.\nPer accelerarla: /verifica_avvia';
+      ? '⚡ Verifica rapida attiva\nCirca ogni 30 secondi, al massimo una scheda per giro. Torna automaticamente a ogni 30 minuti quando il recupero è concluso.\nPer fermarla: /verifica_ferma'
+      : '🟢 Verifica normale\nOgni 30 minuti, al massimo una scheda per giro.\nPer accelerarla: /verifica_avvia';
   }
 
   async normalTick(): Promise<void> {

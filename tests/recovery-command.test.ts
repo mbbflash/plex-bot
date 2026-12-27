@@ -38,7 +38,9 @@ it.each([
   const test = setup();
   await handleRecoveryCommand(test.message(command), test.dependencies);
   expect(test.recovery[action as keyof typeof test.recovery]).toHaveBeenCalled();
-  expect(test.api.sendMessage).toHaveBeenCalledWith(-100, 'status');
+  expect(test.api.sendMessage).toHaveBeenCalledWith(-100, 'status', {
+    entities: [{ type: 'bold', offset: 0, length: 6 }],
+  });
 });
 
 it('does not expose controls outside the admin chat', async () => {
@@ -96,7 +98,8 @@ it('reports partial control failure rather than announcing activation', async ()
   await handleRecoveryCommand(test.message('/verifica_avvia'), test.dependencies);
   expect(test.api.sendMessage).toHaveBeenCalledWith(
     -100,
-    expect.stringContaining('Non ho completato')
+    expect.stringContaining('Non ho completato'),
+    { entities: undefined }
   );
   expect(test.recovery.status).not.toHaveBeenCalled();
 });

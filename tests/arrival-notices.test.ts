@@ -25,13 +25,26 @@ it('previews only the title that arrives', () => {
 it('writes the headline and the title in bold', () => {
   const [{ text, entities }] = requestNotices(request(), 'success', false);
   expect(entities!.map(({ offset, length }) => text.slice(offset, offset + length))).toEqual([
-    '✅ È arrivato!',
+    '✅ È arrivata!',
     'The Bear',
   ]);
   const [untitled] = requestNotices({ ...request(), title: undefined }, 'success', false);
   expect(untitled.entities).toHaveLength(1);
   expect(validNotifications([{ ...untitled, entities: 'bold' }])).toBe(false);
 });
+
+it.each([
+  [{ season: undefined, content_type: 'movie' }, 'È arrivato!'],
+  [{ season: undefined, content_type: 'series' }, 'È arrivata!'],
+  [{ season: undefined, log_kind: 'Stagioni 2 e 3' }, 'Sono arrivate!'],
+  [{ title: undefined, season: undefined }, 'È arrivata!'],
+] as [Partial<RequestRecord>, string][])(
+  'agrees with what has arrived, %j',
+  (changes, headline) => {
+    const [{ text }] = requestNotices({ ...request(), ...changes }, 'success', false);
+    expect(text.split('\n')[0]).toBe(`✅ ${headline}`);
+  }
+);
 
 it('sends the text alone without an IMDb number', () => {
   const [event] = requestNotices(request('senza link'), 'success', false);

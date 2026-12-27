@@ -89,7 +89,7 @@ it('asks for a whole absent series with one row and one admin message', async ()
   expect(chat.requests).toHaveLength(1);
   expect(chat.last(LOG).text).toContain('Serie intera, stagioni uscite finora 4');
   await chat.tap('✅ Aggiunto', ADMIN, LOG);
-  expect(chat.last().text).toBe('✅ È arrivato!\n\nThe Bear è su Plex. Buona visione! 🍿');
+  expect(chat.last().text).toBe('✅ È arrivata!\n\nThe Bear è su Plex. Buona visione! 🍿');
   expect(chat.last().link_preview_options).toEqual({
     url: expect.stringMatching(/^https:\/\/www\.imdb\.com\/it\/title\/tt\d+\//),
     prefer_small_media: true,

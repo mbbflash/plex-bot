@@ -1,5 +1,6 @@
-import type { Message } from 'grammy/types';
+import type { Message, MessageEntity } from 'grammy/types';
 import { isAdminChatMessage, isForAnotherBot } from '../admin-access';
+import { boldHeadline } from '../telegram-messages';
 import type { HandlerDependencies } from '../types';
 
 /** Commands are scoped to the existing admin chat; no public mode control is exposed. */
@@ -19,6 +20,7 @@ export const handleRecoveryCommand = async (
   }
   const recovery = dependencies.recovery;
   let response = 'Il controllo della verifica non è disponibile in questo ambiente.';
+  let entities: MessageEntity[] | undefined;
   if (recovery) {
     try {
       if (match[1].toLowerCase() === 'avvia') {
@@ -27,11 +29,12 @@ export const handleRecoveryCommand = async (
         await recovery.stop();
       }
       response = await recovery.status();
+      entities = boldHeadline(response);
     } catch {
       response =
         'Non ho completato la sincronizzazione della verifica. Riprova il comando; /verifica_stato mostra la modalità salvata.';
     }
   }
-  await dependencies.api.sendMessage(message.chat.id, response);
+  await dependencies.api.sendMessage(message.chat.id, response, { entities });
   return true;
 };
