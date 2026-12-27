@@ -1,7 +1,8 @@
 name: Publish
 
 # The checks are not repeated here: the gate looks for their green run on the same files.
-# A push to main publishes staging; production needs a manual run that names the commit.
+# A push to main publishes staging and tries it; production needs a manual run that names the commit,
+# and a staging run that is green to the end.
 on:
   push:
     branches: [main]
@@ -14,11 +15,6 @@ on:
 
 permissions: {}
 
-# A run in progress is never interrupted; a newer one waits for it.
-concurrency:
-  group: publish-${{ github.event_name }}
-  cancel-in-progress: false
-
 jobs:
   publish:
     name: Publish the bot
@@ -26,6 +22,10 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # A publication or a trial in progress is never interrupted; a newer one waits for it.
+    concurrency:
+      group: publish-${{ github.event_name }}
+      cancel-in-progress: false
     permissions:
       actions: read # to find the checks and the staging run of this commit
       contents: read
@@ -64,10 +64,11 @@ jobs:
           CREDITS_LOGOS: ${{ secrets.CREDITS_LOGOS }}
 
       # These logs are public: the output is dropped, only the messages of a failure remain.
+      # Staging is also used like a person would; the result is in the summary of the run.
       - name: Publish
-        run: npm run -s "$COMMAND" > /dev/null
+        run: npm run -s $COMMAND > /dev/null
         env:
-          COMMAND: ${{ github.event_name == 'workflow_dispatch' && 'deploy:production' || 'deploy:cloudflare' }}
+          COMMAND: ${{ github.event_name == 'workflow_dispatch' && 'deploy:production' || 'deploy:cloudflare -- --exercise' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -96,3 +97,77 @@ jobs:
           RECAP_ANIME_LIBRARIES: ${{ secrets.RECAP_ANIME_LIBRARIES }}
           RECAP_SERVER_NAME: ${{ secrets.RECAP_SERVER_NAME }}
           RECAP_SERVER_OWNER: ${{ secrets.RECAP_SERVER_OWNER }}
+
+  release:
+    name: Tag and release
+    needs: publish
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the tag and the release
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: List the software components
+        run: npm run -s sbom
+
+      # A version published again keeps its first tag and release.
+      - name: Create the tag and the release
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "- ✅ La release $tag esiste già" >> "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
+          awk '/^## \[/ { section++; next } section == 1' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" ./*.cdx.json --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "- ✅ Release $tag creata, con l'elenco dei componenti" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  check:
+    name: Check production
+    needs: publish
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    environment: production
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # It only reads, for about half an hour; the result is in the summary of the run.
+      - name: Count the errors of the bot
+        run: npm run -s check:production > /dev/null
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

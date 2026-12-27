@@ -111,6 +111,12 @@ export const workerUrl = async (accountId: string, worker: string): Promise<stri
   return `https://${worker}.${subdomain}.workers.dev`;
 };
 
+/** I soli numeri degli errori di Cloudflare: il resto del testo può contenere indirizzi. */
+export const errorCodes = (output: string): string =>
+  [...new Set([...output.matchAll(/\[code: (\d{1,6})\]/g)].map(([, code]) => `code ${code}`))].join(
+    ', '
+  ) || 'without a code';
+
 /** Interattivo: al primo rilascio Cloudflare chiede di scegliere il sottodominio workers.dev. */
 export const deployWorker = (
   accountId: string,
@@ -126,15 +132,16 @@ export const deployWorker = (
   if (assets) {
     args.push('--assets', assets);
   }
-  const { status } = spawnSync(process.execPath, wranglerCommand(args), {
+  const { status, stdout, stderr } = spawnSync(process.execPath, wranglerCommand(args), {
+    encoding: 'utf8',
     env: environment(accountId, { WRANGLER_OUTPUT_FILE_PATH: outputFile }),
     // I log di GitHub sono pubblici e wrangler stampa indirizzi e nomi dei file.
-    stdio: process.env.GITHUB_ACTIONS ? 'ignore' : 'inherit',
+    stdio: process.env.GITHUB_ACTIONS ? ['ignore', 'pipe', 'pipe'] : 'inherit',
   });
   assert(
     status === 0,
     process.env.GITHUB_ACTIONS
-      ? 'Cloudflare refused the deployment; publish from a computer to read the reason'
+      ? `Cloudflare refused the deployment, ${errorCodes(`${stdout}${stderr}`)}; publish from a computer to read the whole reason`
       : 'Cloudflare refused the deployment; the reason is printed above'
   );
 };
@@ -178,5 +185,5 @@ export const deployedUrl = (output: string): string => {
 export const tailWorker = (accountId: string, name: string) =>
   spawn(process.execPath, wranglerCommand(['tail', name, '--format', 'json']), {
     env: environment(accountId),
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: ['ignore', 'pipe', process.env.GITHUB_ACTIONS ? 'ignore' : 'inherit'],
   });

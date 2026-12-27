@@ -5,27 +5,39 @@ import { webhookSecretHeader } from '../src/domain/webhook-secret';
 import { assert } from './checks';
 import type { DeployConfig } from './deploy-config';
 
-const WARM_ROUNDS = 5;
-const COLD_ROUNDS = 2;
+const WARM_ROUNDS = 2;
+/** Oltre questo numero di errori le altre operazioni non direbbero nulla di nuovo. */
+const MAX_FAILURES = 3;
 /** Telegram accetta circa un messaggio al secondo per chat e venti al minuto nel canale. */
 const PAUSE_MS = 3_000;
 /** Dopo un paio di minuti senza richieste Cloudflare toglie il bot dalla memoria. */
 const IDLE_MS = 180_000;
 
-const film = 'm:tt1375666';
-const series = 's:tt0903747';
+// ID di nessun titolo vero: su Plex non possono esserci, quindi la richiesta nasce sempre.
+const film = 'm:tt9999999901';
+const series = 's:tt9999999902';
+const filmCard = 'Film di prova\nFilm del 2010.';
+const seriesCard = 'Serie di prova\nSerie TV del 2008.';
 
 /** Le stesse operazioni di una persona: ogni richiesta viene annullata subito dopo. */
 export const steps = [
-  { text: '/start' },
-  { text: 'Inception' },
-  { card: 'Inception\nFilm del 2010.', data: `a:y:${film}` },
-  { card: 'Inception\nFilm del 2010.', data: `a:x:${film}` },
-  { text: 'Breaking Bad' },
-  { card: 'Breaking Bad\nSerie TV del 2008.', data: `a:s:${series}:1` },
-  { card: 'Breaking Bad\nSerie TV del 2008.', data: `a:x:${series}:1` },
-  { text: '/richieste' },
-  { text: '/utenti' },
+  { name: 'apertura', text: '/start' },
+  { name: 'ricerca di un film', text: 'Inception' },
+  { name: 'richiesta di un film', card: filmCard, data: `a:y:${film}` },
+  { name: 'annullo del film', card: filmCard, data: `a:x:${film}` },
+  { name: 'ricerca di una serie', text: 'Breaking Bad' },
+  {
+    name: 'richiesta di una stagione',
+    card: seriesCard,
+    data: `a:s:${series}:1`,
+  },
+  {
+    name: 'annullo della stagione',
+    card: seriesCard,
+    data: `a:x:${series}:1`,
+  },
+  { name: 'elenco delle richieste', text: '/richieste' },
+  { name: 'elenco degli utenti', text: '/utenti' },
 ];
 type Step = (typeof steps)[number];
 
@@ -33,6 +45,7 @@ export interface Timing {
   name: string;
   idle: boolean;
   ms: number;
+  ok: boolean;
 }
 
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1] ?? 0;
@@ -52,7 +65,25 @@ export const waitReport = (timings: Timing[]) => {
     };
   });
 };
-const coldSteps = [steps[0], steps[1], steps[2]];
+
+const isUndo = ({ data }: Step) => Boolean(data?.startsWith('a:x:'));
+
+/**
+ * Prima si toglie ciò che una prova interrotta può aver lasciato aperto. Alla fine una ricerca a bot
+ * scaricato, l'operazione che rilegge più dati salvati.
+ */
+export const plan = [
+  ...steps.filter(isUndo).map((step) => ({ step, idle: false })),
+  ...Array.from({ length: WARM_ROUNDS }, () => steps.map((step) => ({ step, idle: false }))).flat(),
+  { step: steps[1], idle: true },
+];
+
+/**
+ * Le richieste che devono arrivare nel canale: il bot risponde bene anche quando non ne crea. Quelle del
+ * secondo giro nascono solo se le prime sono state annullate davvero.
+ * shortcut: quattro al giorno per prova contro il limite di 40 a persona, un solo giro oltre dieci prove.
+ */
+export const expectedRequests = plan.filter(({ step }) => step.data && !isUndo(step)).length;
 
 const cardButtons = (data: string) => ({
   inline_keyboard: [[{ text: 'Prova', callback_data: data }]],
@@ -99,17 +130,37 @@ const waitForUnload = async (): Promise<void> => {
 /** Prova il bot pubblicato con richieste vere; la CPU la legge `measure:cloudflare`. */
 export const exercise = async (
   bot: Bot,
-  config: DeployConfig,
+  config: Pick<DeployConfig, 'logChannel' | 'webhookSecret'>,
   url: string,
-  unload = waitForUnload
-): Promise<void> => {
+  { unload = waitForUnload, pauseMs = PAUSE_MS } = {}
+): Promise<Timing[]> => {
   const owner = await ownerOf(bot, config.logChannel);
   const card = await bot.api.sendMessage(owner.id, 'Prova automatica dello staging in corso.');
   // Il bot scarta i tocchi già registrati: ogni prova parte da ID mai usati prima.
   let id = Math.floor(Date.now() / 1000);
   const timings: Timing[] = [];
-  let failures = 0;
-  const run = async (step: Step, idle = false) => {
+  const send = async (step: Step): Promise<boolean> => {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          [webhookSecretHeader]: config.webhookSecret,
+        },
+        body: JSON.stringify(updateOf(step, owner, card, id++)),
+        signal: AbortSignal.timeout(60_000),
+      });
+      await response.text();
+      return response.ok;
+    } catch {
+      return false;
+    }
+  };
+  /* oxlint-disable no-await-in-loop -- le prove devono restare in sequenza */
+  for (const { step, idle } of plan) {
+    if (idle) {
+      await unload();
+    }
     if (step.data) {
       // Il bot ignora un pulsante già usato: ogni prova lo rimette nella scheda, come se fosse nuova.
       await bot.api.editMessageText(owner.id, card.message_id, step.card, {
@@ -117,38 +168,15 @@ export const exercise = async (
       });
     }
     const start = performance.now();
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', [webhookSecretHeader]: config.webhookSecret },
-      body: JSON.stringify(updateOf(step, owner, card, id++)),
-      signal: AbortSignal.timeout(60_000),
-    });
+    const ok = await send(step);
     // Il tempo visto da fuori comprende la rete, a differenza di quello misurato da Cloudflare.
-    const ms = Math.round(performance.now() - start);
-    await response.text();
-    const name = step.data ?? step.text ?? '';
-    timings.push({ name, idle, ms });
-    console.log(`${response.status} ${ms} ms ${name}`);
-    failures += response.ok ? 0 : 1;
-    // Se nessuna operazione riesce i tempi non dicono nulla: meglio fermarsi subito.
-    assert(failures < 3, 'The bot is failing; read its logs before measuring');
-    await wait(PAUSE_MS);
-  };
-  /* oxlint-disable no-await-in-loop -- le prove devono restare in sequenza */
-  for (let round = 0; round < WARM_ROUNDS; round++) {
-    for (const step of steps) {
-      await run(step);
+    timings.push({ name: step.name, idle, ok, ms: Math.round(performance.now() - start) });
+    if (timings.filter((timing) => !timing.ok).length >= MAX_FAILURES) {
+      break;
     }
-  }
-  for (let round = 0; round < COLD_ROUNDS; round++) {
-    for (const step of coldSteps) {
-      await unload();
-      await run(step, true);
-    }
-    // Lascia il bot come lo ha trovato: nessuna richiesta di prova resta aperta.
-    await run(steps[3]);
+    await wait(pauseMs);
   }
   /* oxlint-enable no-await-in-loop */
   await bot.api.editMessageText(owner.id, card.message_id, 'Prova automatica conclusa.');
-  console.table(waitReport(timings));
+  return timings;
 };

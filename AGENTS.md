@@ -53,7 +53,7 @@ Take them from the official source every time; keep no copy and pin no version i
 6. Open a pull request targeting `main` and wait for `Quality checks` to pass.
 7. Merge the pull request into `main`; this must not deploy production.
 8. Staging follows `main`: once `docs/github-publishing.md` is set up, GitHub publishes every merge
-   there. Until then, when the change touches the bot, run `npm run deploy:cloudflare` on that commit.
+   there and tries it. Until then, when the change touches the bot, run `npm run deploy:cloudflare` on that commit.
 
 ## Application version and changelog
 
@@ -96,13 +96,14 @@ every time.
 2. Through a pull request to `main`, replace `non rilasciata` with the release date in
    `CHANGELOG.md` and set the same `fallbackReleaseDate` in `src/domain/app-version.ts`.
 3. Wait for `Quality checks` to pass and merge; do not bypass or cancel checks.
-4. Wait for that `main` commit to be on staging and try it.
+4. Wait for the `Publish` run of that `main` commit to be green; it publishes staging and tries it. If
+   its summary says that Plex was off and the release changes something about Plex, repeat it with Plex on.
 5. After the maintainer's explicit go-ahead for that commit start the `Publish` workflow with its full
    SHA, or run `npm run deploy:production` on it. If `main` has moved on, ask again.
-6. Verify the Worker, the Telegram webhook status, the `/credits` version and any user-visible
-   behavior changed by the release.
-7. Tag the released `main` commit as `vX.Y.Z`, run `npm run sbom` on it and attach the file to the
-   GitHub release of that tag.
+6. The run also tags the commit as `vX.Y.Z`, creates its GitHub release with the SBOM and checks the bot for
+   half an hour; read its summary. From a computer do the same by hand: tag, `npm run sbom`, release and
+   the state of the webhook.
+7. Verify the `/credits` version and any user-visible behavior changed by the release.
 
 Credentials stay in ignored files, in the secrets of the Worker or in the two GitHub environments;
 never commit them or print their values in logs.

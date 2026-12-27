@@ -23,7 +23,7 @@ import {
   reportFailure,
   waitForWorker,
 } from './deploy-telegram';
-import { exercise } from './staging-exercise';
+import { tryStaging } from './staging-trial';
 import { chosenTarget, type Target } from './target';
 
 /** Un'immagine mancante non ferma il rilascio: `/credits` e il recap restano un testo. */
@@ -127,7 +127,7 @@ const main = async () => {
     })
   );
   if (withExercise) {
-    await exercise(bot, config, url);
+    await tryStaging(bot, config, url);
   }
 };
 

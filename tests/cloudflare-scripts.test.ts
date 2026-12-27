@@ -2,12 +2,19 @@ import childProcess from 'node:child_process';
 import {
   authorizationHeaders,
   deployedUrl,
+  errorCodes,
   matchingAccount,
   signedInAccount,
   workerUrl,
   wranglerCommand,
 } from '../scripts/cloudflare-cli';
-import { cpuReport, createEventReader, measureOf, type TailEvent } from '../scripts/cpu-report';
+import {
+  cpuReport,
+  createEventReader,
+  isFailure,
+  measureOf,
+  type TailEvent,
+} from '../scripts/cpu-report';
 
 const accountId = 'a'.repeat(32);
 const identity = (...ids: string[]) =>
@@ -124,4 +131,27 @@ it('summarizes the CPU of each operation from split output', () => {
     row('ingresso (messaggi)', 1, 1, 1, 0, 0, 0),
     row('ingresso (ogni 30 minuti)', 1, 1, 1, 0, 0, 1),
   ]);
+});
+
+it('shows only the numbers of the errors of Cloudflare', () => {
+  const output = 'https://bot.name.workers.dev refused [code: 10021]\n[code: 10021] [code: 7003]';
+  expect(errorCodes(output)).toBe('code 10021, code 7003');
+  expect(errorCodes('https://bot.name.workers.dev refused')).toBe('without a code');
+});
+
+const logged = (level: string, message: string): TailEvent => ({
+  outcome: 'ok',
+  logs: [{ level, message: [message] }],
+});
+it.each([
+  [false, { outcome: 'ok', logs: [] }],
+  [false, { outcome: 'canceled' }],
+  [false, logged('log', '{"operation":"/start"}')],
+  [false, logged('error', '{"callbackFailure":"acknowledge","code":400}')],
+  [true, logged('error', '{"callbackFailure":"action","code":400}')],
+  [true, logged('error', 'Error: TypeError')],
+  [true, { outcome: 'exception' }],
+  [true, {}],
+])('counts as a failure: %s', (failure, event) => {
+  expect(isFailure(event)).toBe(failure);
 });

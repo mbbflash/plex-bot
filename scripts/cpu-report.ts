@@ -4,7 +4,7 @@ export interface TailEvent {
   cpuTime?: number;
   entrypoint?: string;
   event?: { cron?: string } | null;
-  logs?: { message?: unknown[] }[];
+  logs?: { level?: string; message?: unknown[] }[];
 }
 
 export interface Measure {
@@ -13,6 +13,18 @@ export interface Measure {
   cpu: number;
   outcome: string;
 }
+
+/** Telegram rifiuta la conferma di un tocco vecchio o simulato: l'operazione riesce lo stesso. */
+const harmless = 'callbackFailure":"acknowledge';
+
+/** Vero se il bot ha scritto un errore o si è interrotto; chi chiude prima la connessione non conta. */
+export const isFailure = ({ outcome, logs = [] }: TailEvent): boolean =>
+  !['ok', 'canceled'].includes(outcome ?? '') ||
+  logs.some(({ level, message }) => level === 'error' && !String(message?.[0]).includes(harmless));
+
+/** Le richieste che il bot dice di aver consegnato nel canale. */
+export const deliveries = ({ logs = [] }: TailEvent): number =>
+  logs.filter(({ message }) => String(message?.[0]) === '{"delivery":"Delivered"}').length;
 
 /** Wrangler stampa ogni evento su più righe: un oggetto finisce con una graffa a inizio riga. */
 export const createEventReader = (onEvent: (event: TailEvent) => void) => {

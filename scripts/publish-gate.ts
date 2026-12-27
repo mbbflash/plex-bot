@@ -8,7 +8,7 @@ type Commit = { sha: string; parents: { sha: string }[]; commit: { tree: { sha: 
 
 /**
  * Su GitHub si pubblica solo la punta di main, se ha superato i controlli. In produzione solo se la
- * chiede uno dei PUBLISHERS e se quel commit è già stato pubblicato con successo sul bot di prova.
+ * chiede uno dei PUBLISHERS e se quel commit è già sul bot di prova e ha superato la prova automatica.
  */
 export const assertPublishable = async (values = process.env): Promise<void> => {
   const { GITHUB_REPOSITORY, GITHUB_SHA } = values;
@@ -54,7 +54,7 @@ export const assertPublishable = async (values = process.env): Promise<void> => 
   );
   assert(
     await succeeded('publish.yml', `event=push&branch=main&head_sha=${GITHUB_SHA}`),
-    'This commit was not published on staging yet'
+    'This commit has not passed its trial on staging yet'
   );
 };
 

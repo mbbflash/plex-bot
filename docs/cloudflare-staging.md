@@ -244,8 +244,10 @@ from memory. To measure one, leave the bot unused for several minutes.
 To avoid doing it by hand, keep the measurement running and, in a second window, start
 `npm run deploy:cloudflare -- --exercise`. After the deployment it sends real updates to
 the bot as the owner of the channel, who must have opened the bot once. It takes about
-25 minutes, mostly pauses that let Cloudflare unload the bot, and cancels every test request. It
-also prints how long each operation takes as seen from the PC, network included.
+six minutes, half of them a pause that lets Cloudflare unload the bot, and cancels every test request. It
+prints how long each operation takes as seen from the PC, network included, and fails on any error of
+the bot. GitHub runs the same trial after every publication, see
+[publishing from GitHub](github-publishing.md).
 
 "Ingresso" is the public Worker and the other rows are the Durable Object. They are
 separate executions, each with its own limit, so do not add them together. The names of
