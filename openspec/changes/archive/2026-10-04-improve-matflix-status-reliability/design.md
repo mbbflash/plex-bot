@@ -14,12 +14,12 @@ La change modifica la capability `plex-server-status` introdotta da `add-matflix
 - Mantenere rapido e silenzioso il percorso normale.
 - Mostrare un feedback temporaneo soltanto quando il controllo supera una soglia percepibile.
 - Lasciare in chat un solo messaggio conclusivo quando le operazioni Telegram riescono.
-- Conservare verifica dell'identità Matflix, classificazione tri-state e diagnostica sicura esistenti.
+- Conservare verifica dell'identità Plex, classificazione tri-state e diagnostica sicura esistenti.
 - Terminare il lavoro Plex entro un limite deterministico e lasciare margine alla Lambda per rispondere a Telegram.
 
 **Non-Goals:**
 
-- Monitorare Matflix periodicamente o memorizzare l'ultimo esito riuscito.
+- Monitorare Plex periodicamente o memorizzare l'ultimo esito riuscito.
 - Aggiungere un pulsante di retry, notifiche automatiche o stato storico.
 - Dichiarare che il computer host è acceso o che lo streaming è disponibile.
 - Aumentare il numero massimo di retry oltre uno o interrogare librerie e contenuti.
@@ -48,7 +48,7 @@ Alternativa scartata: svuotare tutta la cache a ogni `/matflixstatus`. Aumentere
 Il message handler avvierà contemporaneamente il controllo e un timer di 1,5 secondi:
 
 - se il controllo termina prima, annullerà il timer e invierà direttamente il risultato finale;
-- se il timer scade prima, invierà `⏳ Sto verificando la connessione a Matflix…`, conserverà il relativo `message_id` e, al termine, sostituirà il testo tramite `editMessageText`.
+- se il timer scade prima, invierà `⏳ Sto verificando la connessione a Plex…`, conserverà il relativo `message_id` e, al termine, sostituirà il testo tramite `editMessageText`.
 
 La soglia non interrompe né influenza il probe: decide soltanto la presentazione. In caso di richieste concorrenti, ogni chat gestirà il proprio timer e messaggio, mentre `LivePlexServerStatus` potrà continuare a condividere il probe in-flight.
 

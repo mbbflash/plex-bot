@@ -7,7 +7,7 @@ const config = (overrides: Partial<PlexEnvironment> = {}): PlexEnvironment => ({
   token: 'server-secret',
   discoveryToken: 'discovery-secret',
   allowRelay: false,
-  machineId: 'matflix-machine',
+  machineId: 'plex-machine',
   movieLibraryIds: ['1'],
   showLibraryIds: ['2'],
   ...overrides,
@@ -36,11 +36,11 @@ describe('PlexResourceClient', () => {
     const fetcher = jest
       .fn()
       .mockResolvedValue(
-        new Response(xml(device('other', direct) + device('matflix-machine', direct)))
+        new Response(xml(device('other', direct) + device('plex-machine', direct)))
       );
     const client = new PlexResourceClient('discovery-secret', fetcher);
 
-    await expect(client.connections('matflix-machine')).resolves.toHaveLength(1);
+    await expect(client.connections('plex-machine')).resolves.toHaveLength(1);
     const [url, options] = fetcher.mock.calls[0] as [string, RequestInit];
     expect(url).not.toContain('discovery-secret');
     expect(options.headers).toMatchObject({ 'X-Plex-Token': 'discovery-secret' });
@@ -48,7 +48,7 @@ describe('PlexResourceClient', () => {
 
   it.each([
     xml(''),
-    xml(device('matflix-machine', direct) + device('matflix-machine', direct)),
+    xml(device('plex-machine', direct) + device('plex-machine', direct)),
     '<MediaContainer>',
     '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///secret">]><MediaContainer/>',
   ])('rejects missing, duplicate, malformed or entity-bearing resources', async (body) => {
@@ -57,7 +57,7 @@ describe('PlexResourceClient', () => {
       jest.fn().mockResolvedValue(new Response(body))
     );
 
-    await expect(client.connections('matflix-machine')).rejects.toMatchObject({
+    await expect(client.connections('plex-machine')).rejects.toMatchObject({
       reason: 'invalid-response',
     });
   });
@@ -68,7 +68,7 @@ describe('PlexResourceClient', () => {
       jest.fn().mockRejectedValue(new Error('failed at secret-host'))
     );
 
-    await expect(client.connections('matflix-machine')).rejects.toEqual(
+    await expect(client.connections('plex-machine')).rejects.toEqual(
       new PlexClientError('network')
     );
   });
@@ -79,8 +79,8 @@ describe('PlexResourceClient', () => {
       jest.fn().mockResolvedValue(new Response('unauthorized', { status: 401 }))
     );
 
-    await expect(client.connections('matflix-machine')).rejects.toMatchObject({ reason: 'http' });
-    await expect(client.connections('matflix-machine')).rejects.not.toThrow('discovery-secret');
+    await expect(client.connections('plex-machine')).rejects.toMatchObject({ reason: 'http' });
+    await expect(client.connections('plex-machine')).rejects.not.toThrow('discovery-secret');
   });
 });
 

@@ -29,6 +29,24 @@ A row SHALL have a unique identity, and an insert SHALL fail if its identity exi
 - **WHEN** saving a row fails
 - **THEN** the caller receives the error and the next read returns the previous values
 
+### Requirement: Unreadable rows
+
+A row of problems, follows or open choices that cannot be read SHALL be skipped, kept in the database and reported in the logs without its content. It SHALL NOT stop the work on the other rows.
+
+#### Scenario: One damaged row
+
+- **WHEN** one followed series cannot be read
+- **THEN** the notices of the other followed series are still delivered
+
+### Requirement: Closed notices
+
+A delivered or failed notice SHALL be deleted within a few rounds after 90 days from its last attempt.
+
+#### Scenario: Old notice
+
+- **WHEN** a notice was delivered more than 90 days ago
+- **THEN** the periodic round removes it, a few at a time
+
 ### Requirement: Report in Google Sheets
 
 The report SHALL have four worksheets, Richieste, Utenti, Problemi and Statistiche, written as plain text. It SHALL be compared with the database shortly after a change to requests, users or problems and every thirty minutes, and only the worksheets that differ SHALL be rewritten. It SHALL NOT contain Telegram IDs nor what each person watches. A failure SHALL NOT affect the reply to the user.

@@ -51,5 +51,3 @@ export const refreshRequestPanel = async (
     delivery_next_retry_at: '',
   };
 };
-
-export const refreshClosedTvLog = refreshRequestPanel;

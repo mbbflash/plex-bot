@@ -29,4 +29,4 @@ Il controllo Plex introdotto da `add-plex-library-check` può lasciare l'utente 
 - Prerequisito: la change `add-plex-library-check` deve essere completata e le sue delta spec devono essere disponibili come base delle modifiche qui descritte.
 - Codice interessato: client e adapter Plex, cache e policy di refresh, message handler, callback handler, template Telegram e composizione delle dipendenze.
 - Test interessati: ricerca mirata e fallback, corrispondenza IMDb, timeout complessivo, cooldown, cache recente, persistenza e ordine dei messaggi di avanzamento e tutti i rami `present`/`absent`/`unknown`.
-- Sistemi esterni: sole richieste HTTP GET verso Matflix Plex Server e chiamate Telegram per invio messaggi e disattivazione delle tastiere inline già usate; nessuna nuova dipendenza o scrittura su Plex.
+- Sistemi esterni: sole richieste HTTP GET verso Plex Media Server e chiamate Telegram per invio messaggi e disattivazione delle tastiere inline già usate; nessuna nuova dipendenza o scrittura su Plex.

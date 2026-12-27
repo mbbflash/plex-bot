@@ -5,6 +5,7 @@ import { creditsSvg, logoFile, writeCreditsAssets } from '../scripts/credits-ima
 import { creditedServices } from '../src/domain/credits';
 
 const config = {
+  serverName: 'Cinema',
   contactUrl: 'https://t.me/primo_esempio',
   secondContactName: 'Anna',
   secondContactUrl: 'https://t.me/secondo_esempio',
@@ -40,6 +41,14 @@ it('puts a logo beside the name, or in its place when it contains the name', () 
   expect(svg.match(/<image/g)).toHaveLength(2);
   expect(svg).not.toContain('>Plex</text>');
   expect(svg).toContain('>Claude Code</text>');
+});
+
+const title = (serverName?: string) =>
+  creditsSvg({ serverName }, [], folder).match(/font-size="([\d.]+)"[^>]*Bebas[^>]*>([^<]*)/)!;
+it('writes the name of the server, or Plex, and shrinks a long one', () => {
+  expect(title().slice(1)).toEqual(['74', 'PLEX']);
+  expect(title('Cinema').slice(1)).toEqual(['74', 'CINEMA']);
+  expect(Number(title('Il cinema di casa nostra')[1])).toBeLessThan(30);
 });
 
 it('escapes the names taken from the configuration', () => {

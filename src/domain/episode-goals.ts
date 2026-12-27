@@ -22,32 +22,6 @@ export const validEpisodes = (episodes: unknown, limit = 200): episodes is numbe
   episodes.every((n) => Number.isSafeInteger(n) && n > 0 && n <= 10_000) &&
   new Set(episodes).size === episodes.length;
 
-export const parseEpisodes = (text: string): number[] | undefined => {
-  const result = new Set<number>();
-  const pieces = text
-    .trim()
-    .replace(/[–—]/g, '-')
-    .split(/[,;\s]+/);
-  for (const piece of pieces) {
-    const match = piece.match(/^(?:E)?(\d+)(?:-(?:E)?(\d+))?$/i);
-    if (!match) {
-      return undefined;
-    }
-    const from = Number(match[1]),
-      to = Number(match[2] ?? match[1]);
-    if (from < 1 || to < from || to > 10_000 || to - from >= 200) {
-      return undefined;
-    }
-    for (let n = from; n <= to; n++) {
-      result.add(n);
-    }
-    if (result.size > 200) {
-      return undefined;
-    }
-  }
-  return result.size ? [...result].toSorted((a, b) => a - b) : undefined;
-};
-
 export const episodeList = (episodes: number[]): string => {
   const sorted = [...episodes].toSorted((a, b) => a - b);
   const ranges: string[] = [];

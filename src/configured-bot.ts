@@ -1,4 +1,5 @@
 import { setContacts } from './bot/contact';
+import { setServerName } from './bot/server-name';
 import { createPlexBot, type PlexBot } from './bot/create-bot';
 import type { RadarOptions } from './bot/radar/radar';
 import type { RecapOptions } from './bot/recap/recap';
@@ -88,6 +89,7 @@ export const configuredBot = (
   const tmdb = token ? new SqlTmdbSwitch(database) : undefined;
   const usage = usageConfig(process.env);
   setContacts(environment.contacts);
+  setServerName(environment.serverName);
   return createPlexBot({
     token: environment.token,
     botInfo: environment.botInfo,

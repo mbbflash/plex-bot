@@ -6,7 +6,7 @@ Il bot non espone da nessuna parte quale versione sia in esecuzione n√© quando √
 
 - Nuovo comando `/about` che risponde con versione, build number e data di rilascio, in formato leggibile:
   ```
-  Matflix bot ver 2.1 build 47
+  Plex bot ver 2.1 build 47
   rilasciato il 04/10/2026
   ```
 - Nuova voce `/about` nel menu ufficiale Telegram (`telegramCommands`).

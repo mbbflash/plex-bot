@@ -1,18 +1,18 @@
 import { extractImdbId } from '../domain/imdb-identity';
 import type { AvailabilityResult } from '../domain/plex-availability';
 import { isClosed, type RequestRecord } from '../domain/request';
+import { requestNotificationEvents } from '../domain/request-notifications';
 import type { SeriesFollow } from '../domain/tv-state';
 import { followNextSeasons } from './ask/follow';
 import { logCallbackFailure } from './callback-feedback';
 import { saveTvState, tvStates } from './tv-common';
-import { notificationEvents } from './tv-notifications';
 import {
   deliverGoalEvents,
   needsPlexCheck,
   reconcileTvFollow,
   reconcileTvRequest,
 } from './tv-progress';
-import { refreshClosedTvLog } from './tv-progress-log';
+import { refreshRequestPanel } from './tv-progress-log';
 import type { ResolvedDependencies } from './types';
 
 /**
@@ -51,7 +51,7 @@ const isDue = (request: RequestRecord): boolean => {
   try {
     return (
       needsPlexCheck(request) ||
-      notificationEvents(request.episode_events).some(
+      requestNotificationEvents(request.episode_events).some(
         (event) => !event.delivered && !event.failed && event.retryAt <= Date.now()
       )
     );
@@ -124,7 +124,7 @@ const checkSeries = async (
       return;
     }
     const changed = isClosed(request)
-      ? await refreshClosedTvLog(deps, request)
+      ? await refreshRequestPanel(deps, request)
       : await reconcileTvRequest(deps, request, availability);
     round.notices += await deliverGoalEvents(deps, changed, deadline);
   }

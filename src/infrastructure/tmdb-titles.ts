@@ -1,6 +1,7 @@
 import type { ContentType } from '../domain/content-type';
 import { ExpiringCache } from '../domain/expiring-cache';
 import { boundedText } from './bounded-body';
+import { globalFetch } from './global-fetch';
 import type {
   ReleasedSeason,
   TitleCatalog,
@@ -17,7 +18,6 @@ const MAX_MATCHES = 10;
 const MAX_BYTES = 4 * 1024 * 1024;
 const ONGOING = new Set(['Returning Series', 'In Production']);
 
-const get: typeof fetch = (...request) => fetch(...request);
 const record = (value: unknown): Json =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {};
 const records = (value: unknown): Json[] => (Array.isArray(value) ? value.map(record) : []);
@@ -73,7 +73,7 @@ export class TmdbTitles implements TitleCatalog {
 
   constructor(
     private readonly token: string,
-    private readonly fetcher: typeof fetch = get
+    private readonly fetcher: typeof fetch = globalFetch
   ) {}
 
   private async read(path: string): Promise<Json> {
@@ -85,6 +85,7 @@ export class TmdbTitles implements TitleCatalog {
     const response = await fetcher(`https://api.themoviedb.org/3/${path}`, {
       headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
+      redirect: 'error',
     });
     if (!response.ok) {
       throw new Error('Title catalog unavailable');

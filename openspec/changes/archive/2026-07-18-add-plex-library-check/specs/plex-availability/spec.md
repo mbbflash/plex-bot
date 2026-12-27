@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
-### Requirement: Vincolo al server Matflix autorizzato
+### Requirement: Vincolo al server Plex autorizzato
 
-Il sistema SHALL interrogare Plex esclusivamente tramite l'URL remoto configurato per `Matflix Plex Server` e SHALL verificare che il `machineIdentifier` restituito dal server coincida con quello configurato prima di leggere sezioni o contenuti. Il sistema SHALL NOT scoprire o selezionare automaticamente altri server associati all'account Plex.
+Il sistema SHALL interrogare Plex esclusivamente tramite l'URL remoto configurato per `Plex Media Server` e SHALL verificare che il `machineIdentifier` restituito dal server coincida con quello configurato prima di leggere sezioni o contenuti. Il sistema SHALL NOT scoprire o selezionare automaticamente altri server associati all'account Plex.
 
-#### Scenario: Identità Matflix valida
+#### Scenario: Identità Plex valida
 
 - **WHEN** il server raggiunto dall'URL configurato restituisce il `machineIdentifier` atteso
 - **THEN** il sistema può interrogare esclusivamente le librerie autorizzate di quel server
@@ -16,7 +16,7 @@ Il sistema SHALL interrogare Plex esclusivamente tramite l'URL remoto configurat
 
 ### Requirement: Whitelist delle librerie
 
-Il sistema SHALL cercare film e serie soltanto nelle section ID configurate rispettivamente nella whitelist film e nella whitelist serie. Ogni section ID SHALL essere validata rispetto alle sezioni esposte da Matflix e al tipo atteso (`movie` o `show`). Playlist, librerie non configurate e nuove librerie aggiunte in futuro SHALL essere escluse finché non vengono autorizzate esplicitamente.
+Il sistema SHALL cercare film e serie soltanto nelle section ID configurate rispettivamente nella whitelist film e nella whitelist serie. Ogni section ID SHALL essere validata rispetto alle sezioni esposte da Plex e al tipo atteso (`movie` o `show`). Playlist, librerie non configurate e nuove librerie aggiunte in futuro SHALL essere escluse finché non vengono autorizzate esplicitamente.
 
 #### Scenario: Film presente in una libreria autorizzata
 
@@ -25,7 +25,7 @@ Il sistema SHALL cercare film e serie soltanto nelle section ID configurate risp
 
 #### Scenario: Contenuto presente solo fuori whitelist
 
-- **WHEN** l'ID IMDb compare esclusivamente in una libreria di Matflix non configurata per quel tipo
+- **WHEN** l'ID IMDb compare esclusivamente in una libreria di Plex non configurata per quel tipo
 - **THEN** il sistema non considera il contenuto presente ai fini del bot
 
 ### Requirement: Corrispondenza esatta tramite ID IMDb

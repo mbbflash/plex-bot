@@ -72,6 +72,7 @@ optionally, TMDB. An optional Google spreadsheet receives a report that the bot 
 | Archives, caches and SBOM      | [Maintenance](docs/codebase-maintenance.md), in Italian                                                            |
 | Branches and releases          | [CI and releases](docs/ci-cd.md)                                                                                   |
 | Expected behaviour             | [Specifications](openspec/specs), mostly in Italian                                                                |
+| How to report a vulnerability  | [Security](SECURITY.md)                                                                                            |
 | What changed in each version   | [Changelog](CHANGELOG.md), in Italian                                                                              |
 
 Every change starts from `main`, in its own branch, and returns there through a pull request. The

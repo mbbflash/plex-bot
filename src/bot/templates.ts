@@ -1,9 +1,10 @@
 import { format, parseISO } from 'date-fns';
 import { appVersion } from '../domain/app-version';
 import { contactPlace, ownerName } from './contact';
+import { serverName } from './server-name';
 
 export const about = () =>
-  `Matflix bot ver ${appVersion.version} build ${appVersion.buildNumber}\nrilasciato il ${format(parseISO(appVersion.releaseDate), 'dd/MM/yyyy')}`;
+  `${serverName()} bot ver ${appVersion.version} build ${appVersion.buildNumber}\nrilasciato il ${format(parseISO(appVersion.releaseDate), 'dd/MM/yyyy')}`;
 
 // Accesso al bot: testi brevi, senza Markdown, usati anche negli avvisi dei pulsanti (max 200).
 export const accessRequested =
@@ -42,13 +43,13 @@ export const privateOnly = 'Qui non posso aiutarti. Scrivimi in privato e premi 
 export const oldButton =
   'Quel messaggio è di una versione precedente e i suoi pulsanti non funzionano più. Ricominciamo da qui; le tue richieste ci sono ancora.';
 
-export const matflixStatus = {
-  up: '🟢 Matflix è online e raggiungibile.',
-  unreachable: '🔴 Matflix non è raggiungibile in questo momento.',
-  unknown: '🟠 Non riesco a verificare lo stato di Matflix in questo momento.',
+export const serverStatus = {
+  up: () => `🟢 ${serverName()} è online e raggiungibile.`,
+  unreachable: () => `🔴 ${serverName()} non è raggiungibile in questo momento.`,
+  unknown: () => `🟠 Non riesco a verificare lo stato di ${serverName()} in questo momento.`,
 };
 
-export const matflixStatusProgress = '⏳ Sto verificando la connessione a Matflix…';
+export const serverStatusProgress = () => `⏳ Sto verificando la connessione a ${serverName()}…`;
 
 export const donate =
   () => `Il server Plex di ${ownerName()} è un servizio offerto in modo completamente gratuito e senza limiti, tuttavia presenta delle spese di realizzazione e gestione\\.

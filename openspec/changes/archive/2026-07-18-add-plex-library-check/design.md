@@ -2,7 +2,7 @@
 
 Il bot è una Lambda Node.js 24/TypeScript esposta come webhook Telegram. Il flusso corrente risolve il testo dell'utente in un ID IMDb, mostra un pulsante di conferma e, al callback, deduplica o salva la richiesta sul Google Sheet. Gli handler ricevono già adapter esterni tramite dependency injection, quindi Plex può essere aggiunto senza accoppiare il dominio a HTTP.
 
-Il server Plex dell'utente è `Matflix Plex Server` ed è raggiungibile tramite Plex Remote Access. Sul server esistono più librerie; il catalogo valido per il bot deve essere una whitelist stabile e non “tutte le risorse visibili dal token”. In base alle decisioni esplorate, la configurazione iniziale prevista include:
+Il server Plex dell'utente è `Plex Media Server` ed è raggiungibile tramite Plex Remote Access. Sul server esistono più librerie; il catalogo valido per il bot deve essere una whitelist stabile e non “tutte le risorse visibili dal token”. In base alle decisioni esplorate, la configurazione iniziale prevista include:
 
 - film: `Corti`, `Disney + Pixar`, `Film e Animazione`;
 - serie: `Anime / Cartoni`, `One Pace Test`, `Serie Tv`;
@@ -14,7 +14,7 @@ I nomi servono per la verifica umana e per i messaggi, ma la configurazione usa 
 
 **Goals:**
 
-- Impedire richieste e accodamenti per film o serie già presenti nelle librerie autorizzate di Matflix.
+- Impedire richieste e accodamenti per film o serie già presenti nelle librerie autorizzate di Plex.
 - Usare una corrispondenza esatta tramite IMDb ID, inclusi i GUID legacy.
 - Garantire che il client non legga accidentalmente un altro server Plex raggiungibile con lo stesso token.
 - Mostrare per i film libreria e data di aggiunta; per le serie copertura per libreria, ultimo `SxxExx`, data di quell'episodio e speciali.
@@ -128,7 +128,7 @@ Ogni chiamata HTTP usa `AbortSignal.timeout` con un timeout breve e configurato 
 ## Migration Plan
 
 1. Implementare e verificare l'adapter con fixture JSON e fake HTTP, senza credenziali reali.
-2. Recuperare in modo read-only da Matflix il `machineIdentifier` e le section ID; confermare che le whitelist corrispondano ai nomi previsti e che `Youtube` resti esclusa.
+2. Recuperare in modo read-only da Plex il `machineIdentifier` e le section ID; confermare che le whitelist corrispondano ai nomi previsti e che `Youtube` resti esclusa.
 3. Configurare credenziali di sviluppo dedicate, oppure lasciare il checker disabilitato in locale e svolgere un test d'integrazione controllato senza stampare segreti.
 4. Aggiungere i valori di produzione al GitHub environment `production` e alla configurazione Serverless.
 5. Eseguire `npm run check` e un package build Serverless non deployante.
