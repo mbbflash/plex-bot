@@ -29,9 +29,10 @@ export const pagedList = ({ icon, title, groups, size, wanted, go }: PagedList) 
       ...line,
     ]),
   ];
+  // Uno per riga: affiancati, sul telefono i nomi si tagliano.
   const turn = [
-    ...(page ? [go('◀ Prima', page - 1)] : []),
-    ...(page < last ? [go('Dopo ▶', page + 1)] : []),
+    ...(page ? [[go('◀ Pagina precedente', page - 1)]] : []),
+    ...(page < last ? [[go('Pagina successiva ▶', page + 1)]] : []),
   ];
-  return { pieces, page, turn: turn.length ? [turn] : [] };
+  return { pieces, page, turn };
 };

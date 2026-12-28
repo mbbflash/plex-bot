@@ -90,10 +90,10 @@ it('splits a long list in pages that Telegram accepts', () => {
   expect(text.length).toBeLessThan(4096);
   expect(entities.length).toBeLessThan(100);
   expect(text).toContain('Da gestire, pagina 1 di 3\n\n📨 Nuove, 60\n');
-  expect(buttons(0)).toEqual(['Dopo ▶', '🔄 Aggiorna']);
-  expect(buttons(1)).toEqual(['◀ Prima', 'Dopo ▶', '🔄 Aggiorna']);
+  expect(buttons(0)).toEqual(['Pagina successiva ▶', '🔄 Aggiorna']);
+  expect(buttons(1)).toEqual(['◀ Pagina precedente', 'Pagina successiva ▶', '🔄 Aggiorna']);
   // Una pagina che non c'è più porta all'ultima.
-  expect(buttons(99)).toEqual(['◀ Prima', '🔄 Aggiorna']);
+  expect(buttons(99)).toEqual(['◀ Pagina precedente', '🔄 Aggiorna']);
 });
 
 it('answers /aperte in the admin channel and refreshes the same message', async () => {

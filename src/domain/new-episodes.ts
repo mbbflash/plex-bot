@@ -61,7 +61,7 @@ const seasonsText = (seasons: SeriesProgress['seasons'], last: string, today: st
     : `stagione ${first.season}, ${released === 1 ? 'uscito' : 'usciti'} ${count(released)} · l’ultimo ${on(last, today)}`;
 };
 
-/** Finita da più di un anno: ciò che manca non è una novità. */
+/** Finita da più di un anno: ciò che manca va in un elenco a parte. */
 export const isOld = ({ ended, last }: SeriesProgress, today: string): boolean =>
   ended && last < addDays(today, -RECENT_DAYS);
 

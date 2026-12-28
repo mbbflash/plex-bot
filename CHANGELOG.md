@@ -16,6 +16,19 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
+## [3.3.0] - 2026-12-28
+
+### Aggiunto
+
+- Sotto il risultato di "Cerca episodi nuovi" il pulsante "Serie finite incomplete" elenca le serie
+  concluse da più di un anno a cui su Plex mancano le ultime stagioni o gli ultimi episodi (Claude per
+  @mbbflash).
+
+### Modificato
+
+- Nelle liste del canale admin i pulsanti dicono "Pagina precedente", "Pagina successiva" e "Rifai il
+  controllo" invece di "Prima", "Dopo" e "Ricontrolla" (Claude per @mbbflash).
+
 ## [3.2.0] - 2026-12-28
 
 ### Aggiunto

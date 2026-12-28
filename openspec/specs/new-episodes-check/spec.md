@@ -42,7 +42,7 @@ Il risultato SHALL elencare gli episodi e le stagioni usciti dopo l'ultimo episo
 #### Scenario: Serie conclusa da anni
 
 - **WHEN** la serie è finita da più di 12 mesi e su Plex mancano le ultime stagioni
-- **THEN** non compare
+- **THEN** non compare tra le novità
 
 ### Requirement: Nessuna mancanza inventata
 
@@ -70,9 +70,23 @@ Il controllo SHALL restare sotto 50 chiamate esterne per esecuzione e riprendere
 #### Scenario: Risultato lungo
 
 - **WHEN** le serie da segnalare non stanno in una pagina
-- **THEN** il messaggio si sfoglia con "Prima" e "Dopo"
+- **THEN** il messaggio si sfoglia con "Pagina precedente" e "Pagina successiva"
 
 #### Scenario: Elenco superato
 
 - **WHEN** si sfoglia un risultato sostituito da uno più recente
 - **THEN** il bot dice che è vecchio e non lo cambia
+
+### Requirement: Serie finite in un elenco a parte
+
+Quando ce ne sono, il risultato SHALL offrire "Serie finite incomplete" con il numero delle serie concluse o cancellate da più di 12 mesi a cui su Plex mancano stagioni o episodi usciti dopo l'ultimo presente. L'elenco SHALL aprirsi nello stesso messaggio, senza un altro controllo, e SHALL seguire le stesse regole su speciali, episodi mancanti in mezzo e numerazione diversa.
+
+#### Scenario: Apertura dell'elenco
+
+- **WHEN** un amministratore preme "Serie finite incomplete"
+- **THEN** il messaggio mostra quelle serie, a pagine, e un pulsante per tornare alle novità
+
+#### Scenario: Serie finita e completa
+
+- **WHEN** su Plex ci sono tutti gli episodi, anche divisi in stagioni diverse
+- **THEN** la serie non compare

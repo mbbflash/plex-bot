@@ -33,12 +33,23 @@ const SHOW_MS = 5_000;
 const PAGE = 15;
 const MAX_TITLE = 60;
 
-const groupNames: [NewsGroup, string][] = [
-  ['seasons', '🆕 Stagioni nuove'],
-  ['episodes', '▶️ Episodi nuovi'],
-  ['other', '❓ Da guardare a mano'],
-  ['unknown', '⚠️ Non controllate'],
-];
+const lists = {
+  recent: {
+    title: 'Episodi nuovi che non hai su Plex',
+    icon: '🔎',
+    page: '',
+    names: { seasons: '🆕 Stagioni nuove', episodes: '▶️ Episodi nuovi' },
+  },
+  old: {
+    title: 'Serie finite, incomplete su Plex',
+    icon: '📼',
+    page: 'f',
+    names: { seasons: '📦 Stagioni che mancano', episodes: '⏹️ Ultimi episodi che mancano' },
+  },
+};
+
+const groupsOf = (names: Pick<Record<NewsGroup, string>, 'seasons' | 'episodes'>) =>
+  Object.entries({ ...names, other: '❓ Da guardare a mano', unknown: '⚠️ Non controllate' });
 
 /** `new` scrive un messaggio a parte, così l'elenco da cui si parte resta dov'è. */
 export const startButton = (text: string, action: 'go' | 'new' = 'go'): InlineKeyboardButton => ({
@@ -57,23 +68,28 @@ const nameOf = ({ title, year, imdb, tmdb }: PlexShow): Pick<ListedSeries, 'titl
       : {}),
 });
 
-const resultPage = (found: ListedSeries[], wanted = 0) => {
-  const groups = groupNames.map(([group, name]): [string, Piece[][]] => [
+const go = (text: string, target: string | number) => ({ text, callback_data: `ne:${target}` });
+
+const resultPage = (all: ListedSeries[], wanted = 0, old = false) => {
+  const { title, icon, page, names } = lists[old ? 'old' : 'recent'];
+  const found = all.filter((item) => Boolean(item.old) === old);
+  const groups = groupsOf(names).map(([group, name]): [string, Piece[][]] => [
     name,
     found
       .filter((item) => item.group === group)
       .toSorted((a, b) => b.last.localeCompare(a.last))
-      .map(({ title, url, detail }) => [{ text: title, url }, `\n${detail}`]),
+      .map((item) => [{ text: item.title, url: item.url }, `\n${item.detail}`]),
   ]);
   const missing = found.some(({ group }) => group !== 'unknown');
   const { pieces, turn } = pagedList({
-    icon: missing ? '🔎' : '✅',
-    title: missing ? 'Episodi nuovi che non hai su Plex' : 'Non manca niente',
+    icon: missing ? icon : '✅',
+    title: missing ? title : 'Non manca niente',
     groups,
     size: PAGE,
     wanted,
-    go: (text, page) => ({ text, callback_data: `ne:${page}` }),
+    go: (text, number) => go(text, `${page}${number}`),
   });
+  const finished = all.filter((item) => item.old).length;
   return {
     pieces: [
       ...pieces,
@@ -84,7 +100,15 @@ const resultPage = (found: ListedSeries[], wanted = 0) => {
           ]),
       '\n\nDate del paese d’origine; in italiano possono arrivare più tardi. Dati TMDB.',
     ],
-    keyboard: [...turn, [startButton('🔄 Ricontrolla')]],
+    keyboard: [
+      ...turn,
+      ...(old
+        ? [[go('↩️ Torna agli episodi nuovi', 0)]]
+        : finished
+          ? [[go(`📼 Serie finite incomplete, ${finished}`, 'f0')]]
+          : []),
+      [startButton('🔄 Rifai il controllo')],
+    ],
   };
 };
 
@@ -158,12 +182,12 @@ export class NewEpisodes {
   }
 
   /** `false` se quel messaggio non è l'ultimo risultato. */
-  async turn(message: number, page: number): Promise<boolean> {
+  async turn(message: number, page: number, old: boolean): Promise<boolean> {
     const { result } = this.options.store;
     if (result?.message !== message) {
       return false;
     }
-    await this.show(result, page);
+    await this.show(result, page, old);
     return true;
   }
 
@@ -228,15 +252,14 @@ export class NewEpisodes {
     if (!known) {
       return unknown('su TMDB non trovo i suoi episodi');
     }
-    const today = romeDay(new Date(this.now()));
-    if (isOld(known, today)) {
-      return undefined;
-    }
     // L'elenco delle stagioni di Plex non dice quanti episodi hanno.
     const onPlex = await episodes(show.keys);
-    return onPlex && Object.keys(onPlex).length
-      ? findNews(onPlex, known, today)
-      : unknown('Plex non mostra i suoi episodi');
+    if (!onPlex || !Object.keys(onPlex).length) {
+      return unknown('Plex non mostra i suoi episodi');
+    }
+    const today = romeDay(new Date(this.now()));
+    const news = findNews(onPlex, known, today);
+    return news && { ...news, old: isOld(known, today) };
   }
 
   private async showProgress(run: NewEpisodesRun): Promise<NewEpisodesRun> {
@@ -263,8 +286,12 @@ export class NewEpisodes {
     return undefined;
   }
 
-  private async show({ message, found }: NewEpisodesResult, page?: number): Promise<void> {
-    const { pieces, keyboard } = resultPage(found, page);
+  private async show(
+    { message, found }: NewEpisodesResult,
+    page?: number,
+    old?: boolean
+  ): Promise<void> {
+    const { pieces, keyboard } = resultPage(found, page, old);
     await this.edit(message, pieces, keyboard);
   }
 
