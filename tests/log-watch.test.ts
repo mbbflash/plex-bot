@@ -38,11 +38,15 @@ it('counts the executions with an error', async () => {
 });
 
 it.each([
-  ['stop early', print({ outcome: 'ok' })],
-  ['are empty', open],
-  ['cannot be read', `${print({ outcome: 'ok' })}console.log('{ private\\n}\\n');${open}`],
-])('does not trust logs that %s', async (_, source) => {
-  await expect(count(source)).resolves.toMatchObject({ complete: false });
+  ['stop early', print({ outcome: 'ok' }), 'lettura interrotta'],
+  ['are empty', open, 'nessun evento'],
+  [
+    'cannot be read',
+    `${print({ outcome: 'ok' })}console.log('{ private\\n}\\n');${open}`,
+    'un evento illeggibile',
+  ],
+])('does not trust logs that %s', async (_, source, gap) => {
+  await expect(count(source)).resolves.toMatchObject({ complete: false, gap });
 });
 
 const values = { CLOUDFLARE_ACCOUNT_ID: 'account', TELEGRAM_BOT_TOKEN: '7:test' };

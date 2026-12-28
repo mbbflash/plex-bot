@@ -13,6 +13,8 @@ export interface LogCount {
   delivered: number;
   /** Falso se i log si sono interrotti o sono vuoti: zero errori non vorrebbe dire nulla. */
   complete: boolean;
+  /** Perché non sono completi. */
+  gap?: string;
 }
 
 /** Conta gli errori nei log di Cloudflare mentre il bot lavora. Non ne conserva il testo. */
@@ -41,11 +43,18 @@ export const watchLogs = async (accountId: string, worker: string, settleMs = SE
     await Promise.race([closed, wait(settleMs, undefined, { ref: false })]);
     tail.kill('SIGKILL');
     tail.stdout.destroy();
-    return { executions, errors, delivered, complete: running && readable && executions > 0 };
+    const gap = !running
+      ? 'lettura interrotta'
+      : !readable
+        ? 'un evento illeggibile'
+        : executions
+          ? undefined
+          : 'nessun evento';
+    return { executions, errors, delivered, complete: !gap, ...(gap && { gap }) };
   };
 };
 
-export const logLine = ({ executions, errors, complete }: LogCount): string =>
+export const logLine = ({ executions, errors, complete, gap }: LogCount): string =>
   complete
     ? `${errors ? '❌' : '✅'} Errori nei log di Cloudflare; ${errors} su ${executions} esecuzioni`
-    : '❌ Log di Cloudflare non letti per intero; rilancia questo controllo';
+    : `❌ Log di Cloudflare non letti per intero, ${gap} dopo ${executions} esecuzioni; rilancia questo controllo`;

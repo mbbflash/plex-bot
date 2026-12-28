@@ -46,6 +46,8 @@ export interface Timing {
   idle: boolean;
   ms: number;
   ok: boolean;
+  /** Quando e come è andata male: il bot che rifiuta e la rete che si interrompe sono cose diverse. */
+  problem?: string;
 }
 
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1] ?? 0;
@@ -139,7 +141,7 @@ export const exercise = async (
   // Il bot scarta i tocchi già registrati: ogni prova parte da ID mai usati prima.
   let id = Math.floor(Date.now() / 1000);
   const timings: Timing[] = [];
-  const send = async (step: Step): Promise<boolean> => {
+  const send = async (step: Step): Promise<string | undefined> => {
     try {
       const response = await fetch(url, {
         method: 'POST',
@@ -151,9 +153,11 @@ export const exercise = async (
         signal: AbortSignal.timeout(60_000),
       });
       await response.text();
-      return response.ok;
-    } catch {
-      return false;
+      return response.ok ? undefined : `risposta ${response.status}`;
+    } catch (error) {
+      // Il messaggio potrebbe contenere l'indirizzo del bot; il nome e il codice di rete no.
+      const { name, cause } = error as Error & { cause?: { code?: string } };
+      return `nessuna risposta, ${cause?.code ?? name}`;
     }
   };
   /* oxlint-disable no-await-in-loop -- le prove devono restare in sequenza */
@@ -167,10 +171,17 @@ export const exercise = async (
         reply_markup: cardButtons(step.data),
       });
     }
+    const at = new Date().toISOString().slice(11, 19);
     const start = performance.now();
-    const ok = await send(step);
+    const problem = await send(step);
     // Il tempo visto da fuori comprende la rete, a differenza di quello misurato da Cloudflare.
-    timings.push({ name: step.name, idle, ok, ms: Math.round(performance.now() - start) });
+    timings.push({
+      name: step.name,
+      idle,
+      ok: !problem,
+      ms: Math.round(performance.now() - start),
+      ...(problem && { problem: `alle ${at} UTC; ${problem}` }),
+    });
     if (timings.filter((timing) => !timing.ok).length >= MAX_FAILURES) {
       break;
     }

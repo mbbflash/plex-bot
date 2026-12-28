@@ -45,6 +45,9 @@ export const verdict = (timings: Timing[], logs: LogCount, plex: boolean | undef
       `## ${passed ? '✅ Prova superata' : '❌ Prova non superata'}${plex === false ? off.title : ''}`,
       '',
       `- ${done === plan.length ? '✅' : '❌'} Operazioni riuscite; ${done} su ${plan.length}`,
+      ...timings
+        .filter(({ ok }) => !ok)
+        .map(({ name, ms, problem }) => `  - ${name} ${problem}, dopo ${ms} ms`),
       `- ${real ? '✅' : '❌'} Richieste create e arrivate nel canale; ${logs.delivered} su ${expectedRequests}`,
       `- ${logLine(logs)}`,
       ...(plex === undefined ? [] : [`- ${plex ? '✅ Plex rispondeva' : off.line}`]),
