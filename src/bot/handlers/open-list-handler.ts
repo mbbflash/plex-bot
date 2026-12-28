@@ -4,10 +4,11 @@ import { isAdminChatMessage, isBotAdministrator, isForAnotherBot } from '../admi
 import { acknowledgeCallback, rejectNonAdministrator } from '../callback-feedback';
 import { startButton } from '../new-episodes';
 import { openList } from '../open-list';
+import { sagasButton } from '../sagas-view';
 import { isMessageNotModified } from '../telegram-messages';
 import type { HandlerDependencies } from '../types';
 
-const currentList = async ({ store, newEpisodes }: HandlerDependencies, page?: number) => {
+const currentList = async ({ store, newEpisodes, sagas }: HandlerDependencies, page?: number) => {
   const issues = (await store.listTvState?.('content_issues')) ?? [];
   const list = openList(
     (await store.getOpenRequests?.()) ?? [],
@@ -16,6 +17,9 @@ const currentList = async ({ store, newEpisodes }: HandlerDependencies, page?: n
   );
   if (newEpisodes) {
     list.reply_markup.inline_keyboard.push([startButton('🔎 Cerca episodi nuovi', 'new')]);
+  }
+  if (sagas) {
+    list.reply_markup.inline_keyboard.push([sagasButton('🧩 Seguiti e spin-off', 'new')]);
   }
   return list;
 };

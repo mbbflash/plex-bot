@@ -4,6 +4,7 @@ import { createPlexBot, type PlexBot } from './bot/create-bot';
 import type { NewEpisodesOptions } from './bot/new-episodes';
 import type { RadarOptions } from './bot/radar/radar';
 import type { RecapOptions } from './bot/recap/recap';
+import type { SagasOptions } from './bot/sagas';
 import type { StatisticsOptions } from './bot/statistics/statistics';
 import type { Environment, PlexEnvironment } from './config/environment';
 import type { RecoveryScheduler } from './domain/recovery-control';
@@ -15,6 +16,7 @@ import { readEpisodes, readShows } from './infrastructure/plex-shows';
 import {
   inventorySource,
   loadInventory,
+  type Inventory,
   type InventoryStorage,
 } from './infrastructure/plex-inventory';
 import { PlexViewing } from './infrastructure/plex-viewing';
@@ -32,6 +34,7 @@ import { SqlTmdbSwitch } from './infrastructure/sql-tmdb-switch';
 import { createTitleCatalog } from './infrastructure/titles';
 import { TmdbRadar } from './infrastructure/tmdb-radar';
 import { wantedSeries } from './infrastructure/wanted-series';
+import { WikidataSagas } from './infrastructure/wikidata-sagas';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
 const plexServices = (config?: PlexEnvironment, storage?: InventoryStorage) => {
@@ -62,6 +65,7 @@ interface CloudflareParts {
   statistics?: Pick<StatisticsOptions, 'store' | 'schedule'>;
   radar?: Pick<RadarOptions, 'store' | 'schedule'>;
   newEpisodes?: Pick<NewEpisodesOptions, 'store' | 'schedule'>;
+  sagas?: Pick<SagasOptions, 'store' | 'schedule'>;
 }
 
 /** Una lettura lenta non fa aspettare nessuno, ma deve finire. */
@@ -80,17 +84,34 @@ const recapOptions = (
       readLibraryTitles(client, plex, AbortSignal.timeout(RECAP_READ_MS), recap.animeLibraries),
   };
 
+const sagasOptions = (
+  parts: Pick<SagasOptions, 'store' | 'schedule'>,
+  library: () => Inventory | undefined
+): SagasOptions => ({
+  ...parts,
+  source: new WikidataSagas(),
+  library: () => {
+    const saved = library();
+    return saved && new Set([...saved.movie.keys(), ...saved.series.keys()]);
+  },
+});
+
 /** Il bot completo, uguale in locale e su Cloudflare: cambiano solo database e orologio. */
 export const configuredBot = (
   environment: Environment,
   database: BotDatabase,
   scheduler?: RecoveryScheduler,
-  { inventory, recap, statistics, radar, newEpisodes }: CloudflareParts = {}
+  { inventory, recap, statistics, radar, newEpisodes, sagas }: CloudflareParts = {}
 ): PlexBot => {
   const token = tmdbToken();
   const { client, ...plex } = plexServices(environment.plex, inventory);
   const tmdb = token ? new SqlTmdbSwitch(database) : undefined;
   const usage = usageConfig(process.env);
+  // La libreria che il bot rilegge ogni 30 minuti: nessuna chiamata in più a Plex.
+  const library = () =>
+    inventory &&
+    environment.plex &&
+    loadInventory(inventory, Date.now(), inventorySource(environment.plex))?.value;
   setContacts(environment.contacts);
   setServerName(environment.serverName);
   return createPlexBot({
@@ -102,11 +123,7 @@ export const configuredBot = (
     titles: titleCatalog(database),
     openCards: database.openCards,
     arrivals: database.arrivals,
-    films:
-      inventory && environment.plex
-        ? () =>
-            loadInventory(inventory, Date.now(), inventorySource(environment.plex!))?.value.movie
-        : undefined,
+    films: inventory && environment.plex ? () => library()?.movie : undefined,
     presentNotices: database.presentNotices,
     store: new SqlRequestStore(database),
     access: new SqlUserAccessStore(database),
@@ -125,9 +142,7 @@ export const configuredBot = (
             ...radar,
             tmdb,
             catalog: new TmdbRadar(token),
-            // La libreria che il bot rilegge ogni 30 minuti: nessuna chiamata in più a Plex.
-            library: () =>
-              loadInventory(inventory, Date.now(), inventorySource(environment.plex!))?.value,
+            library,
             wanted: () => wantedSeries(database),
           }
         : undefined,
@@ -141,6 +156,7 @@ export const configuredBot = (
             episodes: (keys) => readEpisodes(client, keys),
           }
         : undefined,
+    sagas: sagas && inventory && client && sagasOptions(sagas, library),
     tmdb,
     tvAttributionLogoUrl: token && process.env.TMDB_ATTRIBUTION_LOGO_URL,
     creditsImages: {

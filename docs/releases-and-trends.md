@@ -73,3 +73,25 @@ each. Then Plex is asked for the episodes of each series, because its list of se
 many they have. Two series with the same title are shown with their year. After three errors in a row
 the message says whether Plex or TMDB does not answer. The state is in the `bot_new_episodes` table, not
 written to Google Sheets; the last result is deleted after 150 days.
+
+## Sequels and spin-offs missing from Plex
+
+"Seguiti e spin-off", in `/aperte`, lists the sagas of which Plex has at least one title and lacks others
+that are already out, films and series together. A number opens a saga; "Non mi interessa" hides a title or
+the whole saga, also from later checks, and "Saghe nascoste" brings it back. Only administrators can use it;
+nothing runs by itself and nothing is requested.
+
+The links come from [Wikidata](https://www.wikidata.org), free and without a key: franchise and film series,
+plus the previous, next and derived titles of a single one. Wikidata receives the IMDb codes of the library
+and nothing else. TMDB is not used.
+
+- Short films, advertising, fan films, lists such as "best films", the whole catalogues of some studios and titles
+  with fewer than ten Wikimedia pages are left out.
+- A title that Wikidata does not link, or without a date, does not appear. One without an IMDb code on Plex
+  can appear as missing.
+- Dates are the first known release, sometimes only the year; a film can still be only in cinemas.
+
+The `sagas` alarm job does the whole check in one execution, with about sixteen external calls for three
+thousand titles, one after the other, and at most three minutes. Wikidata limits the computing time of each
+address, so after an error the check is repeated a minute later, up to three times. The state is in the
+`bot_sagas` table, not written to Google Sheets nor included in the backup file.

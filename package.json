@@ -1,6 +1,6 @@
 {
   "name": "plex-bot",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Telegram bot to request films and series on a Plex server",
   "main": "src/cloudflare/worker.ts",
   "scripts": {

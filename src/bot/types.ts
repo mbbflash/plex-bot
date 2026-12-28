@@ -13,6 +13,7 @@ import type { TmdbSwitch } from '../domain/tmdb-switch';
 import type { NewEpisodes } from './new-episodes';
 import type { Radar } from './radar/radar';
 import type { Recap } from './recap/recap';
+import type { Sagas } from './sagas';
 import type { Statistics } from './statistics/statistics';
 
 /** Porzione delle API grammY consumata dagli handler. */
@@ -47,6 +48,8 @@ export interface HandlerDependencies {
   radar?: Radar;
   /** Controllo degli episodi nuovi; assente senza TMDB o senza Plex. */
   newEpisodes?: NewEpisodes;
+  /** Seguiti e spin-off mancanti; assente senza Plex. */
+  sagas?: Sagas;
   titles?: TitleCatalog;
   /** L'ultima schermata di ogni chat; senza, i pulsanti superati restano visibili. */
   openCards?: OpenCards;
