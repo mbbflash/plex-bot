@@ -22,6 +22,7 @@ For the people who run it, in a private admin channel:
 - `/aperte` lists what is still waiting, and a requested film that appears on Plex is proposed for closing;
   one button there finds the [new episodes](docs/releases-and-trends.md#new-episodes-of-the-series-on-plex) of the series on Plex, another its
   [missing sequels and spin-offs](docs/releases-and-trends.md#sequels-and-spin-offs-missing-from-plex);
+- `/cerca` and a name list the [films of an actor or a director](docs/releases-and-trends.md#films-of-an-actor-or-a-director), on Plex and missing;
 - [viewing statistics](docs/statistics.md), [upcoming releases and popular titles that are
   missing](docs/releases-and-trends.md), and a [monthly recap](docs/recap.md) for a Telegram channel;
 - alerts when something stops working and an encrypted nightly backup on Google Drive.

@@ -1,6 +1,7 @@
 import type { Bot } from 'grammy';
 import type { RequestStore } from '../infrastructure/request-store';
 import type { SqlArrivals } from '../infrastructure/sql-arrivals';
+import type { WikidataPeople } from '../infrastructure/wikidata-people';
 import type { SqlPresentNotices } from '../infrastructure/sql-present-notices';
 import type { PlexAvailability } from '../domain/plex-availability';
 import type { PlexServerStatus } from '../domain/plex-server-status';
@@ -50,6 +51,8 @@ export interface HandlerDependencies {
   newEpisodes?: NewEpisodes;
   /** Seguiti e spin-off mancanti; assente senza Plex. */
   sagas?: Sagas;
+  /** I film di attori e registi; assente senza Plex. */
+  people?: Pick<WikidataPeople, 'search' | 'films'>;
   titles?: TitleCatalog;
   /** L'ultima schermata di ogni chat; senza, i pulsanti superati restano visibili. */
   openCards?: OpenCards;

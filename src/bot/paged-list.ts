@@ -4,6 +4,8 @@ import { bold, type Piece } from './ask/rich';
 interface PagedList {
   icon: string;
   title: string;
+  /** Una riga sotto il titolo. */
+  summary?: string;
   /** Il nome di ogni gruppo e le sue righe; quelli vuoti non si mostrano. */
   groups: [string, Piece[][]][];
   size: number;
@@ -12,7 +14,7 @@ interface PagedList {
 }
 
 /** Un elenco a gruppi diviso in pagine; una pagina che non c'è più porta all'ultima. */
-export const pagedList = ({ icon, title, groups, size, wanted, go }: PagedList) => {
+export const pagedList = ({ icon, title, summary, groups, size, wanted, go }: PagedList) => {
   const lines = groups.flatMap(([name, items]) =>
     items.map((line) => ({ header: `${name}, ${items.length}`, line }))
   );
@@ -23,6 +25,7 @@ export const pagedList = ({ icon, title, groups, size, wanted, go }: PagedList) 
     `${icon} `,
     bold(title),
     last ? `, pagina ${page + 1} di ${last + 1}` : '',
+    summary ? `\n${summary}` : '',
     ...shown.flatMap(({ header, line }, index) => [
       ...(header === shown[index - 1]?.header ? [] : ['\n\n', bold(header)]),
       '\n',

@@ -25,6 +25,7 @@ import { handleArrivalsCallback } from './handlers/arrivals-handler';
 import { handleOpenListCallback, handleOpenListCommand } from './handlers/open-list-handler';
 import { handleNewEpisodesCallback } from './handlers/new-episodes-handler';
 import { handleSagasCallback } from './handlers/sagas-handler';
+import { handlePeopleCallback, handlePeopleCommand } from './handlers/people-handler';
 import { handleRadarCallback, handleRadarCommand } from './handlers/radar-handler';
 import { handleRecapCallback, handleRecapCommand } from './handlers/recap-handler';
 import { NewEpisodes, type NewEpisodesOptions } from './new-episodes';
@@ -113,6 +114,7 @@ const registerUpdates = (
       !(await handleStatisticsCommand(channelPost, dependencies)) &&
       !(await handleRadarCommand(channelPost, dependencies)) &&
       !(await handleOpenListCommand(channelPost, dependencies)) &&
+      !(await handlePeopleCommand(channelPost, dependencies)) &&
       !(await handleRecoveryCommand(channelPost, dependencies)) &&
       !(await handleLimitsCommand(channelPost, dependencies))
     ) {
@@ -131,6 +133,7 @@ const registerUpdates = (
         !(await handleOpenListCallback(query, dependencies)) &&
         !(await handleNewEpisodesCallback(query, dependencies)) &&
         !(await handleSagasCallback(query, dependencies)) &&
+        !(await handlePeopleCallback(query, dependencies)) &&
         !(await handleArrivalsCallback(query, dependencies)) &&
         (await gate.callback(query));
     })(callbackQuery);
