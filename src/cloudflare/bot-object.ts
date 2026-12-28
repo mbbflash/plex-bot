@@ -12,6 +12,7 @@ import { readUsage, usageConfig } from '../infrastructure/cloudflare-usage';
 import { SqlViewing } from '../infrastructure/sql-viewing';
 import { SqlNewEpisodes } from '../infrastructure/sql-new-episodes';
 import { SqlRadar } from '../infrastructure/sql-radar';
+import { SqlSagas } from '../infrastructure/sql-sagas';
 import { SqlRecap } from '../infrastructure/sql-recap';
 import { savedInventory } from './saved-inventory';
 import { newSeriesRound } from '../bot/tv-recovery';
@@ -62,6 +63,10 @@ export class PlexBotObject extends DurableObject {
       newEpisodes: {
         store: new SqlNewEpisodes(ctx.storage.sql),
         schedule: () => this.jobs.schedule('new-episodes', Date.now()),
+      },
+      sagas: {
+        store: new SqlSagas(ctx.storage.sql),
+        schedule: () => this.jobs.schedule('sagas', Date.now()),
       },
     });
     if (process.env.GOOGLE_SPREADSHEET_ID?.trim()) {
@@ -225,6 +230,12 @@ export class PlexBotObject extends DurableObject {
         await this.jobs.schedule('new-episodes', Date.now() + wait);
       }
     },
+    sagas: async () => {
+      const wait = await this.bot.sagas?.run();
+      if (wait !== undefined) {
+        await this.jobs.schedule('sagas', Date.now() + wait);
+      }
+    },
     guard: async () => {
       await this.guard.check();
       if (this.guard.backupDue()) {
@@ -260,6 +271,9 @@ export class PlexBotObject extends DurableObject {
     }
     if (this.bot.newEpisodes?.due()) {
       await this.jobs.schedule('new-episodes', now + 9);
+    }
+    if (this.bot.sagas?.due()) {
+      await this.jobs.schedule('sagas', now + 10);
     }
     // Dopo la rilettura della libreria.
     await this.jobs.schedule('arrivals', now + 8);

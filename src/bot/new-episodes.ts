@@ -1,4 +1,4 @@
-import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'grammy/types';
+import type { InlineKeyboardButton } from 'grammy/types';
 import { romeDay } from '../domain/calendar-day';
 import { runWithConcurrency } from '../domain/concurrency';
 import { formatItalianImdbUrl } from '../domain/imdb-identity';
@@ -14,10 +14,10 @@ import type {
   SqlNewEpisodes,
 } from '../infrastructure/sql-new-episodes';
 import type { RadarCatalog } from '../infrastructure/tmdb-radar';
-import { bold, rich, type Piece } from './ask/rich';
+import { bold, type Piece } from './ask/rich';
 import { logCallbackFailure } from './callback-feedback';
+import { ChannelList } from './channel-list';
 import { pagedList } from './paged-list';
-import { isMessageNotModified } from './telegram-messages';
 import type { TelegramApi } from './types';
 
 /** Di solito fino a tre chiamate per serie; ogni esecuzione ne ha 50 e pochi millisecondi. */
@@ -149,12 +149,14 @@ export interface NewEpisodesOptions {
 /** Cerca, quando glielo chiedono, che cosa è uscito dopo l'ultimo episodio su Plex. */
 export class NewEpisodes {
   private readonly now: () => number;
+  private readonly list: ChannelList;
 
   constructor(
     private readonly options: NewEpisodesOptions,
-    private readonly api: TelegramApi,
-    private readonly adminChannel: string
+    api: TelegramApi,
+    adminChannel: string
   ) {
+    this.list = new ChannelList(api, adminChannel);
     this.now = options.now ?? Date.now;
   }
 
@@ -170,10 +172,9 @@ export class NewEpisodes {
     if (!running) {
       const run = { total: 0, found: [], failures: 0, shownAt: this.now() };
       if (message === undefined) {
-        const sent = await this.api.sendMessage(this.adminChannel, ...this.content(progress(run)));
-        store.run = { ...run, message: sent.message_id };
+        store.run = { ...run, message: await this.list.send(progress(run)) };
       } else {
-        await this.edit(message, progress(run));
+        await this.list.edit(message, progress(run));
         store.run = { ...run, message };
       }
     }
@@ -267,7 +268,7 @@ export class NewEpisodes {
       return run;
     }
     try {
-      await this.edit(run.message, progress(run));
+      await this.list.edit(run.message, progress(run));
     } catch (error) {
       // Il lavoro fatto conta più dell'avanzamento.
       logCallbackFailure('new-episodes', error);
@@ -279,7 +280,11 @@ export class NewEpisodes {
     this.options.store.run = undefined;
     const [title, text] = problems[problem];
     try {
-      await this.edit(message, ['⚠️ ', bold(title), `\n\n${text}`], [[startButton('🔄 Riprova')]]);
+      await this.list.edit(
+        message,
+        ['⚠️ ', bold(title), `\n\n${text}`],
+        [[startButton('🔄 Riprova')]]
+      );
     } catch (error) {
       logCallbackFailure('new-episodes', error);
     }
@@ -292,22 +297,6 @@ export class NewEpisodes {
     old?: boolean
   ): Promise<void> {
     const { pieces, keyboard } = resultPage(found, page, old);
-    await this.edit(message, pieces, keyboard);
-  }
-
-  private content(pieces: Piece[], inline_keyboard: InlineKeyboardButton[][] = []) {
-    const { text, entities } = rich(pieces);
-    const reply_markup: InlineKeyboardMarkup = { inline_keyboard };
-    return [text, { entities, link_preview_options: { is_disabled: true }, reply_markup }] as const;
-  }
-
-  private async edit(message: number, pieces: Piece[], keyboard?: InlineKeyboardButton[][]) {
-    try {
-      await this.api.editMessageText(this.adminChannel, message, ...this.content(pieces, keyboard));
-    } catch (error) {
-      if (!isMessageNotModified(error)) {
-        throw error;
-      }
-    }
+    await this.list.edit(message, pieces, keyboard);
   }
 }

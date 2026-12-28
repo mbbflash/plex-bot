@@ -26,6 +26,7 @@ const bot = {
   radar: undefined as { due: () => boolean; run: () => Promise<number | undefined> } | undefined,
   newEpisodes: undefined as
     { due: () => boolean; run: () => Promise<number | undefined> } | undefined,
+  sagas: undefined as { due: () => boolean; run: () => Promise<number | undefined> } | undefined,
   recap: undefined as { due: () => boolean; run: () => Promise<void> } | undefined,
   api: { getWebhookInfo: jest.fn(async () => ({ url: 'x' })), sendMessage: jest.fn() },
 };
@@ -260,6 +261,7 @@ it('prepares the statistics in their own executions, and samples Plex with its c
 it.each([
   ['radar', 'radar'],
   ['newEpisodes', 'new-episodes'],
+  ['sagas', 'sagas'],
 ] as const)('goes on with %s one execution at a time', async (part, job) => {
   const instance = object();
   const run = jest

@@ -24,11 +24,13 @@ import { announceArrivals } from './arrivals';
 import { handleArrivalsCallback } from './handlers/arrivals-handler';
 import { handleOpenListCallback, handleOpenListCommand } from './handlers/open-list-handler';
 import { handleNewEpisodesCallback } from './handlers/new-episodes-handler';
+import { handleSagasCallback } from './handlers/sagas-handler';
 import { handleRadarCallback, handleRadarCommand } from './handlers/radar-handler';
 import { handleRecapCallback, handleRecapCommand } from './handlers/recap-handler';
 import { NewEpisodes, type NewEpisodesOptions } from './new-episodes';
 import { Radar, type RadarOptions } from './radar/radar';
 import { Recap, type RecapOptions } from './recap/recap';
+import { Sagas, type SagasOptions } from './sagas';
 import { handleStatisticsCallback, handleStatisticsCommand } from './handlers/statistics-handler';
 import { Statistics, type StatisticsOptions } from './statistics/statistics';
 import { RecoveryPanel } from './recovery-panel';
@@ -39,7 +41,7 @@ import { withDefaultDependencies } from './dependencies';
 
 interface BotOptions extends Omit<
   HandlerDependencies,
-  'api' | 'recap' | 'statistics' | 'radar' | 'newEpisodes'
+  'api' | 'recap' | 'statistics' | 'radar' | 'newEpisodes' | 'sagas'
 > {
   token: string;
   botInfo?: BotFullInfo;
@@ -49,6 +51,7 @@ interface BotOptions extends Omit<
   statistics?: StatisticsOptions;
   radar?: RadarOptions;
   newEpisodes?: NewEpisodesOptions;
+  sagas?: SagasOptions;
   label?: string;
 }
 
@@ -81,6 +84,8 @@ export type PlexBot = Bot & {
   /** Assente senza TMDB o senza Plex. */
   radar?: Radar;
   newEpisodes?: NewEpisodes;
+  /** Assente senza Plex. */
+  sagas?: Sagas;
 };
 
 /** Le azioni admin verificano da sé i permessi; tutto il resto passa dal controllo accessi. */
@@ -125,6 +130,7 @@ const registerUpdates = (
         !(await handleRadarCallback(query, dependencies)) &&
         !(await handleOpenListCallback(query, dependencies)) &&
         !(await handleNewEpisodesCallback(query, dependencies)) &&
+        !(await handleSagasCallback(query, dependencies)) &&
         !(await handleArrivalsCallback(query, dependencies)) &&
         (await gate.callback(query));
     })(callbackQuery);
@@ -197,14 +203,16 @@ const adminReports = (
     statistics,
     radar,
     newEpisodes,
+    sagas,
     logChannel,
-  }: Pick<BotOptions, 'recap' | 'statistics' | 'radar' | 'newEpisodes' | 'logChannel'>,
+  }: Pick<BotOptions, 'recap' | 'statistics' | 'radar' | 'newEpisodes' | 'sagas' | 'logChannel'>,
   api: HandlerDependencies['api']
 ) => ({
   recap: recap && new Recap(recap, api, logChannel),
   statistics: statistics && new Statistics(statistics, api, logChannel),
   radar: radar && new Radar(radar, api, logChannel),
   newEpisodes: newEpisodes && new NewEpisodes(newEpisodes, api, logChannel),
+  sagas: sagas && new Sagas(sagas, api, logChannel),
 });
 
 export const createPlexBot = ({
@@ -220,10 +228,11 @@ export const createPlexBot = ({
   if (label) {
     bot.api.config.use(labelChannelMessages(options.logChannel, label));
   }
+  const reports = adminReports(options, bot.api);
   const dependencies: HandlerDependencies = {
     ...options,
     api: bot.api,
-    ...adminReports(options, bot.api),
+    ...reports,
     store,
     // Vale anche per chi amministrava il canale ed è tornato in attesa.
     excluded: async (user) => ((await access.get(user))?.status ?? 'approved') !== 'approved',
@@ -279,10 +288,7 @@ export const createPlexBot = ({
     },
     recoverSeries: (round: SeriesRound) => recoverSeries(round),
     plexReachable: plexCheck(options),
-    recap: dependencies.recap,
-    statistics: dependencies.statistics,
-    radar: dependencies.radar,
-    newEpisodes: dependencies.newEpisodes,
+    ...reports,
     refreshPlex: async () => options.plex?.refresh?.(),
     ...noticeJobs(dependencies),
     announceArrivals: () => serializeBotUpdate(() => announceArrivals(dependencies)),
