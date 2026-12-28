@@ -79,19 +79,36 @@ it('uses the bot like a person, the last time after it was unloaded', async () =
 });
 
 it('stops early when the bot keeps failing or does not answer', async () => {
-  expect(await tryBot(async () => new Response('', { status: 500 }))).toHaveLength(3);
-  expect(await tryBot(() => Promise.reject(new Error('offline')))).toHaveLength(3);
+  const refused = await tryBot(async () => new Response('', { status: 500 }));
+  expect(refused).toHaveLength(3);
+  expect(refused[0].problem).toMatch(/^alle \d\d:\d\d:\d\d UTC; risposta 500$/);
+  const silent = await tryBot(() =>
+    Promise.reject(new TypeError('https://bot.test', { cause: { code: 'ECONNRESET' } }))
+  );
+  expect(silent).toHaveLength(3);
+  expect(silent[0].problem).toMatch(/nessuna risposta, ECONNRESET$/);
 });
 
 const good = plan.map(({ idle }) => timing(100, idle));
-const failed = [...good.slice(1), timing(1, false, false)];
+const failed = [
+  ...good.slice(1),
+  { ...timing(1, false, false), problem: 'alle 11:59:07 UTC; risposta 401' },
+];
 const clean = { executions: 40, errors: 0, delivered: 4, complete: true };
 const base = { timings: good, logs: clean, plex: true as boolean | undefined, passed: true };
 it.each([
   ['everything works', { ...base, text: 'Plex rispondeva' }],
   ['Plex is off', { ...base, plex: false, text: 'con Plex spento' }],
   ['Plex is not configured', { ...base, plex: undefined, text: 'Prova superata' }],
-  ['an operation fails', { ...base, timings: failed, passed: false, text: '20 su 21' }],
+  [
+    'an operation fails',
+    {
+      ...base,
+      timings: failed,
+      passed: false,
+      text: '20 su 21\n  - apertura alle 11:59:07 UTC; risposta 401, dopo 1 ms',
+    },
+  ],
   ['it stops early', { ...base, timings: good.slice(0, 3), passed: false, text: '3 su 21' }],
   [
     'it fails, Plex off',
