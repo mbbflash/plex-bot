@@ -48,6 +48,7 @@ export class PlexBotObject extends DurableObject {
     const viewing = new SqlViewing(ctx.storage.sql);
     this.bot = configuredBot(environment, database, this.jobs, {
       inventory: savedInventory(ctx.storage.sql),
+      plexAddress: savedInventory(ctx.storage.sql, 'plex-address'),
       recap: {
         store: new SqlRecap(ctx.storage.sql, database),
         schedule: () => this.jobs.schedule('recap', Date.now()),

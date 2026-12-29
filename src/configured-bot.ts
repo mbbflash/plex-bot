@@ -37,11 +37,15 @@ import { wantedSeries } from './infrastructure/wanted-series';
 import { WikidataSagas } from './infrastructure/wikidata-sagas';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
-const plexServices = (config?: PlexEnvironment, storage?: InventoryStorage) => {
+const plexServices = (
+  config?: PlexEnvironment,
+  storage?: InventoryStorage,
+  addressStorage?: InventoryStorage
+) => {
   if (!config) {
     return {};
   }
-  const client = new PlexClient(config);
+  const client = new PlexClient(config, undefined, { addressStorage });
   return {
     client,
     plex: new CachedPlexAvailability(config, client, { storage }),
@@ -59,6 +63,8 @@ const titleCatalog = (database: BotDatabase) =>
 
 interface CloudflareParts {
   inventory?: InventoryStorage;
+  /** L'ultimo indirizzo del server, per quando plex.tv non risponde. */
+  plexAddress?: InventoryStorage;
   /** Il recap ha bisogno di un orologio, quindi esiste solo su Cloudflare. */
   recap?: Pick<RecapOptions, 'store' | 'schedule'>;
   /** Come il recap, si preparano da sole di notte. */
@@ -101,10 +107,10 @@ export const configuredBot = (
   environment: Environment,
   database: BotDatabase,
   scheduler?: RecoveryScheduler,
-  { inventory, recap, statistics, radar, newEpisodes, sagas }: CloudflareParts = {}
+  { inventory, plexAddress, recap, statistics, radar, newEpisodes, sagas }: CloudflareParts = {}
 ): PlexBot => {
   const token = tmdbToken();
-  const { client, ...plex } = plexServices(environment.plex, inventory);
+  const { client, ...plex } = plexServices(environment.plex, inventory, plexAddress);
   const tmdb = token ? new SqlTmdbSwitch(database) : undefined;
   const usage = usageConfig(process.env);
   // La libreria che il bot rilegge ogni 30 minuti: nessuna chiamata in più a Plex.

@@ -15,7 +15,9 @@ type RecoveryScheduler = NonNullable<Parameters<typeof configuredBot>[2]>;
 const environment = { token: '99:test', logChannel: '-1', plex: {} } as Environment;
 
 it('shares one Plex client between availability and status services', () => {
-  configuredBot(environment, memoryDatabase().database);
+  const plexAddress = { load: () => undefined, save: () => {} };
+  configuredBot(environment, memoryDatabase().database, undefined, { plexAddress });
+  expect(jest.mocked(PlexClient).mock.calls[0][2]).toEqual({ addressStorage: plexAddress });
   const [client] = jest.mocked(PlexClient).mock.instances;
   expect(PlexClient).toHaveBeenCalledTimes(1);
   expect(jest.mocked(CachedPlexAvailability).mock.calls[0][1]).toBe(client);
