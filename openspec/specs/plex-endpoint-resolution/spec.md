@@ -68,6 +68,25 @@ Il sistema SHALL memorizzare l'endpoint risolto per un intervallo finito e SHALL
 - **WHEN** l'endpoint risponde con un errore di autenticazione
 - **THEN** il sistema restituisce un errore di autenticazione senza ruotare ciecamente fra altri endpoint
 
+### Requirement: Ultimo indirizzo conosciuto
+
+Il sistema SHALL conservare nel proprio database l'ultimo indirizzo ottenuto da Plex Resources, legato al machine identifier configurato, e SHALL usarlo quando la discovery non riesce o non dà candidati, prima del base URL statico. L'indirizzo conservato SHALL superare gli stessi controlli di schema, hostname e relay di uno appena scoperto e la stessa verifica del machine identifier. Il sistema SHALL NOT riportarlo in log, messaggi, report o backup. Senza un indirizzo conservato né un base URL statico, una discovery scaduta o interrotta dalla rete SHALL essere ripetuta una sola volta entro il budget del controllo.
+
+#### Scenario: Resources non risponde dopo un riavvio del processo
+
+- **WHEN** il processo è ripartito, Plex Resources non risponde e un indirizzo è conservato
+- **THEN** il sistema contatta il server a quell'indirizzo
+
+#### Scenario: Server configurato cambiato
+
+- **WHEN** l'indirizzo conservato appartiene a un machine identifier diverso da quello configurato
+- **THEN** il sistema non lo contatta e non gli invia alcun token
+
+#### Scenario: Indirizzo non salvabile
+
+- **WHEN** il database rifiuta la scrittura dell'indirizzo
+- **THEN** il controllo prosegue con l'indirizzo appena scoperto
+
 ### Requirement: Fallback statico di migrazione
 
 Quando un base URL statico è configurato, il sistema SHALL poterlo usare dopo una discovery senza candidati utilizzabili o non riuscita, SHALL sottoporlo alla stessa verifica del machine identifier e SHALL trattarlo come fallback anziché come fonte primaria. Quando nessun fallback è configurato, un errore di discovery SHALL produrre un errore controllato senza richiedere un aggiornamento di configurazione durante l'esecuzione.
@@ -79,7 +98,7 @@ Quando un base URL statico è configurato, il sistema SHALL poterlo usare dopo u
 
 #### Scenario: Resources non disponibile senza fallback
 
-- **WHEN** Plex Resources non è raggiungibile e nessun base URL statico è configurato
+- **WHEN** Plex Resources non è raggiungibile, nessun indirizzo è conservato e nessun base URL statico è configurato
 - **THEN** il sistema termina la risoluzione con un errore controllato destinato a produrre `unknown`
 
 ### Requirement: Budget e diagnostica della risoluzione

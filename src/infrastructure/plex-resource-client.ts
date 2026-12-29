@@ -46,7 +46,11 @@ const failureReason = (error: unknown): PlexFailureReason =>
   isTimeoutError(error) ? 'timeout' : 'network';
 
 export interface PlexResourceSource {
-  connections(machineId: string, signal?: AbortSignal): Promise<PlexResourceConnection[]>;
+  connections(
+    machineId: string,
+    signal?: AbortSignal,
+    timeoutMs?: number
+  ): Promise<PlexResourceConnection[]>;
 }
 
 export class PlexResourceClient implements PlexResourceSource {
@@ -56,7 +60,11 @@ export class PlexResourceClient implements PlexResourceSource {
     private readonly timeoutMs = 1_000
   ) {}
 
-  async connections(machineId: string, signal?: AbortSignal): Promise<PlexResourceConnection[]> {
+  async connections(
+    machineId: string,
+    signal?: AbortSignal,
+    timeoutMs = this.timeoutMs
+  ): Promise<PlexResourceConnection[]> {
     let response: Response;
     try {
       response = await this.fetcher(RESOURCES_URL, {
@@ -64,8 +72,8 @@ export class PlexResourceClient implements PlexResourceSource {
         redirect: 'error',
         headers: { Accept: 'application/xml', 'X-Plex-Token': this.token },
         signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)])
-          : AbortSignal.timeout(this.timeoutMs),
+          ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+          : AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       throw new PlexClientError(failureReason(error));

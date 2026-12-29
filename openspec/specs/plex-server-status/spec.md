@@ -70,13 +70,24 @@ Il sistema SHALL restituire `up` soltanto quando il server è raggiungibile e pr
 
 ### Requirement: Budget e recupero endpoint
 
-Discovery, probe, invalidazione e un eventuale singolo retry SHALL condividere un budget complessivo massimo di otto secondi. La discovery SHALL avere una scadenza massima di un secondo, il primo probe SHALL avere una scadenza massima di 2,5 secondi e il secondo probe SHALL avere una scadenza massima di tre secondi; ogni fase SHALL inoltre rispettare il tempo complessivo residuo. Un errore endpoint qualificante SHALL invalidare immediatamente l'endpoint usato, anche quando il tentativo ha raggiunto la propria scadenza, e SHALL attivare al massimo una rediscovery e un secondo probe quando resta tempo nel budget complessivo.
+Discovery, probe, invalidazione e un eventuale singolo retry SHALL condividere un budget complessivo massimo di otto secondi. Ogni discovery SHALL avere una scadenza massima di due secondi, il primo probe SHALL avere una scadenza massima di 2,5 secondi e il secondo probe SHALL avere una scadenza massima di tre secondi; ogni fase SHALL inoltre rispettare il tempo complessivo residuo. Un errore endpoint qualificante SHALL invalidare immediatamente l'endpoint usato, anche quando il tentativo ha raggiunto la propria scadenza, e SHALL attivare al massimo una rediscovery e un secondo probe quando resta tempo nel budget complessivo. Una discovery scaduta o interrotta dalla rete SHALL NOT bastare a dichiarare il server non raggiungibile quando si conosce il suo ultimo indirizzo.
 
 #### Scenario: Endpoint cacheato obsoleto
 
 - **WHEN** il primo probe verso un endpoint cacheato raggiunge la propria scadenza o fallisce per un altro errore qualificante
 - **THEN** il sistema invalida l'endpoint prima di decidere se eseguire il retry
 - **AND** se resta tempo nel budget complessivo esegue una nuova discovery e al massimo un secondo probe
+
+#### Scenario: Plex.tv non risponde
+
+- **WHEN** la discovery non riesce e l'ultimo indirizzo conosciuto del server risponde
+- **THEN** lo stato è `up`
+
+#### Scenario: Non risponde nemmeno l'ultimo indirizzo
+
+- **WHEN** la discovery non riesce e il probe dell'ultimo indirizzo conosciuto fallisce
+- **THEN** il sistema ripete una sola volta discovery e probe
+- **AND** se falliscono ancora lo stato è `unreachable`
 
 #### Scenario: Endpoint funzionante sul percorso rapido
 
