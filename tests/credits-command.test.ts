@@ -23,9 +23,9 @@ it.each(['/credits', '/CREDITS@plex_bot', '/about'])('answers %s as plain text',
 
 it('shows version, build and date only to administrators', async () => {
   const deps = { api: buildApi().api, logChannel: '-100' };
-  expect(appVersion).toEqual({ version: '3.4.1', buildNumber: 0, releaseDate: '2026-12-28' });
+  expect(appVersion).toEqual({ version: '3.4.1', buildNumber: 0, releaseDate: '2026-12-29' });
   expect((await creditsMessage(deps, true)).text).toMatch(
-    /\n\nPlex bot ver 3\.4\.1 build 0\nrilasciato il 28\/12\/2026$/
+    /\n\nPlex bot ver 3\.4\.1 build 0\nrilasciato il 29\/12\/2026$/
   );
   expect((await creditsMessage(deps)).text).not.toContain('ver 3.4.1');
 });
