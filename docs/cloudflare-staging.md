@@ -150,8 +150,9 @@ starts, once a day while it lasts and once when it is solved:
 | The backup on Google Drive fails                          | 2 days         |
 | The usage of the free plan cannot be read                 | 6 hours        |
 
-When Plex is configured the bot also checks every five minutes that it can reach it, with one or
-two calls. After two failed checks in a row the channel receives "Plex è offline"; when Plex answers
+When Plex is configured the bot also checks every five minutes that it can reach it, with two to
+four calls. It asks plex.tv for the address of the server and, when plex.tv does not answer, uses the
+last one it knows; only a server that does not answer there either counts as off. After two failed checks in a row the channel receives "Plex è offline"; when Plex answers
 again it receives "Plex è tornato online" with the duration, and the bot reads the library again.
 There is nothing in between. A restart shorter than that goes unnoticed. The bot only sees
 that it cannot connect, so a computer that is off or a home line that is down look the same.

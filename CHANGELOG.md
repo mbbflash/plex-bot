@@ -16,6 +16,13 @@ seguono [Semantic Versioning](https://semver.org/lang/it/); il formato si ispira
   come 2.0.1 e seguenti, perché la 2.1 indicava già la versione di ottobre.
 - Dalla 2.1 alla 2.6 il bot usava due numeri; la 2.6 di allora è la 2.6.0 di oggi.
 
+## [3.4.1] - non rilasciata
+
+### Corretto
+
+- Il bot non segnala più Plex offline quando è soltanto plex.tv a non rispondere; prova l'ultimo indirizzo
+  conosciuto del server e avvisa solo se non risponde nemmeno quello (Claude per @mbbflash).
+
 ## [3.4.0] - 2026-12-28
 
 ### Aggiunto

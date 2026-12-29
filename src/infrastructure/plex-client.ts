@@ -5,6 +5,7 @@ import type { PlexEndpointResolver, ResolvedPlexEndpoint } from './plex-endpoint
 import { PlexResourceClient } from './plex-resource-client';
 import { boundedText } from './bounded-body';
 import { globalFetch } from './global-fetch';
+import type { InventoryStorage } from './plex-inventory';
 import type { MediaContainer, PlexMetadata, PlexResponse, PlexSection } from './plex-types';
 
 export type { PlexMetadata, PlexSection } from './plex-types';
@@ -15,6 +16,8 @@ interface PlexClientOptions {
   timeoutMs?: number;
   probeTimeoutMs?: readonly [first: number, second: number];
   resolver?: PlexEndpointResolver;
+  /** Dove tenere l'ultimo indirizzo conosciuto del server. */
+  addressStorage?: InventoryStorage;
 }
 
 interface PlexRequestOptions {
@@ -22,6 +25,8 @@ interface PlexRequestOptions {
   timeoutMs?: number;
 }
 
+/** Il controllo dello stato aspetta plex.tv più di una ricerca, che ha qualcuno davanti. */
+const PROBE_DISCOVERY_MS = 2_000;
 /** Pagine più grandi fanno meno richieste: Cloudflare Free ne ammette 50 per operazione. */
 const PAGE_SIZE = 300;
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
@@ -49,7 +54,8 @@ export class PlexClient {
       options.resolver ??
       new CachedPlexEndpointResolver(
         config,
-        new PlexResourceClient(config.discoveryToken, fetcher, Math.min(this.timeoutMs, 1_000))
+        new PlexResourceClient(config.discoveryToken, fetcher, Math.min(this.timeoutMs, 1_000)),
+        { storage: options.addressStorage }
       );
   }
 
@@ -64,7 +70,7 @@ export class PlexClient {
         await this.verifyEndpoint(endpoint, signal, this.probeTimeoutMs[attempt]);
       },
       signal,
-      false
+      { verify: false, discoveryMs: PROBE_DISCOVERY_MS }
     );
   }
 
@@ -194,18 +200,21 @@ export class PlexClient {
   private async withServer<T>(
     operation: (endpoint: ResolvedPlexEndpoint, attempt: 0 | 1) => Promise<T>,
     signal?: AbortSignal,
-    verify = true
+    { verify = true, discoveryMs }: { verify?: boolean; discoveryMs?: number } = {}
   ): Promise<T> {
     for (const attempt of [0, 1] as const) {
-      const endpoint = await this.resolver.resolve(signal);
+      let endpoint: ResolvedPlexEndpoint | undefined;
       try {
+        endpoint = await this.resolver.resolve(signal, discoveryMs);
         if (verify) {
           await this.ensureVerified(endpoint, signal);
         }
         return await operation(endpoint, attempt);
       } catch (error) {
-        const endpointFailure = this.invalidateFailedEndpoint(endpoint, error);
-        if (attempt !== 0 || signal?.aborted || !endpointFailure) {
+        const retry = endpoint
+          ? this.invalidateFailedEndpoint(endpoint, error)
+          : error instanceof PlexClientError && ['timeout', 'network'].includes(error.reason);
+        if (attempt !== 0 || signal?.aborted || !retry) {
           throw error;
         }
       }
