@@ -67,8 +67,9 @@ an error of the bot.
 
 Two more jobs start by themselves, and neither can undo the publication:
 
-- Tag and release creates `vX.Y.Z` on the published commit, with the first section of `CHANGELOG.md` as
-  notes and the list of the components (`npm run sbom`) attached. It is the only job that can write to
+- Tag and release creates `vX.Y.Z` on the published commit, with the sections of
+  `CHANGELOG.md` written since the last release as notes and the list of the components
+  (`npm run sbom`) attached. It is the only job that can write to
   the repository and it has no secrets. A version published again keeps its first tag and release.
 - Check production watches the bot for 32 minutes, a full round of the periodic jobs. It counts the
   errors in the logs of Cloudflare and asks Telegram whether it is connected to this Worker and

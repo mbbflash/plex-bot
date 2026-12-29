@@ -133,7 +133,9 @@ jobs:
             echo "- ✅ La release $tag esiste già" >> "$GITHUB_STEP_SUMMARY"
             exit
           fi
-          awk '/^## \[/ { section++; next } section == 1' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # Every version since the last release, which can be several steps behind.
+          last=$(gh release view --json tagName --jq .tagName)
+          awk -v last="## [${last#v}]" 'index($0, last) == 1 { exit } /^## \[/ { found = 1 } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" ./*.cdx.json --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
           echo "- ✅ Release $tag creata, con l'elenco dei componenti" >> "$GITHUB_STEP_SUMMARY"
         env:

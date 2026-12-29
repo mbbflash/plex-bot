@@ -40,12 +40,17 @@ La prova SHALL distinguere Plex che non risponde da un errore del bot e SHALL di
 
 ### Requirement: Release dopo la produzione
 
-Dopo una pubblicazione riuscita in produzione GitHub SHALL creare il tag `vX.Y.Z` su quel commit e la release con le note del changelog e l'elenco dei componenti. Solo quel lavoro SHALL poter scrivere nella repository, e SHALL NOT ricevere le chiavi dei bot.
+Dopo una pubblicazione riuscita in produzione GitHub SHALL creare il tag `vX.Y.Z` su quel commit e la release con le note del changelog di tutte le versioni uscite dopo l'ultima release e l'elenco dei componenti. Solo quel lavoro SHALL poter scrivere nella repository, e SHALL NOT ricevere le chiavi dei bot.
 
 #### Scenario: Versione nuova
 
 - **WHEN** la produzione viene pubblicata con una versione senza release
 - **THEN** compaiono il tag e la release con l'elenco dei componenti
+
+#### Scenario: Più versioni insieme
+
+- **WHEN** dall'ultima release sono uscite più versioni
+- **THEN** le note le riportano tutte, dalla più recente
 
 #### Scenario: Stessa versione ripubblicata
 
