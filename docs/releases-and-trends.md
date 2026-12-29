@@ -95,3 +95,16 @@ The `sagas` alarm job does the whole check in one execution, with about sixteen 
 thousand titles, one after the other, and at most three minutes. Wikidata limits the computing time of each
 address, so after an error the check is repeated a minute later, up to three times. The state is in the
 `bot_sagas` table, not written to Google Sheets nor included in the backup file.
+
+## Films of an actor or a director
+
+`/cerca` followed by a name, in the admin channel, lists the films directed, played or voiced by that person,
+first those on Plex and then those already out that are missing. A surname alone or a small mistake is
+enough; when several people match, a number chooses one. "Solo quelli che mancano" hides what is on Plex.
+Titles open their IMDb page and nothing is requested.
+
+People and films come from Wikidata, which receives only the name typed. Short films, TV specials and
+miniseries, and documentaries where the person only appears, are left out; a cast that Wikidata does not
+have in full loses some titles, and the message says so. The comparison uses the last reading of the library,
+by IMDb code. Nothing is stored; a filmography stays in memory for 15 minutes. After an error the search is
+repeated once, then the message says that Wikidata does not answer.

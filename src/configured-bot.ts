@@ -34,6 +34,7 @@ import { SqlTmdbSwitch } from './infrastructure/sql-tmdb-switch';
 import { createTitleCatalog } from './infrastructure/titles';
 import { TmdbRadar } from './infrastructure/tmdb-radar';
 import { wantedSeries } from './infrastructure/wanted-series';
+import { WikidataPeople } from './infrastructure/wikidata-people';
 import { WikidataSagas } from './infrastructure/wikidata-sagas';
 
 /** Disponibilità e stato del server condividono lo stesso client Plex. */
@@ -163,6 +164,7 @@ export const configuredBot = (
           }
         : undefined,
     sagas: sagas && inventory && client && sagasOptions(sagas, library),
+    people: inventory && environment.plex ? new WikidataPeople() : undefined,
     tmdb,
     tvAttributionLogoUrl: token && process.env.TMDB_ATTRIBUTION_LOGO_URL,
     creditsImages: {

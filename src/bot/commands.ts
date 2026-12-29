@@ -11,6 +11,7 @@ export const telegramCommands: BotCommand[] = [
 
 export const adminRecoveryCommands: BotCommand[] = [
   { command: 'aperte', description: 'Le richieste e i problemi che aspettano te.' },
+  { command: 'cerca', description: 'I film di un attore o di un regista.' },
   { command: 'utenti', description: 'Gestisci chi può usare il bot.' },
   { command: 'limiti', description: 'Quanto resta del piano gratuito di Cloudflare.' },
   { command: 'statistiche', description: 'Chi guarda Plex, quanto e che cosa.' },

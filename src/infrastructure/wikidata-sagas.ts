@@ -1,14 +1,11 @@
 import { validAirDate } from '../domain/calendar-day';
 import { findSagas, type Saga, type SagaLink } from '../domain/sagas';
 import { singleLine } from '../domain/user-text';
-import { boundedText } from './bounded-body';
 import { globalFetch } from './global-fetch';
-
-type Row = Partial<Record<string, string>>;
+import { entity, imdbId, inOrder, label, readWikidata, type Row } from './wikidata';
 
 /** Per tutto il controllo: finché dura, gli altri lavori della sveglia aspettano. */
 const TIMEOUT_MS = 180_000;
-const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_NAME = 60;
 /** Con questi gruppi una libreria di migliaia di titoli resta sotto le 50 chiamate per esecuzione. */
 const LIBRARY_BATCH = 1_000;
@@ -17,17 +14,6 @@ const NAME_BATCH = 500;
 
 /** Cataloghi di uno studio, che Wikidata descrive come serie di film; ogni film è una storia a sé. */
 const catalogs = new Set(['Q26196748', 'Q56070713', 'Q104830727', 'Q906232']);
-
-/** Senza, Wikidata riordina la ricerca e la fa durare fino al limite di tempo. */
-const inOrder = 'hint:Query hint:optimizer "None".';
-
-const label = (item: string) =>
-  `${['it', 'mul', 'en']
-    .map(
-      (language) =>
-        `OPTIONAL{?${item} rdfs:label ?${language}. FILTER(LANG(?${language})="${language}")}`
-    )
-    .join(' ')} BIND(COALESCE(?it,?mul,?en) AS ?label)`;
 
 /**
  * I titoli collegati a `?saga`. Restano fuori corti, pubblicità, opere amatoriali e titoli con meno di
@@ -52,9 +38,6 @@ const batches = (values: string[], size: number): string[][] =>
   );
 
 const entities = (ids: string[]): string => ids.map((id) => `wd:${id}`).join(' ');
-
-const imdbId = /^tt\d{1,12}$/;
-const entity = (value = ''): string => /\/(Q\d{1,12})$/.exec(value)?.[1] ?? '';
 
 /** Chiunque può scrivere su Wikidata: passa solo ciò che ha la forma attesa. */
 const linkOf = (row: Row): SagaLink[] => {
@@ -120,23 +103,7 @@ export class WikidataSagas {
     return findSagas(links, names, owned);
   }
 
-  private async read(query: string, signal: AbortSignal): Promise<Row[]> {
-    const response = await this.fetcher('https://query.wikidata.org/sparql', {
-      method: 'POST',
-      body: new URLSearchParams({ query }),
-      headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'plex-bot/3' },
-      signal,
-      redirect: 'error',
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`Wikidata answered ${response.status}`);
-    }
-    const data = JSON.parse(await boundedText(response, MAX_BYTES)) as {
-      results: { bindings: Record<string, { value: string }>[] };
-    };
-    return data.results.bindings.map((row) =>
-      Object.fromEntries(Object.entries(row).map(([name, { value }]) => [name, value]))
-    );
+  private read(query: string, signal: AbortSignal): Promise<Row[]> {
+    return readWikidata(query, signal, this.fetcher);
   }
 }
